@@ -1,0 +1,1 @@
+"""Generic chat agent scaffold."""
