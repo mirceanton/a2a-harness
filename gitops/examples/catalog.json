@@ -1,0 +1,29 @@
+{
+  "servers": [
+    {
+      "name": "utils",
+      "role": "mcp.utils",
+      "tools": [
+        "utils_get_current_datetime",
+        "utils_resolve_period",
+        "utils_date_add",
+        "utils_date_diff",
+        "utils_calculate"
+      ]
+    },
+    {
+      "name": "loki",
+      "role": "mcp.loki",
+      "tools": ["loki_query_logs", "loki_list_labels"]
+    },
+    {
+      "name": "truenas",
+      "tools": [
+        "truenas_storage",
+        "truenas_sharing",
+        "truenas_inventory",
+        "truenas_system_info"
+      ]
+    }
+  ]
+}

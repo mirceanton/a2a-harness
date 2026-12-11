@@ -1,0 +1,113 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: media-team
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: kagent-media-team-token
+  apiKeySecretKey: token
+  openAI:
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+    apiFormat: chatCompletions
+---
+# One RemoteMCPServer per distinct member server, under the LEAD's identity:
+# compiled subagents run inside the lead's Actor (S2).
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: media-team-utils
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+spec:
+  description: Date/time and exact decimal calculator via AgentGateway
+  protocol: STREAMABLE_HTTP
+  url: https://mcp-gw.home.mirceanton.com/mcp/utils
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: kagent-media-team-token
+        key: authorization
+---
+# One RemoteMCPServer per distinct member server, under the LEAD's identity:
+# compiled subagents run inside the lead's Actor (S2).
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: media-team-loki
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+spec:
+  description: Log queries over Loki via AgentGateway
+  protocol: STREAMABLE_HTTP
+  url: https://mcp-gw.home.mirceanton.com/mcp/loki
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: kagent-media-team-token
+        key: authorization
+---
+# One RemoteMCPServer per distinct member server, under the LEAD's identity:
+# compiled subagents run inside the lead's Actor (S2).
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: media-team-truenas
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+spec:
+  description: TrueNAS MCP via AgentGateway (read-only server)
+  protocol: STREAMABLE_HTTP
+  url: https://mcp-gw.home.mirceanton.com/mcp/truenas
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: kagent-media-team-token
+        key: authorization
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: media-team
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+  annotations:
+    harness.mirceanton.com/kind: team
+    harness.mirceanton.com/icon-url: https://icons.home.mirceanton.com/media-team.png
+    harness.mirceanton.com/team-members: '[{"name":"media-agent","namespace":"ai-agents"},{"name":"storage-agent","namespace":"ai-agents"}]'
+spec:
+  harnessRef:
+    name: kagent-media-team
+  template:
+    inline:
+      description: 'Media stack team: investigates playback, import and storage issues across the media namespace'
+      modelConfig:
+        name: media-team
+      systemPromptFrom:
+        name: kagent-media-team-prompt
+        key: prompt.md
+      tools:
+        # S2: native subAgent binding — member pauses propagate to the lead's
+        # task as a flat tool_approval_request. Never controller-MCP invoke_agent.
+        - subAgent:
+            name: media-agent
+            description: 'Troubleshoots Jellyfin, Sonarr and Radarr: playback, imports and storage paths. The calculator tool requires human approval.'
+            templateRef:
+              name: media-team-media-agent
+        # S2: native subAgent binding — member pauses propagate to the lead's
+        # task as a flat tool_approval_request. Never controller-MCP invoke_agent.
+        - subAgent:
+            name: storage-agent
+            description: 'Read-only storage investigator: pools, datasets, shares and capacity.'
+            templateRef:
+              name: media-team-storage-agent

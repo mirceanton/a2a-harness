@@ -1,0 +1,7 @@
+# Top-level kustomization: applies only the Flux Kustomization below; the
+# bundle itself is reconciled by Flux from ./app (owner's per-app pattern).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ai-agents
+resources:
+  - ./app.ks.yaml

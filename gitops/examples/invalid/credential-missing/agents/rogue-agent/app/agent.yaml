@@ -1,0 +1,30 @@
+# Invalid: credentialRef names a Secret that is not in Git.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: rogue-agent
+  namespace: ai-agents
+  annotations:
+    harness.mirceanton.com/kind: agent
+    harness.mirceanton.com/credential-ref: ghost-secret
+spec:
+  harnessRef: { name: kagent-rogue-agent }
+  template:
+    inline:
+      description: Fixture agent with a dangling credential reference
+      modelConfig: { name: rogue-agent }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata: { name: rogue-agent, namespace: ai-agents }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: kagent-rogue-agent-token
+  apiKeySecretKey: token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata: { name: kagent-rogue-agent, namespace: ai-agents }
+spec:
+  kagent: {}

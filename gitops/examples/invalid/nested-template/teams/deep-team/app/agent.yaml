@@ -1,0 +1,54 @@
+# Invalid: the compiled member template itself binds a subAgent (level 2).
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: deep-team
+  namespace: ai-agents
+  annotations:
+    harness.mirceanton.com/kind: team
+    harness.mirceanton.com/team-members: '[{"namespace":"ai-agents","name":"base-agent"}]'
+spec:
+  harnessRef: { name: kagent-deep-team }
+  template:
+    inline:
+      description: Fixture team with a nested member template
+      modelConfig: { name: deep-team }
+      tools:
+        - subAgent:
+            name: base-agent
+            description: Specialized member
+            templateRef: { name: deep-team-base-agent }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata: { name: deep-team-base-agent, namespace: ai-agents }
+spec:
+  description: Twin that illegally nests another subagent
+  modelConfig: { name: deep-team }
+  tools:
+    - subAgent:
+        name: deeper
+        description: Second level
+        templateRef: { name: deep-team-deeper }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata: { name: deep-team-deeper, namespace: ai-agents }
+spec:
+  description: Second-level twin
+  modelConfig: { name: deep-team }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata: { name: deep-team, namespace: ai-agents }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: kagent-deep-team-token
+  apiKeySecretKey: token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata: { name: kagent-deep-team, namespace: ai-agents }
+spec:
+  kagent: {}
