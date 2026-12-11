@@ -7,6 +7,7 @@ A multi-user web app, installable as a PWA, for chatting with models and with sp
 ## Reference
 
 - [Design doc](docs/design.md): architecture, components, credentials, approvals, usage, data model, tech stack, v1 milestones and open questions.
+- [Tasks](docs/tasks.md): the implementation split into tasks with dependencies, ready to hand to subagents.
 - [Mockups](mockups/README.md): the locked UI for desktop, profile, phone and tablet, as screenshots plus design source.
 
-No application code yet. Build order is in the design doc's V1 milestones.
+No application code yet. Deployment is out of scope: this repo will ship container images, deployed from home-ops with the `bjw-s-labs/app-template` chart.

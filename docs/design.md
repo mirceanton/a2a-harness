@@ -176,9 +176,9 @@ Go for the backend and worker, a static SvelteKit frontend, and Python only for 
 | Object storage | S3 on the NAS |
 | Telemetry | OpenTelemetry to ClickHouse |
 | Notifications | ntfy, Pushover, SMTP, Web Push (VAPID) |
-| Delivery | One Helm chart, reconciled by Flux |
+| Delivery | Container images only; deployed from home-ops with the `bjw-s-labs/app-template` chart |
 
-- **Deployments.** Three: frontend (nginx), api and worker (same image, different mode), each scaled on its own.
+- **Workloads.** Three: frontend (nginx), api and worker (same image, different mode), each scaled on its own. Deploying them is out of scope for this repo.
 - **Routing.** One HTTPRoute on one origin: `/api` to the backend, `/` to the frontend. No CORS, and the session cookie stays simple.
 - **Streams.** Nothing on the path may buffer streaming responses; the backend sends `X-Accel-Buffering: no`.
 
