@@ -830,7 +830,8 @@ func (x *StreamChatRequest) GetAfterEventId() string {
 	return ""
 }
 
-// StreamChatResponse contains a single durable event.
+// StreamChatResponse contains a single durable event. A response with no event is a keepalive sent while the
+// stream is idle (every 20 seconds) and once when the stream opens; clients ignore it.
 type StreamChatResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Event         *ChatEvent             `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`

@@ -12,7 +12,7 @@ import (
 )
 
 const createMessage = `-- name: CreateMessage :one
-INSERT INTO messages (thread_id,author,agent_name,content_parts,a2a_task_id) VALUES ($1,$2,$3,$4,$5) RETURNING id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at
+INSERT INTO messages (thread_id,author,agent_name,content_parts,a2a_task_id) VALUES ($1,$2,$3,$4,$5) RETURNING id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at, request_id
 `
 
 type CreateMessageParams struct {
@@ -40,12 +40,75 @@ func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (M
 		&i.ContentParts,
 		&i.A2aTaskID,
 		&i.CreatedAt,
+		&i.RequestID,
+	)
+	return i, err
+}
+
+const createUserMessage = `-- name: CreateUserMessage :one
+INSERT INTO messages (thread_id,author,content_parts,request_id) VALUES ($1,'USER',$2,$3)
+ON CONFLICT (thread_id,request_id) WHERE request_id IS NOT NULL DO NOTHING RETURNING id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at, request_id
+`
+
+type CreateUserMessageParams struct {
+	ThreadID     pgtype.UUID `json:"thread_id"`
+	ContentParts []byte      `json:"content_parts"`
+	RequestID    pgtype.Text `json:"request_id"`
+}
+
+// Returns no row when the (thread, request id) pair already exists: the send is a repeat.
+func (q *Queries) CreateUserMessage(ctx context.Context, arg CreateUserMessageParams) (Message, error) {
+	row := q.db.QueryRow(ctx, createUserMessage, arg.ThreadID, arg.ContentParts, arg.RequestID)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.ThreadID,
+		&i.Author,
+		&i.AgentName,
+		&i.ContentParts,
+		&i.A2aTaskID,
+		&i.CreatedAt,
+		&i.RequestID,
+	)
+	return i, err
+}
+
+const deleteMessage = `-- name: DeleteMessage :exec
+DELETE FROM messages WHERE id=$1
+`
+
+func (q *Queries) DeleteMessage(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteMessage, id)
+	return err
+}
+
+const getMessageByRequestID = `-- name: GetMessageByRequestID :one
+SELECT id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at, request_id FROM messages WHERE thread_id=$1 AND request_id=$2
+`
+
+type GetMessageByRequestIDParams struct {
+	ThreadID  pgtype.UUID `json:"thread_id"`
+	RequestID pgtype.Text `json:"request_id"`
+}
+
+func (q *Queries) GetMessageByRequestID(ctx context.Context, arg GetMessageByRequestIDParams) (Message, error) {
+	row := q.db.QueryRow(ctx, getMessageByRequestID, arg.ThreadID, arg.RequestID)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.ThreadID,
+		&i.Author,
+		&i.AgentName,
+		&i.ContentParts,
+		&i.A2aTaskID,
+		&i.CreatedAt,
+		&i.RequestID,
 	)
 	return i, err
 }
 
 const listThreadMessages = `-- name: ListThreadMessages :many
-SELECT id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at FROM messages WHERE thread_id=$1 ORDER BY created_at,id
+SELECT id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at, request_id FROM messages WHERE thread_id=$1 ORDER BY created_at,id
 `
 
 func (q *Queries) ListThreadMessages(ctx context.Context, threadID pgtype.UUID) ([]Message, error) {
@@ -65,6 +128,7 @@ func (q *Queries) ListThreadMessages(ctx context.Context, threadID pgtype.UUID) 
 			&i.ContentParts,
 			&i.A2aTaskID,
 			&i.CreatedAt,
+			&i.RequestID,
 		); err != nil {
 			return nil, err
 		}

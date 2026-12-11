@@ -113,6 +113,7 @@ type Message struct {
 	ContentParts []byte             `json:"content_parts"`
 	A2aTaskID    pgtype.Text        `json:"a2a_task_id"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	RequestID    pgtype.Text        `json:"request_id"`
 }
 
 type NotificationSetting struct {

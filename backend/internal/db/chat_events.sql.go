@@ -32,6 +32,41 @@ func (q *Queries) AppendChatEvent(ctx context.Context, arg AppendChatEventParams
 	return i, err
 }
 
+const listChatEventsAfter = `-- name: ListChatEventsAfter :many
+SELECT id, thread_id, payload, created_at FROM chat_events WHERE thread_id=$1 AND id>$2 ORDER BY id LIMIT $3
+`
+
+type ListChatEventsAfterParams struct {
+	ThreadID pgtype.UUID `json:"thread_id"`
+	ID       int64       `json:"id"`
+	Limit    int32       `json:"limit"`
+}
+
+func (q *Queries) ListChatEventsAfter(ctx context.Context, arg ListChatEventsAfterParams) ([]ChatEvent, error) {
+	rows, err := q.db.Query(ctx, listChatEventsAfter, arg.ThreadID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ChatEvent
+	for rows.Next() {
+		var i ChatEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.ThreadID,
+			&i.Payload,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const notifyChatEvent = `-- name: NotifyChatEvent :exec
 SELECT pg_notify('harness_chat_events', $1::text)
 `
