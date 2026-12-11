@@ -1,0 +1,1275 @@
+<script lang="ts">
+  import { create } from "@bufbuild/protobuf";
+  import type { Target } from "$lib/gen/harness/v1/common_pb";
+  import {
+    ModelTargetSchema,
+    AgentTargetSchema,
+    TargetSchema,
+  } from "$lib/gen/harness/v1/common_pb";
+  import type { Model, Agent, McpServer } from "$lib/gen/harness/v1/agent_pb";
+  import { clients } from "$lib/api/clients";
+  import { onMount } from "svelte";
+  import { svgPath } from "./icons";
+  import { agentInitials, agentAvatarStyle, agentColors } from "./avatar";
+
+  // ── Props ─────────────────────────────────────────────────────
+  let {
+    mode = "new",
+    target = undefined as Target | undefined,
+    locked = false,
+    disabled = false,
+    acceptsAttachments = true,
+    onsubmit,
+    ontargetchange,
+    ondictate,
+    onvoice,
+  }: {
+    mode: "new" | "chat";
+    target?: Target;
+    locked?: boolean;
+    disabled?: boolean;
+    acceptsAttachments?: boolean;
+    onsubmit: (msg: {
+      text: string;
+      target: Target;
+      attachments: File[];
+    }) => void | Promise<void>;
+    ontargetchange?: (t: Target) => void;
+    ondictate?: () => void;
+    onvoice?: () => void;
+  } = $props();
+
+  // ── State ─────────────────────────────────────────────────────
+  let text = $state("");
+  let files = $state<File[]>([]);
+  let open = $state<"target" | "mcp" | null>(null);
+  let models = $state<Model[]>([]);
+  let agents = $state<Agent[]>([]);
+  let mcps = $state<McpServer[]>([]);
+  let selectedMcpIds = $state<string[]>([]);
+  let composing = $state(false); // true during IME composition
+  let isPhone = $state(false);
+  let textarea = $state<HTMLTextAreaElement>();
+  let container = $state<HTMLDivElement>();
+
+  // Sync selectedMcpIds from target prop
+  $effect(() => {
+    if (target?.target.case === "model") {
+      selectedMcpIds = target.target.value.mcpServerIds ?? [];
+    } else {
+      selectedMcpIds = [];
+    }
+  });
+
+  // Derive current target kind
+  let isModel = $derived(!target || target.target.case === "model");
+  let isAgent = $derived(target?.target.case === "agent");
+  let selectedModelId = $derived(
+    target?.target.case === "model" ? target.target.value.modelId : "",
+  );
+  let selectedAgentName = $derived(
+    target?.target.case === "agent" ? target.target.value.name : "",
+  );
+
+  // ── Data loading ──────────────────────────────────────────────
+  onMount(() => {
+    // Load data in an async IIFE (avoid returning a promise with cleanup)
+    void (async () => {
+      try {
+        const [m, a, s] = await Promise.all([
+          clients.agent.listModels({}),
+          clients.agent.listAgents({}),
+          clients.agent.listMcpServers({}),
+        ]);
+        models = m.models;
+        agents = a.agents;
+        mcps = s.servers;
+        // Default target: first model if none provided
+        if (!target && models.length > 0) {
+          const d = models[0];
+          target = create(TargetSchema, {
+            target: {
+              case: "model",
+              value: create(ModelTargetSchema, {
+                modelId: d.id,
+                mcpServerIds: [],
+              }),
+            },
+          });
+          selectedMcpIds = [];
+          ontargetchange?.(target);
+        }
+      } catch {
+        /* mock or backend not reachable – picker will be empty */
+      }
+    })();
+
+    isPhone = window.innerWidth < 640;
+    const onResize = () => {
+      isPhone = window.innerWidth < 640;
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────
+  function emitTarget(t: Target) {
+    target = t;
+    ontargetchange?.(t);
+  }
+
+  function pickModel(model: Model) {
+    emitTarget(
+      create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: model.id,
+            mcpServerIds: selectedMcpIds,
+          }),
+        },
+      }),
+    );
+    open = null;
+  }
+
+  function pickAgent(agent: Agent) {
+    emitTarget(
+      create(TargetSchema, {
+        target: {
+          case: "agent",
+          value: create(AgentTargetSchema, {
+            name: agent.name,
+            kind: agent.kind,
+          }),
+        },
+      }),
+    );
+    open = null;
+  }
+
+  function toggleMcp(id: string) {
+    const exists = selectedMcpIds.includes(id);
+    const next = exists
+      ? selectedMcpIds.filter((x) => x !== id)
+      : [...selectedMcpIds, id];
+    selectedMcpIds = next;
+    if (isModel) {
+      emitTarget(
+        create(TargetSchema, {
+          target: {
+            case: "model",
+            value: create(ModelTargetSchema, {
+              modelId: selectedModelId,
+              mcpServerIds: next,
+            }),
+          },
+        }),
+      );
+    }
+  }
+
+  // ── Mention logic ─────────────────────────────────────────────
+  function mentionMatch(): RegExpExecArray | null {
+    if (mode !== "new") return null;
+    // Only at the start of the first token
+    if (!/^(?:@[\w-]*)?$/.test(text.trim())) return null;
+    return /^@([\w-]*)$/.exec(text.trim());
+  }
+
+  let mentionResults = $derived(
+    (() => {
+      const mm = mentionMatch();
+      if (!mm) return [];
+      const q = mm[1].toLowerCase();
+      return agents.filter(
+        (a) => a.name.includes(q) || a.displayName?.includes(q),
+      );
+    })(),
+  );
+
+  let mentionOpen = $derived(open === null && mentionResults.length > 0);
+
+  function applyMention(agent: Agent) {
+    pickAgent(agent);
+    text = `@${agent.name} `;
+    // Focus textarea
+    textarea?.focus();
+    textarea?.setSelectionRange(text.length, text.length);
+  }
+
+  // ── MCP label ─────────────────────────────────────────────────
+  let mcpLabel = $derived(
+    (() => {
+      const c = selectedMcpIds.length;
+      if (c === 0) return "No tools";
+      if (c === 1) return "1 MCP";
+      return `${c} MCPs`;
+    })(),
+  );
+
+  // ── Target label ──────────────────────────────────────────────
+  let targetLabel = $derived(
+    (() => {
+      if (isAgent) {
+        const ag = agents.find((a) => a.name === selectedAgentName);
+        return ag?.displayName || selectedAgentName;
+      }
+      const m = models.find((m) => m.id === selectedModelId);
+      return m?.displayName || "Model";
+    })(),
+  );
+
+  let attachedAgent = $derived(
+    isAgent ? agents.find((a) => a.name === selectedAgentName) : undefined,
+  );
+
+  // ── Show/hide pickers ─────────────────────────────────────────
+  let showMcp = $derived(target?.target.case === "model");
+  let showTargetPicker = $derived(!locked || (locked && isModel));
+  // When locked as model, only show models in the picker
+  let visibleModels = $derived(locked && isModel ? models : models);
+  let visibleAgents = $derived(locked && isModel ? [] : agents);
+
+  let canSend = $derived(
+    (text.trim().length > 0 || files.length > 0) && !disabled,
+  );
+
+  // ── Autosize textarea ────────────────────────────────────────
+  function autoresize() {
+    const el = textarea;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 200) + "px";
+  }
+
+  // ── Keyboard ─────────────────────────────────────────────────
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter" && !e.shiftKey && !composing) {
+      e.preventDefault();
+      if (canSend) doSubmit();
+    }
+    if (e.key === "Escape" && open) {
+      open = null;
+      return focusTrigger();
+    }
+    // Arrow key navigation in popovers is handled by the browser on real <menu>.
+  }
+
+  function doSubmit() {
+    const t = target!;
+    onsubmit({ text: text.trim(), target: t, attachments: files });
+    text = "";
+    files = [];
+  }
+
+  function focusTrigger() {
+    const btn = container?.querySelector<HTMLElement>(
+      open === "target"
+        ? '[aria-haspopup="menu"]'
+        : open === "mcp"
+          ? '[aria-haspopup="menu"]:nth-of-type(2)'
+          : "",
+    );
+    btn?.focus();
+  }
+
+  // ── File handling ────────────────────────────────────────────
+  function onAttachClick() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.onchange = () => {
+      if (input.files) files = [...files, ...Array.from(input.files)];
+    };
+    input.click();
+  }
+
+  function removeFile(idx: number) {
+    files = files.filter((_, i) => i !== idx);
+  }
+
+  // ── Placeholder ──────────────────────────────────────────────
+  let placeholder = $derived(
+    (() => {
+      if (mode === "chat") return "Reply…";
+      return isAgent
+        ? `Message ${targetLabel}…`
+        : "Ask anything, or type @ to bring in an agent";
+    })(),
+  );
+
+  // ── Guard against no data yet ─────────────────────────────────
+  let ready = $derived(models.length > 0);
+</script>
+
+<div bind:this={container} class="composer-outer">
+  <!-- Mention picker -->
+  {#if mentionOpen && !isPhone}
+    <div
+      role="listbox"
+      aria-label="Delegate to an agent"
+      class="popover picker-mention"
+    >
+      <div class="picker-heading">Delegate to an agent</div>
+      {#each mentionResults as a (a.name)}
+        <button
+          type="button"
+          role="option"
+          aria-selected={false}
+          class="picker-item mention-item"
+          onclick={() => applyMention(a)}
+          onkeydown={(e) => {
+            if (e.key === "Enter") applyMention(a);
+          }}
+        >
+          <span style={agentAvatarStyle(a.name)}>{agentInitials(a.name)}</span>
+          <span class="item-name">@{a.name}</span>
+          <span class="item-desc">{a.description || a.displayName}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <!-- Target picker -->
+  {#if open === "target" && !isPhone}
+    <div role="menu" aria-label="Model or agent" class="popover picker-target">
+      {#if visibleModels.length > 0}
+        <div class="picker-heading">Models</div>
+        {#each visibleModels as m (m.id)}
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={selectedModelId === m.id}
+            class="picker-item"
+            onclick={() => pickModel(m)}
+          >
+            <span class="item-icon model-icon">
+              <svg
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"><path d={svgPath("chat")} /></svg
+              >
+            </span>
+            <span class="item-name">{m.displayName}</span>
+            <span class="item-desc">{m.description}</span>
+            {#if selectedModelId === m.id}
+              <span class="checkmark">
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                >
+              </span>
+            {/if}
+          </button>
+        {/each}
+      {/if}
+      {#if visibleAgents.length > 0}
+        <div class="picker-heading section-agents">Agents</div>
+        {#each visibleAgents as a (a.name)}
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={selectedAgentName === a.name}
+            class="picker-item"
+            onclick={() => pickAgent(a)}
+          >
+            <span aria-hidden="true" style={agentAvatarStyle(a.name)}
+              >{agentInitials(a.name)}</span
+            >
+            <span class="item-name">{a.displayName || a.name}</span>
+            <span class="item-desc">{a.description}</span>
+            {#if selectedAgentName === a.name}
+              <span class="checkmark">
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                >
+              </span>
+            {/if}
+          </button>
+        {/each}
+      {/if}
+    </div>
+  {/if}
+
+  <!-- MCP picker -->
+  {#if open === "mcp" && !isPhone && showMcp}
+    <div role="menu" aria-label="MCP servers" class="popover picker-mcp">
+      <div class="picker-heading">MCP servers</div>
+      {#each mcps as s (s.id)}
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={selectedMcpIds.includes(s.id)}
+          class="picker-item"
+          onclick={() => toggleMcp(s.id)}
+        >
+          <span class="mono item-name" style="font-size:13px">{s.name}</span>
+          <span class="item-desc">{s.description}</span>
+          <span
+            class="checkbox-box"
+            class:checked={selectedMcpIds.includes(s.id)}
+          >
+            {#if selectedMcpIds.includes(s.id)}
+              <svg
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"><path d={svgPath("check")} /></svg
+              >
+            {/if}
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <!-- File chips -->
+  {#if files.length > 0}
+    <div class="file-chips">
+      {#each files as f, i (i)}
+        <span class="chip">
+          <svg
+            aria-hidden="true"
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            ><path
+              d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
+            /><path d="M14 3v5h5" /></svg
+          >
+          {f.name}
+          <button
+            type="button"
+            aria-label="Remove {f.name}"
+            class="chip-remove"
+            onclick={() => removeFile(i)}
+          >
+            <svg
+              aria-hidden="true"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18" /></svg
+            >
+          </button>
+        </span>
+      {/each}
+    </div>
+  {/if}
+
+  <!-- Composer input area -->
+  <div
+    class="composer"
+    class:composer-phone={isPhone}
+    class:composer-desktop={!isPhone}
+  >
+    <label for="cmp" class="sr-only">Message</label>
+    <textarea
+      bind:this={textarea}
+      id="cmp"
+      class="cmp-input"
+      class:cmp-input-phone={isPhone}
+      class:cmp-input-desktop={!isPhone}
+      rows={isPhone ? 1 : mode === "new" ? 3 : 2}
+      {placeholder}
+      value={text}
+      {disabled}
+      oninput={(e) => {
+        text = e.currentTarget.value;
+        autoresize();
+      }}
+      onkeydown={onKeydown}
+      oncompositionstart={() => {
+        composing = true;
+      }}
+      oncompositionend={() => {
+        composing = false;
+      }}
+    ></textarea>
+
+    <div class="composer-bar">
+      <!-- Attach -->
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label={acceptsAttachments ? "Attach files" : "Attach unavailable"}
+        title={acceptsAttachments ? undefined : "Models accept attachments"}
+        disabled={!acceptsAttachments}
+        onclick={onAttachClick}
+      >
+        <svg
+          aria-hidden="true"
+          width={isPhone ? 20 : 16}
+          height={isPhone ? 20 : 16}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"><path d={svgPath("attach")} /></svg
+        >
+      </button>
+
+      <!-- Target button -->
+      {#if showTargetPicker && ready}
+        <button
+          type="button"
+          class="pk"
+          aria-haspopup="menu"
+          aria-expanded={open === "target"}
+          onclick={() => {
+            open = open === "target" ? null : "target";
+          }}
+        >
+          {#if isAgent && attachedAgent}
+            <span
+              aria-hidden="true"
+              style={agentAvatarStyle(attachedAgent.name)}
+              >{agentInitials(attachedAgent.name)}</span
+            >
+          {/if}
+          <span>{targetLabel}</span>
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"><path d={svgPath("chevronDown")} /></svg
+          >
+        </button>
+      {/if}
+
+      <!-- MCP button -->
+      {#if showMcp && ready}
+        <button
+          type="button"
+          class="pk"
+          aria-haspopup="menu"
+          aria-expanded={open === "mcp"}
+          onclick={() => {
+            open = open === "mcp" ? null : "mcp";
+          }}
+        >
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"><path d={svgPath("mcp")} /></svg
+          >
+          <span>{mcpLabel}</span>
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"><path d={svgPath("chevronDown")} /></svg
+          >
+        </button>
+      {/if}
+
+      <!-- @ hint -->
+      {#if mode === "new" && !isAgent && !isPhone}
+        <span class="at-hint">
+          <svg
+            aria-hidden="true"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"><path d={svgPath("@")} /></svg
+          >
+          to delegate
+        </span>
+      {/if}
+
+      <div class="spacer"></div>
+
+      <!-- Dictate -->
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Dictate"
+        title={ondictate ? undefined : "Coming soon"}
+        disabled={!ondictate}
+        onclick={() => ondictate?.()}
+      >
+        <svg
+          aria-hidden="true"
+          width={isPhone ? 20 : 16}
+          height={isPhone ? 20 : 16}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ><rect x="9" y="3" width="6" height="11" rx="3" /><path
+            d="M5 11a7 7 0 0 0 14 0M12 18v3"
+          /></svg
+        >
+      </button>
+
+      <!-- Voice mode -->
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Voice mode"
+        title={onvoice ? undefined : "Coming soon"}
+        disabled={!onvoice}
+        onclick={() => onvoice?.()}
+      >
+        <svg
+          aria-hidden="true"
+          width={isPhone ? 20 : 16}
+          height={isPhone ? 20 : 16}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"><path d={svgPath("voice")} /></svg
+        >
+      </button>
+
+      <!-- Send -->
+      <button
+        type="button"
+        aria-label="Send"
+        class="send-btn"
+        class:send-btn-phone={isPhone}
+        disabled={!canSend}
+        onclick={doSubmit}
+      >
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"><path d={svgPath("send")} /></svg
+        >
+      </button>
+    </div>
+  </div>
+
+  <!-- Phone bottom-sheet scrim + picker -->
+  {#if isPhone && (open !== null || mentionOpen)}
+    <button
+      type="button"
+      class="scrim"
+      aria-label="Close picker"
+      onclick={() => {
+        open = null;
+      }}
+    ></button>
+    <div
+      role="dialog"
+      aria-label={{ target: "Choose a model or agent", mcp: "MCP servers" }[
+        open ?? "target"
+      ]}
+      class="sheet"
+    >
+      <div aria-hidden="true" class="sheet-handle"></div>
+      {#if open === "target"}
+        {#if visibleModels.length > 0}
+          <div class="picker-heading sheet-heading">Models</div>
+          {#each visibleModels as m (m.id)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={selectedModelId === m.id}
+              class="sheet-item"
+              class:sheet-item-on={selectedModelId === m.id}
+              onclick={() => pickModel(m)}
+            >
+              <span class="sheet-icon">
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"><path d={svgPath("chat")} /></svg
+                >
+              </span>
+              <span class="sheet-text">
+                <span class="sheet-name">{m.displayName}</span>
+                <span class="sheet-desc">{m.description}</span>
+              </span>
+              {#if selectedModelId === m.id}
+                <span class="checkmark">
+                  <svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                  >
+                </span>
+              {/if}
+            </button>
+          {/each}
+        {/if}
+        {#if visibleAgents.length > 0}
+          <div class="picker-heading sheet-heading section-agents">Agents</div>
+          {#each visibleAgents as a (a.name)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={selectedAgentName === a.name}
+              class="sheet-item"
+              class:sheet-item-on={selectedAgentName === a.name}
+              onclick={() => pickAgent(a)}
+            >
+              <span
+                aria-hidden="true"
+                class="sheet-avatar"
+                style="background:{agentColors(a.name)[1]};color:{agentColors(
+                  a.name,
+                )[0]}">{agentInitials(a.name)}</span
+              >
+              <span class="sheet-text">
+                <span class="sheet-name">{a.displayName || a.name}</span>
+                <span class="sheet-desc">{a.description}</span>
+              </span>
+              {#if selectedAgentName === a.name}
+                <span class="checkmark">
+                  <svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                  >
+                </span>
+              {/if}
+            </button>
+          {/each}
+        {/if}
+      {:else if open === "mcp"}
+        <div class="picker-heading sheet-heading">MCP servers</div>
+        {#each mcps as s (s.id)}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={selectedMcpIds.includes(s.id)}
+            class="sheet-item"
+            class:sheet-item-on={selectedMcpIds.includes(s.id)}
+            onclick={() => toggleMcp(s.id)}
+          >
+            <span class="mono sheet-name" style="font-size:15px">{s.name}</span>
+            <span class="sheet-desc" style="flex:1">{s.description}</span>
+            <span class="sheet-checkbox">
+              {#if selectedMcpIds.includes(s.id)}
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                >
+              {/if}
+            </span>
+          </button>
+        {/each}
+      {:else if mentionOpen}
+        <div class="picker-heading sheet-heading">Delegate to an agent</div>
+        {#each mentionResults as a (a.name)}
+          <button
+            type="button"
+            role="option"
+            aria-selected={false}
+            class="sheet-item"
+            onclick={() => applyMention(a)}
+          >
+            <span
+              aria-hidden="true"
+              class="sheet-avatar"
+              style="background:{agentColors(a.name)[1]};color:{agentColors(
+                a.name,
+              )[0]}">{agentInitials(a.name)}</span
+            >
+            <span class="sheet-text">
+              <span class="sheet-name">@{a.name}</span>
+              <span class="sheet-desc">{a.description || a.displayName}</span>
+            </span>
+          </button>
+        {/each}
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .composer-outer {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+  }
+  .sr-only {
+    position: absolute;
+    left: -9999px;
+  }
+
+  /* ── Popovers (desktop/tablet) ─────────────────────────────── */
+  .popover {
+    position: absolute;
+    z-index: 6;
+    width: 300px;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-lg);
+    padding: 6px;
+    box-shadow: var(--shadow-popover);
+    max-height: 420px;
+    overflow-y: auto;
+  }
+  .picker-target {
+    top: calc(100% + 8px);
+    left: 44px;
+  }
+  .picker-mcp {
+    top: calc(100% + 8px);
+    left: 160px;
+  }
+  .picker-mention {
+    top: calc(100% + 8px);
+    left: 16px;
+    width: 320px;
+  }
+  .picker-heading {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--color-text-subtle);
+    padding: 6px 10px 4px;
+  }
+  .section-agents {
+    border-top: 1px solid var(--color-border);
+    margin-top: 4px;
+    padding-top: 10px;
+  }
+  .picker-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+    font:
+      13px Inter,
+      sans-serif;
+  }
+  .picker-item:hover {
+    background: var(--color-surface-active);
+  }
+  .mention-item {
+    height: 40px;
+  }
+  .item-icon {
+    width: 20px;
+    display: inline-flex;
+    justify-content: center;
+    color: var(--color-text-subtle);
+    flex-shrink: 0;
+  }
+  .model-icon {
+    color: var(--color-text-subtle);
+  }
+  .item-name {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .item-desc {
+    flex-grow: 1;
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .checkmark {
+    color: var(--color-accent);
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .checkbox-box {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    border-radius: var(--radius-xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-border-hover);
+  }
+  .checkbox-box.checked {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border-color: var(--color-accent);
+  }
+
+  /* ── Composer input ─────────────────────────────────────────── */
+  .composer {
+    background: var(--color-surface-input);
+    border: 1px solid var(--color-border-strong);
+    display: flex;
+    flex-direction: column;
+  }
+  .composer-desktop {
+    border-radius: 16px;
+    padding: 14px 12px 10px 16px;
+    gap: 10px;
+  }
+  .composer-phone {
+    border-radius: var(--radius-xl);
+    padding: 12px 8px 8px 14px;
+    gap: 8px;
+  }
+  .cmp-input {
+    background: transparent;
+    border: 0;
+    color: var(--color-text);
+    font-family: Inter, sans-serif;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .cmp-input-desktop {
+    font-size: var(--text-md);
+    line-height: 1.5;
+  }
+  .cmp-input-phone {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .cmp-input::placeholder {
+    color: var(--color-text-subtle);
+  }
+
+  /* ── Bottom bar ─────────────────────────────────────────────── */
+  .composer-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .composer-phone .composer-bar {
+    gap: 4px;
+  }
+  .spacer {
+    flex-grow: 1;
+  }
+
+  /* ── Icon buttons (attach, dictate, voice) ──────────────────── */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-nav);
+    cursor: pointer;
+  }
+  .composer-desktop .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .composer-phone .icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--color-surface-active);
+    color: var(--color-text);
+  }
+  .icon-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* ── Pill buttons (target, MCP) ─────────────────────────────── */
+  .pk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font:
+      500 var(--text-xs) Inter,
+      sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .composer-phone .pk {
+    height: 36px;
+  }
+  .pk:hover {
+    border-color: var(--color-border-hover);
+    color: var(--color-text);
+  }
+
+  /* @ hint */
+  .at-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+    margin-left: 4px;
+  }
+
+  /* ── Send button ────────────────────────────────────────────── */
+  .send-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 10px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    cursor: pointer;
+  }
+  .composer-desktop .send-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .send-btn-phone {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .send-btn:disabled {
+    background: var(--color-border-strong);
+    color: var(--color-text-subtle);
+    cursor: not-allowed;
+  }
+
+  /* ── File chips ─────────────────────────────────────────────── */
+  .file-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    padding: 4px 10px;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+  }
+  .chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-nav);
+    cursor: pointer;
+    padding: 0;
+    margin-left: 2px;
+  }
+  .chip-remove:hover {
+    color: var(--color-text);
+  }
+
+  /* ── Phone scrim & sheet ────────────────────────────────────── */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 7, 10, 0.6);
+    border: 0;
+    z-index: 50;
+  }
+  .sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--color-surface-raised);
+    border-radius: 20px 20px 0 0;
+    border-top: 1px solid var(--color-border-strong);
+    padding: 10px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 51;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .sheet-handle {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--color-border-hover);
+    align-self: center;
+    margin-bottom: 10px;
+  }
+  .sheet-heading {
+    padding: 4px 8px;
+  }
+  .sheet-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--color-text);
+    text-align: left;
+    font:
+      15px Inter,
+      sans-serif;
+    cursor: pointer;
+  }
+  .sheet-item-on {
+    background: var(--color-surface-strong);
+  }
+  .sheet-item:hover {
+    background: var(--color-surface-hover);
+  }
+  .sheet-icon {
+    width: 28px;
+    display: inline-flex;
+    justify-content: center;
+    color: var(--color-text-subtle);
+    flex-shrink: 0;
+  }
+  .sheet-avatar {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font:
+      600 11px Inter,
+      sans-serif;
+  }
+  .sheet-text {
+    flex-grow: 1;
+    min-width: 0;
+  }
+  .sheet-name {
+    display: block;
+    font-weight: 500;
+  }
+  .sheet-desc {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+  }
+  .sheet-checkbox {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-border-hover);
+    color: var(--color-accent);
+  }
+  .sheet-item-on .sheet-checkbox {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border-color: var(--color-accent);
+  }
+
+  /* Mono font */
+  .mono {
+    font-family: var(--font-mono);
+  }
+</style>

@@ -14,13 +14,24 @@
   }
   let { appName, iconUrl, displayName, pathname, inboxCount, onclose }: Props =
     $props();
+  // A branding icon that fails to load (missing file, blocked) falls back to the letter tile.
+  let iconFailed = $state(false);
+  $effect(() => {
+    void iconUrl;
+    iconFailed = false;
+  });
   const initial = $derived((displayName || "?").charAt(0).toUpperCase());
 </script>
 
 <nav class="sidebar" aria-label="Primary">
   <div class="brand">
-    {#if iconUrl}
-      <img class="logo" src={iconUrl} alt="" />
+    {#if iconUrl && !iconFailed}
+      <img
+        class="logo"
+        src={iconUrl}
+        alt=""
+        onerror={() => (iconFailed = true)}
+      />
     {:else}
       <div class="logo tile mono" aria-hidden="true">
         {appName.charAt(0).toLowerCase()}
