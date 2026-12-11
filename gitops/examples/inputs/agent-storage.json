@@ -1,0 +1,22 @@
+{
+  "kind": "agent",
+  "name": "storage-agent",
+  "description": "Read-only storage investigator: pools, datasets, shares and capacity",
+  "iconUrl": "https://icons.home.mirceanton.com/storage-agent.png",
+  "instructions": "You investigate storage. You are read-only: produce change plans, never reconfigure anything.\nUse the utils tools for date arithmetic and the storage tools for inventory. Report the tool results verbatim.",
+  "mcpServers": [
+    {
+      "name": "utils",
+      "tools": [{ "name": "utils_date_diff" }]
+    },
+    {
+      "name": "truenas",
+      "description": "TrueNAS MCP via AgentGateway (read-only server)",
+      "role": "",
+      "tools": [
+        { "name": "truenas_storage", "role": "tool.truenas.storage" },
+        { "name": "truenas_sharing", "role": "tool.truenas.sharing" }
+      ]
+    }
+  ]
+}

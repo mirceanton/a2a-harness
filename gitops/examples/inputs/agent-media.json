@@ -1,0 +1,25 @@
+{
+  "kind": "agent",
+  "name": "media-agent",
+  "description": "Troubleshoots Jellyfin, Sonarr and Radarr: playback, imports and storage paths",
+  "iconUrl": "https://icons.home.mirceanton.com/media-agent.png",
+  "model": "deepseek-v4.1-flash",
+  "instructions": "You look after the media stack in the media namespace. Read logs and events before suggesting anything. Never restart a pod while a transcode is running. Report what you checked, what you found, and what you would change.\nWhen asked for the current time or a date range, use the utils tools; never answer from memory.\nWhen asked to compute arithmetic, call utils_calculate with the expression and report the tool result verbatim. If a tool call is rejected by the human, say so and do not retry it.",
+  "credentialRef": "jellyfin-api-key",
+  "mcpServers": [
+    {
+      "name": "utils",
+      "description": "Date/time and exact decimal calculator via AgentGateway",
+      "tools": [
+        { "name": "utils_get_current_datetime" },
+        { "name": "utils_resolve_period" },
+        { "name": "utils_calculate", "requireApproval": true }
+      ]
+    },
+    {
+      "name": "loki",
+      "description": "Log queries over Loki via AgentGateway",
+      "tools": [{ "name": "loki_query_logs" }]
+    }
+  ]
+}

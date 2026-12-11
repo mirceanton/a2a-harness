@@ -1,0 +1,13 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: twin
+  namespace: ai-agents
+  annotations:
+    harness.mirceanton.com/kind: agent
+spec:
+  harnessRef: { name: kagent-twin }
+  template:
+    inline:
+      description: Duplicate definition
+      modelConfig: { name: twin }

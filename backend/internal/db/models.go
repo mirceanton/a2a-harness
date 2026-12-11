@@ -155,14 +155,19 @@ type Share struct {
 }
 
 type Task struct {
-	ID           pgtype.UUID        `json:"id"`
-	OwnerID      pgtype.UUID        `json:"owner_id"`
-	ThreadID     pgtype.UUID        `json:"thread_id"`
-	A2aTaskID    string             `json:"a2a_task_id"`
-	A2aContextID string             `json:"a2a_context_id"`
-	State        string             `json:"state"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ID              pgtype.UUID        `json:"id"`
+	OwnerID         pgtype.UUID        `json:"owner_id"`
+	ThreadID        pgtype.UUID        `json:"thread_id"`
+	A2aTaskID       string             `json:"a2a_task_id"`
+	A2aContextID    string             `json:"a2a_context_id"`
+	State           string             `json:"state"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	AgentNamespace  string             `json:"agent_namespace"`
+	AgentName       string             `json:"agent_name"`
+	PushTokenHash   []byte             `json:"push_token_hash"`
+	NeedsUserAction bool               `json:"needs_user_action"`
+	Deadline        pgtype.Timestamptz `json:"deadline"`
 }
 
 type Thread struct {

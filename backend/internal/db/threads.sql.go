@@ -143,3 +143,12 @@ func (q *Queries) ListOwnedThreads(ctx context.Context, arg ListOwnedThreadsPara
 	}
 	return items, nil
 }
+
+const touchThread = `-- name: TouchThread :exec
+UPDATE threads SET last_activity=now() WHERE id=$1
+`
+
+func (q *Queries) TouchThread(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, touchThread, id)
+	return err
+}

@@ -1,0 +1,21 @@
+# OPTIONAL defense in depth (S3): approval for single tools is a Kagent Agent CRD feature (requireApproval on a
+# tool binding), not a gateway one. The gateway can only deny. This blocks write tools for everyone at the
+# gateway, whatever an Agent CRD says, e.g. a server whose "delete_*" tools no agent should ever call.
+# Deny wins over the Allow rule in the server's own policy. One policy per backend and field: if it conflicts
+# with the backend's policy (both set backend.mcp.authorization) merge the Deny expression into that policy
+# instead (see README, "Verified").
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: example-agent-mcp-deny-tools
+  namespace: ai-system
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: example-agent-mcp}
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+          - 'mcp.tool.name.startsWith("delete_") || mcp.tool.name in ["danger"]'

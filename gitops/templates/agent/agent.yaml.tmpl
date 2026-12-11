@@ -1,0 +1,80 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: {{ .Name }}
+  namespace: {{ .Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
+spec:
+  provider: OpenAI
+  model: {{ .Model }}
+  apiKeySecret: {{ .TokenName }}
+  apiKeySecretKey: token
+  openAI:
+    baseUrl: {{ .Cfg.ModelBaseURL }}
+    apiFormat: chatCompletions
+{{- range .Servers }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: {{ .ObjectName }}
+  namespace: {{ $.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ $.Cfg.PartOf }}
+spec:
+  description: {{ q .Description }}
+  protocol: STREAMABLE_HTTP
+  url: {{ .URL }}
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: {{ $.TokenName }}
+        key: authorization
+{{- end }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: {{ .Name }}
+  namespace: {{ .Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
+  annotations:
+    harness.mirceanton.com/kind: agent
+{{- if .IconURL }}
+    harness.mirceanton.com/icon-url: {{ q .IconURL }}
+{{- end }}
+{{- if .CredentialRef }}
+    harness.mirceanton.com/credential-ref: {{ .CredentialRef }}
+{{- end }}
+spec:
+  harnessRef:
+    name: {{ .KName }}
+  template:
+    inline:
+      description: {{ q .Description }}
+      modelConfig:
+        name: {{ .Name }}
+      systemPromptFrom:
+        name: {{ .PromptCM }}
+        key: prompt.md
+{{- if .Bindings }}
+      tools:
+{{- range .Bindings }}
+        - mcp:
+            server:
+              kind: RemoteMCPServer
+              name: {{ .ServerObjectName }}
+            tools:
+{{- range .Tools }}
+              - {{ . }}
+{{- end }}
+{{- if .RequireApproval }}
+            # S3: approval-gated tools get their own binding; requireApproval
+            # is binding-level, so one mixed server becomes two bindings.
+            requireApproval: true
+{{- end }}
+{{- end }}
+{{- end }}
