@@ -1,0 +1,46 @@
+# PROPOSAL ONLY: not applied (spike rules forbid creating resources in ai-system).
+# Lets the AgentGateway data-plane pods reach the Kagent controller's A2A endpoint.
+# NetworkPolicies are additive, so this can sit next to kagent-controller-ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kagent-controller-from-agentgateway
+  namespace: ai-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+      app.kubernetes.io/name: kagent
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: agentgateway
+          gateway.networking.k8s.io/gateway-name: agentgateway
+    ports:
+    - {port: 8083, protocol: TCP}
+---
+# Proposed A2A wiring for T09 (also not applied). No URL rewrite is needed: Kagent already serves /agents/{ns}/{name}.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: kagent-a2a
+  namespace: ai-system
+spec:
+  a2a:
+    host: kagent-controller.ai-system.svc.cluster.local
+    port: 8083
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kagent-a2a
+  namespace: ai-system
+spec:
+  parentRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, namespace: ai-system, sectionName: a2a}
+  rules:
+  - matches: [{path: {type: PathPrefix, value: /agents/}}]
+    backendRefs:
+    - {group: agentgateway.dev, kind: AgentgatewayBackend, name: kagent-a2a}

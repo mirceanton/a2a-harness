@@ -1,0 +1,25 @@
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s1-client
+  namespace: harness-spikes
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  clientId: spike-s1-client
+  clientSecretRef:
+    name: spike-s1-client-oidc
+    create: true
+  clusterRealmRef:
+    name: homelab-utils
+  definition:
+    name: Spike S1 client
+    description: Throwaway client for spike S1 (client-credentials)
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    defaultClientScopes:
+    - roles
+    - agentgateway-audience

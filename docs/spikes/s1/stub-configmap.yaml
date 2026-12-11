@@ -1,0 +1,49 @@
+apiVersion: v1
+data:
+  raw.sse: |+
+    id: f5319ebc-ebe3-4856-a2bf-6ed3ae3e590b
+    data: {"jsonrpc":"2.0","id":"1","result":{"task":{"id":"01a2654d-1c63-7550-8a88-dbdc43d92097","contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","history":[{"messageId":"m-spike-s1-raw","contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","metadata":{"kagent.dev/a2a/timeline-position":"2026-12-11T13:31:21.640424555Z"},"parts":[{"text":"Reply with the single word: ok. Do not call any tools."}],"role":"ROLE_USER"}],"status":{"state":"TASK_STATE_SUBMITTED"}}}}
+
+    id: 3e1d6f8c-6d29-46ef-bc46-3fb9bd5b2189
+    data: {"jsonrpc":"2.0","id":"1","result":{"task":{"id":"01a2654d-1c63-7550-8a88-dbdc43d92097","contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","history":[{"messageId":"m-spike-s1-raw","contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","metadata":{"kagent.dev/a2a/timeline-position":"2026-12-11T13:31:21.640424555Z"},"parts":[{"text":"Reply with the single word: ok. Do not call any tools."}],"role":"ROLE_USER"}],"metadata":{"https://google.github.io/adk-docs/a2a/a2a-extension/":true},"status":{"state":"TASK_STATE_SUBMITTED"}}}}
+
+    id: 690afee3-a8c2-495c-b81a-56320096129e
+    data: {"jsonrpc":"2.0","id":"1","result":{"statusUpdate":{"contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","status":{"state":"TASK_STATE_WORKING","timestamp":"2026-12-11T13:31:22.159Z"},"taskId":"01a2654d-1c63-7550-8a88-dbdc43d92097","metadata":{"https://google.github.io/adk-docs/a2a/a2a-extension/":true}}}}
+
+    id: 59b29767-b693-4d76-923c-b4d4895c91b0
+    data: {"jsonrpc":"2.0","id":"1","result":{"artifactUpdate":{"artifact":{"artifactId":"01a2654d-26be-73de-9793-44d43a28abe4","metadata":{"kagent.dev/a2a/timeline-position":"2026-12-11T13:31:24.734084673Z"},"parts":[{"text":"ok"}]},"contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","taskId":"01a2654d-1c63-7550-8a88-dbdc43d92097"}}}
+
+    id: 447c46f7-2c13-4161-b498-21ad5b5cfe00
+    data: {"jsonrpc":"2.0","id":"1","result":{"artifactUpdate":{"artifact":{"artifactId":"01a2654d-26be-73de-9793-44d43a28abe4","metadata":{"kagent.dev/a2a/timeline-position":"2026-12-11T13:31:24.739147Z","kagent.dev/a2a/usage":{"candidatesTokenCount":22,"promptTokenCount":21099,"totalTokenCount":21121}},"parts":[{"text":"ok"}]},"contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","lastChunk":true,"taskId":"01a2654d-1c63-7550-8a88-dbdc43d92097"}}}
+
+    id: e7cfcf0e-8ba8-4119-a42a-9a1ef472c01c
+    data: {"jsonrpc":"2.0","id":"1","result":{"task":{"id":"01a2654d-1c63-7550-8a88-dbdc43d92097","artifacts":[{"artifactId":"01a2654d-26be-73de-9793-44d43a28abe4","metadata":{"kagent.dev/a2a/timeline-position":"2026-12-11T13:31:24.739147Z","kagent.dev/a2a/usage":{"candidatesTokenCount":22,"promptTokenCount":21099,"totalTokenCount":21121}},"parts":[{"text":"ok"}]}],"contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","history":[{"messageId":"m-spike-s1-raw","contextId":"01a2654d-1a64-7715-9c20-bebd8a017018","metadata":{"kagent.dev/a2a/timeline-position":"2026-12-11T13:31:21.640424555Z"},"parts":[{"text":"Reply with the single word: ok. Do not call any tools."}],"role":"ROLE_USER","taskId":"01a2654d-1c63-7550-8a88-dbdc43d92097"}],"metadata":{"https://google.github.io/adk-docs/a2a/a2a-extension/":true,"https://kagent.dev/extensions/usage/v1":{"cachedInputTokens":0,"inputTokens":21099,"outputTokens":22,"reasoningTokens":0,"totalTokens":21121},"kagent.dev/a2a/task-created-at":"2026-12-11T13:31:22.123029Z"},"status":{"state":"TASK_STATE_COMPLETED","timestamp":"2026-12-11T13:31:24.742Z"}}}}
+
+  stub.py: |
+    # Stub A2A v1.0 server: replays a captured Kagent SSE stream with 1s between events.
+    import json, time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    CARD = {"supportedInterfaces":[{"url":"http://spike-s1-stub.harness-spikes.svc.cluster.local:8080/agents/x/y","protocolBinding":"JSONRPC","protocolVersion":"1.0"}],
+            "capabilities":{"pushNotifications":False,"streaming":True},"defaultInputModes":["text"],"defaultOutputModes":["text"],
+            "description":"stub","name":"stub","skills":[],"version":"v1"}
+    EVENTS = [e for e in open('/data/raw.sse').read().split('\n\n') if e.strip()]
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(self, *a): pass
+        def do_GET(self):
+            b = json.dumps(CARD).encode()
+            self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+        def do_POST(self):
+            n = int(self.headers.get('Content-Length', 0)); self.rfile.read(n)
+            self.send_response(200); self.send_header('Content-Type','text/event-stream'); self.send_header('Cache-Control','no-cache'); self.send_header('Transfer-Encoding','chunked'); self.end_headers()
+            for e in EVENTS:
+                d = (e + '\n\n').encode()
+                self.wfile.write(b'%x\r\n%s\r\n' % (len(d), d)); self.wfile.flush(); time.sleep(1)
+            self.wfile.write(b'0\r\n\r\n'); self.wfile.flush()
+    ThreadingHTTPServer(('0.0.0.0', 8080), H).serve_forever()
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  name: spike-s1-stub
+  namespace: harness-spikes
