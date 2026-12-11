@@ -1,4 +1,5 @@
-.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build agent-lint agent-test agent-build proto-lint proto-test proto-build proto-breaking db-generate db-migrate-test image-frontend image-backend image-agent images
+.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build frontend-e2e agent-lint agent-test agent-build proto-lint proto-test proto-build proto-breaking db-generate db-migrate-test
+.PHONY: image-frontend image-backend image-agent images
 
 BUF = go run github.com/bufbuild/buf/cmd/buf@v1.61.0
 GOLANGCI = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
@@ -20,6 +21,8 @@ frontend-test:
 	cd frontend && npm test
 frontend-build:
 	cd frontend && npm run build
+frontend-e2e:
+	cd frontend && npx playwright test
 agent-lint:
 	cd agents/generic && uv run --locked ruff check . && uv run --locked ruff format --check .
 agent-test:
