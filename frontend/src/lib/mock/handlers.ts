@@ -8,6 +8,7 @@ import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
 import {
   AgentKind,
+  ApprovalState,
   MessageAuthor,
   PartSchema,
 } from "../gen/harness/v1/common_pb";
@@ -16,6 +17,7 @@ import { ConfigService } from "../gen/harness/v1/config_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
 import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+import { mockApprovals, mockGet, mockDecide } from "./approvals";
 import { mockAttachment } from "./attachments";
 
 let created = 0;
@@ -58,7 +60,25 @@ export function createMockTransport(): Transport {
       }),
     });
     service(InboxService, {
-      listApprovals: () => ({ approvals: [], totalPending: 2 }),
+      listApprovals: (req) => ({
+        approvals: mockApprovals.filter(
+          (a) =>
+            (!req.chatId || a.chatId === req.chatId) &&
+            (req.includeDecided || a.state === ApprovalState.PENDING),
+        ),
+        totalPending: mockApprovals.filter(
+          (a) =>
+            a.state === ApprovalState.PENDING &&
+            (!req.chatId || a.chatId === req.chatId),
+        ).length,
+      }),
+      getApproval: (req) => ({ approval: mockGet(req.approvalId) }),
+      approve: (req) => mockDecide(req.approvalId, ApprovalState.APPROVED),
+      reject: (req) => mockDecide(req.approvalId, ApprovalState.REJECTED),
+      answerApproval: (req) =>
+        mockDecide(req.approvalId, ApprovalState.APPROVED),
+      cancelApproval: (req) =>
+        mockDecide(req.approvalId, ApprovalState.CANCELED),
     });
     service(ChatService, {
       listChats: (req) => {
