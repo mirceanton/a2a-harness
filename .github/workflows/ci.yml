@@ -7,13 +7,29 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: harness
+          POSTGRES_PASSWORD: harness
+          POSTGRES_DB: harness
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U harness -d harness"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HARNESS_TEST_DATABASE_URL: postgres://harness:harness@localhost:5432/harness?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - run: make backend-lint backend-test backend-build
+      - run: make backend-lint backend-test backend-build db-migrate-test db-generate
   frontend:
     runs-on: ubuntu-latest
     steps:
