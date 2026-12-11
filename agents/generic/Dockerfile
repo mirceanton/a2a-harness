@@ -19,16 +19,19 @@ RUN uv sync --frozen --no-dev
 FROM python:3.12-slim-bookworm AS runtime
 WORKDIR /app
 
-# Create non-root user
-RUN groupadd --system --gid 1000 harness && \
-    useradd --system --uid 1000 --gid harness --no-create-home harness
+# Non-root user with the uid Kagent's own runtime images use. Kagent materializes the revision into /config, and
+# keeps the durable session database in /data, so both must be writable.
+RUN groupadd --system --gid 65532 harness && \
+    useradd --system --uid 65532 --gid harness --no-create-home harness && \
+    mkdir /config /data && chown harness:harness /config /data
 
 COPY --from=build --chown=harness:harness /app /app
 
 # Ensure PATH includes the venv
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1
 
-USER harness
+USER 65532:65532
 
 EXPOSE 8080
 
@@ -40,6 +43,6 @@ LABEL org.opencontainers.image.source=${IMAGE_SOURCE} \
       org.opencontainers.image.version=${VERSION} \
       org.opencontainers.image.title="a2a-harness generic agent"
 
-# T16 will add the real agent logic; for now the __main__.py prints a
-# placeholder message and exits cleanly.
-CMD ["python", "-m", "harness_generic_agent"]
+# A Kagent BYO Harness must set spec.workload.command itself; this is the same command.
+# `harness-generic-agent local` runs the agent without Kagent, for development.
+CMD ["harness-generic-agent", "serve", "--host", "0.0.0.0", "--port", "8080"]
