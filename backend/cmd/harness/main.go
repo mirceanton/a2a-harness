@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
-	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"github.com/mirceanton/a2a-harness/backend/internal/telemetry"
 )
 
@@ -80,6 +80,19 @@ func run() error {
 		return err
 	}
 	defer d.Pool.Close()
+	deps := app.Deps{Config: &c, Logger: logger, DB: d, Mode: mode}
+	registry := app.NewRegistry(deps)
+	if err := registry.Register(ctx, deps, app.Modules()); err != nil {
+		return err
+	}
+	workerCtx, cancelWorkers := context.WithCancel(ctx)
+	defer cancelWorkers()
+	workerDone := make(chan error, 1)
+	if mode == "worker" {
+		go func() { workerDone <- registry.RunWorkers(workerCtx) }()
+	} else {
+		workerDone <- nil
+	}
 	addr := c.APIAddress
 	if mode == "worker" {
 		addr = c.WorkerAddress
@@ -87,16 +100,33 @@ func run() error {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
-	s := &http.Server{Addr: addr, Handler: server.New(mode, server.Options{Ping: d.Pool.Ping, Logger: logger}), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, Protocols: protocols}
+	s := &http.Server{Addr: addr, Handler: registry.Handler(mode), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, Protocols: protocols}
 	done := make(chan error, 1)
 	go func() { done <- s.ListenAndServe() }()
 	logger.Info("server starting", "mode", mode, "address", addr)
+	workerErrors := make(chan error, 1)
+	workerFinished := make(chan struct{})
+	go func() {
+		defer close(workerFinished)
+		if e := <-workerDone; e != nil && !errors.Is(e, context.Canceled) {
+			workerErrors <- e
+		}
+	}()
 	select {
 	case err = <-done:
 		if !errors.Is(err, http.ErrServerClosed) {
+			cancelWorkers()
+			<-workerFinished
 			return err
 		}
+	case err = <-workerErrors:
+		cancelWorkers()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = s.Shutdown(shutdownCtx)
+		return fmt.Errorf("worker: %w", err)
 	case <-ctx.Done():
+		cancelWorkers()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err = s.Shutdown(shutdownCtx); err != nil {
@@ -105,6 +135,11 @@ func run() error {
 		err = <-done
 		if !errors.Is(err, http.ErrServerClosed) {
 			return err
+		}
+		select {
+		case <-workerFinished:
+		case <-shutdownCtx.Done():
+			return fmt.Errorf("worker shutdown: %w", shutdownCtx.Err())
 		}
 	}
 	return nil

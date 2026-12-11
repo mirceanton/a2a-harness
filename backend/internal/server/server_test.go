@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -63,5 +64,27 @@ func TestModesWithPostgres(t *testing.T) {
 				t.Fatalf("stream header: %q", got)
 			}
 		})
+	}
+}
+
+func TestMiddlewareScopeAndHealthLogging(t *testing.T) {
+	var logs strings.Builder
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	calls := 0
+	middleware := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; next.ServeHTTP(w, r) })
+	}
+	handler := New("api", Options{Ping: func(context.Context) error { return nil }, Logger: logger, Middleware: []Middleware{middleware}, Routes: []Route{{Pattern: "/public", Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })}, {Pattern: "/private", Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }), UseMiddleware: true}, {Pattern: "GET /api/custom", Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })}}})
+	for _, path := range []string{"/healthz", "/readyz"} {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
+	}
+	if calls != 0 || logs.Len() != 0 {
+		t.Fatalf("health passed middleware or logged: %d %q", calls, logs.String())
+	}
+	for _, path := range []string{"/public", "/private", "/api/custom", "/api/harness.v1.ChatService/GetChat"} {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
+	}
+	if calls != 3 {
+		t.Fatalf("middleware calls = %d, want 3", calls)
 	}
 }

@@ -75,3 +75,17 @@ func (c Config) MigrateOnStart(mode string) bool {
 	}
 	return mode == "api"
 }
+
+// String reads a module-owned HARNESS_ setting; its _FILE variant takes precedence.
+// A missing setting returns an empty value and no error. Modules own validation.
+func String(name string) (string, error) {
+	key := "HARNESS_" + name
+	if path, ok := os.LookupEnv(key + "_FILE"); ok {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return "", fmt.Errorf("read %s_FILE: %w", key, err)
+		}
+		return strings.TrimRight(string(b), "\r\n"), nil
+	}
+	return os.Getenv(key), nil
+}

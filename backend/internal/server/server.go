@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -17,6 +18,11 @@ import (
 
 type Check func(context.Context) error
 type Middleware func(http.Handler) http.Handler
+type Route struct {
+	Pattern       string
+	Handler       http.Handler
+	UseMiddleware bool
+}
 
 // Options supplies replacement service handlers, routes, middleware and readiness checks.
 // Register services at their generated path (without /api); RegisterRoutes uses full paths.
@@ -25,6 +31,7 @@ type Options struct {
 	Checks         []Check
 	Services       map[string]http.Handler
 	RegisterRoutes func(*http.ServeMux)
+	Routes         []Route
 	Middleware     []Middleware
 	Logger         *slog.Logger
 }
@@ -63,17 +70,31 @@ func New(mode string, o Options) http.Handler {
 		register(v1.NewInboxServiceHandler(v1.UnimplementedInboxServiceHandler{}, opts...))
 		register(v1.NewProfileServiceHandler(v1.UnimplementedProfileServiceHandler{}, opts...))
 		register(v1.NewShareServiceHandler(v1.UnimplementedShareServiceHandler{}, opts...))
-		mux.Handle("/api/", http.StripPrefix("/api", rpc))
+		mux.Handle("/api/", wrap(http.StripPrefix("/api", rpc), o.Middleware))
+	}
+	for _, route := range o.Routes {
+		h := route.Handler
+		pattern := route.Pattern
+		if i := strings.LastIndexByte(pattern, ' '); i >= 0 {
+			pattern = pattern[i+1:]
+		}
+		if route.UseMiddleware || strings.Contains(pattern, "/api/") {
+			h = wrap(h, o.Middleware)
+		}
+		mux.Handle(route.Pattern, h)
 	}
 	if o.RegisterRoutes != nil {
 		o.RegisterRoutes(mux)
 	}
 	var h http.Handler = mux
-	for i := len(o.Middleware) - 1; i >= 0; i-- {
-		h = o.Middleware[i](h)
-	}
 	h = otelhttp.NewHandler(h, "http.request")
 	h = instrument(h, o.Logger)
+	return h
+}
+func wrap(h http.Handler, middleware []Middleware) http.Handler {
+	for i := len(middleware) - 1; i >= 0; i-- {
+		h = middleware[i](h)
+	}
 	return h
 }
 
@@ -100,7 +121,9 @@ func instrument(next http.Handler, logger *slog.Logger) http.Handler {
 				logger.Error("request panic", "request_id", requestID, "stack", string(debug.Stack()))
 				http.Error(w, "internal server error", 500)
 			}
-			logger.Info("request", "request_id", requestID, "method", r.Method, "path", r.URL.Path, "duration", time.Since(start))
+			if r.URL.Path != "/healthz" && r.URL.Path != "/readyz" {
+				logger.Info("request", "request_id", requestID, "method", r.Method, "path", r.URL.Path, "duration", time.Since(start))
+			}
 		}()
 		next.ServeHTTP(w, r)
 	})

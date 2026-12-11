@@ -10,6 +10,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 	"github.com/mirceanton/a2a-harness/backend/migrations"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 )
 
 type Database struct {
@@ -34,7 +35,11 @@ func Migrate(ctx context.Context, url, action string) error {
 		return err
 	}
 	defer func() { _ = d.Close() }()
-	provider, err := goose.NewProvider(goose.DialectPostgres, d, migrations.FS)
+	locker, err := lock.NewPostgresSessionLocker()
+	if err != nil {
+		return err
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, d, migrations.FS, goose.WithSessionLocker(locker))
 	if err != nil {
 		return err
 	}
