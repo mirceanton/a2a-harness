@@ -495,13 +495,33 @@ describe("ChatView", () => {
           message: 'model "x" is not allowed',
         },
       }),
+      event(5, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.NOT_CONNECTED,
+          message: "x",
+          appId: "gh",
+          connectUrl: "/\\evil.example/connect",
+        },
+      }),
+      event(6, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.NOT_CONNECTED,
+          message: "x",
+          appId: "gh",
+          connectUrl: "/\n/evil.example/connect",
+        },
+      }),
     );
-    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(6));
     const alerts = screen.getAllByRole("alert");
     const href = (i: number) =>
       within(alerts[i]).getByRole("link").getAttribute("href");
     expect(href(0)).toBe("/profile/connected-apps?connect=gh");
     expect(href(1)).toBe("/profile/apps?connect=gh"); // an off-site URL is never followed
+    expect(href(4)).toBe("/profile/apps?connect=gh"); // "/\host" parses off-site
+    expect(href(5)).toBe("/profile/apps?connect=gh"); // a stripped newline must not turn it off-site
     expect(alerts[2].textContent).toContain("Reconnect gh");
     expect(alerts[3].textContent).toContain('model "x" is not allowed');
   });

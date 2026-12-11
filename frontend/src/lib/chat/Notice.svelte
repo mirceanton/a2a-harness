@@ -12,11 +12,24 @@
     connect?: Snippet<[string]>;
   }
   let { code, message, appId = "", connectUrl = "", connect }: Props = $props();
-  const connectHref = $derived(
-    connectUrl.startsWith("/") && !connectUrl.startsWith("//")
-      ? connectUrl
-      : `/profile/apps${appId ? `?connect=${encodeURIComponent(appId)}` : ""}`,
-  );
+  const connectHref = $derived.by(() => {
+    const fallback = `/profile/apps${appId ? `?connect=${encodeURIComponent(appId)}` : ""}`;
+    // Only a path on this app, parsed the way the browser parses it: a string check alone would
+    // let "/\evil.example" or an embedded newline through, which the URL parser turns off-site.
+    if (connectUrl.startsWith("/")) {
+      try {
+        if (
+          new URL(connectUrl, window.location.origin).origin ===
+          window.location.origin
+        ) {
+          return connectUrl;
+        }
+      } catch {
+        // not a usable URL: fall back
+      }
+    }
+    return fallback;
+  });
 </script>
 
 <div class="notice" role="alert" data-code={ChatErrorCode[code]}>
