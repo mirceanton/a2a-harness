@@ -1,4 +1,4 @@
-.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build agent-lint agent-test agent-build proto-lint proto-test proto-build
+.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build agent-lint agent-test agent-build proto-lint proto-test proto-build proto-breaking
 
 BUF = go run github.com/bufbuild/buf/cmd/buf@v1.61.0
 GOLANGCI = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
@@ -30,6 +30,8 @@ proto-lint:
 proto-test:
 	cd proto && $(BUF) build -o /dev/null
 proto-build: proto-test
+proto-breaking:
+	cd proto && $(BUF) breaking --against '../.git#branch=main,subdir=proto'
 generate:
 	cd proto && $(BUF) generate
 check-generated: generate

@@ -1,0 +1,147 @@
+syntax = "proto3";
+package harness.v1;
+
+import "google/protobuf/struct.proto";
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service AutomationService {
+  rpc CreateAutomation(CreateAutomationRequest) returns (CreateAutomationResponse);
+  rpc ListAutomations(ListAutomationsRequest) returns (ListAutomationsResponse);
+  rpc GetAutomation(GetAutomationRequest) returns (GetAutomationResponse);
+  rpc UpdateAutomation(UpdateAutomationRequest) returns (UpdateAutomationResponse);
+  rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse);
+  rpc PauseAutomation(PauseAutomationRequest) returns (PauseAutomationResponse);
+  rpc RotateWebhookSecret(RotateWebhookSecretRequest) returns (RotateWebhookSecretResponse);
+  rpc TestAutomation(TestAutomationRequest) returns (TestAutomationResponse);
+  rpc ListAutomationRuns(ListAutomationRunsRequest) returns (ListAutomationRunsResponse);
+}
+
+// ScheduleTrigger specifies a cron schedule in an IANA time zone.
+message ScheduleTrigger {
+  string cron = 1;
+  string time_zone = 2;
+}
+
+// WebhookTrigger describes the server-issued signed webhook URL.
+message WebhookTrigger {
+  string url = 1;
+}
+enum AutomationPolicy {
+  AUTOMATION_POLICY_UNSPECIFIED = 0;
+  AUTOMATION_POLICY_READ_ONLY = 1;
+  AUTOMATION_POLICY_APPROVAL_REQUIRED = 2;
+}
+
+// Automation is an owner-managed definition; id and last_run are output-only.
+message Automation {
+  string id = 1;
+  string name = 2;
+  oneof trigger {
+    ScheduleTrigger schedule = 3;
+    WebhookTrigger webhook = 4;
+  }
+  AgentTarget target = 5;
+  string prompt_template = 6;
+  AutomationPolicy policy = 7;
+  bool notify_only_approval_or_failure = 8;
+  // If enabled, include the previous run's summary in a fresh context.
+  bool continuity = 9;
+  bool paused = 10;
+  Run last_run = 11;
+}
+
+// CreateAutomationRequest supplies a new automation definition.
+message CreateAutomationRequest {
+  Automation automation = 1;
+}
+
+// CreateAutomationResponse returns the created automation.
+message CreateAutomationResponse {
+  Automation automation = 1;
+}
+
+// ListAutomationsRequest requests a page of the caller's automations.
+message ListAutomationsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// ListAutomationsResponse returns a page of automations.
+message ListAutomationsResponse {
+  repeated Automation automations = 1;
+  string next_page_token = 2;
+}
+
+// GetAutomationRequest identifies an owned automation.
+message GetAutomationRequest {
+  string automation_id = 1;
+}
+
+// GetAutomationResponse returns the automation.
+message GetAutomationResponse {
+  Automation automation = 1;
+}
+
+// UpdateAutomationRequest replaces the owned automation definition.
+message UpdateAutomationRequest {
+  Automation automation = 1;
+}
+
+// UpdateAutomationResponse returns the updated automation.
+message UpdateAutomationResponse {
+  Automation automation = 1;
+}
+
+// DeleteAutomationRequest identifies an owned automation to delete.
+message DeleteAutomationRequest {
+  string automation_id = 1;
+}
+
+// DeleteAutomationResponse acknowledges deletion.
+message DeleteAutomationResponse {}
+
+// PauseAutomationRequest sets the paused state of an owned automation.
+message PauseAutomationRequest {
+  string automation_id = 1;
+  bool paused = 2;
+}
+
+// PauseAutomationResponse returns the updated automation.
+message PauseAutomationResponse {
+  Automation automation = 1;
+}
+
+// RotateWebhookSecretRequest rotates an owned webhook's signing secret.
+message RotateWebhookSecretRequest {
+  string automation_id = 1;
+}
+
+// The secret is returned only at rotation, never in the automation resource.
+message RotateWebhookSecretResponse {
+  string secret = 1;
+}
+
+// TestAutomationRequest starts an owned automation with an optional sample payload.
+message TestAutomationRequest {
+  string automation_id = 1;
+  google.protobuf.Struct sample_payload = 2;
+}
+
+// TestAutomationResponse identifies the newly started run.
+message TestAutomationResponse {
+  Run run = 1;
+}
+
+// ListAutomationRunsRequest requests a page of an owned automation's runs.
+message ListAutomationRunsRequest {
+  string automation_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+// ListAutomationRunsResponse returns a page of runs.
+message ListAutomationRunsResponse {
+  repeated Run runs = 1;
+  string next_page_token = 2;
+}
