@@ -73,7 +73,9 @@ func newServer(s Settings, p *oidc.Provider, store *Store) (*serverState, error)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return nil, errors.New("OIDC redirect URL must be absolute")
 	}
-	return &serverState{settings: s, provider: p, oauth: oauth2.Config{ClientID: s.ClientID, ClientSecret: s.ClientSecret, Endpoint: p.Endpoint(), RedirectURL: s.RedirectURL, Scopes: s.Scopes}, verifier: p.Verifier(&oidc.Config{ClientID: s.ClientID}), store: store}, nil
+	endpoint := p.Endpoint()
+	endpoint.AuthStyle = oauth2.AuthStyleInParams
+	return &serverState{settings: s, provider: p, oauth: oauth2.Config{ClientID: s.ClientID, ClientSecret: s.ClientSecret, Endpoint: endpoint, RedirectURL: s.RedirectURL, Scopes: s.Scopes}, verifier: p.Verifier(&oidc.Config{ClientID: s.ClientID}), store: store}, nil
 }
 
 type loginState struct{ State, Nonce, Verifier, ReturnTo string }
@@ -154,7 +156,12 @@ func (s *serverState) callback(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
-	var claims struct{ Nonce, Subject, Name, Email, PreferredUsername string }
+	var claims struct {
+		Nonce             string `json:"nonce"`
+		Name              string `json:"name"`
+		Email             string `json:"email"`
+		PreferredUsername string `json:"preferred_username"`
+	}
 	if idToken.Claims(&claims) != nil || claims.Nonce != login.Nonce || idToken.Subject == "" {
 		fail()
 		return
