@@ -42,16 +42,23 @@ async def serve(app: Any) -> AsyncIterator[str]:
     """Run an ASGI app on a free local port; yields its base URL."""
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning", lifespan="on"))
     task = asyncio.create_task(server.serve())
-    while not server.started:
-        if task.done():
-            task.result()
-        await asyncio.sleep(0.01)
+    try:
+        async with asyncio.timeout(20):
+            while not server.started:
+                if task.done():  # startup failed (uvicorn exits the process-style): fail the test, do not hang
+                    raise RuntimeError("server failed to start")
+                await asyncio.sleep(0.01)
+    except BaseException:
+        server.should_exit = True
+        task.cancel()
+        raise
     port = server.servers[0].sockets[0].getsockname()[1]
     try:
         yield f"http://127.0.0.1:{port}"
     finally:
         server.should_exit = True
-        await task
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 # --- Keycloak ----------------------------------------------------------------------------------------------------
