@@ -50,19 +50,20 @@ var agentsGVR = schema.GroupVersionResource{Group: Group, Version: Version, Reso
 
 // Entry is one catalog item.
 type Entry struct {
-	Ref           a2a.AgentRef
-	Name          string // catalog name: the resource name; stable identifier used by chats
-	DisplayName   string
-	Description   string
-	Kind          harnessv1.AgentKind
-	IconURL       string
-	Status        string
-	Ready         bool
-	Tools         []*harnessv1.ToolSelection
-	MCPServerIDs  []string
-	Members       []string
-	Teams         []string
-	AcceptedInput []string
+	Ref               a2a.AgentRef
+	Name              string // catalog name: the resource name; stable identifier used by chats
+	DisplayName       string
+	Description       string
+	Kind              harnessv1.AgentKind
+	IconURL           string
+	AnnotationIconURL string // harness.mirceanton.com/icon-url; the icon source T12 serves
+	Status            string
+	Ready             bool
+	Tools             []*harnessv1.ToolSelection
+	MCPServerIDs      []string
+	Members           []string
+	Teams             []string
+	AcceptedInput     []string
 }
 
 // CardFetcher reads an agent card through the gateway (a2a.Gateway implements it).
@@ -224,7 +225,8 @@ func hidden(o *unstructured.Unstructured) bool {
 func parse(o *unstructured.Unstructured) (Entry, []member) {
 	name, ns := o.GetName(), o.GetNamespace()
 	e := Entry{Ref: a2a.AgentRef{Namespace: ns, Name: name}, Name: name, IconURL: "/api/agents/" + url.PathEscape(name) + "/icon",
-		DisplayName: o.GetAnnotations()[AnnotationDisplayName], AcceptedInput: []string{"text"}}
+		DisplayName: o.GetAnnotations()[AnnotationDisplayName], AnnotationIconURL: o.GetAnnotations()[AnnotationIconURL],
+		AcceptedInput: []string{"text"}}
 	if e.DisplayName == "" {
 		e.DisplayName = titleCase(name)
 	}
