@@ -1,0 +1,257 @@
+# Spike S2 live verification: member agent (S3 setup).
+# utils MCP bound twice: datetime free, calculate requireApproval=true.
+# All objects: spike-s2v-* names, label app.kubernetes.io/part-of=harness-spikes, ns ai-agents
+# (controller watchNamespaces: [ai-agents, ai-system], proven in S4).
+# Identity chain: owner's declarative pattern (S4 Q5 / S3): Password -> ExternalSecret (stamps
+# external-secrets.io/type=webhook) -> KeycloakClient create:false -> Webhook token generator.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s2v-member-worker
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spike-s2v-member-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [spike-s2v-member-token]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spike-s2v-member-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spike-s2v-member-credential-provider
+subjects:
+  - kind: ServiceAccount
+    name: k8s-credential-provider
+    namespace: substrate-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spike-s2v-member-prompt
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+data:
+  prompt.md: |
+    You are a minimal test member agent for spike S2 verification. Reply briefly.
+    When asked to compute arithmetic, call utils_calculate with the expression.
+    When asked for the current time or date, call utils_get_current_datetime.
+    Always use the tools; never answer from memory. Report the tool result verbatim.
+    If a tool call is rejected by the human, say exactly: The calculation was rejected.
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: spike-s2v-member-oidc
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  length: 64
+  digits: 10
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s2v-member-oidc
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: "0"
+  target:
+    name: spike-s2v-member-oidc
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels: { external-secrets.io/type: webhook }
+      data:
+        client-id: spike-s2v-member
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: spike-s2v-member-oidc
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s2v-member
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  clusterRealmRef: { name: homelab-utils }
+  clientId: spike-s2v-member
+  clientSecretRef: { create: false, name: spike-s2v-member-oidc }
+  definition:
+    name: Spike S2v member
+    description: S2 live-verification member agent (temporary)
+    protocol: openid-connect
+    publicClient: false
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    defaultClientScopes: ["roles", "agentgateway-audience"]
+    attributes:
+      access.token.lifespan: "86400"
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+  name: spike-s2v-member-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  url: https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/token
+  method: POST
+  headers: { Content-Type: application/x-www-form-urlencoded }
+  body: 'grant_type=client_credentials&client_id={{ index .oidc "client-id" | urlquery }}&client_secret={{ index .oidc "client-secret" | urlquery }}&scope=openid'
+  result: { jsonPath: "$" }
+  secrets:
+    - name: oidc
+      secretRef: { name: spike-s2v-member-oidc }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s2v-member-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: 12h
+  target:
+    name: spike-s2v-member-token
+    creationPolicy: Owner
+    template:
+      data:
+        token: "{{ .access_token }}"
+        authorization: "Bearer {{ .access_token }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Webhook
+          name: spike-s2v-member-token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s2v-member
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: spike-s2v-member-token
+  apiKeySecretKey: token
+  openAI:
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+    apiFormat: chatCompletions
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: spike-s2v-member-model
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  subject:
+    serviceAccountRef: { name: spike-s2v-member }
+  role: { name: model.deepseek-v4.1-flash, clientId: agentgateway }
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: spike-s2v-member-mcp-utils
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  subject:
+    serviceAccountRef: { name: spike-s2v-member }
+  role: { name: mcp.utils }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: spike-s2v-member-utils
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  description: Date/time and exact decimal calculator via AgentGateway (member identity)
+  protocol: STREAMABLE_HTTP
+  url: https://mcp-gw.home.mirceanton.com/mcp/utils
+  headersFrom:
+    - name: Authorization
+      valueFrom: { type: Secret, name: spike-s2v-member-token, key: authorization }
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s2v-member
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+    kagent.dev/worker-pool-name: spike-s2v-member
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef: { name: gvisor-default }
+  template:
+    serviceAccountName: spike-s2v-member-worker
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s2v-member
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef: { name: spike-s2v-member }
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s2v-member
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  annotations:
+    harness.mirceanton.com/kind: agent
+spec:
+  harnessRef: { name: spike-s2v-member }
+  template:
+    inline:
+      description: S2 live-verification member. Calculator requires approval; time tool is free.
+      modelConfig: { name: spike-s2v-member }
+      systemPromptFrom: { name: spike-s2v-member-prompt, key: prompt.md }
+      tools:
+        - mcp:
+            server: { kind: RemoteMCPServer, name: spike-s2v-member-utils }
+            tools: [utils_get_current_datetime]
+        - mcp:
+            server: { kind: RemoteMCPServer, name: spike-s2v-member-utils }
+            tools: [utils_calculate]
+            requireApproval: true
