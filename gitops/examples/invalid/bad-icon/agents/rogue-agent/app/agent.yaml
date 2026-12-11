@@ -1,0 +1,15 @@
+# Invalid: icon-url is not an absolute http(s) URL.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: rogue-agent
+  namespace: ai-agents
+  annotations:
+    harness.mirceanton.com/kind: agent
+    harness.mirceanton.com/icon-url: not-a-url
+spec:
+  harnessRef: { name: kagent-rogue-agent }
+  template:
+    inline:
+      description: Fixture agent with a malformed icon annotation
+      modelConfig: { name: rogue-agent }

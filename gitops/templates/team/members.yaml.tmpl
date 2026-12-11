@@ -1,0 +1,37 @@
+# Member behaviour compiled into the lead's Actor (S2). The twin references
+# the LEAD's ModelConfig and the team-side RemoteMCPServers: the whole tree
+# runs under the lead's identity and credential-provider RBAC, one level deep.
+# Instructions are inline (the S2-proven shape); approval flags carry over.
+{{- range .Members }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: {{ .TemplateName }}
+  namespace: {{ $.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ $.Cfg.PartOf }}
+spec:
+  description: {{ q .Description }}
+  modelConfig:
+    name: {{ $.Name }}
+  systemPrompt: |
+{{ indent 4 .Instructions }}
+{{- if .Bindings }}
+  tools:
+{{- range .Bindings }}
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: {{ .ServerObjectName }}
+        tools:
+{{- range .Tools }}
+          - {{ . }}
+{{- end }}
+{{- if .RequireApproval }}
+        # S3: approval-gated tools get their own binding (binding-level flag).
+        requireApproval: true
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

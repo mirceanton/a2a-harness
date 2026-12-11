@@ -1,0 +1,44 @@
+# Runtime: worker ServiceAccount, Substrate WorkerPool (gvisor sandbox) and
+# the kagent Harness referencing it (S4 Q5, owner's runtime.yaml).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kagent-media-agent-worker
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: kagent-media-agent
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+    kagent.dev/worker-pool-name: kagent-media-agent
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef:
+        name: gvisor-default
+  template:
+    serviceAccountName: kagent-media-agent-worker
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: kagent-media-agent
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef:
+      name: kagent-media-agent
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/

@@ -1,0 +1,44 @@
+# Runtime: worker ServiceAccount, Substrate WorkerPool (gvisor sandbox) and
+# the kagent Harness referencing it (S4 Q5, owner's runtime.yaml).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .WorkerSA }}
+  namespace: {{ .Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: {{ .KName }}
+  namespace: {{ .Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
+    kagent.dev/worker-pool-name: {{ .KName }}
+    kagent.dev/worker-pool-namespace: {{ .Namespace }}
+spec:
+  replicas: 1
+  workerImage: {{ .Cfg.WorkerImage }}
+  sandboxClasses:
+    - name: gvisor
+      configRef:
+        name: gvisor-default
+  template:
+    serviceAccountName: {{ .WorkerSA }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: {{ .KName }}
+  namespace: {{ .Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef:
+      name: {{ .KName }}
+    snapshotPolicy:
+      location: {{ .Cfg.SnapshotLocation }}

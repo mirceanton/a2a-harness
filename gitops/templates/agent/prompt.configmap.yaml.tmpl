@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .PromptCM }}
+  namespace: {{ .Namespace }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
+data:
+  prompt.md: |
+{{ indent 4 .PromptText }}
