@@ -1,0 +1,103 @@
+/*
+ * Design tokens, extracted from mockups/source/*.dc.html.
+ * Every component uses these variables only; a deployment overrides them in
+ * /branding/custom.css, which is loaded after the app's CSS (see lib/config.ts).
+ * The mockups define the dark theme only (the Light option in Profile > Settings
+ * has no mockup), so [data-theme="light"] is not shipped yet.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --color-bg: #0e1116; /* app background */
+  --color-surface: #12151b; /* sidebar, table heads, raised panels */
+  --color-surface-raised: #171c25; /* modals, popovers */
+  --color-surface-input: #141820; /* composer, inputs */
+  --color-surface-hover: #1a1f28; /* nav hover */
+  --color-surface-active: #1c222c; /* selected nav, icon chips */
+  --color-surface-strong: #1f2530;
+  --color-overlay: rgba(5, 7, 10, 0.72); /* modal / drawer scrim */
+
+  /* Borders */
+  --color-border: #242a35;
+  --color-border-strong: #2a3140; /* inputs, pickers */
+  --color-border-hover: #3a4150;
+
+  /* Text */
+  --color-text: #e7e9ee;
+  --color-text-secondary: #c9ced7;
+  --color-text-nav: #aeb6c4;
+  --color-text-muted: #9aa3b2;
+  --color-text-subtle: #8a93a3;
+
+  /* Accent (teal) */
+  --color-accent: #5eead4;
+  --color-accent-hover: #99f6e4;
+  --color-accent-ring: #2dd4bf;
+  --color-accent-strong: #2db3a3;
+  --color-on-accent: #0b0d11;
+  --color-accent-soft: #134e4a;
+
+  /* Attention (approvals, badges) */
+  --color-warning: #fbbf24;
+  --color-on-warning: #1a1305;
+  --color-warning-surface: #1f1a0c;
+  --color-warning-border: #5c4710;
+
+  /* Status */
+  --color-success: #4ade80;
+  --color-danger: #f87171;
+  --color-info: #93c5fd;
+
+  /* Agent avatar palettes (background / foreground) */
+  --avatar-teal-bg: #134e4a;
+  --avatar-teal-fg: #5eead4;
+  --avatar-orange-bg: #5a2e0e;
+  --avatar-orange-fg: #fdba74;
+  --avatar-green-bg: #14532d;
+  --avatar-green-fg: #86efac;
+  --avatar-purple-bg: #3b2a66;
+  --avatar-purple-fg: #c4b5fd;
+  --avatar-blue-bg: #1e3a5f;
+  --avatar-blue-fg: #93c5fd;
+
+  /* Typography */
+  --font-sans:
+    Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 16px;
+  --text-title: 26px;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 20px; /* phone composer */
+  --radius-pill: 999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Elevation */
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --shadow-focus:
+    0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent-ring);
+
+  /* Layout */
+  --sidebar-width: 260px;
+  --tap-target: 44px; /* minimum tap target on touch layouts */
+  --breakpoint-sidebar: 1024px; /* sidebar docked at and above this width */
+}

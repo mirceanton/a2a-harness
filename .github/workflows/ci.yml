@@ -41,6 +41,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --prefix frontend
       - run: make frontend-lint frontend-test frontend-build
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: make frontend-e2e
   agent:
     runs-on: ubuntu-latest
     steps:
