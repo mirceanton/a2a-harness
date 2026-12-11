@@ -9,3 +9,6 @@ SELECT * FROM threads WHERE owner_id=$1 ORDER BY last_activity DESC,id LIMIT $2 
 
 -- name: DeleteOwnedThread :execrows
 DELETE FROM threads WHERE id=$1 AND owner_id=$2;
+
+-- name: TouchThread :exec
+UPDATE threads SET last_activity=now() WHERE id=$1;

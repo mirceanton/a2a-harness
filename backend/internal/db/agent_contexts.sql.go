@@ -41,6 +41,39 @@ func (q *Queries) CreateAgentContext(ctx context.Context, arg CreateAgentContext
 	return i, err
 }
 
+const createAgentContextIfAbsent = `-- name: CreateAgentContextIfAbsent :one
+INSERT INTO agent_contexts (owner_id,thread_id,agent_name,a2a_context_id) VALUES ($1,$2,$3,$4)
+ON CONFLICT (thread_id) DO UPDATE SET thread_id=agent_contexts.thread_id
+WHERE agent_contexts.owner_id=EXCLUDED.owner_id
+RETURNING id, owner_id, thread_id, agent_name, a2a_context_id, created_at
+`
+
+type CreateAgentContextIfAbsentParams struct {
+	OwnerID      pgtype.UUID `json:"owner_id"`
+	ThreadID     pgtype.UUID `json:"thread_id"`
+	AgentName    string      `json:"agent_name"`
+	A2aContextID string      `json:"a2a_context_id"`
+}
+
+func (q *Queries) CreateAgentContextIfAbsent(ctx context.Context, arg CreateAgentContextIfAbsentParams) (AgentContext, error) {
+	row := q.db.QueryRow(ctx, createAgentContextIfAbsent,
+		arg.OwnerID,
+		arg.ThreadID,
+		arg.AgentName,
+		arg.A2aContextID,
+	)
+	var i AgentContext
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.AgentName,
+		&i.A2aContextID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getOwnedAgentContext = `-- name: GetOwnedAgentContext :one
 SELECT id, owner_id, thread_id, agent_name, a2a_context_id, created_at FROM agent_contexts WHERE owner_id=$1 AND thread_id=$2
 `

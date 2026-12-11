@@ -123,6 +123,38 @@ message Approval {
   Origin origin = 12;
   // Set only for automation-origin approvals.
   string automation_id = 13;
+  // Output-only: what kind of pause the agent raised.
+  ApprovalKind kind = 14;
+  // Output-only: pending tool calls of a TOOL_APPROVAL request (one decision answers all).
+  repeated ApprovalTool tools = 15;
+  // Output-only: questions of an ASK_USER request, in answer order.
+  repeated ApprovalQuestion questions = 16;
+  // Output-only: the agent's correlation id of an ASK_USER request.
+  string request_id = 17;
+}
+
+// ApprovalKind distinguishes the two input-required payloads Kagent emits.
+enum ApprovalKind {
+  APPROVAL_KIND_UNSPECIFIED = 0;
+  APPROVAL_KIND_TOOL_APPROVAL = 1;
+  APPROVAL_KIND_ASK_USER = 2;
+}
+
+// ApprovalTool is one tool call waiting for an owner decision.
+message ApprovalTool {
+  // Correlation id to echo in the decision (never call_id).
+  string id = 1;
+  // The model's function-call id, matching the tool call in the transcript.
+  string call_id = 2;
+  string name = 3;
+  google.protobuf.Struct args = 4;
+}
+
+// ApprovalQuestion is one question of an ask_user request.
+message ApprovalQuestion {
+  string question = 1;
+  repeated string choices = 2;
+  bool multiple = 3;
 }
 
 // Run is an output-only automation execution and its associated chat.
