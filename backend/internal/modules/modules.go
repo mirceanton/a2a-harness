@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
+	"github.com/mirceanton/a2a-harness/backend/internal/agents/icons"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
@@ -34,6 +35,7 @@ func All() []app.Module {
 		a2aModule,
 		catalogModule,
 		chats.NewModule(a2aModule, catalogModule, chatAuth()...),
+		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		workermodule.Module{},
 	}
 }
