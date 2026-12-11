@@ -71,7 +71,9 @@ func (s *Service) deliver(ctx context.Context, args JobArgs) error {
 			return e
 		}
 		if !until.IsZero() {
-			return river.JobSnooze(time.Until(until))
+			if d := time.Until(until); d > 0 {
+				return river.JobSnooze(d)
+			}
 		}
 	}
 	for _, name := range routes {

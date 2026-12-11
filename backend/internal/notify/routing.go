@@ -102,5 +102,12 @@ func (q QuietHours) quietUntil(now time.Time) (time.Time, error) {
 	if !inside {
 		return time.Time{}, nil
 	}
-	return time.Date(local.Year(), local.Month(), local.Day()+day, end.Hour(), end.Minute(), 0, 0, loc), nil
+	until := time.Date(local.Year(), local.Month(), local.Day()+day, end.Hour(), end.Minute(), 0, 0, loc)
+	if !until.After(now) || until.Hour() != end.Hour() || until.Minute() != end.Minute() {
+		// DST: the end time can be ambiguous (fall back, time.Date picks the first occurrence) or
+		// nonexistent (spring forward, time.Date shifts the wall clock). Anchor to the offset at now.
+		name, offset := local.Zone()
+		until = time.Date(local.Year(), local.Month(), local.Day()+day, end.Hour(), end.Minute(), 0, 0, time.FixedZone(name, offset))
+	}
+	return until, nil
 }
