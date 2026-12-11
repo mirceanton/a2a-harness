@@ -50,6 +50,7 @@ export type Item =
       code: ChatErrorCode;
       message: string;
       appId: string;
+      connectUrl: string;
     };
 
 export interface Finding {
@@ -215,6 +216,7 @@ export class ChatStore {
           code: e.value.code,
           message: e.value.message,
           appId: e.value.appId,
+          connectUrl: e.value.connectUrl,
         });
         break;
     }
@@ -342,6 +344,7 @@ export class ChatStore {
       code,
       message,
       appId: "",
+      connectUrl: "",
     });
   }
 

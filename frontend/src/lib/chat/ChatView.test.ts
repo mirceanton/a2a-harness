@@ -456,6 +456,56 @@ describe("ChatView", () => {
     expect(alerts[2].textContent).toContain("Model exploded");
   });
 
+  it("renders the generic agent's refusals: connect link, reconnect, not allowed", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    view(client);
+    await screen.findByLabelText("Conversation");
+    feed.push(
+      event(1, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.NOT_CONNECTED,
+          message: "gh is not connected",
+          appId: "gh",
+          connectUrl: "/profile/connected-apps?connect=gh",
+        },
+      }),
+      event(2, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.NOT_CONNECTED,
+          message: "x",
+          appId: "gh",
+          connectUrl: "https://evil.example/connect",
+        },
+      }),
+      event(3, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.UPSTREAM_UNAUTHORIZED,
+          message: "gh: rejected",
+          appId: "gh",
+        },
+      }),
+      event(4, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.NOT_ALLOWED,
+          message: 'model "x" is not allowed',
+        },
+      }),
+    );
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(4));
+    const alerts = screen.getAllByRole("alert");
+    const href = (i: number) =>
+      within(alerts[i]).getByRole("link").getAttribute("href");
+    expect(href(0)).toBe("/profile/connected-apps?connect=gh");
+    expect(href(1)).toBe("/profile/apps?connect=gh"); // an off-site URL is never followed
+    expect(alerts[2].textContent).toContain("Reconnect gh");
+    expect(alerts[3].textContent).toContain('model "x" is not allowed');
+  });
+
   it("sends with a client request id, shows the message at once, and stops a running turn", async () => {
     const feed = new Feed();
     const { client, sends } = fakeClient(snapshot(), [feed]);

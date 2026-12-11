@@ -6,10 +6,17 @@
     code: ChatErrorCode;
     message: string;
     appId?: string;
+    /** Where the credential service says to connect the app; used only when it is a path on this app. */
+    connectUrl?: string;
     /** T26 fills this with the Connect prompt for a not-connected app. */
     connect?: Snippet<[string]>;
   }
-  let { code, message, appId = "", connect }: Props = $props();
+  let { code, message, appId = "", connectUrl = "", connect }: Props = $props();
+  const connectHref = $derived(
+    connectUrl.startsWith("/") && !connectUrl.startsWith("//")
+      ? connectUrl
+      : `/profile/apps${appId ? `?connect=${encodeURIComponent(appId)}` : ""}`,
+  );
 </script>
 
 <div class="notice" role="alert" data-code={ChatErrorCode[code]}>
@@ -20,11 +27,16 @@
     <strong>{appId ? `Connect ${appId}` : "Connect an app"}</strong>
     to let the agent use it for you.
     {#if connect}{@render connect(appId)}{:else}
-      <a
-        href="/profile/apps{appId
-          ? `?connect=${encodeURIComponent(appId)}`
-          : ''}">Open connected apps</a
-      >
+      <a href={connectHref}>Open connected apps</a>
+    {/if}
+  {:else if code === ChatErrorCode.UPSTREAM_UNAUTHORIZED}
+    {#if appId}
+      <strong>Reconnect {appId}.</strong>
+      Its saved sign-in was rejected.
+      <a href={connectHref}>Open connected apps</a>
+    {:else}
+      <strong>Sign in again.</strong>
+      {message || "The gateway rejected your session."}
     {/if}
   {:else}
     {message || "Something went wrong."}

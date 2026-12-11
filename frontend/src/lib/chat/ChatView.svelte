@@ -316,6 +316,7 @@
                       code={item.code}
                       message={item.message}
                       appId={item.appId}
+                      connectUrl={item.connectUrl}
                       {connect}
                     />
                   {/if}
