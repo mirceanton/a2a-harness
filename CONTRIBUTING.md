@@ -27,7 +27,7 @@ Buf v1.61.0, protoc-gen-go v1.36.11, protoc-gen-connect-go v1.19.1 and golangci-
 | `agents/generic/` | Python generic chat agent |
 | `backend/clickhouse/` | Planned ClickHouse schema and usage views |
 | `examples/agentgateway/` | Planned reference gateway routes and policies |
-| `gitops/` | Planned agent/team templates and checks |
+| `gitops/` | Go module: agent/team bundle templates (`render`), semantic GitOps checks (`check`), CRD schemas and the reusable validate workflow |
 | `.github/workflows/` | CI |
 
 ## Rules for every task

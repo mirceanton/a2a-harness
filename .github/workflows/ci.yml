@@ -78,3 +78,21 @@ jobs:
           if ! git cat-file -e main:proto/harness/v1/health.proto 2>/dev/null; then
             make proto-breaking
           fi
+  gitops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gitops/go.mod
+          cache-dependency-path: gitops/go.sum
+      - run: make gitops-lint gitops-test gitops-build
+  # Dogfood the reusable workflow homelab-gitops calls: it must pass on the
+  # valid examples. The invalid-case table runs in gitops-test above.
+  gitops-validate:
+    uses: ./.github/workflows/gitops-validate.yml
+    with:
+      paths: gitops/examples/valid/agents gitops/examples/valid/teams gitops/examples/valid/secrets
+      catalog: gitops/examples/catalog.json
+      # Validate with this commit's checker/schemas, not main's (pre-merge).
+      harness-ref: ${{ github.event.pull_request.head.sha || github.sha }}

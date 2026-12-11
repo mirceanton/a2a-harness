@@ -4,9 +4,9 @@ BUF = go run github.com/bufbuild/buf/cmd/buf@v1.61.0
 GOLANGCI = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 SQLC = go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 
-lint: backend-lint frontend-lint agent-lint proto-lint
-test: backend-test frontend-test agent-test proto-test
-build: backend-build frontend-build agent-build proto-build
+lint: backend-lint frontend-lint agent-lint proto-lint gitops-lint
+test: backend-test frontend-test agent-test proto-test gitops-test
+build: backend-build frontend-build agent-build proto-build gitops-build
 
 backend-lint:
 	cd backend && $(GOLANGCI) run ./...
@@ -43,3 +43,13 @@ db-migrate-test:
 	cd backend && go test -run TestMigrationsUpDownUp .
 check-generated: generate db-generate
 	@test -z "$$(git status --porcelain --untracked-files=all -- backend/gen backend/internal/db frontend/src/lib/gen)" || (echo 'Generated code is stale; run make generate and commit the result' && exit 1)
+
+.PHONY: gitops-lint
+gitops-lint:
+	cd gitops && $(GOLANGCI) run ./...
+.PHONY: gitops-test
+gitops-test:
+	cd gitops && go test ./...
+.PHONY: gitops-build
+gitops-build:
+	cd gitops && go build ./...
