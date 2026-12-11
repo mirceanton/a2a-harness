@@ -254,7 +254,7 @@ describe("ChatView", () => {
       ).toBe(true);
     }
     expect(
-      (screen.getByLabelText("Reply") as HTMLTextAreaElement).disabled,
+      (screen.getByLabelText("Message") as HTMLTextAreaElement).disabled,
     ).toBe(true);
     expect(screen.getByText(/Waiting for your approval/)).toBeTruthy();
   });
@@ -360,7 +360,9 @@ describe("ChatView", () => {
     const feed = new Feed();
     const { client, sends } = fakeClient(snapshot(), [feed]);
     view(client);
-    const box = (await screen.findByLabelText("Reply")) as HTMLTextAreaElement;
+    const box = (await screen.findByLabelText(
+      "Message",
+    )) as HTMLTextAreaElement;
     await fireEvent.input(box, { target: { value: "How is the cluster?" } });
     await fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
@@ -394,7 +396,9 @@ describe("ChatView", () => {
       ),
     );
     view(client);
-    const box = (await screen.findByLabelText("Reply")) as HTMLTextAreaElement;
+    const box = (await screen.findByLabelText(
+      "Message",
+    )) as HTMLTextAreaElement;
     await fireEvent.input(box, { target: { value: "again" } });
     await fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Not sent")).toBeTruthy();

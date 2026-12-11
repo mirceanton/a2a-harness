@@ -8,7 +8,7 @@
   import { AgentKind, type Target } from "../gen/harness/v1/common_pb";
   import AgentAvatar from "./AgentAvatar.svelte";
   import ApprovalCard from "./ApprovalCard.svelte";
-  import ChatComposer from "./ChatComposer.svelte";
+  import Composer from "$lib/composer/Composer.svelte";
   import FindingsBlock from "./FindingsBlock.svelte";
   import Markdown from "./Markdown.svelte";
   import Notice from "./Notice.svelte";
@@ -44,6 +44,8 @@
   let lost = $state(false);
   let sending = $state(false);
   let timeline = $state<HTMLElement>();
+  /** The target as the composer has it: model chats may change model and MCP servers between turns. */
+  let pickedTarget = $state<Target>();
   let pinned = true;
 
   const agentTarget = $derived(
@@ -71,6 +73,13 @@
           .join(" · ")
       : "",
   );
+  /** Attachments: models accept them; an agent only when its card lists a non-text input mode. */
+  const acceptsAttachments = $derived(
+    !agentTarget ||
+      (agent?.acceptedInputTypes ?? []).some(
+        (t) => t !== "text" && !t.startsWith("text/"),
+      ),
+  );
   const blocked = $derived(sending || store.running || store.pendingApproval);
 
   $effect(() => {
@@ -83,6 +92,7 @@
     try {
       const snapshot = await chatClient.getChat({ chatId }, { signal });
       chat = snapshot.chat;
+      pickedTarget = snapshot.chat?.target;
       store.load(snapshot);
       void loadAgent(signal);
       await followChat({
@@ -114,7 +124,11 @@
     }
   }
 
-  async function send(msg: { text: string; target: Target }) {
+  async function send(msg: {
+    text: string;
+    target: Target;
+    attachments: File[];
+  }) {
     const requestId = crypto.randomUUID();
     store.addPendingUser(requestId, msg.text);
     sending = true;
@@ -123,8 +137,15 @@
         chatId,
         requestId,
         parts: [{ content: { case: "text", value: msg.text } }],
+        // Only model chats can change target after the first message.
+        target: modelTarget ? (pickedTarget ?? msg.target) : undefined,
       });
       store.confirmUser(requestId, res.message);
+      if (msg.attachments.length > 0)
+        store.notify(
+          ChatErrorCode.OTHER,
+          "Attachments can't be sent yet; the message went without them.",
+        );
       store.markSubmitted();
       onactivity?.();
       if (!chat?.title) void refreshChat();
@@ -346,12 +367,14 @@
             Waiting for your approval before this chat continues.
           </p>
         {/if}
-        <ChatComposer
+        <Composer
           mode="chat"
           target={chat.target}
           locked
           disabled={blocked}
+          {acceptsAttachments}
           onsubmit={send}
+          ontargetchange={(t) => (pickedTarget = t)}
         />
       </div>
     </div>

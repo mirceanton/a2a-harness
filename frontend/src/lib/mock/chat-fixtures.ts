@@ -335,3 +335,17 @@ export const AGENTS = [
   },
   { name: "truenas-agent", kind: AgentKind.AGENT, teamNames: ["homelab-team"] },
 ];
+
+/** A short streamed answer, for chats created in a mock session. */
+export function replyEvents(question: string): Ev[] {
+  const answer = `You asked: "${question}". This is a mocked reply, streamed in pieces.`;
+  return [
+    ev(1, "taskStateChange", { taskId: "t", state: TaskState.WORKING }),
+    ev(2, "messageStarted", { message: msg("r1", "", "") }),
+    ...(answer.match(/[\s\S]{1,16}/g) ?? []).map((part, i) =>
+      ev(3 + i, "messageDelta", { messageId: "r1", text: part, append: true }),
+    ),
+    ev(90, "messageCompleted", { message: msg("r1", "", answer) }),
+    ev(91, "taskStateChange", { taskId: "t", state: TaskState.COMPLETED }),
+  ];
+}

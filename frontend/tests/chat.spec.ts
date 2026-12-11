@@ -55,7 +55,7 @@ for (const vp of VIEWPORTS) {
       await expect(
         card.getByRole("button", { name: "Approve" }),
       ).toBeDisabled();
-      await expect(page.getByLabel("Reply")).toBeDisabled();
+      await expect(page.getByLabel("Message")).toBeDisabled();
       await page.screenshot({
         path: `tests/screenshots/${vp.name}/chat-agent.png`,
       });
@@ -118,7 +118,7 @@ test("a streamed answer arrives piece by piece and the composer waits for it", a
   const log = page.getByRole("log");
   await expect(log.getByText("That error means")).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-  await expect(page.getByLabel("Reply")).toBeDisabled();
+  await expect(page.getByLabel("Message")).toBeDisabled();
   const partial = (await log.textContent())!.length;
   await expect(log.getByText("hasn't synced yet")).toBeVisible({
     timeout: 15_000,
@@ -128,7 +128,7 @@ test("a streamed answer arrives piece by piece and the composer waits for it", a
     "flux reconcile kustomization media",
   );
   await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
-  await expect(page.getByLabel("Reply")).toBeEnabled();
+  await expect(page.getByLabel("Message")).toBeEnabled();
   await page.screenshot({
     path: "tests/screenshots/desktop/chat-streamed.png",
   });

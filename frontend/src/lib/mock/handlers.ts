@@ -6,11 +6,13 @@ import {
 } from "@connectrpc/connect";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
-import { MessageAuthor } from "../gen/harness/v1/common_pb";
+import { AgentKind, MessageAuthor } from "../gen/harness/v1/common_pb";
 import { ConfigService } from "../gen/harness/v1/config_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
-import { AGENTS, FIXTURES, HISTORY } from "./chat-fixtures";
+import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+
+let created = 0;
 
 function idle(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) =>
@@ -48,9 +50,6 @@ export function createMockTransport(): Transport {
     });
     service(InboxService, {
       listApprovals: () => ({ approvals: [], totalPending: 2 }),
-    });
-    service(AgentService, {
-      listAgents: () => ({ agents: AGENTS }),
     });
     service(ChatService, {
       listChats: (req) => {
@@ -112,14 +111,117 @@ export function createMockTransport(): Transport {
         }
         await idle(ctx.signal);
       },
-      sendMessage: (req) => ({
-        message: {
+      createChat: (req) => {
+        const id = `n${++created}`;
+        FIXTURES[id] = {
+          chat: { id, title: "", targetLocked: false, target: req.target },
+          messages: [],
+          events: [],
+        };
+        return { chat: FIXTURES[id].chat };
+      },
+      sendMessage: (req) => {
+        const message = {
           id: `m-${req.requestId}`,
           author: MessageAuthor.USER,
           parts: req.parts,
-        },
-      }),
+        };
+        const f = FIXTURES[req.chatId];
+        if (f && req.chatId.startsWith("n")) {
+          // A chat made in this session: remember the message and stream a short reply.
+          const text = req.parts
+            .map((p) => (p.content.case === "text" ? p.content.value : ""))
+            .join("");
+          const title = text.replace(/^@\S+\s*/, "").slice(0, 60);
+          f.chat = { ...f.chat, title, targetLocked: true };
+          f.messages = [message];
+          f.liveDelayMs = 250;
+          f.events = replyEvents(title);
+          HISTORY[0].rows.unshift({ id: req.chatId, title });
+        }
+        return { message };
+      },
       cancelTurn: () => ({}),
+    });
+    service(AgentService, {
+      listModels: () => ({
+        models: [
+          {
+            id: "sonnet",
+            displayName: "Sonnet 5.5",
+            description: "Everyday work",
+            route: "anthropic",
+          },
+          {
+            id: "opus",
+            displayName: "Opus 5.5",
+            description: "Hardest problems",
+            route: "anthropic",
+          },
+          {
+            id: "qwen",
+            displayName: "Qwen3 32B",
+            description: "Local GPU node",
+            route: "local",
+          },
+        ],
+      }),
+      listAgents: () => ({
+        agents: [
+          {
+            name: "homelab-team",
+            displayName: "homelab-team",
+            kind: AgentKind.TEAM,
+            description: "Team: lead plus 4 agents",
+            memberNames: AGENTS[0].memberNames,
+          },
+          {
+            name: "rca-agent",
+            displayName: "rca-agent",
+            kind: AgentKind.AGENT,
+            description: "Cluster root-cause analysis",
+          },
+          {
+            name: "gitops-fixer",
+            displayName: "gitops-fixer",
+            kind: AgentKind.AGENT,
+            description: "PRs to homelab-gitops",
+          },
+          {
+            name: "mikrotik-agent",
+            displayName: "mikrotik-agent",
+            kind: AgentKind.AGENT,
+            description: "RouterOS network checks",
+          },
+          {
+            name: "truenas-agent",
+            displayName: "truenas-agent",
+            kind: AgentKind.AGENT,
+            description: "Pools, shares and scrubs",
+          },
+        ],
+      }),
+      listMcpServers: () => ({
+        servers: [
+          {
+            id: "kubernetes",
+            name: "kubernetes",
+            description: "Cluster resources and logs",
+          },
+          {
+            id: "prometheus",
+            name: "prometheus",
+            description: "Metrics and alerts",
+          },
+          {
+            id: "github",
+            name: "github",
+            description: "Repos, PRs and issues",
+          },
+          { id: "mikrotik", name: "mikrotik", description: "RouterOS config" },
+          { id: "truenas", name: "truenas", description: "Pools and shares" },
+        ],
+      }),
     });
   });
 }
