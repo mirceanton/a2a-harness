@@ -19,6 +19,12 @@ type Deps struct {
 	Logger *slog.Logger
 	DB     *database.Database
 	Mode   string
+	// Jobs is the shared worker/job registry. Populated with a
+	// *worker.Registry before module registration; modules
+	// register job workers and periodic jobs on it during their
+	// Register phase. The worker module (last in modules.All())
+	// builds the River client from all registrations.
+	Jobs any // *worker.Registry; typed as any to avoid circular import
 }
 type Module interface {
 	Name() string

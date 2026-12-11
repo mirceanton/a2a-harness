@@ -5,11 +5,16 @@ package modules
 import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
 
 // All returns every feature module registered in the application.
+// The worker module is last so other modules can register their
+// job workers and periodic jobs on Deps.Jobs before the River
+// client is built.
 func All() []app.Module {
 	return []app.Module{
 		branding.Module{},
+		worker.Module{},
 	}
 }
