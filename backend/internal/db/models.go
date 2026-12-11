@@ -165,7 +165,7 @@ type Task struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	AgentNamespace  string             `json:"agent_namespace"`
 	AgentName       string             `json:"agent_name"`
-	PushToken       pgtype.Text        `json:"push_token"`
+	PushTokenHash   []byte             `json:"push_token_hash"`
 	NeedsUserAction bool               `json:"needs_user_action"`
 	Deadline        pgtype.Timestamptz `json:"deadline"`
 }
