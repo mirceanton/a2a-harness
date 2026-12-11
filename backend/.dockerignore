@@ -1,0 +1,9 @@
+bin/
+vendor/
+.git/
+mockups/
+docs/
+*.md
+README.md
+Dockerfile
+.dockerignore

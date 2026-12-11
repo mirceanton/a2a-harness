@@ -17,6 +17,34 @@ Individual targets are `backend-{lint,test,build}`, `frontend-{lint,test,build}`
 
 Buf v1.61.0, protoc-gen-go v1.36.11, protoc-gen-connect-go v1.19.1 and golangci-lint v2.16.0 are run through pinned `go run` commands; protoc-gen-es v2.11.0 comes from the npm lockfile. No BSR credentials are needed. Generation cleans `backend/gen/` and `frontend/src/lib/gen/` before writing; do not put handwritten files there. Generated Go and TypeScript are committed: run `make generate` after contract changes and commit the result; `make check-generated` checks for modified or untracked generated files and expects those files to be clean before it runs.
 
+## Container images
+
+Three images are built from this repo:
+
+- **`a2a-harness-frontend`** — static SvelteKit SPA served by nginx (SPA fallback, hashed-asset caching, gzip, health check).
+- **`a2a-harness-backend`** — single Go binary exposing `api` (default) and `worker` modes.
+- **`a2a-harness-generic-agent`** — Python generic chat agent.
+
+Build all three locally (single-arch) with:
+
+```sh
+make images
+```
+
+Or one at a time: `make image-frontend`, `make image-backend`, `make image-agent`. Set `IMAGE_TAG` to change the tag (default `dev`).
+
+CI (`.github/workflows/images.yml`) builds all three multi-arch (linux/amd64 + linux/arm64) on PRs, and pushes to `ghcr.io/mirceanton/a2a-harness/` on main and version tags.
+
+### Image details
+
+**Frontend**: `/api` is *not* proxied — in production an HTTPRoute splits `/api` to the backend at the gateway. For local development without a gateway, add a `location /api` that proxies to the backend.
+
+**Backend**: built with `CGO_ENABLED=0` and `-trimpath -ldflags "-s -w"` into `gcr.io/distroless/static-debian12:nonroot`. The same image runs both modes: `CMD ["api"]` by default; override with `["worker"]` for the worker.
+
+**Generic agent**: uses the official uv image for the build stage and `python:3.12-slim` for runtime; dependencies installed with `uv sync --frozen --no-dev`. Bytecode is compiled during the build.
+
+All images run as non-root, carry OCI annotations, and are configured through environment variables and mounted files (compatible with the `bjw-s/app-template` chart).
+
 ## Layout
 
 | Folder | Contents |
@@ -26,7 +54,7 @@ Buf v1.61.0, protoc-gen-go v1.36.11, protoc-gen-connect-go v1.19.1 and golangci-
 | `frontend/` | Static SvelteKit SPA |
 | `agents/generic/` | Python generic chat agent |
 | `backend/clickhouse/` | Planned ClickHouse schema and usage views |
-| `examples/agentgateway/` | Planned reference gateway routes and policies |
+| `examples/agentgateway/` | Reference AgentGateway routes and policies (copy into home-ops) |
 | `gitops/` | Go module: agent/team bundle templates (`render`), semantic GitOps checks (`check`), CRD schemas and the reusable validate workflow |
 | `.github/workflows/` | CI |
 

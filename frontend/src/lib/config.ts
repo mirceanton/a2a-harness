@@ -23,10 +23,11 @@ export interface AppConfig {
 
 export const DEFAULT_CONFIG: AppConfig = {
   appName: "harness",
-  customCssUrl: "/branding/custom.css",
+  iconUrl: "/api/branding/icon.svg",
+  customCssUrl: "/api/branding/custom.css",
 };
 
-export const CONFIG_URL = "/api/config";
+export const CONFIG_URL = "/api/branding/config";
 
 /** Loads the config; a failing endpoint must not block the app, so defaults apply. */
 export async function loadConfig(

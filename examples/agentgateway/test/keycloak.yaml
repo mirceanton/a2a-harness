@@ -1,0 +1,159 @@
+# Test identities for validate.sh (created and deleted by it). Real role names, spike-t09- object names.
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUser
+metadata: {name: spike-t09-alice, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  username: spike-t09-alice
+  clusterRealmRef: {name: homelab-utils}
+  definition: {enabled: true, email: spike-t09-alice@example.invalid, emailVerified: true, firstName: Spike, lastName: alice}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUserCredential
+metadata: {name: spike-t09-alice, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  userRef: {name: spike-t09-alice}
+  userSecret: {create: true, secretName: spike-t09-alice-credentials, usernameKey: username, passwordKey: password, passwordPolicy: {length: 24}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUser
+metadata: {name: spike-t09-bob, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  username: spike-t09-bob
+  clusterRealmRef: {name: homelab-utils}
+  definition: {enabled: true, email: spike-t09-bob@example.invalid, emailVerified: true, firstName: Spike, lastName: bob}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUserCredential
+metadata: {name: spike-t09-bob, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  userRef: {name: spike-t09-bob}
+  userSecret: {create: true, secretName: spike-t09-bob-credentials, usernameKey: username, passwordKey: password, passwordPolicy: {length: 24}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: spike-t09-agent-stub, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: agent.ai-agents.stub
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: spike T09 test role}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata: {name: spike-t09-alice-agent-stub, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  role: {name: agent.ai-agents.stub}
+  subject: {userRef: {name: spike-t09-alice}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: spike-t09-mcp-agent, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: mcp.example-agent
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: spike T09 test role}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata: {name: spike-t09-alice-mcp-agent, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  role: {name: mcp.example-agent}
+  subject: {userRef: {name: spike-t09-alice}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: spike-t09-mcp-user, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: mcp.example-user
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: spike T09 test role}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata: {name: spike-t09-alice-mcp-user, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  role: {name: mcp.example-user}
+  subject: {userRef: {name: spike-t09-alice}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: spike-t09-audio-transcribe, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: audio.transcribe
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: spike T09 test role}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata: {name: spike-t09-alice-audio-transcribe, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  role: {name: audio.transcribe}
+  subject: {userRef: {name: spike-t09-alice}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: spike-t09-audio-speak, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: audio.speak
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: spike T09 test role}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata: {name: spike-t09-alice-audio-speak, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  role: {name: audio.speak}
+  subject: {userRef: {name: spike-t09-alice}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata: {name: spike-t09-frontend, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  clientId: spike-t09-frontend
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike T09 frontend
+    protocol: openid-connect
+    publicClient: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: true
+    defaultClientScopes: [basic, profile, roles, agentgateway-audience]
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata: {name: spike-t09-agent, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  clientId: spike-t09-agent
+  clientSecretRef: {name: spike-t09-agent-oidc, create: true}
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike T09 agent
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    attributes: {standard.token.exchange.enabled: "true"}
+    defaultClientScopes: [basic, profile, roles, agentgateway-audience]
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata: {name: spike-t09-aud-agent, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: aud-spike-t09-agent
+  clientRef: {name: spike-t09-frontend}
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-audience-mapper
+    config: {included.client.audience: spike-t09-agent, id.token.claim: "false", access.token.claim: "true"}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata: {name: spike-t09-act, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: act-actor
+  clientRef: {name: spike-t09-agent}
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-hardcoded-claim-mapper
+    config: {claim.name: act.sub, claim.value: spike-t09-agent, jsonType.label: String, access.token.claim: "true", id.token.claim: "false", userinfo.token.claim: "false"}

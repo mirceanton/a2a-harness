@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 // BACKEND_URL points the dev/preview proxy at the Go backend.
 export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, ".", "").BACKEND_URL || "http://localhost:8080";
-  const proxy = { "/api": target, "/branding": target };
+  const proxy = { "/api": target };
   return {
     plugins: [sveltekit(), svelteTesting()],
     server: { proxy },

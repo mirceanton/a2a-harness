@@ -1,4 +1,4 @@
 package app
 
-// Modules is the composition root. Each feature task appends its module here.
-func Modules() []Module { return []Module{} }
+// The composition root has moved to backend/internal/modules.
+// Modules are registered in modules.All(), called from cmd/harness/main.go.
