@@ -1,5 +1,12 @@
 <script lang="ts">
-  import PagePlaceholder from "$lib/layout/PagePlaceholder.svelte";
+  import { page } from "$app/state";
+  import ChatView from "$lib/chat/ChatView.svelte";
+  import { history } from "$lib/chat/history.svelte";
 </script>
 
-<PagePlaceholder title="Chat" subtitle="" />
+{#key page.params.id}
+  <ChatView
+    chatId={page.params.id ?? ""}
+    onactivity={() => history.refreshSoon()}
+  />
+{/key}

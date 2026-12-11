@@ -49,3 +49,16 @@ describe("Sidebar", () => {
     expect(onclose).toHaveBeenCalled();
   });
 });
+
+describe("Sidebar brand icon", () => {
+  it("falls back to the letter tile when the icon fails to load", async () => {
+    const { container } = render(Sidebar, { ...base, iconUrl: "/missing.svg" });
+    const img = container.querySelector("img.logo")!;
+    expect(img.getAttribute("src")).toBe("/missing.svg");
+    await fireEvent.error(img);
+    expect(container.querySelector("img.logo")).toBeNull();
+    expect(container.querySelector(".logo.tile")?.textContent?.trim()).toBe(
+      "h",
+    );
+  });
+});

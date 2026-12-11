@@ -1,10 +1,33 @@
-import { createRouterTransport, type Transport } from "@connectrpc/connect";
+import {
+  Code,
+  ConnectError,
+  createRouterTransport,
+  type Transport,
+} from "@connectrpc/connect";
 import { AgentService } from "../gen/harness/v1/agent_pb";
-import { AgentKind } from "../gen/harness/v1/common_pb";
-import { ChatGroup, ChatService } from "../gen/harness/v1/chat_pb";
+import { ChatService } from "../gen/harness/v1/chat_pb";
+import { AgentKind, MessageAuthor } from "../gen/harness/v1/common_pb";
 import { ConfigService } from "../gen/harness/v1/config_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
+import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+
+let created = 0;
+
+function idle(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) =>
+    signal.addEventListener("abort", () => resolve(), { once: true }),
+  );
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => (clearTimeout(t), resolve()), {
+      once: true,
+    });
+  });
+}
 
 /**
  * In-memory backend for `VITE_MOCK_API=1`. Keep it small: add a handler here
@@ -29,25 +52,96 @@ export function createMockTransport(): Transport {
       listApprovals: () => ({ approvals: [], totalPending: 2 }),
     });
     service(ChatService, {
-      listChats: () => ({
-        groups: [
-          {
-            group: ChatGroup.TODAY,
-            chats: [
-              { id: "c1", title: "Pods restarting the most" },
-              {
-                id: "c2",
-                title: "NFS mounts failing in media ns",
-                waitingForApproval: true,
-              },
-            ],
-          },
-          {
-            group: ChatGroup.YESTERDAY,
-            chats: [{ id: "c3", title: "Explain this Flux error" }],
-          },
-        ],
-      }),
+      listChats: (req) => {
+        const wantModel = req.filter.case === "modelChats";
+        const wantAgent =
+          req.filter.case === "agentName" ? req.filter.value : "";
+        return {
+          groups: HISTORY.map(({ group, rows }) => ({
+            group,
+            chats: rows
+              .filter((r) =>
+                wantModel ? !r.agent : wantAgent ? r.agent === wantAgent : true,
+              )
+              .map((r) => ({
+                id: r.id,
+                title: r.title,
+                waitingForApproval: !!r.waiting,
+                targetLocked: true,
+                target: r.agent
+                  ? {
+                      target: {
+                        case: "agent" as const,
+                        value: { name: r.agent },
+                      },
+                    }
+                  : {
+                      target: {
+                        case: "model" as const,
+                        value: { modelId: "Sonnet 5.5" },
+                      },
+                    },
+              })),
+          })).filter((g) => g.chats.length > 0),
+        };
+      },
+      getChat: (req) => {
+        const f = FIXTURES[req.chatId];
+        if (!f) throw new ConnectError("chat not found", Code.NotFound);
+        const live = !!f.liveDelayMs;
+        const events = live ? [] : f.events;
+        return {
+          chat: f.chat,
+          messages: f.messages,
+          events,
+          lastEventId: events.length ? events[events.length - 1].id : "",
+        };
+      },
+      streamChat: async function* (req, ctx) {
+        yield {}; // the keepalive the server sends when a stream opens
+        const f = FIXTURES[req.chatId];
+        if (!f) throw new ConnectError("chat not found", Code.NotFound);
+        const after = Number(req.afterEventId || "0");
+        if (f.liveDelayMs) {
+          for (const e of f.events.filter((e) => Number(e.id) > after)) {
+            await pause(f.liveDelayMs, ctx.signal);
+            if (ctx.signal.aborted) return;
+            yield { event: e };
+          }
+        }
+        await idle(ctx.signal);
+      },
+      createChat: (req) => {
+        const id = `n${++created}`;
+        FIXTURES[id] = {
+          chat: { id, title: "", targetLocked: false, target: req.target },
+          messages: [],
+          events: [],
+        };
+        return { chat: FIXTURES[id].chat };
+      },
+      sendMessage: (req) => {
+        const message = {
+          id: `m-${req.requestId}`,
+          author: MessageAuthor.USER,
+          parts: req.parts,
+        };
+        const f = FIXTURES[req.chatId];
+        if (f && req.chatId.startsWith("n")) {
+          // A chat made in this session: remember the message and stream a short reply.
+          const text = req.parts
+            .map((p) => (p.content.case === "text" ? p.content.value : ""))
+            .join("");
+          const title = text.replace(/^@\S+\s*/, "").slice(0, 60);
+          f.chat = { ...f.chat, title, targetLocked: true };
+          f.messages = [message];
+          f.liveDelayMs = 250;
+          f.events = replyEvents(title);
+          HISTORY[0].rows.unshift({ id: req.chatId, title });
+        }
+        return { message };
+      },
+      cancelTurn: () => ({}),
     });
     service(AgentService, {
       listModels: () => ({
@@ -79,6 +173,7 @@ export function createMockTransport(): Transport {
             displayName: "homelab-team",
             kind: AgentKind.TEAM,
             description: "Team: lead plus 4 agents",
+            memberNames: AGENTS[0].memberNames,
           },
           {
             name: "rca-agent",
