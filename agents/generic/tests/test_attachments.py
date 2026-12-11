@@ -366,6 +366,6 @@ async def test_agent_passes_files_to_the_model_and_reports_unsupported_ones(
     assert "[attachment notes.txt (text/plain) begins]\nremember the milk\n[attachment notes.txt ends]" in joined
     assert "[attachment a.zip (application/zip, 4 B) could not be passed to the model" in joined
     assert images == ["data:image/png;base64," + base64.b64encode(PNG).decode()]
-    # The a2a SDK itself dumps incoming request bodies at DEBUG; everything else (this agent, httpx) must be clean.
-    ours = "\n".join(r.getMessage() for r in caplog.records if not r.name.startswith("a2a."))
-    assert "sig-secret" not in ours
+    # Nothing at any level may carry the URL: the SDK's request-body debug dump is silenced in attachments.py.
+    joined_logs = "\n".join(r.getMessage() for r in caplog.records)
+    assert "sig-secret" not in joined_logs

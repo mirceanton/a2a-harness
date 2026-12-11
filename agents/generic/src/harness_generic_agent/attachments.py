@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 # httpx logs every request line, URL included, at INFO. The URL is a credential, so keep that logger quiet.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+# The a2a SDK dumps every incoming request body at DEBUG, presigned URLs included. Keep that quiet at any log level.
+logging.getLogger("a2a.server.routes.jsonrpc_dispatcher").setLevel(logging.INFO)
 
 _TEXT_MIME_TYPES = frozenset(
     {
