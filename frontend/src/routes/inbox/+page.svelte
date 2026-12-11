@@ -57,7 +57,7 @@
 </script>
 
 <svelte:head><title>Inbox</title></svelte:head>
-<main>
+<div class="inbox">
   <header>
     <div>
       <h1>Inbox</h1>
@@ -106,10 +106,10 @@
         </div>{:else}<p>No recent runs.</p>{/if}
     </section>
   {/if}
-</main>
+</div>
 
 <style>
-  main {
+  .inbox {
     padding: 28px 32px;
     overflow: auto;
     height: 100%;
@@ -186,7 +186,7 @@
     border: 0;
   }
   @media (max-width: 700px) {
-    main {
+    .inbox {
       padding: var(--space-4);
     }
     header {

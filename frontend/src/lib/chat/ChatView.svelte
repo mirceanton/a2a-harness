@@ -132,7 +132,7 @@
           all.find(
             (a) =>
               a.taskId === item.approval.taskId &&
-              (a.requestId === item.approval.requestId ||
+              ((!!a.requestId && a.requestId === item.approval.requestId) ||
                 a.tools.some((t) =>
                   item.approval.tools.some((old) => old.id === t.id),
                 )),

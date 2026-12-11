@@ -293,7 +293,11 @@ export class ChatStore {
           (!!a.taskId && i.approval.taskId === a.taskId)) &&
         i.approval.state === ApprovalState.PENDING
       ) {
-        i.approval = { ...i.approval, ...a };
+        i.approval = {
+          ...i.approval,
+          id: a.id || i.approval.id,
+          state: a.state,
+        };
       }
     }
   }
