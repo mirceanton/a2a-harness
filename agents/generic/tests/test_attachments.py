@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import logging
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -21,7 +22,7 @@ from test_agent import chat_config, task_text
 from harness_generic_agent.attachments import normalize_message
 from harness_generic_agent.errors import ATTACHMENT_UNSUPPORTED, UPSTREAM_FORBIDDEN, HarnessError
 from harness_generic_agent.executor import ERRORS_METADATA_KEY, _ErrorReportingQueue
-from harness_generic_agent.settings import Settings
+from harness_generic_agent.settings import DEFAULT_ATTACHMENT_ORIGINS, Settings, attachment_origin
 from harness_generic_agent.upstream import ErrorSink
 
 SIGNED_URL = "https://s3.example.test/bucket/key?X-Amz-Signature=sig-secret&X-Amz-Credential=cred-secret"
@@ -84,7 +85,7 @@ async def test_url_part_is_fetched_and_text_decoded(settings: Settings) -> None:
 @respx.mock
 async def test_text_like_files_by_mime_and_extension(settings: Settings) -> None:
     respx.get(SIGNED_URL).respond(200, content=b"a: 1")
-    for name, mime in [("c.yaml", "application/yaml"), ("main.go", ""), ("x.bin", "application/octet-stream")][:2]:
+    for name, mime in [("c.yaml", "application/yaml"), ("main.go", "")]:
         msg = message(url_part(name, mime))
         assert await normalize_message(msg, settings) == []
         assert "a: 1" in msg.parts[1].text and name in msg.parts[1].text
@@ -153,6 +154,105 @@ async def test_fetch_failures_are_reported_without_the_url(settings: Settings, f
         assert "sig-secret" not in text and "cred-secret" not in text and "s3.example.test" not in text
 
 
+@respx.mock
+async def test_redirects_are_not_followed(settings: Settings) -> None:
+    target = respx.get(SIGNED_URL + "-redirected").respond(200, content=b"must not be read")
+    respx.get(SIGNED_URL).respond(302, headers={"location": SIGNED_URL + "-redirected"})
+    msg = message(url_part())
+
+    warnings = await normalize_message(msg, settings)
+
+    assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED]
+    assert "HTTP 302" in warnings[0].message and target.call_count == 0
+    assert "sig-secret" not in msg.parts[1].text
+
+
+@respx.mock
+async def test_non_http_addresses_are_refused_without_a_request(settings: Settings) -> None:
+    # No route is registered: any attempted fetch would fail the test.
+    warnings = await normalize_message(message(url_part(url="file:///etc/passwd")), settings)
+    assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED]
+    assert "not an http(s) URL" in warnings[0].message
+
+
+@respx.mock
+async def test_unusable_urls_are_reported_not_raised(settings: Settings) -> None:
+    # httpx.InvalidURL is not an HTTPError; it must not escape with the URL in its message.
+    msg = message(url_part(url="https://host:notaport/key?X-Amz-Signature=sig-secret"))
+    warnings = await normalize_message(msg, settings)
+    assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED]
+    assert "not a usable URL" in warnings[0].message
+    assert "sig-secret" not in warnings[0].message and "notaport" not in warnings[0].message
+
+
+@respx.mock
+async def test_unexpected_fetch_errors_are_reported_without_the_url(settings: Settings) -> None:
+    respx.get(SIGNED_URL).mock(side_effect=RuntimeError("boom " + SIGNED_URL))
+    msg = message(url_part())
+    warnings = await normalize_message(msg, settings)
+    assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED]
+    assert "downloading it failed (RuntimeError)" in warnings[0].message
+    assert "sig-secret" not in warnings[0].message and "s3.example.test" not in warnings[0].message
+
+
+@respx.mock
+async def test_fetches_are_limited_to_the_allowed_origins(settings: Settings) -> None:
+    allowed = replace(
+        settings, attachment_allowed_origins=frozenset({attachment_origin(httpx.URL("https://s3.example.test"))})
+    )
+    route = respx.get(SIGNED_URL).respond(200, content=b"ok")
+    assert await normalize_message(message(url_part()), allowed) == []
+    assert route.call_count == 1
+    # Host case and an explicit default port normalize to the same origin.
+    variant = SIGNED_URL.replace("s3.example.test", "S3.Example.Test:443")
+    respx.get(variant).respond(200, content=b"ok")
+    assert await normalize_message(message(url_part(url=variant)), allowed) == []
+
+
+@respx.mock
+async def test_other_origins_are_refused_without_a_request(settings: Settings) -> None:
+    route = respx.get(SIGNED_URL).respond(200, content=b"ok")
+    restricted = replace(settings, attachment_allowed_origins=frozenset({"https://elsewhere.example:443"}))
+
+    warnings = await normalize_message(message(url_part()), restricted)
+
+    assert route.call_count == 0
+    assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED]
+    assert "not an allowed attachment origin" in warnings[0].message
+    assert "sig-secret" not in warnings[0].message and "s3.example.test" not in warnings[0].message
+
+
+_MINIMAL_ENV = {
+    "GENERIC_AGENT_LLM_BASE_URL": "http://gw.test/v1",
+    "GENERIC_AGENT_MCP_BASE_URL": "http://gw.test/mcp",
+    "GENERIC_AGENT_ALLOWED_MODELS": "model-a",
+    "GENERIC_AGENT_TOKEN_URL": "http://kc.test/token",
+    "GENERIC_AGENT_CLIENT_ID": "harness-generic-agent",
+}
+
+
+def test_attachment_origins_setting() -> None:
+    default = Settings.from_env(_MINIMAL_ENV).attachment_allowed_origins
+    assert default == frozenset({attachment_origin(httpx.URL(DEFAULT_ATTACHMENT_ORIGINS))})
+    parsed = Settings.from_env(
+        {**_MINIMAL_ENV, "GENERIC_AGENT_ATTACHMENT_ORIGINS": "https://A.example, http://b.example:8080"}
+    )
+    assert parsed.attachment_allowed_origins == frozenset({"https://a.example:443", "http://b.example:8080"})
+    assert (
+        Settings.from_env({**_MINIMAL_ENV, "GENERIC_AGENT_ATTACHMENT_ORIGINS": ""}).attachment_allowed_origins
+        == frozenset()
+    )
+    for bad in (
+        "https://a.example/path",
+        "ftp://a.example",
+        "https://a.example?q=1",
+        "https://a.example#f",
+        "https://a.example:bad",
+    ):
+        with pytest.raises(ValueError, match="ATTACHMENT_ORIGINS"):
+            Settings.from_env({**_MINIMAL_ENV, "GENERIC_AGENT_ATTACHMENT_ORIGINS": bad})
+
+
 async def test_pdf_text_is_extracted(settings: Settings) -> None:
     msg = message(Part(raw=pdf_bytes("Quarterly report"), filename="r.pdf", media_type="application/pdf"))
     assert await normalize_message(msg, settings) == []
@@ -171,7 +271,7 @@ async def test_unsupported_types_get_a_note_and_a_warning_each(settings: Setting
     msg = message(
         Part(raw=b"PK\x03\x04", filename="a.zip", media_type="application/zip"),
         Part(raw=b"\x00\x01", filename="b.mp3", media_type="audio/mpeg"),
-        Part(data=Part(text="x").text and None) if False else Part(text="after"),
+        Part(text="after"),
     )
     warnings = await normalize_message(msg, settings)
     assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED] * 2

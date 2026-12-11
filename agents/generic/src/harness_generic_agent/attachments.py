@@ -5,7 +5,9 @@ presigned URL (large ones) and non-image files would vanish without a trace. Bef
 turned into either an inline image part, a framed text part (text-like files and PDF text), or, when that is not
 possible, a short text note plus a structured warning for the caller.
 
-A presigned URL is a bearer capability: it is never logged or put in a note or warning.
+A presigned URL is a bearer capability: it is never logged or put in a note or warning. Fetches are limited to
+the configured attachment origins (the store the backend presigns against), never follow redirects, and are
+capped in size and time.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ import httpx
 from a2a.types import Message, Part
 
 from .errors import ATTACHMENT_UNSUPPORTED, HarnessError
-from .settings import Settings
+from .settings import Settings, attachment_origin
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +79,9 @@ async def normalize_message(
     if not any(part.HasField("url") or part.HasField("raw") for part in message.parts):
         return []
     own = client is None
-    http = client or httpx.AsyncClient(timeout=httpx.Timeout(settings.attachment_fetch_timeout_seconds, connect=5.0))
+    http = client or httpx.AsyncClient(
+        timeout=httpx.Timeout(settings.attachment_fetch_timeout_seconds, connect=5.0), follow_redirects=False
+    )
     parts: list[Part] = []
     warnings: list[HarnessError] = []
     try:
@@ -110,17 +114,23 @@ async def _load(part: Part, name: str, declared: str, settings: Settings, http: 
             raise _Unsupported(f"it is larger than the {_size(limit)} limit")
         data = bytes(part.raw)
     else:
-        data = await _fetch(part.url, http, limit)
+        data = await _fetch(part.url, http, limit, settings.attachment_allowed_origins)
     return _File(name=name, mime=declared or _guess(name), data=data)
 
 
-async def _fetch(url: str, http: httpx.AsyncClient, limit: int) -> bytes:
+async def _fetch(url: str, http: httpx.AsyncClient, limit: int, origins: frozenset[str]) -> bytes:
     """GET a presigned URL, refusing bodies over `limit`. Failures name the cause but never carry the URL."""
-    if not url.startswith(("https://", "http://")):
+    try:
+        parsed = httpx.URL(url)
+    except Exception:
+        raise _Unsupported("its address is not a usable URL") from None
+    if parsed.scheme not in ("http", "https"):
         raise _Unsupported("its address is not an http(s) URL")
+    if origins and attachment_origin(parsed) not in origins:
+        raise _Unsupported("its address is not an allowed attachment origin")
     try:
         async with http.stream("GET", url) as response:
-            if response.status_code != 200:
+            if response.status_code != 200:  # also refuses redirects, even on a client that would follow them
                 raise _Unsupported(f"downloading it failed with HTTP {response.status_code}")
             declared = response.headers.get("content-length", "")
             if declared.isdigit() and int(declared) > limit:
@@ -131,9 +141,13 @@ async def _fetch(url: str, http: httpx.AsyncClient, limit: int) -> bytes:
                 if len(body) > limit:
                     raise _Unsupported(f"it is larger than the {_size(limit)} limit")
             return bytes(body)
+    except _Unsupported:
+        raise
     except httpx.TimeoutException:
         raise _Unsupported("downloading it timed out") from None
     except httpx.HTTPError as error:  # str(error) can carry the URL
+        raise _Unsupported(f"downloading it failed ({type(error).__name__})") from None
+    except Exception as error:  # e.g. InvalidURL is not an HTTPError; nothing else may escape with the URL
         raise _Unsupported(f"downloading it failed ({type(error).__name__})") from None
 
 

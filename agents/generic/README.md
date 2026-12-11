@@ -87,7 +87,7 @@ kagent-adk 1.0.1's OpenAI wrapper (`models/_openai.py`, `_partition_content_part
 
 | Attachment | Becomes |
 | --- | --- |
-| URL part | Downloaded (no redirects, `GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS`, size cap), then handled as inline bytes. The URL is a bearer capability: never logged or put in a note, warning or error. |
+| URL part | Downloaded (only from `GENERIC_AGENT_ATTACHMENT_ORIGINS`, no redirects, `GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS`, size cap), then handled as inline bytes. The URL is a bearer capability: never logged or put in a note, warning or error. |
 | `image/*` (not SVG) | Inline image part, as the wrapper expects. |
 | `text/*`, JSON, YAML, XML, CSV, TOML, SVG, `+json`/`+xml`, or a source/config file by extension | Text part, utf-8 with replacement: `[attachment <name> (<type>) begins]` … `[attachment <name> ends]`, cut after `GENERIC_AGENT_ATTACHMENT_TEXT_CHARS` with a marker. |
 | PDF | Text extracted with `pypdf` (same framing and cap). |
@@ -122,6 +122,7 @@ Environment variables (see `settings.py`):
 | `GENERIC_AGENT_ATTACHMENT_MAX_BYTES` | no | largest attachment passed on, default 33554432 (32 MiB, the upload limit) |
 | `GENERIC_AGENT_ATTACHMENT_TEXT_CHARS` | no | characters taken from one text or PDF attachment, default 100000 |
 | `GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS` | no | download timeout, default 15 |
+| `GENERIC_AGENT_ATTACHMENT_ORIGINS` | no | comma-separated origins URL parts may be fetched from; default `https://s3.eu-central-003.backblazeb2.com` (the store the backend presigns against), empty allows any http(s) origin (local runs) |
 
 The allowlists are the agent's own guard. Authorization at the gateway (`model.<name>`, `mcp.<server>` roles of the user) still applies on top, so a model on the allowlist the user may not use answers `upstream_forbidden`.
 

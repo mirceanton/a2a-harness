@@ -40,6 +40,7 @@ def make_settings(keycloak_url: str, gateway_url: str, **overrides: Any) -> Sett
         "client_id": AGENT_CLIENT,
         "client_auth": CLIENT_AUTH_SECRET,
         "client_secret": "s3cret",
+        "attachment_allowed_origins": frozenset(),  # tests fetch from local mock servers; restriction has its own tests
     }
     return Settings(**{**values, **overrides})
 

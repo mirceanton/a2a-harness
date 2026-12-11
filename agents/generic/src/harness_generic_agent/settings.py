@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+import httpx
+
 # What to send as the client credential on the Keycloak token endpoint.
 CLIENT_AUTH_SECRET = "secret"  # client_secret_post, GENERIC_AGENT_CLIENT_SECRET (local runs, tests)
 CLIENT_AUTH_EGRESS = "egress"  # a placeholder `Authorization: Basic` header that the egress gateway fills in
@@ -18,9 +20,44 @@ CLIENT_AUTH_EGRESS = "egress"  # a placeholder `Authorization: Basic` header tha
 # Value the egress gateway replaces; Kagent documents this exact placeholder.
 EGRESS_PLACEHOLDER = "kagent-credential-injected"
 
+# The attachment store the harness backend presigns against (T13). URL parts are fetched only from these
+# origins; an empty list allows any http(s) origin (local runs).
+DEFAULT_ATTACHMENT_ORIGINS = "https://s3.eu-central-003.backblazeb2.com"
+
+
+def attachment_origin(url: httpx.URL) -> str:
+    """The origin of a URL as httpx parses it: lowercase host, explicit port (the scheme's default when absent)."""
+    port = url.port or (443 if url.scheme == "https" else 80)
+    return f"{url.scheme}://{url.host}:{port}"
+
 
 def _split(value: str) -> frozenset[str]:
     return frozenset(item.strip() for item in value.split(",") if item.strip())
+
+
+def _origins(value: str) -> frozenset[str]:
+    origins: set[str] = set()
+    for item in value.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            url = httpx.URL(item)
+        except Exception:
+            raise ValueError("GENERIC_AGENT_ATTACHMENT_ORIGINS must list origins like https://s3.example.com") from None
+        if (
+            url.scheme not in ("http", "https")
+            or not url.host
+            or url.path not in ("", "/")
+            or url.query
+            or url.fragment
+        ):
+            raise ValueError("GENERIC_AGENT_ATTACHMENT_ORIGINS must list origins like https://s3.example.com")
+        origins.add(attachment_origin(url))
+    return frozenset(origins)
+
+
+_DEFAULT_ATTACHMENT_ORIGINS = frozenset({attachment_origin(httpx.URL(DEFAULT_ATTACHMENT_ORIGINS))})
 
 
 @dataclass(frozen=True)
@@ -41,6 +78,7 @@ class Settings:
     attachment_max_bytes: int = 32 << 20  # the harness upload limit; larger attachments are reported, not passed
     attachment_text_chars: int = 100_000  # text taken from one attachment; the rest is cut, with a marker
     attachment_fetch_timeout_seconds: float = 15.0
+    attachment_allowed_origins: frozenset[str] = _DEFAULT_ATTACHMENT_ORIGINS  # empty allows any http(s) origin
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -86,5 +124,8 @@ class Settings:
             attachment_text_chars=number("GENERIC_AGENT_ATTACHMENT_TEXT_CHARS", cls.attachment_text_chars, int),
             attachment_fetch_timeout_seconds=number(
                 "GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS", cls.attachment_fetch_timeout_seconds, float
+            ),
+            attachment_allowed_origins=_origins(
+                env.get("GENERIC_AGENT_ATTACHMENT_ORIGINS", DEFAULT_ATTACHMENT_ORIGINS)
             ),
         )
