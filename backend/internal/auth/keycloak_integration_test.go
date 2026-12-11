@@ -136,6 +136,7 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	}
 	if profileResponse.Msg.DisplayName != "Alice Harness" ||
 		profileResponse.Msg.Email != "alice@example.test" ||
+		profileResponse.Msg.Initials != "AH" || !profileResponse.Msg.IsAdmin ||
 		!contains(profileResponse.Msg.Roles, "harness-admin") {
 		t.Fatalf("unexpected Alice profile: %+v", profileResponse.Msg)
 	}

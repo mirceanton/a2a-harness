@@ -177,7 +177,8 @@ func TestGetProfileRequiresUserAndMapsProfile(t *testing.T) {
 	}
 	got := response.Msg
 	if got.DisplayName != user.Name || got.Username != user.Subject || got.Email != user.Email ||
-		got.Realm != "Home" || len(got.Roles) != 2 || got.Roles[1] != "harness-admin" {
+		got.Realm != "Home" || got.Initials != "AE" || !got.IsAdmin ||
+		len(got.Roles) != 2 || got.Roles[1] != "harness-admin" {
 		t.Fatalf("profile response=%+v", got)
 	}
 }

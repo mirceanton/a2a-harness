@@ -59,6 +59,25 @@ func (q *Queries) DeleteSession(ctx context.Context, idHash []byte) error {
 	return err
 }
 
+const getLatestSessionForUser = `-- name: GetLatestSessionForUser :one
+SELECT id_hash, user_id, encrypted_tokens, expires_at, created_at, updated_at FROM sessions WHERE user_id=$1 AND expires_at>now()
+ORDER BY updated_at DESC LIMIT 1
+`
+
+func (q *Queries) GetLatestSessionForUser(ctx context.Context, userID pgtype.UUID) (Session, error) {
+	row := q.db.QueryRow(ctx, getLatestSessionForUser, userID)
+	var i Session
+	err := row.Scan(
+		&i.IDHash,
+		&i.UserID,
+		&i.EncryptedTokens,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSession = `-- name: GetSession :one
 SELECT id_hash, user_id, encrypted_tokens, expires_at, created_at, updated_at FROM sessions WHERE id_hash=$1 AND expires_at>now()
 `

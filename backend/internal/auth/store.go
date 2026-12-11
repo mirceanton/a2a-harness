@@ -3,8 +3,11 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 )
@@ -49,6 +52,25 @@ func (s *Store) Load(ctx context.Context, hash [32]byte) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
+	return s.decodeSession(row)
+}
+
+func (s *Store) LatestForUser(ctx context.Context, userID uuid.UUID) (Session, error) {
+	var id pgtype.UUID
+	if err := id.Scan(userID.String()); err != nil {
+		return Session{}, err
+	}
+	row, err := s.queries.GetLatestSessionForUser(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, ErrNoSession
+	}
+	if err != nil {
+		return Session{}, err
+	}
+	return s.decodeSession(row)
+}
+
+func (s *Store) decodeSession(row db.Session) (Session, error) {
 	plain, err := s.keyring.Open(string(row.EncryptedTokens))
 	if err != nil {
 		return Session{}, err

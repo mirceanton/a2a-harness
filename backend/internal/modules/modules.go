@@ -3,6 +3,7 @@
 package modules
 
 import (
+	"connectrpc.com/connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
@@ -12,10 +13,14 @@ import (
 
 // All returns every feature module registered in the application.
 func All() []app.Module {
+	userTokens := auth.NewUserTokenProvider()
 	return []app.Module{
-		auth.NewModule(),
+		auth.NewModule(userTokens),
 		branding.Module{},
-		a2a.NewModule(),
-		catalog.NewModule(),
+		a2a.NewModule(a2a.WithUserTokens(userTokens)),
+		catalog.NewModule(
+			catalog.WithTokenSource(auth.AccessToken),
+			catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		),
 	}
 }

@@ -24,6 +24,8 @@ message GetProfileResponse {
   string email = 3;
   string realm = 4;
   repeated string roles = 5;
+  string initials = 6;
+  bool is_admin = 7;
 }
 enum NotificationChannel {
   NOTIFICATION_CHANNEL_UNSPECIFIED = 0;

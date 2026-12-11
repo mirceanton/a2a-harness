@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
 )
@@ -26,9 +27,16 @@ const loginCookieName = "__Host-harness_login"
 
 type module struct {
 	insecureCookies bool // test-only; production constructor always leaves this false.
+	userTokens      *UserTokenProvider
 }
 
-func NewModule() app.Module { return module{} }
+func NewModule(tokenProviders ...*UserTokenProvider) app.Module {
+	m := module{}
+	if len(tokenProviders) > 0 {
+		m.userTokens = tokenProviders[0]
+	}
+	return m
+}
 func (module) Name() string { return "auth" }
 func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Mode == "worker" {
@@ -37,6 +45,25 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 			return err
 		}
 		r.Worker(CleanupRunner(NewStore(d.DB.Queries, keyring), 15*time.Minute))
+		if m.userTokens != nil {
+			// OIDC is optional for cleanup-only workers. When configured, install the
+			// refresh-capable provider used by A2A resume work.
+			if issuer, _ := config.String("OIDC_ISSUER"); issuer != "" {
+				settings, settingsErr := LoadSettings()
+				if settingsErr != nil {
+					return settingsErr
+				}
+				provider, providerErr := oidc.NewProvider(ctx, settings.Issuer)
+				if providerErr != nil {
+					return fmt.Errorf("discover OIDC provider: %w", providerErr)
+				}
+				state, stateErr := newServer(settings, provider, NewStore(d.DB.Queries, keyring))
+				if stateErr != nil {
+					return stateErr
+				}
+				m.userTokens.setState(state)
+			}
+		}
 		return nil
 	}
 	if d.Mode != "api" {
@@ -67,6 +94,9 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 		return err
 	}
 	state.insecureCookies = m.insecureCookies
+	if m.userTokens != nil {
+		m.userTokens.setState(state)
+	}
 	r.Middleware(state.middleware)
 	csrf, err := CSRF(state.publicOrigin)
 	if err != nil {

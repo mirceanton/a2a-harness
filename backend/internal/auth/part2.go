@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
@@ -32,7 +33,23 @@ func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harne
 		Email:       user.Email,
 		Realm:       h.realm,
 		Roles:       append([]string(nil), user.Roles...),
+		Initials:    profileInitials(user.Name),
+		IsAdmin:     user.IsAdmin,
 	}), nil
+}
+
+func profileInitials(name string) string {
+	var initials []rune
+	for _, word := range strings.Fields(name) {
+		for _, r := range word {
+			initials = append(initials, unicode.ToUpper(r))
+			break
+		}
+		if len(initials) == 2 {
+			break
+		}
+	}
+	return string(initials)
 }
 
 func realmFromIssuer(issuer string) string {
