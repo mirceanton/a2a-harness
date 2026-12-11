@@ -2,6 +2,8 @@ package worker
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"os"
 	"sync/atomic"
 	"testing"
@@ -31,22 +33,39 @@ func (w *counterWorker) Work(ctx context.Context, job *river.Job[counterArgs]) e
 	return nil
 }
 
+// testDB returns a pool bound to a fresh, isolated schema. Other packages'
+// tests share the same database in CI and run in parallel, so never touch public.
 func testDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("HARNESS_TEST_DATABASE_URL")
-	if url == "" {
-		url = "postgres://postgres@127.0.0.1:54399/harness_test?sslmode=disable"
+	dsn := os.Getenv("HARNESS_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set HARNESS_TEST_DATABASE_URL for PostgreSQL integration tests")
 	}
-	pool, err := pgxpool.New(context.Background(), url)
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open admin pool: %v", err)
+	}
+	schema := fmt.Sprintf("harness_t19_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatalf("create schema: %v", err)
+	}
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatalf("parse dsn: %v", err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	pool, err := pgxpool.New(ctx, u.String())
 	if err != nil {
 		t.Fatalf("open pool: %v", err)
 	}
-	t.Cleanup(pool.Close)
-	// Nuke the public schema to start each test with a clean slate.
-	if _, err := pool.Exec(context.Background(),
-		`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;`); err != nil {
-		_ = err
-	}
+	t.Cleanup(func() {
+		pool.Close()
+		_, _ = admin.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE")
+		admin.Close()
+	})
 	return pool
 }
 
