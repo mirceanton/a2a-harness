@@ -7,20 +7,26 @@
     "build": "vite build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "prettier --check . && eslint . && npm run check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
-    "@bufbuild/protobuf": "2.11.0"
+    "@bufbuild/protobuf": "2.11.0",
+    "@connectrpc/connect": "^2.4.0",
+    "@connectrpc/connect-web": "^2.4.0"
   },
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "2.11.0",
     "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.50.0",
     "@sveltejs/vite-plugin-svelte": "^6.2.0",
+    "@testing-library/svelte": "^5.4.2",
     "eslint": "^9.39.0",
     "eslint-plugin-svelte": "^3.14.0",
     "globals": "^16.5.0",
+    "jsdom": "^31.2.0",
     "prettier": "^3.7.0",
     "prettier-plugin-svelte": "^3.4.0",
     "svelte": "^5.45.0",

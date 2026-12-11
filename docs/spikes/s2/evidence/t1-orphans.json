@@ -1,0 +1,55 @@
+[
+ {
+  "artifacts": 2,
+  "reply": "Please approve or reject the tool call utils_calculate() by responding with a FunctionResponse with an expected ToolConfirmation payload. (utils_calculate)",
+  "state": "TASK_STATE_INPUT_REQUIRED",
+  "task_id": "01a2656c-bd21-75ec-a784-95bc0d343f5d",
+  "timestamp": "2026-12-11T14:05:56Z",
+  "tool_calls": [
+   {
+    "id": "call_e9c817bbcb9c4a3384765651",
+    "index": 0,
+    "name": "utils_calculate"
+   }
+  ],
+  "user": "Calculate 17*23"
+ },
+ {
+  "artifacts": 2,
+  "reply": "Please approve or reject the tool call utils_calculate() by responding with a FunctionResponse with an expected ToolConfirmation payload. (utils_calculate)",
+  "state": "TASK_STATE_INPUT_REQUIRED",
+  "task_id": "01a2656c-e08c-750e-9984-3c0105574716",
+  "timestamp": "2026-12-11T14:06:05Z",
+  "tool_calls": [
+   {
+    "id": "call_8f58d60061484c6a81dcf627",
+    "index": 0,
+    "name": "utils_calculate"
+   }
+  ],
+  "user": "Approved: proceed with the utils_calculate tool call (expression \"17*23\") and report the result."
+ },
+ {
+  "artifacts": 2,
+  "reply": "Please approve or reject the tool call utils_calculate() by responding with a FunctionResponse with an expected ToolConfirmation payload. (utils_calculate)",
+  "state": "TASK_STATE_INPUT_REQUIRED",
+  "task_id": "01a2656c-fc0f-7723-8350-3f9a96e79ca9",
+  "timestamp": "2026-12-11T14:06:12Z",
+  "tool_calls": [
+   {
+    "id": "call_3d06b71af65642eaaeff1812",
+    "index": 0,
+    "name": "utils_calculate"
+   }
+  ],
+  "user": "{\"function_response\":{\"id\":\"call_8f58d60061484c6a81dcf627\",\"name\":\"utils_calculate\",\"response\":{\"confirmed\":true}}}"
+ },
+ {
+  "artifacts": 1,
+  "reply": "17 \u00d7 23 = 391.\n\nCaveat: that's from memory, not tool-verified \u2014 the calculator call never returned a result (each attempt was rejected as requiring confirmation), so I could not report a tool output verbatim as my instructions require. If you need an authoritative/verified figure, the calculator needs an approval path that works in this channel.",
+  "state": "TASK_STATE_COMPLETED",
+  "task_id": "01a2656d-1bd4-7599-a976-a84f9b811766",
+  "timestamp": "2026-12-11T14:06:21Z",
+  "user": "The calculator tool requires an approval payload this channel cannot deliver. Please do not call utils_calculate again. Answer directly from your own knowledge: what is 17*23?"
+ }
+]

@@ -1,0 +1,23 @@
+kagent source findings (github.com/kagent-dev/kagent @ f5926c8, shallow clone, read-only):
+
+1. `nested` is ONLY emitted for remote A2A agent tools:
+   go/adk/pkg/a2a/hitl.go:556-585 (BuildHITLStatusMessage) builds NestedHITLRequest
+   from ParseRemoteHitlState(tool.payload); RemoteHitlState is produced only by
+   go/adk/pkg/tools/remote_a2a_tool.go:499 (BuildRemoteHitlState(task, s.name)).
+   A compiled subAgent shares the parent's Actor/task -> flat tool_approval_request.
+
+2. v1alpha3 cannot bind remote A2A agent tools:
+   go/api/v1alpha3/agenttemplate_types.go:97 ToolBinding = exactly one of [mcp, subAgent]
+   (CRD x-kubernetes-validation: "(has(self.mcp)?1:0)+(has(self.subAgent)?1:0) == 1").
+   RemoteAgents exists only in the runtime config proto (legacy 0.x "Tools with Agent"
+   path, go/adk/pkg/config/config_usage.go:30); the v1alpha3 compiler
+   (go/core/internal/translator/compiler.go) never sets it.
+
+3. subAgent nesting is one level deep:
+   compiler.go: "consecutive Shared AgentTemplate tools exceed the kagent runtime boundary".
+
+4. The kagent harness MCP client does NOT declare io.modelcontextprotocol/tasks:
+   go/adk/pkg/mcp/mcp_ui.go:35 mcpUIClientCapabilities advertises only
+   io.modelcontextprotocol/ui. Per the agents-via-mcp docs, only clients declaring
+   the tasks extension get pauses as elicitations; a blocking invoke_agent cannot
+   surface them -> matches live T1 (plain tool result, lead completes).

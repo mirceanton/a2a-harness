@@ -10,7 +10,11 @@ export default [
   ...svelte.configs["flat/recommended"],
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   {
-    files: ["**/*.svelte"],
+    files: ["**/*.svelte", "**/*.svelte.ts"],
     languageOptions: { parserOptions: { parser: ts.parser } },
+  },
+  {
+    // The app is served at the site root (no kit.paths.base), so resolve() adds nothing.
+    rules: { "svelte/no-navigation-without-resolve": "off" },
   },
 ];
