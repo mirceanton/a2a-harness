@@ -1,0 +1,606 @@
+<script lang="ts">
+  import { Code, ConnectError } from "@connectrpc/connect";
+  import { tick, type Snippet } from "svelte";
+  import { clients } from "$lib/api/clients";
+  import { redirectIfUnauthenticated } from "../auth/guard";
+  import type { Agent } from "../gen/harness/v1/agent_pb";
+  import { ChatErrorCode, type Chat } from "../gen/harness/v1/chat_pb";
+  import { AgentKind, type Target } from "../gen/harness/v1/common_pb";
+  import AgentAvatar from "./AgentAvatar.svelte";
+  import ApprovalCard from "./ApprovalCard.svelte";
+  import ChatComposer from "./ChatComposer.svelte";
+  import FindingsBlock from "./FindingsBlock.svelte";
+  import Markdown from "./Markdown.svelte";
+  import Notice from "./Notice.svelte";
+  import ToolCallRow from "./ToolCallRow.svelte";
+  import { formatSize } from "./format";
+  import { followChat, type ChatClient } from "./stream";
+  import { ChatStore, type Item } from "./store.svelte";
+
+  interface Props {
+    chatId: string;
+    chatClient?: ChatClient;
+    agentClient?: Pick<typeof clients.agent, "listAgents">;
+    /** Called when the chat had activity, so the history list can refresh. */
+    onactivity?: () => void;
+    /** T26 fills this with the Connect prompt shown for a not-connected app. */
+    connect?: Snippet<[string]>;
+    /** Milliseconds before reconnect attempt n; tests shorten it. */
+    backoff?: (n: number) => number;
+  }
+  let {
+    chatId,
+    chatClient = clients.chat,
+    agentClient = clients.agent,
+    onactivity,
+    connect,
+    backoff,
+  }: Props = $props();
+
+  const store = new ChatStore();
+  let chat = $state<Chat>();
+  let agent = $state<Agent>();
+  let loadError = $state("");
+  let lost = $state(false);
+  let sending = $state(false);
+  let timeline = $state<HTMLElement>();
+  let pinned = true;
+
+  const agentTarget = $derived(
+    chat?.target?.target.case === "agent"
+      ? chat.target.target.value
+      : undefined,
+  );
+  const modelTarget = $derived(
+    chat?.target?.target.case === "model"
+      ? chat.target.target.value
+      : undefined,
+  );
+  const subtitle = $derived(
+    agentTarget
+      ? `with ${agentTarget.name}` +
+          (agent?.kind === AgentKind.TEAM && agent.memberNames.length > 0
+            ? ` · lead plus ${agent.memberNames.length} agents`
+            : "")
+      : "",
+  );
+  const meta = $derived(
+    modelTarget
+      ? [modelTarget.modelId, modelTarget.mcpServerIds.join(", ")]
+          .filter(Boolean)
+          .join(" · ")
+      : "",
+  );
+  const blocked = $derived(sending || store.running || store.pendingApproval);
+
+  $effect(() => {
+    const ac = new AbortController();
+    void run(ac.signal);
+    return () => ac.abort();
+  });
+
+  async function run(signal: AbortSignal) {
+    try {
+      const snapshot = await chatClient.getChat({ chatId }, { signal });
+      chat = snapshot.chat;
+      store.load(snapshot);
+      void loadAgent(signal);
+      await followChat({
+        client: chatClient,
+        chatId,
+        store,
+        signal,
+        onActivity: () => onactivity?.(),
+        onConnection: (isLost) => (lost = isLost),
+        backoff,
+      });
+    } catch (err) {
+      if (signal.aborted || redirectIfUnauthenticated(err)) return;
+      loadError =
+        ConnectError.from(err).code === Code.NotFound
+          ? "This chat doesn't exist."
+          : "This chat couldn't be loaded.";
+    }
+  }
+
+  async function loadAgent(signal: AbortSignal) {
+    if (chat?.target?.target.case !== "agent") return;
+    const name = chat.target.target.value.name;
+    try {
+      const res = await agentClient.listAgents({ pageSize: 200 }, { signal });
+      agent = res.agents.find((a) => a.name === name);
+    } catch {
+      // The header works without the member count.
+    }
+  }
+
+  async function send(msg: { text: string; target: Target }) {
+    const requestId = crypto.randomUUID();
+    store.addPendingUser(requestId, msg.text);
+    sending = true;
+    try {
+      const res = await chatClient.sendMessage({
+        chatId,
+        requestId,
+        parts: [{ content: { case: "text", value: msg.text } }],
+      });
+      store.confirmUser(requestId, res.message);
+      store.markSubmitted();
+      onactivity?.();
+      if (!chat?.title) void refreshChat();
+    } catch (err) {
+      if (redirectIfUnauthenticated(err)) return;
+      store.failUser(requestId);
+      const e = ConnectError.from(err);
+      store.notify(
+        e.code === Code.ResourceExhausted
+          ? ChatErrorCode.BUDGET_REACHED
+          : ChatErrorCode.OTHER,
+        e.rawMessage,
+      );
+    } finally {
+      sending = false;
+    }
+  }
+
+  async function refreshChat() {
+    try {
+      chat = (await chatClient.getChat({ chatId })).chat;
+    } catch {
+      // The old header stays.
+    }
+  }
+
+  async function stop() {
+    try {
+      await chatClient.cancelTurn({ chatId });
+    } catch (err) {
+      store.notify(ChatErrorCode.OTHER, ConnectError.from(err).rawMessage);
+    }
+  }
+
+  type Turn =
+    | { kind: "user"; item: Extract<Item, { kind: "user" }> }
+    | { kind: "agent"; id: string; name: string; items: Item[] };
+
+  /** Consecutive non-user items form one agent turn, as in the mockups. */
+  const turns = $derived.by(() => {
+    const out: Turn[] = [];
+    for (const item of store.items) {
+      if (item.kind === "user") {
+        out.push({ kind: "user", item });
+        continue;
+      }
+      let last = out[out.length - 1];
+      if (!last || last.kind === "user") {
+        last = {
+          kind: "agent",
+          id: `turn-${out.length}`,
+          name: "",
+          items: [],
+        };
+        out.push(last);
+      }
+      last.items.push(item);
+      if (!last.name && item.kind === "agent") last.name = item.agentName;
+    }
+    return out;
+  });
+
+  function turnText(items: Item[]): string {
+    return items
+      .filter((i) => i.kind === "agent")
+      .map((i) => i.text)
+      .join("\n\n");
+  }
+
+  async function copy(text: string) {
+    await navigator.clipboard?.writeText(text);
+  }
+
+  function onScroll() {
+    if (!timeline) return;
+    pinned =
+      timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 80;
+  }
+
+  // Follow the conversation while the reader is at the bottom.
+  $effect(() => {
+    void store.items.length;
+    void store.items[store.items.length - 1];
+    const last = store.items[store.items.length - 1];
+    if (last?.kind === "agent") void last.text;
+    void tick().then(() => {
+      if (pinned && timeline) timeline.scrollTop = timeline.scrollHeight;
+    });
+  });
+</script>
+
+<svelte:head><title>{chat?.title || "Chat"}</title></svelte:head>
+
+<div class="chat" class:agent={!!agentTarget}>
+  {#if loadError}
+    <p class="load-error" role="alert">
+      {loadError} <a href="/">Start a new chat</a>
+    </p>
+  {:else if chat}
+    <header class="head">
+      <div class="who">
+        {#if agentTarget}<AgentAvatar name={agentTarget.name} size={32} />{/if}
+        <div class="titles">
+          <h1>{chat.title || "New chat"}</h1>
+          {#if subtitle}<div class="sub">{subtitle}</div>{/if}
+        </div>
+      </div>
+      {#if meta}<span class="meta">{meta}</span>{/if}
+    </header>
+
+    <div
+      class="timeline"
+      bind:this={timeline}
+      onscroll={onScroll}
+      role="log"
+      aria-label="Conversation"
+      aria-live="polite"
+    >
+      <div class="column">
+        {#each turns as turn (turn.kind === "user" ? turn.item.id : turn.id)}
+          {#if turn.kind === "user"}
+            <div class="user" class:pending={turn.item.pending}>
+              {#each turn.item.files ?? [] as file (file.name)}
+                <div class="file">
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    ><path
+                      d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
+                    /><path d="M14 3v5h5" /></svg
+                  >
+                  <span class="mono">{file.name}</span>
+                  <span class="size">{formatSize(file.sizeBytes)}</span>
+                </div>
+              {/each}
+              <div class="bubble">{turn.item.text}</div>
+              {#if turn.item.failed}<span class="failed">Not sent</span>{/if}
+            </div>
+          {:else}
+            <div class="turn">
+              {#if agentTarget}
+                <AgentAvatar name={turn.name || agentTarget.name} size={30} />
+              {/if}
+              <div class="stack">
+                {#if agentTarget && turn.name}
+                  <div class="name">{turn.name}</div>
+                {/if}
+                {#each turn.items as item (item.id)}
+                  {#if item.kind === "agent"}
+                    {#if item.text}<Markdown text={item.text} />{/if}
+                  {:else if item.kind === "findings"}
+                    <FindingsBlock findings={item.findings} />
+                  {:else if item.kind === "tool"}
+                    <ToolCallRow call={item} />
+                  {:else if item.kind === "approval"}
+                    <ApprovalCard approval={item.approval} />
+                  {:else if item.kind === "notice"}
+                    <Notice
+                      code={item.code}
+                      message={item.message}
+                      appId={item.appId}
+                      {connect}
+                    />
+                  {/if}
+                {/each}
+                {#if turnText(turn.items)}
+                  <div class="actions">
+                    <button
+                      type="button"
+                      class="ib"
+                      aria-label="Copy"
+                      onclick={() => copy(turnText(turn.items))}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        ><rect x="9" y="9" width="11" height="11" rx="2" /><path
+                          d="M5 15V5a2 2 0 0 1 2-2h10"
+                        /></svg
+                      >
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        {/each}
+        {#if store.running}
+          <div class="running" role="status">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            Working…
+            <button type="button" class="stop" onclick={stop}>Stop</button>
+          </div>
+        {/if}
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="column">
+        {#if lost}
+          <p class="lost" role="status">Connection lost. Reconnecting…</p>
+        {/if}
+        {#if store.pendingApproval}
+          <p class="hint">
+            Waiting for your approval before this chat continues.
+          </p>
+        {/if}
+        <ChatComposer
+          mode="chat"
+          target={chat.target}
+          locked
+          disabled={blocked}
+          onsubmit={send}
+        />
+      </div>
+    </div>
+  {:else}
+    <p class="loading" role="status">Loading…</p>
+  {/if}
+</div>
+
+<style>
+  .chat {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .sub {
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+    margin-top: 3px;
+  }
+  .meta {
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+  }
+  .timeline {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .column {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 24px 28px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .agent .column {
+    max-width: 860px;
+    margin: 0;
+  }
+  .dock .column {
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-6);
+    gap: var(--space-2);
+  }
+  .user {
+    align-self: flex-end;
+    max-width: 80%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .file {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .file .mono {
+    font-size: var(--text-xs);
+  }
+  .size {
+    color: var(--color-text-subtle);
+  }
+  .bubble {
+    background: var(--color-surface-active);
+    border-radius: 14px 14px 4px 14px;
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .user.pending .bubble {
+    opacity: 0.7;
+  }
+  .failed {
+    font-size: var(--text-xs);
+    color: var(--color-danger);
+  }
+  .turn {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .stack {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .actions {
+    display: flex;
+    gap: 2px;
+    margin-left: -8px;
+  }
+  .ib {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-nav);
+    cursor: pointer;
+  }
+  .ib:hover {
+    background: var(--color-surface-active);
+    color: var(--color-text);
+  }
+  .running {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .agent .running {
+    padding-left: 42px;
+  }
+  .dots {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    animation: pulse 1.2s infinite ease-in-out;
+  }
+  .dots i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .dots i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes pulse {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+  .stop {
+    margin-left: var(--space-2);
+    height: 28px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .dock {
+    flex-shrink: 0;
+  }
+  .hint,
+  .lost {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-warning);
+  }
+  .load-error,
+  .loading {
+    margin: var(--space-6);
+    color: var(--color-text-muted);
+  }
+  /* Phone: a small avatar and the agent's name on one line, content below at full width. */
+  @media (max-width: 560px) {
+    .turn {
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      column-gap: var(--space-2);
+      row-gap: 10px;
+      align-items: center;
+    }
+    .stack {
+      display: contents;
+    }
+    .stack > :global(*) {
+      grid-column: 1 / -1;
+    }
+    .stack > .name {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .turn > :global(.avatar) {
+      grid-row: 1;
+      width: 20px !important;
+      height: 20px !important;
+      font-size: 9px !important;
+    }
+    .agent .running {
+      padding-left: 0;
+    }
+  }
+  @media (max-width: 1023px) {
+    .head {
+      padding: var(--space-3) var(--space-4);
+    }
+    .column {
+      padding: var(--space-4);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dots i {
+      animation: none;
+      opacity: 0.6;
+    }
+  }
+</style>
