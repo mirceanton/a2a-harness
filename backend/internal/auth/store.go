@@ -21,6 +21,7 @@ type Session struct {
 	UserID    string
 	Tokens    TokenSet
 	ExpiresAt time.Time
+	CreatedAt time.Time
 }
 
 type Store struct {
@@ -56,7 +57,7 @@ func (s *Store) Load(ctx context.Context, hash [32]byte) (Session, error) {
 	if err = json.Unmarshal(plain, &tokens); err != nil {
 		return Session{}, err
 	}
-	return Session{IDHash: row.IDHash, UserID: uuidString(row.UserID), Tokens: tokens, ExpiresAt: row.ExpiresAt.Time}, nil
+	return Session{IDHash: row.IDHash, UserID: uuidString(row.UserID), Tokens: tokens, ExpiresAt: row.ExpiresAt.Time, CreatedAt: row.CreatedAt.Time}, nil
 }
 
 func (s *Store) Touch(ctx context.Context, hash []byte, expires, before time.Time) error {

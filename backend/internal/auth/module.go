@@ -174,7 +174,12 @@ func (s *serverState) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tokens := tokenSet(tok, rawID)
-	if e = s.store.Create(r.Context(), hash, userID, tokens, time.Now().Add(s.settings.MaxAge)); e != nil {
+	now := time.Now()
+	initialExpiry := now.Add(s.settings.IdleTimeout)
+	if absolute := now.Add(s.settings.MaxAge); absolute.Before(initialExpiry) {
+		initialExpiry = absolute
+	}
+	if e = s.store.Create(r.Context(), hash, userID, tokens, initialExpiry); e != nil {
 		fail()
 		return
 	}
@@ -239,7 +244,12 @@ func (s *serverState) middleware(next http.Handler) http.Handler {
 			}
 		}
 		ctx := context.WithValue(r.Context(), identityKey{}, identity{user: user, token: func(context.Context) (string, error) { return session.Tokens.AccessToken, nil }})
-		_ = s.store.Touch(r.Context(), hash[:], time.Now().Add(s.settings.IdleTimeout), time.Now().Add(-time.Minute))
+		now := time.Now()
+		expires := now.Add(s.settings.IdleTimeout)
+		if absolute := session.CreatedAt.Add(s.settings.MaxAge); absolute.Before(expires) {
+			expires = absolute
+		}
+		_ = s.store.Touch(r.Context(), hash[:], expires, now.Add(-time.Minute))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
