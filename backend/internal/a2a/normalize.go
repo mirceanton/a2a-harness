@@ -186,6 +186,9 @@ func (n *Normalizer) Normalize(ev a2a.Event) Update {
 		u.TaskID, u.ContextID = string(e.TaskID), e.ContextID
 		n.adopt(e.TaskID)
 		n.status(&u, e.Status)
+		if e.Status.State.Terminal() {
+			n.emitAgentErrors(&u, metadataErrors(e.Metadata))
+		}
 	case *a2a.TaskArtifactUpdateEvent:
 		u.TaskID, u.ContextID = string(e.TaskID), e.ContextID
 		n.adopt(e.TaskID)
@@ -403,6 +406,10 @@ func (n *Normalizer) status(u *Update, st a2a.TaskStatus) {
 			e.Event = &harnessv1.ChatEvent_TaskStateChange{TaskStateChange: &harnessv1.TaskStateChange{TaskId: n.taskID, State: ProtoState(st.State)}}
 		})
 		if st.State == a2a.TaskStateFailed || st.State == a2a.TaskStateRejected {
+			if errs := agentErrors(messageParts(st.Message)); len(errs) > 0 {
+				n.emitAgentErrors(u, errs)
+				return
+			}
 			text := strings.TrimSpace(partsPlain(messageParts(st.Message)))
 			if text == "" {
 				text = "The agent could not finish this turn"

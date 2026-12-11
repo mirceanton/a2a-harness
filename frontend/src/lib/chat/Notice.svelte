@@ -6,10 +6,30 @@
     code: ChatErrorCode;
     message: string;
     appId?: string;
+    /** Where the credential service says to connect the app; used only when it is a path on this app. */
+    connectUrl?: string;
     /** T26 fills this with the Connect prompt for a not-connected app. */
     connect?: Snippet<[string]>;
   }
-  let { code, message, appId = "", connect }: Props = $props();
+  let { code, message, appId = "", connectUrl = "", connect }: Props = $props();
+  const connectHref = $derived.by(() => {
+    const fallback = `/profile/apps${appId ? `?connect=${encodeURIComponent(appId)}` : ""}`;
+    // Only a path on this app, parsed the way the browser parses it: a string check alone would
+    // let "/\evil.example" or an embedded newline through, which the URL parser turns off-site.
+    if (connectUrl.startsWith("/")) {
+      try {
+        if (
+          new URL(connectUrl, window.location.origin).origin ===
+          window.location.origin
+        ) {
+          return connectUrl;
+        }
+      } catch {
+        // not a usable URL: fall back
+      }
+    }
+    return fallback;
+  });
 </script>
 
 <div class="notice" role="alert" data-code={ChatErrorCode[code]}>
@@ -20,11 +40,16 @@
     <strong>{appId ? `Connect ${appId}` : "Connect an app"}</strong>
     to let the agent use it for you.
     {#if connect}{@render connect(appId)}{:else}
-      <a
-        href="/profile/apps{appId
-          ? `?connect=${encodeURIComponent(appId)}`
-          : ''}">Open connected apps</a
-      >
+      <a href={connectHref}>Open connected apps</a>
+    {/if}
+  {:else if code === ChatErrorCode.UPSTREAM_UNAUTHORIZED}
+    {#if appId}
+      <strong>Reconnect {appId}.</strong>
+      Its saved sign-in was rejected.
+      <a href={connectHref}>Open connected apps</a>
+    {:else}
+      <strong>Sign in again.</strong>
+      {message || "The gateway rejected your session."}
     {/if}
   {:else}
     {message || "Something went wrong."}

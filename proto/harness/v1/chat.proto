@@ -182,14 +182,20 @@ enum ChatErrorCode {
   CHAT_ERROR_CODE_OTHER = 1;
   CHAT_ERROR_CODE_BUDGET_REACHED = 2;
   CHAT_ERROR_CODE_NOT_CONNECTED = 3;
+  // The model or MCP server is outside the generic agent's allowlist.
+  CHAT_ERROR_CODE_NOT_ALLOWED = 4;
+  // The gateway or an MCP server rejected the user's token (an expired connected app is reported with app_id).
+  CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED = 5;
 }
 
 // ChatError describes a streamed failure, including actionable connection errors.
 message ChatError {
   ChatErrorCode code = 1;
   string message = 2;
-  // Set for NOT_CONNECTED to identify the app to connect.
+  // Set for NOT_CONNECTED and UPSTREAM_UNAUTHORIZED from an MCP server to identify the app.
   string app_id = 3;
+  // Set for NOT_CONNECTED when the credential service gave a URL to connect the app.
+  string connect_url = 4;
 }
 
 // ChatEvent is a server-issued durable event; exactly one payload is set.

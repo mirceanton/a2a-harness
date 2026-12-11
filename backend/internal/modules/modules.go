@@ -16,6 +16,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
+	"github.com/mirceanton/a2a-harness/backend/internal/chats/generic"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
@@ -26,7 +27,14 @@ import (
 func All() []app.Module {
 	userTokens := auth.NewUserTokenProvider()
 	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens))
+	genericChat := generic.New(func() generic.Runner {
+		if t := a2aModule.Tracker(); t != nil {
+			return t
+		}
+		return nil
+	})
 	catalogModule := catalog.NewModule(
+		catalog.WithPickers(genericChat),
 		catalog.WithTokenSource(auth.AccessToken),
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
@@ -37,7 +45,8 @@ func All() []app.Module {
 		a2aModule,
 		catalogModule,
 		attachmentModule,
-		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule))...),
+		genericChat,
+		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		workermodule.Module{},
 	}
