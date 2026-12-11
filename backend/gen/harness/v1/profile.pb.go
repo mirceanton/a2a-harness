@@ -232,6 +232,8 @@ type GetProfileResponse struct {
 	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	Realm         string                 `protobuf:"bytes,4,opt,name=realm,proto3" json:"realm,omitempty"`
 	Roles         []string               `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
+	Initials      string                 `protobuf:"bytes,6,opt,name=initials,proto3" json:"initials,omitempty"`
+	IsAdmin       bool                   `protobuf:"varint,7,opt,name=is_admin,json=isAdmin,proto3" json:"is_admin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -299,6 +301,20 @@ func (x *GetProfileResponse) GetRoles() []string {
 		return x.Roles
 	}
 	return nil
+}
+
+func (x *GetProfileResponse) GetInitials() string {
+	if x != nil {
+		return x.Initials
+	}
+	return ""
+}
+
+func (x *GetProfileResponse) GetIsAdmin() bool {
+	if x != nil {
+		return x.IsAdmin
+	}
+	return false
 }
 
 // NotificationRoute selects channels for an event.
@@ -1441,13 +1457,15 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\n" +
 	"\x18harness/v1/profile.proto\x12\n" +
 	"harness.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16harness/v1/agent.proto\"\x13\n" +
-	"\x11GetProfileRequest\"\x95\x01\n" +
+	"\x11GetProfileRequest\"\xcc\x01\n" +
 	"\x12GetProfileResponse\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x14\n" +
 	"\x05realm\x18\x04 \x01(\tR\x05realm\x12\x14\n" +
-	"\x05roles\x18\x05 \x03(\tR\x05roles\"\x85\x01\n" +
+	"\x05roles\x18\x05 \x03(\tR\x05roles\x12\x1a\n" +
+	"\binitials\x18\x06 \x01(\tR\binitials\x12\x19\n" +
+	"\bis_admin\x18\a \x01(\bR\aisAdmin\"\x85\x01\n" +
 	"\x11NotificationRoute\x123\n" +
 	"\x05event\x18\x01 \x01(\x0e2\x1d.harness.v1.NotificationEventR\x05event\x12;\n" +
 	"\bchannels\x18\x02 \x03(\x0e2\x1f.harness.v1.NotificationChannelR\bchannels\"\xa6\x01\n" +

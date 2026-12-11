@@ -16,3 +16,11 @@ func (feature) Register(ctx context.Context, d app.Deps, r *app.Registry) error 
 ```
 
 Generated Connect handlers supplied by modules should include an `otelconnect` interceptor. `server.DisableBuffering` wraps SSE routes; RPC responses already disable proxy buffering.
+
+## Auth
+
+The auth module's session middleware attaches identity but intentionally permits anonymous traffic. Every module registering a protected Connect handler must include `auth.Interceptor()` in its `connect.WithInterceptors(...)` handler options; it rejects anonymous unary and server-streaming calls with `Unauthenticated`. Use `auth.Require(handler)` for protected plain HTTP routes. Keep public routes (including T06 `/api/config` and `/api/branding/*`) unwrapped by `auth.Require`.
+
+State-changing browser requests under `/api/` are checked by the auth module's CSRF middleware. It trusts `Sec-Fetch-Site: same-origin|none`; clients without that header must send an `Origin` matching the origin from `OIDC_REDIRECT_URL`. Machine-to-machine endpoints can register an exact `/api/.../` prefix with `auth.ExemptCSRF`; defaults are `/api/a2a/push/` and `/api/webhooks/`. Do not add browser routes to that list.
+
+T33/T34 should extend the existing `auth` package's `profileHandler` (currently only `GetProfile` is implemented) for additional `ProfileService` methods. Do not register a second `ProfileService`; it is registered once with `auth.Interceptor()`.
