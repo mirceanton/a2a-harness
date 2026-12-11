@@ -40,7 +40,7 @@ The app is a thin frontend, a Go backend and worker, and one custom agent. Every
 | Backend API | Go | Keycloak login (backend-for-frontend), chats, A2A client, attachments, sharing, branding, connected apps, pull requests for agents and teams. |
 | Worker | Same Go binary, worker mode | Cron and webhook runs, consuming A2A streams and push notifications, approval expiry, notifications. |
 | Generic chat agent | Python, Google ADK, a custom (BYO) Kagent agent | Builds the model and MCP tools for each request from A2A metadata. Acts as the user. |
-| Specialized agents and teams | Kagent Agent CRDs in Git | Act with their own credentials. A team is a lead agent with member agents as A2A tools. |
+| Specialized agents and teams | Kagent Agent CRDs in Git | Act with their own credentials. A team lead delegates to member agents through native `subAgent` bindings. ([S2](spikes/s2.md), [S4](spikes/s4.md)) |
 | AgentGateway | Existing | Routes A2A, MCP, model and speech traffic. Validates JWTs, authorizes on user and agent claims, forwards the caller's token, enforces budgets and emits traces. Agents exchange tokens; the gateway does not. ([S5](spikes/s5.md)) |
 | Credential store | Backend module or small service | Holds users' upstream app tokens, encrypted. Only AgentGateway reads them. |
 | Postgres | CloudNativePG | All app state: chats, runs, approvals, automations, audit log. |
@@ -65,10 +65,11 @@ Every chat has one target, fixed when the chat starts: a model (served by the ge
 
 Agents and teams are Kagent Agent CRDs in the `homelab-gitops` repo, which stays the single source of truth for agents, their cards and their permissions. The app never changes the cluster directly.
 
-- **Teams.** A team is an Agent whose tools are member agents, called over A2A. Members must be specialized agents, so teams never contain teams.
-- **New agent form.** Name, icon (becomes the `harness.mirceanton.com/icon-url` annotation on the Agent CRD), model, description (published in the agent card), instructions, MCP servers and individual tools, and a credential reference. Only credentials that already exist in Git can be chosen; new secrets go in with SOPS. ([S4](spikes/s4.md))
+- **Teams.** A team is a lead Agent with members bound as native `subAgent` tools, one level deep. Members run under the lead's identity. S4 first found controller-MCP `invoke_agent` delegation, but S2's later live verification showed that approval pauses propagate through native `subAgent` bindings; controller-MCP delegation does not propagate them and must not be used for approval-gated members. ([S2](spikes/s2.md), [S4](spikes/s4.md))
+- **New agent form.** Name, icon (becomes the `harness.mirceanton.com/icon-url` annotation on the Agent CRD), model, description (published in the agent card), instructions, MCP servers and individual tools, and a credential reference. Tools needing approval are rendered in a separate MCP binding with `requireApproval: true`. Only credentials that already exist in Git can be chosen; new secrets go in with SOPS. ([S3](spikes/s3.md), [S4](spikes/s4.md))
 - **New team form.** Name, description, lead model, members, how the lead works (parallel or one at a time) and extra instructions for the lead.
-- **Pull requests.** The backend renders the CRD (and any RBAC) from a template and opens a PR with its own GitHub App, which may only write under `agents/` and `teams/`. Preview YAML shows the exact file first. Editing and deleting are PRs too.
+- **Pull requests.** The backend renders the full agent bundle (Agent, Harness, WorkerPool, ModelConfig, RemoteMCPServers, prompt ConfigMap, worker ServiceAccount, credential-provider RBAC, Keycloak client and role mappings, token generator and ExternalSecret; about 15 objects) from a template and opens a PR with its own GitHub App. Preview YAML shows the exact files first. Editing and deleting are PRs too. ([S4](spikes/s4.md))
+- **CRD metadata conventions.** The templates use `harness.mirceanton.com/kind`, `icon-url`, `team-members`, `hidden-from-catalog` and optional `pr` annotations, plus the `app.kubernetes.io/part-of: harness` label. The catalog reads kind, icon, team membership and hidden status from these annotations; it reads the model from ModelConfig. ([S4](spikes/s4.md))
 - **CI checks on every PR.** Validate against the Kagent CRD schemas (kubeconform); check that members exist and are not teams; check that MCP servers, tools and credential references exist.
 - **Status.** The backend stores the PR number. A card shows "PR open" until the Agent's `Ready` condition is True with a matching `observedGeneration`, then becomes a normal agent or team. A GitHub webhook on merge refreshes it sooner. ([S4](spikes/s4.md))
 - **Agents page.** Teams first, then specialized agents, each showing its identity, tools and team membership.
@@ -84,9 +85,9 @@ The user's identity travels with every call, and no agent or model ever holds a 
 | User app credential | Personal GitHub (OAuth), Grafana token | Credential store, encrypted; injected by AgentGateway | The user |
 
 - **Login.** OIDC with Keycloak through the backend. Tokens never reach the browser; the session is an `HttpOnly`, `SameSite=Strict` cookie.
-- **Identity on every hop.** Kagent runs in insecure auth mode and does not distinguish users; the backend alone enforces per-user chat ownership. The backend calls AgentGateway with the user's token. Each agent exchanges the original user token at Keycloak as its own client and presents the exchanged token (`sub` = user, `azp` = agent, plus `act.sub` from a hardcoded-claim mapper) when calling gateway backends. AgentGateway authorizes on `jwt.azp`, `jwt.act.sub` and the user's roles, then forwards the caller's token to the backend. Token exchange is agent-side; Keycloak cannot chain an exchange from a token that already has `act`. ([S1](spikes/s1.md), [S5](spikes/s5.md))
-- **Credential mode per MCP server.** Each MCP server declares in Git whether it uses an agent credential or each user's own. For user mode, AgentGateway asks the credential store for that user's token and attaches it to the MCP call.
-- **Not connected yet.** The tool returns a "not connected" error and the chat shows a Connect prompt that opens Connected apps.
+- **Identity on every hop.** Kagent runs in insecure auth mode and does not distinguish users; the backend alone enforces per-user chat ownership. The backend calls AgentGateway with the user's token. Each agent exchanges the original user token at Keycloak as its own client and presents the exchanged token (`sub` = user, `azp` = agent, plus `act.sub` from a hardcoded-claim mapper) when calling gateway backends. AgentGateway authorizes on `jwt.azp`, `jwt.act.sub` and the user's roles, then forwards the caller's token to the backend. Token exchange is agent-side; Keycloak cannot chain an exchange from a token that already has `act`. Team members run under the lead's identity through native `subAgent` bindings; they do not make a separate gateway call. ([S1](spikes/s1.md), [S2](spikes/s2.md), [S5](spikes/s5.md))
+- **Credential mode per MCP server.** Each MCP server declares in Git whether it uses an agent credential or each user's own. For user mode, AgentGateway calls the credential service through a fail-closed external-authorization hook on that MCP server's backend, keyed on the JWT `sub`; the service returns the user's upstream `Authorization` header. The store accepts POST requests. Agent-mode servers use a static agent credential and no hook. ([S6](spikes/s6.md), [T09 correction](../examples/agentgateway/README.md))
+- **Not connected yet.** The hook's `403` with `x-harness-error: not_connected` and a JSON body naming the server and connect URL reaches the agent as an HTTP error on the MCP call; the chat shows a Connect prompt that opens Connected apps. ([S6](spikes/s6.md))
 - **Connected apps.** A profile tab per user: OAuth where the app supports it, a pasted token otherwise. Test, replace, remove, and an Expired state when the upstream rejects a token. Tokens can be replaced but never viewed again.
 - **Access.** Computed by checking the user's Keycloak roles against the same policies AgentGateway enforces, never a separate mapping. The profile shows it read-only, with sub-tabs for models, MCP servers, and agents and teams.
 
@@ -95,9 +96,10 @@ The user's identity travels with every call, and no agent or model ever holds a 
 Whoever starts a chat or creates an automation owns it, and only the owner can approve what it wants to change.
 
 - **Privacy.** Users see only their own chats, runs and automations.
-- **Approvals.** An approval is an A2A task in `input-required` state. It shows inline in the chat and at the top of the Inbox, and as a notification with Approve and Reject actions where the platform supports them.
+- **Approvals.** An approval is an A2A task in `input-required` state carrying a `tool_approval_request` from the Kagent HITL extension: tool name, arguments and a hint. The backend requests the extension on every A2A send, renders the card and resumes the same task with a `tool_approval_response`. Agents can also pause with `ask_user_request` questions, answered with `ask_user_response`. No diff is sent; the arguments are the preview. It shows inline in the chat and at the top of the Inbox, and as a notification with Approve and Reject actions where the platform supports them. ([S3](spikes/s3.md))
+- **Approvals inside teams.** A member's pause surfaces on the lead's task as an ordinary `tool_approval_request`, with no member identity or `nested` block. The chat names the member from the team model. The owner's response goes to the lead's task, and Kagent routes it to the member. Controller-MCP `invoke_agent` does not propagate pauses. ([S2](spikes/s2.md))
 - **Who can approve.** Only the chat's starter or the automation's owner. Admins can cancel a run but never approve one.
-- **Expiry.** A pending approval is rejected automatically after 24 hours (configurable), so stuck runs don't pile up.
+- **Expiry.** Kagent waits indefinitely on a pending approval; the harness rejects it after 24 hours by sending `approved: false` (configurable). A resume after a terminal decision returns `-32004 UNSUPPORTED_OPERATION`, so the harness guards against the expiry race. ([S3](spikes/s3.md))
 - **Sharing.** A read-only snapshot taken at share time, behind a link the owner can revoke. Viewers must sign in. Pending approvals, tool-call details and attachments stay out unless the owner includes them.
 - **Audit.** Approvals, rejections, shares, connected-app changes and agent or team PRs are written to an audit table.
 
@@ -203,11 +205,11 @@ V1 ships everything in this doc, in nine checkpoints. At each one, development s
 None of these block the design, but each should be checked before the milestone that depends on it.
 
 - [x] **A2A version.** Kagent 1.0.1 speaks A2A v1.0 only; `a2a-go/v2` talks to it directly. Streaming, `GetTask`, `SubscribeToTask` and push registration were verified. ([S1](spikes/s1.md))
-- [ ] **Approvals inside teams.** Whether a member agent's `input-required` passes up through the lead's tool call to the chat. If not, the lead stops and asks itself. (Milestone 4)
-- [ ] **Per-tool approval.** Whether the Agent CRD can require approval for single tools, or whether it needs an AgentGateway policy or a separate write-only MCP server. (Milestone 4)
+- [x] **Approvals inside teams.** Native `subAgent` bindings propagate a member's pause to the lead's task; controller-MCP `invoke_agent` does not. ([S2](spikes/s2.md))
+- [x] **Per-tool approval.** Kagent MCP bindings support `requireApproval: true`; the HITL extension carries approval and user-question pauses. ([S3](spikes/s3.md))
 - [x] **Agent card fields.** Kagent v1alpha3 cards have no `iconUrl`; input modes are fixed to text. The icon comes from the `harness.mirceanton.com/icon-url` annotation. ([S4](spikes/s4.md))
 - [x] **Token exchange.** Keycloak Standard Token Exchange V2 works; `sub` is the user, `azp` the agent, and `act` requires a hardcoded-claim mapper per agent client. AgentGateway's exchange replaces the agent with the gateway client, so agents exchange themselves. ([S5](spikes/s5.md))
 - [ ] **Credential injection.** Which AgentGateway hook adds a per-user token to MCP calls: an external auth service that can set headers, or native token exchange for OAuth servers. (Milestone 6)
 - [ ] **iOS login.** That Keycloak login works in the iOS home-screen app. (Milestone 10)
 - [ ] **App name.** "harness" is a placeholder; branding config makes the final name a deploy-time choice.
-- [ ] **Approval expiry.** Confirm 24 hours as the default.
+- [x] **Approval expiry.** Kagent waits indefinitely; the harness sends a rejection after 24 hours by default. ([S3](spikes/s3.md))
