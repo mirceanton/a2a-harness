@@ -1,0 +1,52 @@
+syntax = "proto3";
+package harness.v1;
+
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service InboxService {
+  rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+  rpc Approve(ApproveRequest) returns (ApproveResponse);
+  rpc Reject(RejectRequest) returns (RejectResponse);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+}
+message ListApprovalsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListApprovalsResponse {
+  repeated Approval approvals = 1;
+  string next_page_token = 2;
+  int32 total_pending = 3;
+}
+message ListRunsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  TaskState state = 3;
+}
+message ListRunsResponse {
+  repeated Run runs = 1;
+  string next_page_token = 2;
+}
+
+// Only the owner may approve or reject. Administrators may cancel, never decide.
+message ApproveRequest {
+  string approval_id = 1;
+}
+message ApproveResponse {
+  Approval approval = 1;
+}
+message RejectRequest {
+  string approval_id = 1;
+  string reason = 2;
+}
+message RejectResponse {
+  Approval approval = 1;
+}
+message CancelRunRequest {
+  string run_id = 1;
+}
+message CancelRunResponse {
+  Run run = 1;
+}

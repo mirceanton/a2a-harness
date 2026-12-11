@@ -1,0 +1,141 @@
+syntax = "proto3";
+package harness.v1;
+
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service AgentService {
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  rpc ListMcpServers(ListMcpServersRequest) returns (ListMcpServersResponse);
+  rpc ListCredentialReferences(ListCredentialReferencesRequest) returns (ListCredentialReferencesResponse);
+  rpc PreviewAgentChange(PreviewAgentChangeRequest) returns (PreviewAgentChangeResponse);
+  rpc OpenAgentChange(OpenAgentChangeRequest) returns (OpenAgentChangeResponse);
+  rpc GetAgentChange(GetAgentChangeRequest) returns (GetAgentChangeResponse);
+}
+message Model {
+  string id = 1;
+  string display_name = 2;
+  string description = 3;
+  string route = 4;
+}
+message Tool {
+  string name = 1;
+  string description = 2;
+  bool requires_approval = 3;
+}
+message McpServer {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated Tool tools = 4;
+  string credential_mode = 5;
+}
+message Agent {
+  string name = 1;
+  AgentKind kind = 2;
+  string description = 3;
+  string icon_url = 4;
+  string status = 5;
+  repeated string mcp_server_ids = 6;
+  repeated string member_names = 7;
+  repeated string team_names = 8;
+  string credential_description = 9;
+  AgentChange change = 10;
+  repeated string accepted_input_types = 11;
+}
+message ListModelsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListModelsResponse {
+  repeated Model models = 1;
+  string next_page_token = 2;
+}
+message ListAgentsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+  string next_page_token = 2;
+}
+message ListMcpServersRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListMcpServersResponse {
+  repeated McpServer servers = 1;
+  string next_page_token = 2;
+}
+message ListCredentialReferencesRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListCredentialReferencesResponse {
+  repeated string references = 1;
+  string next_page_token = 2;
+}
+message ToolSelection {
+  string server_id = 1;
+  repeated string tool_names = 2;
+}
+enum TeamStrategy {
+  TEAM_STRATEGY_UNSPECIFIED = 0;
+  TEAM_STRATEGY_PARALLEL = 1;
+  TEAM_STRATEGY_SEQUENTIAL = 2;
+}
+message AgentDefinition {
+  string name = 1;
+  AgentKind kind = 2;
+  string description = 3;
+  string icon_url = 4;
+  string model_id = 5;
+  string instructions = 6;
+  repeated ToolSelection tools = 7;
+  repeated string credential_references = 8;
+  repeated string member_names = 9;
+  TeamStrategy team_strategy = 10;
+}
+enum ChangeOperation {
+  CHANGE_OPERATION_UNSPECIFIED = 0;
+  CHANGE_OPERATION_CREATE = 1;
+  CHANGE_OPERATION_EDIT = 2;
+  CHANGE_OPERATION_DELETE = 3;
+}
+message AgentChangeSpec {
+  ChangeOperation operation = 1;
+  AgentDefinition definition = 2;
+}
+message PreviewFile {
+  string path = 1;
+  string yaml = 2;
+}
+message PreviewAgentChangeRequest {
+  AgentChangeSpec change = 1;
+}
+message PreviewAgentChangeResponse {
+  repeated PreviewFile files = 1;
+  string preview_token = 2;
+}
+message OpenAgentChangeRequest {
+  AgentChangeSpec change = 1;
+  string preview_token = 2;
+}
+message OpenAgentChangeResponse {
+  AgentChange change = 1;
+}
+message GetAgentChangeRequest {
+  string change_id = 1;
+}
+message GetAgentChangeResponse {
+  AgentChange change = 1;
+}
+message AgentChange {
+  string id = 1;
+  int64 pr_number = 2;
+  string pr_url = 3;
+  string state = 4;
+  string agent_name = 5;
+  AgentKind kind = 6;
+}

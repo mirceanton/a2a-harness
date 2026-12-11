@@ -1,0 +1,80 @@
+syntax = "proto3";
+package harness.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service ConnectedAppService {
+  rpc ListConnectedApps(ListConnectedAppsRequest) returns (ListConnectedAppsResponse);
+  rpc AddToken(AddTokenRequest) returns (AddTokenResponse);
+  rpc ReplaceToken(ReplaceTokenRequest) returns (ReplaceTokenResponse);
+  rpc StartOAuth(StartOAuthRequest) returns (StartOAuthResponse);
+  rpc TestConnectedApp(TestConnectedAppRequest) returns (TestConnectedAppResponse);
+  rpc RemoveConnectedApp(RemoveConnectedAppRequest) returns (RemoveConnectedAppResponse);
+}
+enum ConnectedAppStatus {
+  CONNECTED_APP_STATUS_UNSPECIFIED = 0;
+  CONNECTED_APP_STATUS_CONNECTED = 1;
+  CONNECTED_APP_STATUS_EXPIRED = 2;
+  CONNECTED_APP_STATUS_NOT_CONNECTED = 3;
+}
+enum CredentialType {
+  CREDENTIAL_TYPE_UNSPECIFIED = 0;
+  CREDENTIAL_TYPE_TOKEN = 1;
+  CREDENTIAL_TYPE_OAUTH = 2;
+}
+message ConnectedApp {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  ConnectedAppStatus status = 4;
+  CredentialType credential_type = 5;
+  repeated string scopes = 6;
+  repeated string mcp_server_ids = 7;
+  int32 automation_count = 8;
+  google.protobuf.Timestamp added_at = 9;
+  google.protobuf.Timestamp last_used_at = 10;
+  google.protobuf.Timestamp rejected_at = 11;
+}
+message ListConnectedAppsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+message ListConnectedAppsResponse {
+  repeated ConnectedApp apps = 1;
+  string next_page_token = 2;
+}
+
+// Tokens are write-only. They must never be logged or included in responses.
+message AddTokenRequest {
+  string app_id = 1;
+  string token = 2;
+}
+message AddTokenResponse {
+  ConnectedApp app = 1;
+}
+message ReplaceTokenRequest {
+  string app_id = 1;
+  string token = 2;
+}
+message ReplaceTokenResponse {
+  ConnectedApp app = 1;
+}
+message StartOAuthRequest {
+  string app_id = 1;
+}
+message StartOAuthResponse {
+  string authorization_url = 1;
+}
+message TestConnectedAppRequest {
+  string app_id = 1;
+}
+message TestConnectedAppResponse {
+  ConnectedApp app = 1;
+  bool success = 2;
+  string message = 3;
+}
+message RemoveConnectedAppRequest {
+  string app_id = 1;
+}
+message RemoveConnectedAppResponse {}

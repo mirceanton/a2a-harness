@@ -1,0 +1,136 @@
+syntax = "proto3";
+package harness.v1;
+
+import "google/protobuf/timestamp.proto";
+import "harness/v1/agent.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service ProfileService {
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  rpc TestNotification(TestNotificationRequest) returns (TestNotificationResponse);
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  rpc ListAccess(ListAccessRequest) returns (ListAccessResponse);
+}
+message GetProfileRequest {}
+message GetProfileResponse {
+  string display_name = 1;
+  string username = 2;
+  string email = 3;
+  string realm = 4;
+  repeated string roles = 5;
+}
+enum NotificationChannel {
+  NOTIFICATION_CHANNEL_UNSPECIFIED = 0;
+  NOTIFICATION_CHANNEL_NTFY = 1;
+  NOTIFICATION_CHANNEL_PUSHOVER = 2;
+  NOTIFICATION_CHANNEL_EMAIL = 3;
+  NOTIFICATION_CHANNEL_WEB_PUSH = 4;
+}
+enum NotificationEvent {
+  NOTIFICATION_EVENT_UNSPECIFIED = 0;
+  NOTIFICATION_EVENT_APPROVAL_NEEDED = 1;
+  NOTIFICATION_EVENT_RUN_FAILED = 2;
+  NOTIFICATION_EVENT_RUN_FINISHED = 3;
+  NOTIFICATION_EVENT_PR_MERGED = 4;
+  NOTIFICATION_EVENT_WEEKLY_USAGE = 5;
+}
+message NotificationRoute {
+  NotificationEvent event = 1;
+  repeated NotificationChannel channels = 2;
+}
+message ChannelSettings {
+  NotificationChannel channel = 1;
+  bool enabled = 2;
+  string destination = 3;
+  bool connected = 4;
+}
+message QuietHours {
+  bool enabled = 1;
+  string start = 2;
+  string end = 3;
+  string time_zone = 4;
+}
+message Settings {
+  string theme = 1;
+  string accent_color = 2;
+  string density = 3;
+  string default_model_id = 4;
+  string dictation_language = 5;
+  string voice = 6;
+  bool read_aloud = 7;
+  repeated ChannelSettings channels = 8;
+  repeated NotificationRoute notification_routes = 9;
+  QuietHours quiet_hours = 10;
+}
+message GetSettingsRequest {}
+message GetSettingsResponse {
+  Settings settings = 1;
+}
+message UpdateSettingsRequest {
+  Settings settings = 1;
+}
+message UpdateSettingsResponse {
+  Settings settings = 1;
+}
+message TestNotificationRequest {
+  NotificationChannel channel = 1;
+}
+message TestNotificationResponse {
+  bool sent = 1;
+  string message = 2;
+}
+message UsageTotals {
+  int64 input_tokens = 1;
+  int64 output_tokens = 2;
+  double cost = 3;
+  int64 requests = 4;
+  int64 chats = 5;
+}
+message UsageDay {
+  string date = 1;
+  UsageTotals totals = 2;
+}
+message UsageBreakdown {
+  string id = 1;
+  string display_name = 2;
+  UsageTotals totals = 3;
+}
+message GetUsageRequest {
+  google.protobuf.Timestamp start_time = 1;
+  google.protobuf.Timestamp end_time = 2;
+  int32 activity_year = 3;
+}
+message GetUsageResponse {
+  UsageTotals totals = 1;
+  repeated UsageDay activity = 2;
+  repeated UsageBreakdown by_model = 3;
+  repeated UsageBreakdown by_agent = 4;
+  UsageBreakdown most_used_agent = 5;
+}
+enum AccessKind {
+  ACCESS_KIND_UNSPECIFIED = 0;
+  ACCESS_KIND_MODEL = 1;
+  ACCESS_KIND_MCP_SERVER = 2;
+  ACCESS_KIND_AGENT = 3;
+}
+message AccessEntry {
+  AccessKind kind = 1;
+  string id = 2;
+  string display_name = 3;
+  repeated string granting_roles = 4;
+  Model model = 5;
+  McpServer mcp_server = 6;
+  Agent agent = 7;
+}
+message ListAccessRequest {
+  AccessKind kind = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+message ListAccessResponse {
+  repeated AccessEntry entries = 1;
+  string next_page_token = 2;
+  repeated string roles = 3;
+}

@@ -1,0 +1,141 @@
+syntax = "proto3";
+package harness.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+
+service ChatService {
+  rpc CreateChat(CreateChatRequest) returns (CreateChatResponse);
+  rpc ListChats(ListChatsRequest) returns (ListChatsResponse);
+  rpc GetChat(GetChatRequest) returns (GetChatResponse);
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
+}
+message Chat {
+  string id = 1;
+  string title = 2;
+  Target target = 3;
+  bool target_locked = 4;
+  string context_id = 5;
+  bool waiting_for_approval = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  string origin = 8;
+}
+message CreateChatRequest {
+  Target target = 1;
+}
+message CreateChatResponse {
+  Chat chat = 1;
+}
+enum ChatGroup {
+  CHAT_GROUP_UNSPECIFIED = 0;
+  CHAT_GROUP_TODAY = 1;
+  CHAT_GROUP_YESTERDAY = 2;
+  CHAT_GROUP_THIS_WEEK = 3;
+  CHAT_GROUP_EARLIER = 4;
+}
+message ListChatsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  // Filter by model chats or by an agent; unset means all.
+  oneof filter {
+    bool model_chats = 3;
+    string agent_name = 4;
+  }
+  string time_zone = 5;
+}
+message ChatGroupItems {
+  ChatGroup group = 1;
+  repeated Chat chats = 2;
+}
+message ListChatsResponse {
+  repeated ChatGroupItems groups = 1;
+  string next_page_token = 2;
+}
+message GetChatRequest {
+  string chat_id = 1;
+}
+message GetChatResponse {
+  Chat chat = 1;
+  repeated Message messages = 2;
+  repeated ChatEvent events = 3;
+  // Cursor corresponding to the returned snapshot, for race-free stream resume.
+  string last_event_id = 4;
+}
+message SendMessageRequest {
+  string chat_id = 1;
+  repeated Part parts = 2;
+  // Optional before the first message; thereafter only model settings can change.
+  Target target = 3;
+  string request_id = 4;
+}
+message SendMessageResponse {
+  Message message = 1;
+}
+message StreamChatRequest {
+  string chat_id = 1;
+  // Exclusive durable cursor; empty requests the retained event history.
+  string after_event_id = 2;
+}
+message StreamChatResponse {
+  ChatEvent event = 1;
+}
+message MessageStarted {
+  Message message = 1;
+}
+message MessageDelta {
+  string message_id = 1;
+  string text = 2;
+}
+message MessageCompleted {
+  Message message = 1;
+}
+message SubAgentFinding {
+  string agent_name = 1;
+  repeated Part parts = 2;
+}
+message ToolCall {
+  string id = 1;
+  string agent_name = 2;
+  string server_id = 3;
+  string tool_name = 4;
+  google.protobuf.Struct arguments = 5;
+  google.protobuf.Struct result = 6;
+  string summary = 7;
+  int64 duration_ms = 8;
+  string error = 9;
+}
+message TaskStateChange {
+  string task_id = 1;
+  TaskState state = 2;
+}
+enum ChatErrorCode {
+  CHAT_ERROR_CODE_UNSPECIFIED = 0;
+  CHAT_ERROR_CODE_OTHER = 1;
+  CHAT_ERROR_CODE_BUDGET_REACHED = 2;
+  CHAT_ERROR_CODE_NOT_CONNECTED = 3;
+}
+message ChatError {
+  ChatErrorCode code = 1;
+  string message = 2;
+  string app_id = 3;
+}
+message ChatEvent {
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  oneof event {
+    MessageStarted message_started = 3;
+    MessageDelta message_delta = 4;
+    MessageCompleted message_completed = 5;
+    SubAgentFinding sub_agent_finding = 6;
+    ToolCall tool_call_started = 7;
+    ToolCall tool_call_finished = 8;
+    Approval approval_requested = 9;
+    Approval approval_decided = 10;
+    TaskStateChange task_state_change = 11;
+    ChatError error = 12;
+  }
+}
