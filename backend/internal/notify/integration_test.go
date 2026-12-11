@@ -1,0 +1,79 @@
+package notify
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mirceanton/a2a-harness/backend/internal/database"
+	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker"
+)
+
+func TestRiverDelivery(t *testing.T) {
+	dsn := os.Getenv("HARNESS_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set HARNESS_TEST_DATABASE_URL")
+	}
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := "notify_" + uuid.NewString()[:8]
+	if _, err = admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = admin.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); admin.Close() })
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	if err = database.Migrate(ctx, u.String(), "up"); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	queries := db.New(pool)
+	user, err := queries.CreateUser(ctx, db.CreateUserParams{KeycloakSubject: uuid.NewString(), DisplayName: "test", Email: "test@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan string, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r.Header.Get("Title") }))
+	defer srv.Close()
+	jobs := worker.NewRegistry()
+	s := &Service{queries: queries, jobs: jobs, defaultTopic: "topic", channels: map[string]Channel{"ntfy": &Ntfy{Server: srv.URL}}}
+	worker.RegisterWorker(jobs, &deliveryWorker{service: s})
+	if err = jobs.Build(ctx, pool, &worker.Config{}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Notify(ctx, uuid.UUID(user.ID.Bytes), RunFailedEvent, Message{Title: "failure"}); err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- jobs.Start(runCtx) }()
+	t.Cleanup(func() { cancel(); <-done; _ = jobs.Client().Stop(context.Background()) })
+	select {
+	case title := <-got:
+		if title != "failure" {
+			t.Fatal(title)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal(fmt.Errorf("job was not delivered"))
+	}
+}
