@@ -17,6 +17,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/modules"
 	"github.com/mirceanton/a2a-harness/backend/internal/telemetry"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
 
 func main() {
@@ -81,9 +82,16 @@ func run() error {
 		return err
 	}
 	defer d.Pool.Close()
-	deps := app.Deps{Config: &c, Logger: logger, DB: d, Mode: mode}
+	jobs := worker.NewRegistry()
+	deps := app.Deps{Config: &c, Logger: logger, DB: d, Mode: mode, Jobs: jobs}
 	registry := app.NewRegistry(deps)
 	if err := registry.Register(ctx, deps, modules.All()); err != nil {
+		return err
+	}
+	// Build the River client from all registered workers/periodic jobs.
+	// In api mode this creates an insert-only client; in worker mode the
+	// client is started inside the worker Runner.
+	if err := jobs.Build(ctx, d.Pool, &worker.Config{}); err != nil {
 		return err
 	}
 	workerCtx, cancelWorkers := context.WithCancel(ctx)
