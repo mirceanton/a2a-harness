@@ -9,9 +9,13 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
 // All returns every feature module registered in the application.
+// The worker module is last so other modules can register their
+// job workers and periodic jobs on Deps.Jobs before the River
+// client is built.
 func All() []app.Module {
 	userTokens := auth.NewUserTokenProvider()
 	return []app.Module{
@@ -22,5 +26,6 @@ func All() []app.Module {
 			catalog.WithTokenSource(auth.AccessToken),
 			catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 		),
+		workermodule.Module{},
 	}
 }
