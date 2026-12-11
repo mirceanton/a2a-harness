@@ -12,8 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+	"connectrpc.com/otelconnect"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5/pgtype"
+	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
@@ -26,6 +29,14 @@ type module struct{}
 func NewModule() app.Module { return module{} }
 func (module) Name() string { return "auth" }
 func (module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
+	if d.Mode == "worker" {
+		keyring, err := configuredKeyring()
+		if err != nil {
+			return err
+		}
+		r.Worker(CleanupRunner(NewStore(d.DB.Queries, keyring), 15*time.Minute))
+		return nil
+	}
 	if d.Mode != "api" {
 		return nil
 	}
@@ -54,18 +65,35 @@ func (module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 		return err
 	}
 	r.Middleware(state.middleware)
+	csrf, err := CSRF(state.publicOrigin)
+	if err != nil {
+		return err
+	}
+	r.Middleware(csrf)
 	r.Route("GET /api/auth/login", http.HandlerFunc(state.login), false)
 	r.Route("GET /api/auth/callback", http.HandlerFunc(state.callback), false)
+	r.Route("GET /api/auth/logout", http.HandlerFunc(state.logout), false)
+	r.Route("POST /api/auth/logout", http.HandlerFunc(state.logout), false)
+	otel, err := otelconnect.NewInterceptor()
+	if err != nil {
+		return err
+	}
+	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{realm: realmFromIssuer(settings.Issuer)}, connect.WithInterceptors(otel, Interceptor()))
+	if err = r.Service(path, profile); err != nil {
+		return err
+	}
 	return nil
 }
 
 type serverState struct {
-	settings Settings
-	provider *oidc.Provider
-	oauth    oauth2.Config
-	verifier *oidc.IDTokenVerifier
-	store    *Store
-	refresh  singleflight.Group
+	settings           Settings
+	provider           *oidc.Provider
+	oauth              oauth2.Config
+	verifier           *oidc.IDTokenVerifier
+	store              *Store
+	refresh            singleflight.Group
+	publicOrigin       string
+	endSessionEndpoint string
 }
 
 func newServer(s Settings, p *oidc.Provider, store *Store) (*serverState, error) {
@@ -75,7 +103,13 @@ func newServer(s Settings, p *oidc.Provider, store *Store) (*serverState, error)
 	}
 	endpoint := p.Endpoint()
 	endpoint.AuthStyle = oauth2.AuthStyleInParams
-	return &serverState{settings: s, provider: p, oauth: oauth2.Config{ClientID: s.ClientID, ClientSecret: s.ClientSecret, Endpoint: endpoint, RedirectURL: s.RedirectURL, Scopes: s.Scopes}, verifier: p.Verifier(&oidc.Config{ClientID: s.ClientID}), store: store}, nil
+	var discovery struct {
+		EndSessionEndpoint string `json:"end_session_endpoint"`
+	}
+	if err = p.Claims(&discovery); err != nil {
+		return nil, fmt.Errorf("read OIDC discovery metadata: %w", err)
+	}
+	return &serverState{settings: s, provider: p, oauth: oauth2.Config{ClientID: s.ClientID, ClientSecret: s.ClientSecret, Endpoint: endpoint, RedirectURL: s.RedirectURL, Scopes: s.Scopes}, verifier: p.Verifier(&oidc.Config{ClientID: s.ClientID}), store: store, publicOrigin: u.Scheme + "://" + u.Host, endSessionEndpoint: discovery.EndSessionEndpoint}, nil
 }
 
 type loginState struct{ State, Nonce, Verifier, ReturnTo string }

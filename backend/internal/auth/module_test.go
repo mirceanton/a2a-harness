@@ -54,6 +54,7 @@ func newFakeOIDC(t *testing.T) (*fakeOIDC, *oidc.Provider) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"issuer": issuer, "authorization_endpoint": issuer + "/authorize",
 			"token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys",
+			"end_session_endpoint":     issuer + "/logout",
 			"response_types_supported": []string{"code"}, "subject_types_supported": []string{"public"},
 			"id_token_signing_alg_values_supported": []string{"RS256"},
 		})
