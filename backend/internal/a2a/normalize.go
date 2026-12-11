@@ -369,7 +369,9 @@ func (n *Normalizer) response(u *Update, data map[string]any, at time.Time) {
 	if !c.started.IsZero() && at.After(c.started) {
 		finished.DurationMs = at.Sub(c.started).Milliseconds()
 	}
-	n.emit(u, func(e *harnessv1.ChatEvent) { e.Event = &harnessv1.ChatEvent_ToolCallFinished{ToolCallFinished: finished} })
+	n.emit(u, func(e *harnessv1.ChatEvent) {
+		e.Event = &harnessv1.ChatEvent_ToolCallFinished{ToolCallFinished: finished}
+	})
 	if errText != "" && notConnectedText.MatchString(errText) {
 		ce := classifyText(errText)
 		n.emit(u, func(e *harnessv1.ChatEvent) { e.Event = &harnessv1.ChatEvent_Error{Error: ce} })
@@ -489,7 +491,9 @@ func (n *Normalizer) pause(u *Update, msg *a2a.Message) {
 	if p.Kind == harnessv1.ApprovalKind_APPROVAL_KIND_ASK_USER && len(p.Questions) > 0 {
 		approval.Title = p.Questions[0].GetQuestion()
 	}
-	n.emit(u, func(e *harnessv1.ChatEvent) { e.Event = &harnessv1.ChatEvent_ApprovalRequested{ApprovalRequested: approval} })
+	n.emit(u, func(e *harnessv1.ChatEvent) {
+		e.Event = &harnessv1.ChatEvent_ApprovalRequested{ApprovalRequested: approval}
+	})
 }
 
 func pauseKey(task string, kind harnessv1.ApprovalKind, requestID string, tools []*harnessv1.ApprovalTool) string {

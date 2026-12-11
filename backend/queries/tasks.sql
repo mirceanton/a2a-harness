@@ -33,3 +33,12 @@ SELECT * FROM tasks WHERE state IN ('SUBMITTED','WORKING','INPUT_REQUIRED','AUTH
 
 -- name: ListOwnedThreadTasks :many
 SELECT * FROM tasks WHERE owner_id=$1 AND thread_id=$2 ORDER BY created_at,id;
+
+-- name: HeartbeatTask :exec
+UPDATE tasks SET updated_at=now() WHERE id=$1;
+
+-- name: ClaimStaleTask :one
+-- Atomically takes over a task nobody has touched for stale_seconds: a lease, so replicas never follow the same task.
+UPDATE tasks SET updated_at=now()
+WHERE id=sqlc.arg(id) AND updated_at < now() - make_interval(secs => sqlc.arg(stale_seconds)::float8)
+RETURNING *;

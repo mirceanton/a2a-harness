@@ -11,6 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimStaleTask = `-- name: ClaimStaleTask :one
+UPDATE tasks SET updated_at=now()
+WHERE id=$1 AND updated_at < now() - make_interval(secs => $2::float8)
+RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token, needs_user_action, deadline
+`
+
+type ClaimStaleTaskParams struct {
+	ID           pgtype.UUID `json:"id"`
+	StaleSeconds float64     `json:"stale_seconds"`
+}
+
+// Atomically takes over a task nobody has touched for stale_seconds: a lease, so replicas never follow the same task.
+func (q *Queries) ClaimStaleTask(ctx context.Context, arg ClaimStaleTaskParams) (Task, error) {
+	row := q.db.QueryRow(ctx, claimStaleTask, arg.ID, arg.StaleSeconds)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushToken,
+		&i.NeedsUserAction,
+		&i.Deadline,
+	)
+	return i, err
+}
+
 const createTask = `-- name: CreateTask :one
 INSERT INTO tasks (owner_id,thread_id,a2a_task_id,a2a_context_id,state) VALUES ($1,$2,$3,$4,$5) RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token, needs_user_action, deadline
 `
@@ -129,6 +162,15 @@ func (q *Queries) GetTaskByPushToken(ctx context.Context, pushToken pgtype.Text)
 		&i.Deadline,
 	)
 	return i, err
+}
+
+const heartbeatTask = `-- name: HeartbeatTask :exec
+UPDATE tasks SET updated_at=now() WHERE id=$1
+`
+
+func (q *Queries) HeartbeatTask(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, heartbeatTask, id)
+	return err
 }
 
 const listOpenTasks = `-- name: ListOpenTasks :many
