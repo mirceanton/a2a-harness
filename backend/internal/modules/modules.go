@@ -49,7 +49,7 @@ func All() []app.Module {
 		genericChat,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
-		notify.Module{},
+		notify.NewModule(),
 		workermodule.Module{},
 	}
 }

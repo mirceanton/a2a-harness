@@ -3,9 +3,57 @@ package notify
 import (
 	"context"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker"
+	"net/url"
+	"strings"
 )
 
-type Module struct{}
+type Module struct{ Service *Service }
 
-func (Module) Name() string                                            { return "notify" }
-func (Module) Register(context.Context, app.Deps, *app.Registry) error { return nil }
+func NewModule() *Module     { return &Module{Service: &Service{}} }
+func (*Module) Name() string { return "notify" }
+func (m *Module) Register(_ context.Context, d app.Deps, _ *app.Registry) error {
+	get := func(key string) (string, error) { return config.String(key) }
+	server, err := get("NTFY_URL")
+	if err != nil {
+		return err
+	}
+	token, err := get("NTFY_TOKEN")
+	if err != nil {
+		return err
+	}
+	topic, err := get("NTFY_TOPIC")
+	if err != nil {
+		return err
+	}
+	username, err := get("NTFY_USERNAME")
+	if err != nil {
+		return err
+	}
+	password, err := get("NTFY_PASSWORD")
+	if err != nil {
+		return err
+	}
+	origin, err := get("PUBLIC_URL")
+	if err != nil {
+		return err
+	}
+	if origin == "" {
+		redirect, e := get("OIDC_REDIRECT_URL")
+		if e != nil {
+			return e
+		}
+		if u, e := url.Parse(redirect); e == nil && u.Host != "" {
+			origin = u.Scheme + "://" + u.Host
+		}
+	}
+	s := m.Service
+	s.queries = d.DB.Queries
+	s.jobs = d.Jobs
+	s.defaultTopic = topic
+	s.publicURL = strings.TrimRight(origin, "/")
+	s.channels = map[string]Channel{"ntfy": &Ntfy{Server: server, Token: token, Username: username, Password: password}}
+	worker.RegisterWorker(d.Jobs, &deliveryWorker{service: s})
+	return nil
+}
