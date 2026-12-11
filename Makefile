@@ -1,4 +1,5 @@
 .PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build frontend-e2e agent-lint agent-test agent-build proto-lint proto-test proto-build proto-breaking db-generate db-migrate-test
+.PHONY: image-frontend image-backend image-agent images
 
 BUF = go run github.com/bufbuild/buf/cmd/buf@v1.61.0
 GOLANGCI = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
@@ -43,3 +44,13 @@ db-migrate-test:
 	cd backend && go test -run TestMigrationsUpDownUp .
 check-generated: generate db-generate
 	@test -z "$$(git status --porcelain --untracked-files=all -- backend/gen backend/internal/db frontend/src/lib/gen)" || (echo 'Generated code is stale; run make generate and commit the result' && exit 1)
+
+# Container images (single-arch for local development).
+IMAGE_TAG ?= dev
+image-frontend: frontend-build
+	docker build -f frontend/Dockerfile -t a2a-harness-frontend:$(IMAGE_TAG) frontend
+image-backend:
+	docker build -f backend/Dockerfile -t a2a-harness-backend:$(IMAGE_TAG) backend
+image-agent:
+	docker build -f agents/generic/Dockerfile -t a2a-harness-generic-agent:$(IMAGE_TAG) agents/generic
+images: image-frontend image-backend image-agent

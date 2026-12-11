@@ -1,0 +1,12 @@
+.venv/
+dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.git/
+mockups/
+docs/
+*.md
+README.md
+Dockerfile
+.dockerignore
