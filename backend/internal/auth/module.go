@@ -24,11 +24,13 @@ import (
 
 const loginCookieName = "__Host-harness_login"
 
-type module struct{}
+type module struct {
+	insecureCookies bool // test-only; production constructor always leaves this false.
+}
 
 func NewModule() app.Module { return module{} }
 func (module) Name() string { return "auth" }
-func (module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
+func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Mode == "worker" {
 		keyring, err := configuredKeyring()
 		if err != nil {
@@ -64,6 +66,7 @@ func (module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if err != nil {
 		return err
 	}
+	state.insecureCookies = m.insecureCookies
 	r.Middleware(state.middleware)
 	csrf, err := CSRF(state.publicOrigin)
 	if err != nil {
@@ -94,6 +97,7 @@ type serverState struct {
 	refresh            singleflight.Group
 	publicOrigin       string
 	endSessionEndpoint string
+	insecureCookies    bool
 }
 
 func newServer(s Settings, p *oidc.Provider, store *Store) (*serverState, error) {
@@ -148,12 +152,12 @@ func (s *serverState) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "login unavailable", 500)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: loginCookieName, Value: encrypted, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
+	http.SetCookie(w, &http.Cookie{Name: loginCookieName, Value: encrypted, Path: "/", Secure: !s.insecureCookies, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
 	http.Redirect(w, r, s.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 }
 func (s *serverState) callback(w http.ResponseWriter, r *http.Request) {
 	fail := func() {
-		http.SetCookie(w, &http.Cookie{Name: loginCookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+		http.SetCookie(w, &http.Cookie{Name: loginCookieName, Path: "/", Secure: !s.insecureCookies, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 		http.Redirect(w, r, "/?auth_error=1", http.StatusFound)
 	}
 	cookie, e := r.Cookie(loginCookieName)
@@ -224,8 +228,10 @@ func (s *serverState) callback(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
-	http.SetCookie(w, SessionCookie(sessionID, s.settings.MaxAge))
-	http.SetCookie(w, &http.Cookie{Name: loginCookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	sessionCookie := SessionCookie(sessionID, s.settings.MaxAge)
+	sessionCookie.Secure = !s.insecureCookies
+	http.SetCookie(w, sessionCookie)
+	http.SetCookie(w, &http.Cookie{Name: loginCookieName, Path: "/", Secure: !s.insecureCookies, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	dest := login.ReturnTo
 	if !ValidReturnTo(dest) {
 		dest = "/"
