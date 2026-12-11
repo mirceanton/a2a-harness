@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package harness.v1;
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+
+service HealthService {
+  rpc Check(CheckRequest) returns (CheckResponse);
+}
+
+message CheckRequest {}
+message CheckResponse {
+  string status = 1;
+}

@@ -1,0 +1,36 @@
+.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build agent-lint agent-test agent-build proto-lint proto-test proto-build
+
+BUF = go run github.com/bufbuild/buf/cmd/buf@v1.61.0
+GOLANGCI = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+
+lint: backend-lint frontend-lint agent-lint proto-lint
+test: backend-test frontend-test agent-test proto-test
+build: backend-build frontend-build agent-build proto-build
+
+backend-lint:
+	cd backend && $(GOLANGCI) run ./...
+backend-test:
+	cd backend && go test ./...
+backend-build:
+	cd backend && go build ./...
+frontend-lint:
+	cd frontend && npm run lint
+frontend-test:
+	cd frontend && npm test
+frontend-build:
+	cd frontend && npm run build
+agent-lint:
+	cd agents/generic && uv run --locked ruff check . && uv run --locked ruff format --check .
+agent-test:
+	cd agents/generic && uv run --locked pytest
+agent-build:
+	cd agents/generic && uv build --out-dir dist
+proto-lint:
+	cd proto && $(BUF) lint
+proto-test:
+	cd proto && $(BUF) build -o /dev/null
+proto-build: proto-test
+generate:
+	cd proto && $(BUF) generate
+check-generated: generate
+	@test -z "$$(git status --porcelain --untracked-files=all -- backend/gen frontend/src/lib/gen)" || (echo 'Generated code is stale; run make generate and commit the result' && exit 1)

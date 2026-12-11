@@ -1,0 +1,13 @@
+[project]
+name = "harness-generic-agent"
+version = "0.1.0"
+description = "Generic chat agent scaffold"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8.4,<9", "ruff>=0.14,<1"]

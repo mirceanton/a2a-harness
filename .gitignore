@@ -1,0 +1,10 @@
+.DS_Store
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/build/
+agents/generic/.venv/
+agents/generic/dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+backend/harness
