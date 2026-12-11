@@ -36,6 +36,7 @@ func TestGenericAgentErrorsMapToChatErrors(t *testing.T) {
 		{"model_not_allowed", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED, "", ""},
 		{"mcp_server_not_allowed", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED, "", ""},
 		{"token_exchange_failed", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, "", ""},
+		{"attachment_unsupported", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, "", ""},
 	} {
 		n := NewNormalizer("", "")
 		var errs []*harnessv1.ChatError
@@ -47,7 +48,7 @@ func TestGenericAgentErrorsMapToChatErrors(t *testing.T) {
 		}
 		got := errs[0]
 		wantApp := tc.app
-		if tc.code == "model_not_allowed" || tc.code == "mcp_server_not_allowed" || tc.code == "token_exchange_failed" {
+		if tc.code == "model_not_allowed" || tc.code == "mcp_server_not_allowed" || tc.code == "token_exchange_failed" || tc.code == "attachment_unsupported" {
 			wantApp = ""
 		}
 		if got.Code != tc.want || got.AppId != wantApp || got.ConnectUrl != tc.url || got.Message != "text of "+tc.code {

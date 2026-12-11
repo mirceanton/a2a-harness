@@ -55,6 +55,20 @@ user. Its contract is `agents/generic/README.md`.
    `kubectl get agent generic-agent -n ai-agents` is `Ready` and its
    `EgressPoliciesApplied` condition is `True`.
 
+**Attachments need the B2 origin in the egress policy.** The backend sends files over
+1 MiB as presigned B2 URLs, and kagent-adk's model wrapper forwards only text and
+inline images, so the agent downloads each URL itself (`attachments.py`). In the live
+`EgressPolicy` (`apps/ai-agents/kagent-generic-agent/…` in home-ops) add one
+destination, with no `authentication` (the URL is signed):
+
+```yaml
+  - origin: https://s3.eu-central-003.backblazeb2.com
+```
+
+It must be the endpoint the backend presigns against. Without it, files over 1 MiB
+are reported to the model and the user as "could not
+be passed to the model: downloading it failed", not dropped.
+
 ## Generic chat in the backend (T17)
 
 New settings on the **api** pod (each also accepts `_FILE`):
@@ -142,3 +156,5 @@ already reads Agents, and the generic agent is hidden from the agent catalog.
    agent; a leading `@` later in a started chat is plain text.
 10. **Attachments.** Attach a file in a model chat (it reaches the agent as a file
     part). Attach is disabled for an agent whose card accepts only text.
+    Also try an image over 1 MiB and a text file or PDF: the model must read them (a
+    notice "could not be passed to the model" means the egress policy lacks B2).
