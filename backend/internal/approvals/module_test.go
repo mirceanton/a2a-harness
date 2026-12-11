@@ -48,7 +48,10 @@ func TestWorkerExpiresApprovalsThroughRiver(t *testing.T) {
 	eventually(t, "the task to complete", func() bool { return e.taskState(thread, "task-a", owner) == "COMPLETED" })
 	cancel()
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("worker did not stop")
 	}
