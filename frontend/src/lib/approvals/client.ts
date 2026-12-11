@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { clients } from "$lib/api/clients";
+import { history } from "$lib/chat/history.svelte";
 import { refreshInboxCount } from "$lib/layout/inbox-count.svelte";
 
 export const approvals = {
@@ -30,6 +31,7 @@ export const approvals = {
 };
 function decided<T>(approval: T): T {
   void refreshInboxCount();
+  history.refreshSoon();
   return approval;
 }
 export function approvalError(error: unknown): string {

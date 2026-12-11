@@ -95,7 +95,9 @@ export function createMockTransport(): Transport {
               .map((r) => ({
                 id: r.id,
                 title: r.title,
-                waitingForApproval: !!r.waiting,
+                waitingForApproval: mockApprovals.some(
+                  (a) => a.chatId === r.id && a.state === ApprovalState.PENDING,
+                ),
                 targetLocked: true,
                 target: r.agent
                   ? {
