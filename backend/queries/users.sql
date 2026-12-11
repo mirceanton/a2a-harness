@@ -1,6 +1,6 @@
 -- name: CreateUser :one
-INSERT INTO users (keycloak_subject, display_name, email) VALUES ($1,$2,$3)
-ON CONFLICT (keycloak_subject) DO UPDATE SET display_name=EXCLUDED.display_name,email=EXCLUDED.email,updated_at=now()
+INSERT INTO users (keycloak_subject, username, display_name, email) VALUES ($1,$2,$3,$4)
+ON CONFLICT (keycloak_subject) DO UPDATE SET username=EXCLUDED.username,display_name=EXCLUDED.display_name,email=EXCLUDED.email,updated_at=now()
 RETURNING *;
 
 -- name: GetUser :one

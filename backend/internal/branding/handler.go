@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Handler serves all branding endpoints under /api/branding/.
+// Handler serves runtime config and branding assets.
 type Handler struct {
 	store  *Store
 	logger *slog.Logger
@@ -25,9 +25,10 @@ func NewHandler(dir string, logger *slog.Logger) http.Handler {
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// Strip the prefix that the server's mux already matched.
-	// The server registered us at /api/branding/, so r.URL.Path is e.g.
-	// /api/branding/config or /api/branding/icon.svg.
+	if r.URL.Path == "/api/config" {
+		h.handleConfig(w, r)
+		return
+	}
 	sub := strings.TrimPrefix(r.URL.Path, "/api/branding/")
 	if sub == r.URL.Path {
 		http.Error(w, "not found", http.StatusNotFound)
@@ -38,7 +39,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case sub == "config" || sub == "config/":
-		h.handleConfig(w, r)
+		h.handleConfig(w, r) // Compatibility with older frontend builds.
 	case sub == "custom.css" || sub == "custom.css/":
 		h.handleCSS(w, r)
 	case sub == "manifest.webmanifest" || sub == "manifest.webmanifest/":

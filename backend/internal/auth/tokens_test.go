@@ -17,7 +17,7 @@ func TestTokenForUserUsesLatestSessionAndRefreshes(t *testing.T) {
 	tokenSource := NewUserTokenProvider()
 	tokenSource.setState(state)
 
-	userID, err := store.UpsertUser(context.Background(), "test-background-token-user", "Background User", "bg@example.test")
+	userID, err := store.UpsertUser(context.Background(), "test-background-token-user", "background-user", "Background User", "bg@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}

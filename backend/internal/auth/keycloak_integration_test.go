@@ -25,7 +25,6 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
@@ -36,31 +35,7 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 
-	dbURL := os.Getenv("HARNESS_TEST_DATABASE_URL")
-	if dbURL == "" {
-		pg, err := postgres.Run(ctx, "postgres:18",
-			postgres.WithDatabase("harness"),
-			postgres.WithUsername("harness"),
-			postgres.WithPassword("harness"),
-			testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").WithOccurrence(1).WithStartupTimeout(90*time.Second)),
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = pg.Terminate(context.Background()) })
-		dbURL, err = pg.ConnectionString(ctx, "sslmode=disable")
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := database.Migrate(ctx, dbURL, "up"); err != nil {
-		t.Fatal(err)
-	}
-	databaseConn, err := database.Open(ctx, dbURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { databaseConn.Pool.Close() })
+	databaseConn, store := testStore(t)
 
 	realmFile, err := filepath.Abs("testdata/realm.json")
 	if err != nil {
@@ -135,6 +110,7 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 		t.Fatalf("GetProfile after login: %v", err)
 	}
 	if profileResponse.Msg.DisplayName != "Alice Harness" ||
+		profileResponse.Msg.Username != "alice" ||
 		profileResponse.Msg.Email != "alice@example.test" ||
 		profileResponse.Msg.Initials != "AH" || !profileResponse.Msg.IsAdmin ||
 		!contains(profileResponse.Msg.Roles, "harness-admin") {
@@ -149,7 +125,6 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := NewStore(databaseConn.Queries, testKeyring(t))
 	session, err := store.Load(ctx, hash)
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +138,7 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProfile after forced refresh: %v", err)
 	}
-	if profileResponse.Msg.Email != "alice@example.test" {
+	if profileResponse.Msg.Email != "alice@example.test" || profileResponse.Msg.Username != "alice" {
 		t.Fatalf("profile after refresh: %+v", profileResponse.Msg)
 	}
 	session, err = store.Load(ctx, hash)
@@ -324,12 +299,4 @@ func contains(values []string, want string) bool {
 		}
 	}
 	return false
-}
-func testKeyring(t *testing.T) *Keyring {
-	t.Helper()
-	keyring, err := NewKeyring("active", map[string]string{"active": base64.StdEncoding.EncodeToString(make([]byte, 32))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return keyring
 }

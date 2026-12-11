@@ -2,12 +2,36 @@ package branding
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/database"
 )
+
+func TestConfigRouteIsPublic(t *testing.T) {
+	t.Setenv("HARNESS_BRANDING_DIR", t.TempDir())
+	deps := app.Deps{Mode: "api", DB: &database.Database{}}
+	reg := app.NewRegistry(deps)
+	if err := reg.Register(t.Context(), deps, []app.Module{Module{}}); err != nil {
+		t.Fatal(err)
+	}
+	handler := reg.Handler(deps.Mode)
+	canonical := httptest.NewRecorder()
+	handler.ServeHTTP(canonical, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	if canonical.Code != http.StatusOK || canonical.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("GET /api/config = %d (%s)", canonical.Code, canonical.Body.String())
+	}
+	alias := httptest.NewRecorder()
+	handler.ServeHTTP(alias, httptest.NewRequest(http.MethodGet, "/api/branding/config", nil))
+	if alias.Code != http.StatusOK || alias.Body.String() != canonical.Body.String() {
+		t.Fatalf("legacy config route = %d (%s)", alias.Code, alias.Body.String())
+	}
+}
 
 func TestConfigEndpoint(t *testing.T) {
 	dir := t.TempDir()
@@ -17,7 +41,7 @@ func TestConfigEndpoint(t *testing.T) {
 	// No branding.yaml → defaults.
 	t.Run("defaults", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/branding/config", nil))
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/config", nil))
 		if w.Code != 200 {
 			t.Fatalf("status %d", w.Code)
 		}
@@ -44,7 +68,7 @@ func TestConfigEndpoint(t *testing.T) {
 		// Invalidate cache: create a fresh handler (its cache is cold).
 		h2 := NewHandler(dir, nil)
 		w := httptest.NewRecorder()
-		h2.ServeHTTP(w, httptest.NewRequest("GET", "/api/branding/config", nil))
+		h2.ServeHTTP(w, httptest.NewRequest("GET", "/api/config", nil))
 		if w.Code != 200 {
 			t.Fatalf("status %d", w.Code)
 		}
@@ -262,7 +286,7 @@ func TestMethodNotAllowed(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HARNESS_BRANDING_DIR", dir)
 	h := NewHandler("", nil)
-	for _, path := range []string{"/api/branding/config", "/api/branding/custom.css", "/api/branding/manifest.webmanifest", "/api/branding/icon.svg"} {
+	for _, path := range []string{"/api/config", "/api/branding/custom.css", "/api/branding/manifest.webmanifest", "/api/branding/icon.svg"} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
 		if w.Code != 405 {
@@ -278,7 +302,7 @@ func TestOIDC(t *testing.T) {
 	t.Setenv("HARNESS_BRANDING_DIR", dir)
 	h := NewHandler("", nil)
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/branding/config", nil))
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/config", nil))
 	if w.Code != 200 {
 		t.Fatalf("status %d", w.Code)
 	}
@@ -302,7 +326,7 @@ func TestCORSAndETagHeaders(t *testing.T) {
 	// Config has ETag.
 	t.Run("config etag", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/branding/config", nil))
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/config", nil))
 		if w.Header().Get("ETag") == "" {
 			t.Fatal("missing ETag on config")
 		}
@@ -323,7 +347,7 @@ func TestCORSAndETagHeaders(t *testing.T) {
 	// HEAD requests work.
 	t.Run("head", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("HEAD", "/api/branding/config", nil))
+		h.ServeHTTP(w, httptest.NewRequest("HEAD", "/api/config", nil))
 		if w.Code != 200 {
 			t.Fatalf("status %d", w.Code)
 		}

@@ -14,12 +14,13 @@ const SessionCookieName = "__Host-harness_session"
 
 // User is the application identity associated with a verified session.
 type User struct {
-	ID      string
-	Subject string
-	Name    string
-	Email   string
-	Roles   []string
-	IsAdmin bool
+	ID       string
+	Subject  string
+	Username string
+	Name     string
+	Email    string
+	Roles    []string
+	IsAdmin  bool
 }
 
 type identityKey struct{}

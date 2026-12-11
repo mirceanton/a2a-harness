@@ -12,19 +12,25 @@ import (
 )
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (keycloak_subject, display_name, email) VALUES ($1,$2,$3)
-ON CONFLICT (keycloak_subject) DO UPDATE SET display_name=EXCLUDED.display_name,email=EXCLUDED.email,updated_at=now()
-RETURNING id, keycloak_subject, display_name, email, preferences, created_at, updated_at
+INSERT INTO users (keycloak_subject, username, display_name, email) VALUES ($1,$2,$3,$4)
+ON CONFLICT (keycloak_subject) DO UPDATE SET username=EXCLUDED.username,display_name=EXCLUDED.display_name,email=EXCLUDED.email,updated_at=now()
+RETURNING id, keycloak_subject, display_name, email, preferences, created_at, updated_at, username
 `
 
 type CreateUserParams struct {
 	KeycloakSubject string `json:"keycloak_subject"`
+	Username        string `json:"username"`
 	DisplayName     string `json:"display_name"`
 	Email           string `json:"email"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.KeycloakSubject, arg.DisplayName, arg.Email)
+	row := q.db.QueryRow(ctx, createUser,
+		arg.KeycloakSubject,
+		arg.Username,
+		arg.DisplayName,
+		arg.Email,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -34,6 +40,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Username,
 	)
 	return i, err
 }
@@ -48,7 +55,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, keycloak_subject, display_name, email, preferences, created_at, updated_at FROM users WHERE id=$1
+SELECT id, keycloak_subject, display_name, email, preferences, created_at, updated_at, username FROM users WHERE id=$1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (User, error) {
@@ -62,6 +69,7 @@ func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (User, error) {
 		&i.Preferences,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Username,
 	)
 	return i, err
 }

@@ -12,7 +12,7 @@ appName: My Lab          # shown in the sidebar, document title, top bar (defaul
 shortName: Lab           # PWA short_name (default: appName)
 themeColor: "#0e1116"    # PWA theme_color (default: "#0e1116")
 backgroundColor: "#0e1116" # PWA background_color (default: "#0e1116")
-features:                # feature flags exposed via /api/branding/config
+features:                # feature flags exposed via /api/config
   inbox: true
   automations: false
   voice: false
@@ -46,7 +46,7 @@ PNGs. SVG is recommended for `icon.svg` since it scales to any size.
 
 | Method | Path                                        | Content-Type               | Auth |
 | ------ | ------------------------------------------- | --------------------------- | ---- |
-| GET    | `/api/branding/config`                      | `application/json`          | none |
+| GET    | `/api/config`                               | `application/json`          | none |
 | GET    | `/api/branding/custom.css`                  | `text/css`                  | none |
 | GET    | `/api/branding/manifest.webmanifest`        | `application/manifest+json` | none |
 | GET    | `/api/branding/icon.svg`                    | `image/svg+xml`             | none |
@@ -62,5 +62,5 @@ with ETags; icons use `Cache-Control: public, max-age=300`.
 
 The gateway (HTTPRoute) sends `/api` to the backend and `/` to the frontend
 nginx. Because `/branding/*` and `/manifest.webmanifest` would route to the
-frontend, all branding endpoints live under `/api/branding/` instead. The
-frontend's `config.ts`, `app.html` and Vite proxy reference these paths.
+frontend, branding assets live under `/api/branding/`. The public runtime
+config is at `/api/config`; Vite proxies both paths under `/api`.

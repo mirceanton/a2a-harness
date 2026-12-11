@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -29,7 +30,7 @@ func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harne
 	}
 	return connect.NewResponse(&harnessv1.GetProfileResponse{
 		DisplayName: user.Name,
-		Username:    user.Subject,
+		Username:    cmp.Or(user.Username, user.Subject), // Pre-migration users learn their username at next login.
 		Email:       user.Email,
 		Realm:       h.realm,
 		Roles:       append([]string(nil), user.Roles...),

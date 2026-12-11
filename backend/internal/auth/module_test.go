@@ -20,7 +20,9 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"golang.org/x/oauth2"
 )
@@ -100,7 +102,7 @@ func newFakeOIDC(t *testing.T) (*fakeOIDC, *oidc.Provider) {
 
 func (f *fakeOIDC) signedIDToken(issuer string) string {
 	now := time.Now()
-	return jwtSigned(f.key, map[string]any{"iss": issuer, "sub": "subject-1", "aud": "harness", "exp": now.Add(time.Hour).Unix(), "iat": now.Unix(), "nonce": f.nonce, "name": "Test User", "email": "test@example.test"})
+	return jwtSigned(f.key, map[string]any{"iss": issuer, "sub": "subject-1", "aud": "harness", "exp": now.Add(time.Hour).Unix(), "iat": now.Unix(), "nonce": f.nonce, "name": "Test User", "email": "test@example.test", "preferred_username": "test-user"})
 }
 func jwtUnverified(claims any) string {
 	b, _ := json.Marshal(claims)
@@ -267,7 +269,7 @@ func TestCallbackHappyPathAndBadNonce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.DisplayName != "Test User" || user.Email != "test@example.test" || user.KeycloakSubject != "subject-1" {
+	if user.DisplayName != "Test User" || user.Username != "test-user" || user.Email != "test@example.test" || user.KeycloakSubject != "subject-1" {
 		t.Fatalf("upserted user: %+v", user)
 	}
 }
@@ -275,11 +277,18 @@ func TestCallbackHappyPathAndBadNonce(t *testing.T) {
 func TestSessionStoreCRUDAndUserUpsert(t *testing.T) {
 	databaseConn, store := testStore(t)
 	ctx := context.Background()
-	id, err := store.UpsertUser(ctx, "store-subject", "first", "first@example.test")
+	id, err := store.UpsertUser(ctx, "store-subject", "", "first", "first@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	id2, err := store.UpsertUser(ctx, "store-subject", "updated", "updated@example.test")
+	first, err := databaseConn.Queries.GetUser(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Username != "store-subject" {
+		t.Fatalf("username without preferred_username = %q, want subject", first.Username)
+	}
+	id2, err := store.UpsertUser(ctx, "store-subject", "updated-user", "updated", "updated@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +299,7 @@ func TestSessionStoreCRUDAndUserUpsert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.DisplayName != "updated" || user.Email != "updated@example.test" {
+	if user.DisplayName != "updated" || user.Username != "updated-user" || user.Email != "updated@example.test" {
 		t.Fatalf("user was not updated: %+v", user)
 	}
 	_, hash, err := NewSessionID()
@@ -349,7 +358,7 @@ func TestMiddlewareIdentityAnonymousAndRefreshFailure(t *testing.T) {
 	fake, provider := newFakeOIDC(t)
 	defer fake.server.Close()
 	s := testState(provider, store)
-	id, err := store.UpsertUser(context.Background(), "middleware-subject", "Middleware User", "m@example.test")
+	id, err := store.UpsertUser(context.Background(), "middleware-subject", "middleware-user", "Middleware User", "m@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +381,7 @@ func TestMiddlewareIdentityAnonymousAndRefreshFailure(t *testing.T) {
 			w.WriteHeader(204)
 			return
 		}
-		if user.Subject != "middleware-subject" || !user.IsAdmin || len(user.Roles) != 1 {
+		if user.Subject != "middleware-subject" || user.Username != "middleware-user" || !user.IsAdmin || len(user.Roles) != 1 {
 			http.Error(w, "bad identity", 500)
 			return
 		}
@@ -411,7 +420,7 @@ func TestRefreshSingleflightConcurrentRequests(t *testing.T) {
 	defer fake.server.Close()
 	fake.refreshDelay = 150 * time.Millisecond
 	s := testState(provider, store)
-	id, err := store.UpsertUser(context.Background(), "refresh-subject", "Refresh User", "r@example.test")
+	id, err := store.UpsertUser(context.Background(), "refresh-subject", "refresh-user", "Refresh User", "r@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -480,18 +489,36 @@ func testStore(t *testing.T) (*database.Database, *Store) {
 		t.Skip("HARNESS_TEST_DATABASE_URL is not set")
 	}
 	ctx := context.Background()
-	if err := database.Migrate(ctx, dsn, "up"); err != nil {
+	admin, err := pgxpool.New(ctx, dsn)
+	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := database.Open(ctx, dsn)
+	t.Cleanup(admin.Close)
+	schema := "harness_auth_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := admin.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
+			t.Error(err)
+		}
+	})
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	isolatedDSN := u.String()
+	if err := database.Migrate(ctx, isolatedDSN, "up"); err != nil {
+		t.Fatal(err)
+	}
+	d, err := database.Open(ctx, isolatedDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Pool.Close() })
-	_, err = d.Pool.Exec(ctx, "DELETE FROM users WHERE keycloak_subject LIKE 'test-%' OR keycloak_subject IN ('subject-1','middleware-subject','refresh-subject','store-subject')")
-	if err != nil {
-		t.Fatal(err)
-	}
 	keyring, err := NewKeyring("active", map[string]string{"active": base64.StdEncoding.EncodeToString(make([]byte, 32))})
 	if err != nil {
 		t.Fatal(err)

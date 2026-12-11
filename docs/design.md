@@ -149,7 +149,7 @@ Postgres holds the app's state; agent memory stays in Kagent and user app tokens
 
 | Table | Main fields | Notes |
 | --- | --- | --- |
-| users | Keycloak subject, display name, email, preferences | Created on first login |
+| users | Keycloak subject, username, display name, email, preferences | Created on first login |
 | threads | owner, target kind (model or agent), target, model, MCP set, title, origin (chat or automation run), last activity | One per chat |
 | messages | thread, author (user, agent or model), content parts, A2A task ID | What the UI shows |
 | agent\_contexts | thread, agent, A2A `contextId` | One per chat and its target |

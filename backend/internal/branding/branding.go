@@ -18,10 +18,7 @@ func (Module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 		return nil // branding is api-only, no worker concerns
 	}
 	handler := NewHandler("", d.Logger) // dir read from HARNESS_BRANDING_DIR env
-	// Register as a route so the branding handler lives at /api/branding/.
-	// Middleware is applied automatically because the pattern contains /api/
-	// (see server.go:81); no auth middleware is registered yet (T05), so
-	// these endpoints are currently public as intended.
+	r.Route("/api/config", handler, false)
 	r.Route("/api/branding/", handler, false)
 	return nil
 }
