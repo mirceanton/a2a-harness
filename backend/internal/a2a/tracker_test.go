@@ -13,7 +13,6 @@ import (
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
-	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
 
 var doctor = AgentRef{Namespace: "ai-agents", Name: "cluster-doctor"}
@@ -577,5 +576,3 @@ func TestCancelTurn(t *testing.T) {
 		t.Fatalf("second turn while one runs: %v", err)
 	}
 }
-
-var _ = harnessv1.TaskState_TASK_STATE_WORKING

@@ -15,6 +15,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
+	"github.com/mirceanton/a2a-harness/backend/internal/modules"
 	"github.com/mirceanton/a2a-harness/backend/internal/telemetry"
 )
 
@@ -82,7 +83,7 @@ func run() error {
 	defer d.Pool.Close()
 	deps := app.Deps{Config: &c, Logger: logger, DB: d, Mode: mode}
 	registry := app.NewRegistry(deps)
-	if err := registry.Register(ctx, deps, app.Modules()); err != nil {
+	if err := registry.Register(ctx, deps, modules.All()); err != nil {
 		return err
 	}
 	workerCtx, cancelWorkers := context.WithCancel(ctx)

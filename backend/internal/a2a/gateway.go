@@ -81,7 +81,17 @@ func (g *Gateway) EndpointURL(ref AgentRef) string {
 // FetchCard reads the agent card through the gateway. The v2 resolver treats a URL with a path as
 // the complete card URL, so the well-known suffix is added here (S1).
 func (g *Gateway) FetchCard(ctx context.Context, ref AgentRef, tokens TokenSource) (*a2a.AgentCard, error) {
-	return agentcard.NewResolver(g.client(tokens)).Resolve(ctx, g.EndpointURL(ref)+cardPath)
+	card, err := agentcard.NewResolver(g.client(tokens)).Resolve(ctx, g.EndpointURL(ref)+cardPath)
+	var status *agentcard.ErrStatusNotOK
+	if errors.As(err, &status) {
+		switch status.StatusCode {
+		case http.StatusUnauthorized:
+			return nil, fmt.Errorf("%w: card request refused", a2a.ErrUnauthenticated)
+		case http.StatusForbidden:
+			return nil, fmt.Errorf("%w: card request refused", a2a.ErrUnauthorized)
+		}
+	}
+	return card, err
 }
 
 // Agent returns a client for one agent acting with the given token source.

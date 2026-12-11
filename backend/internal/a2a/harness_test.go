@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 )
@@ -105,15 +104,6 @@ func (d *testDB) eventKinds(t *testing.T, thread uuid.UUID) []string {
 		t.Fatal(err)
 	}
 	return kinds(events)
-}
-
-func (d *testDB) storedEvents(t *testing.T, thread uuid.UUID) []*harnessv1.ChatEvent {
-	t.Helper()
-	events, err := d.store.Events(context.Background(), thread)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return events
 }
 
 // eventually polls cond until it holds.
