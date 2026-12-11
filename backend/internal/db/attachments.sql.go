@@ -74,38 +74,18 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 	return i, err
 }
 
-const getAttachmentByID = `-- name: GetAttachmentByID :one
-SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE id=$1
+const getOwnedAttachments = `-- name: GetOwnedAttachments :many
+SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE owner_id=$1 AND thread_id=$2 AND id = ANY($3::uuid[])
 `
 
-func (q *Queries) GetAttachmentByID(ctx context.Context, id pgtype.UUID) (Attachment, error) {
-	row := q.db.QueryRow(ctx, getAttachmentByID, id)
-	var i Attachment
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.ThreadID,
-		&i.S3Key,
-		&i.Name,
-		&i.ContentType,
-		&i.SizeBytes,
-		&i.Expired,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getAttachmentsByIDs = `-- name: GetAttachmentsByIDs :many
-SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE thread_id=$1 AND id = ANY($2::uuid[]) ORDER BY created_at,id
-`
-
-type GetAttachmentsByIDsParams struct {
+type GetOwnedAttachmentsParams struct {
+	OwnerID  pgtype.UUID   `json:"owner_id"`
 	ThreadID pgtype.UUID   `json:"thread_id"`
-	Column2  []pgtype.UUID `json:"column_2"`
+	Ids      []pgtype.UUID `json:"ids"`
 }
 
-func (q *Queries) GetAttachmentsByIDs(ctx context.Context, arg GetAttachmentsByIDsParams) ([]Attachment, error) {
-	rows, err := q.db.Query(ctx, getAttachmentsByIDs, arg.ThreadID, arg.Column2)
+func (q *Queries) GetOwnedAttachments(ctx context.Context, arg GetOwnedAttachmentsParams) ([]Attachment, error) {
+	rows, err := q.db.Query(ctx, getOwnedAttachments, arg.OwnerID, arg.ThreadID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}

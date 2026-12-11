@@ -35,6 +35,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		return uuid.Parse(user.ID)
 	}
 	m.Service = New(cfg)
+	r.AttachmentsAvailable = cfg.Store != nil
 	mux := http.NewServeMux()
 	m.Service.RegisterHTTP(mux)
 	r.Route("/api/attachments", mux, true)

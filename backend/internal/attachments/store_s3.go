@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -18,7 +19,6 @@ type S3Config struct {
 	Region    string
 	AccessKey string
 	SecretKey string
-	UseSSL    bool
 	PathStyle bool // Use path-style addressing (bucket in path, not hostname)
 }
 
@@ -28,29 +28,39 @@ type S3Store struct {
 	bucket string
 }
 
-// NewS3Store creates an S3 store. Call Close to release resources.
+// NewS3Store creates a SigV4 S3 store.
 func NewS3Store(cfg S3Config) (*S3Store, error) {
-	if cfg.Endpoint == "" || cfg.Bucket == "" {
-		return nil, fmt.Errorf("attachments: S3 endpoint and bucket are required")
+	endpoint := cfg.Endpoint
+	if !strings.Contains(endpoint, "://") {
+		endpoint = "https://" + endpoint
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return nil, fmt.Errorf("HARNESS_S3_ENDPOINT must be an HTTP(S) origin")
 	}
 	opts := &minio.Options{
-		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: cfg.UseSSL,
-		Region: cfg.Region,
+		Creds:        credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
+		Secure:       u.Scheme == "https",
+		Region:       cfg.Region,
+		BucketLookup: minio.BucketLookupDNS,
 	}
 	if cfg.PathStyle {
 		opts.BucketLookup = minio.BucketLookupPath
 	}
-	cl, err := minio.New(cfg.Endpoint, opts)
+	cl, err := minio.New(u.Host, opts)
 	if err != nil {
 		return nil, fmt.Errorf("attachments: create S3 client: %w", err)
 	}
 	return &S3Store{client: cl, bucket: cfg.Bucket}, nil
 }
 
-func (s *S3Store) Put(ctx context.Context, key string, contentType string, body io.Reader) error {
-	_, err := s.client.PutObject(ctx, s.bucket, key, body, -1, minio.PutObjectOptions{
-		ContentType: contentType,
+func (s *S3Store) Put(ctx context.Context, key string, contentType string, body io.Reader, size int64) error {
+	_, err := s.client.PutObject(ctx, s.bucket, key, body, size, minio.PutObjectOptions{
+		ContentType:          contentType,
+		SendContentMd5:       true,
+		DisableMultipart:     true,
+		DisableContentSha256: true, // B2 doesn't support SigV4 streaming/chunk checksums.
 	})
 	if err != nil {
 		return fmt.Errorf("attachments: put %q: %w", key, err)
@@ -58,30 +68,41 @@ func (s *S3Store) Put(ctx context.Context, key string, contentType string, body 
 	return nil
 }
 
-func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, string, error) {
+func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	obj, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
-		return nil, "", fmt.Errorf("attachments: get %q: %w", key, err)
+		return nil, objectError(err)
 	}
-	info, err := obj.Stat()
-	contentType := ""
-	if err == nil {
-		contentType = info.ContentType
+	// minio.GetObject is lazy. Read one byte to detect a failed GET before
+	// committing a successful HTTP response, then replay that byte.
+	var first [1]byte
+	n, err := io.ReadFull(obj, first[:])
+	if err != nil && err != io.EOF {
+		_ = obj.Close()
+		return nil, objectError(err)
 	}
-	return obj, contentType, nil
+	return &objectBody{Reader: io.MultiReader(strings.NewReader(string(first[:n])), obj), Closer: obj}, nil
+}
+
+type objectBody struct {
+	io.Reader
+	io.Closer
 }
 
 func (s *S3Store) Head(ctx context.Context, key string) error {
 	_, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
-	if err != nil {
-		return fmt.Errorf("attachments: head %q: %w", key, err)
+	return objectError(err)
+}
+
+func objectError(err error) error {
+	resp := minio.ToErrorResponse(err)
+	if resp.Code == "NoSuchKey" || resp.StatusCode == 404 && resp.Code == "" {
+		return ErrObjectMissing
 	}
-	return nil
+	return err
 }
 
 func (s *S3Store) PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error) {
-	// PresignedGetObject returns a URL with host-style addressing.
-	// For path-style, we need to rewrite the URL.
 	u, err := s.client.PresignedGetObject(ctx, s.bucket, key, ttl, url.Values{})
 	if err != nil {
 		return "", fmt.Errorf("attachments: presign %q: %w", key, err)

@@ -164,7 +164,6 @@ type TaskRef struct {
 }
 
 // FileRef describes one attachment sent along with (or instead of) text in an A2A message.
-// It mirrors attachments.DeliveredFile but stays in this package to avoid an import cycle.
 type FileRef struct {
 	Name        string
 	ContentType string
@@ -190,14 +189,19 @@ type SendParams struct {
 
 func (p SendParams) request() *a2a.SendMessageRequest {
 	var parts []*a2a.Part
-	if p.Text != "" {
+	if p.Text != "" || len(p.Files) == 0 {
 		parts = append(parts, a2a.NewTextPart(p.Text))
 	}
 	for _, f := range p.Files {
+		var part *a2a.Part
 		if f.Bytes != nil {
-			parts = append(parts, a2a.NewRawPart(f.Bytes))
+			part = a2a.NewRawPart(f.Bytes)
 		} else if f.URL != "" {
-			parts = append(parts, a2a.NewFileURLPart(a2a.URL(f.URL), f.ContentType))
+			part = a2a.NewFileURLPart(a2a.URL(f.URL), f.ContentType)
+		}
+		if part != nil {
+			part.Filename, part.MediaType = f.Name, f.ContentType
+			parts = append(parts, part)
 		}
 	}
 	msg := a2a.NewMessage(a2a.MessageRoleUser, parts...)

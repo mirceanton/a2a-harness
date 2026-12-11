@@ -20,9 +20,10 @@ const (
 // handler so T17 (models, MCP servers) and T28 (changes) can take them over by embedding or wrapping this type.
 type Service struct {
 	harnessv1connect.UnimplementedAgentServiceHandler
-	catalog *Catalog
-	tokens  a2a.TokenSource
-	open    bool
+	catalog              *Catalog
+	tokens               a2a.TokenSource
+	open                 bool
+	attachmentsAvailable func() bool
 }
 
 // NewService serves the catalog. tokens yields the caller's gateway token from the request context
@@ -63,7 +64,7 @@ func (s *Service) ListAgents(ctx context.Context, req *connect.Request[harnessv1
 	}
 	offset = min(offset, len(entries))
 	end := min(offset+size, len(entries))
-	resp := &harnessv1.ListAgentsResponse{}
+	resp := &harnessv1.ListAgentsResponse{AttachmentsAvailable: s.attachmentsAvailable != nil && s.attachmentsAvailable()}
 	for _, e := range entries[offset:end] {
 		resp.Agents = append(resp.Agents, e.Proto())
 	}

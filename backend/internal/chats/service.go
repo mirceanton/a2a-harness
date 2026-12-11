@@ -77,8 +77,8 @@ type ModelChatSender interface {
 
 // AttachmentResolver validates and resolves attachment IDs for delivery to agents.
 type AttachmentResolver interface {
-	ValidateOwnership(ctx context.Context, ownerID, threadID uuid.UUID, attIDs []uuid.UUID) ([]db.Attachment, error)
-	Delivery(ctx context.Context, attIDs []uuid.UUID) ([]a2a.FileRef, error)
+	Resolve(ctx context.Context, ownerID, threadID uuid.UUID, ids []uuid.UUID) ([]db.Attachment, []a2a.FileRef, error)
+	Expired(ctx context.Context, ownerID, threadID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 // Config wires a Service.
@@ -339,6 +339,9 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 	if err != nil {
 		return nil, internal(err)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, internal(err)
+	}
 	resp := &harnessv1.GetChatResponse{Chat: protoChat(rowOfGet(row))}
 	for _, m := range msgs {
 		pm, err := protoMessage(m)
@@ -346,6 +349,9 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 			return nil, internal(err)
 		}
 		resp.Messages = append(resp.Messages, pm)
+	}
+	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
+		return nil, internal(err)
 	}
 	var last int64
 	for _, e := range events {
@@ -360,6 +366,45 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 		resp.LastEventId = strconv.FormatInt(last, 10)
 	}
 	return connect.NewResponse(resp), nil
+}
+
+func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUID, messages []*harnessv1.Message) error {
+	if s.cfg.Attachments == nil {
+		return nil
+	}
+	refs := make(map[uuid.UUID][]*harnessv1.Attachment)
+	var ids []uuid.UUID
+	for _, msg := range messages {
+		for _, part := range msg.GetParts() {
+			file := part.GetFile()
+			if file == nil {
+				continue
+			}
+			id, err := uuid.Parse(file.GetId())
+			if err != nil {
+				continue
+			}
+			if len(refs[id]) == 0 {
+				ids = append(ids, id)
+			}
+			refs[id] = append(refs[id], file)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	expired, err := s.cfg.Attachments.Expired(ctx, owner, thread, ids)
+	if err != nil {
+		return err
+	}
+	for id, gone := range expired {
+		if gone {
+			for _, file := range refs[id] {
+				file.Expired, file.DownloadUrl = true, ""
+			}
+		}
+	}
+	return nil
 }
 
 // SendMessage accepts a user turn. The reply is not awaited: it is written to the chat's events as it
@@ -386,18 +431,6 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 			return s.messageResponse(m)
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, internal(err)
-		}
-	}
-
-	// Validate attachment ownership.
-	var attInfos []db.Attachment
-	if len(attIDs) > 0 {
-		if s.cfg.Attachments == nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("attachments are not available"))
-		}
-		attInfos, err = s.cfg.Attachments.ValidateOwnership(ctx, id.UserID, fromPG(thread.ID), attIDs)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 	}
 
@@ -443,14 +476,18 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 
 	// Resolve attachments for delivery to the agent.
 	var files []a2a.FileRef
+	var attInfos []db.Attachment
 	if len(attIDs) > 0 {
-		files, err = s.cfg.Attachments.Delivery(ctx, attIDs)
+		if s.cfg.Attachments == nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("attachments are unavailable"))
+		}
+		attInfos, files, err = s.cfg.Attachments.Resolve(ctx, id.UserID, fromPG(thread.ID), attIDs)
 		if err != nil {
-			return nil, internal(fmt.Errorf("resolve attachments: %w", err))
+			return nil, err
 		}
 	}
 
-	msg, created, err := s.store(ctx, thread, target, changed, text, attIDs, attInfos, requestID)
+	msg, created, err := s.store(ctx, thread, target, changed, partsJSON(text, attInfos), requestID)
 	if err != nil {
 		return nil, err
 	}
@@ -488,7 +525,7 @@ func (s *Service) relock(ctx context.Context, thread db.Thread, requested *harne
 
 // store writes the target (when it changed) and the user message in one transaction. created is false when the
 // request id was already used, in which case the stored message is returned.
-func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1.Target, changed bool, text string, attIDs []uuid.UUID, attInfos []db.Attachment, requestID string) (db.Message, bool, error) {
+func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1.Target, changed bool, parts []byte, requestID string) (db.Message, bool, error) {
 	tx, err := s.cfg.Pool.Begin(ctx)
 	if err != nil {
 		return db.Message{}, false, internal(err)
@@ -505,8 +542,7 @@ func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1
 			return db.Message{}, false, internal(err)
 		}
 	}
-	contentParts := partsJSON(text, attIDs, attInfos)
-	p := db.CreateUserMessageParams{ThreadID: thread.ID, ContentParts: contentParts}
+	p := db.CreateUserMessageParams{ThreadID: thread.ID, ContentParts: parts}
 	if requestID != "" {
 		p.RequestID = pgtype.Text{String: requestID, Valid: true}
 	}
