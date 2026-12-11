@@ -41,7 +41,7 @@ The app is a thin frontend, a Go backend and worker, and one custom agent. Every
 | Worker | Same Go binary, worker mode | Cron and webhook runs, consuming A2A streams and push notifications, approval expiry, notifications. |
 | Generic chat agent | Python, Google ADK, a custom (BYO) Kagent agent | Builds the model and MCP tools for each request from A2A metadata. Acts as the user. |
 | Specialized agents and teams | Kagent Agent CRDs in Git | Act with their own credentials. A team is a lead agent with member agents as A2A tools. |
-| AgentGateway | Existing | Routes A2A, MCP, model and speech traffic. Validates JWTs, exchanges tokens, enforces budgets, injects user credentials, emits traces. |
+| AgentGateway | Existing | Routes A2A, MCP, model and speech traffic. Validates JWTs, authorizes on user and agent claims, forwards the caller's token, enforces budgets and emits traces. Agents exchange tokens; the gateway does not. ([S5](spikes/s5.md)) |
 | Credential store | Backend module or small service | Holds users' upstream app tokens, encrypted. Only AgentGateway reads them. |
 | Postgres | CloudNativePG | All app state: chats, runs, approvals, automations, audit log. |
 | S3 on the NAS | Existing | Attachments, with retention set by S3 lifecycle rules at deploy time. |
@@ -56,21 +56,21 @@ Every chat has one target, fixed when the chat starts: a model (served by the ge
 - **Choosing the target.** Use the picker in the composer (models first, then agents and teams), or type `@agent` at the start of the first message in a new chat. Once the first message is sent, the target is locked and `@` is no longer offered.
 - **Model chats.** The model and the set of MCP servers can be changed between turns, from the composer. Only allowlisted models and MCP servers appear.
 - **Agent chats.** No model or MCP picker; the agent brings its own. Agent findings, sub-agent calls and approval requests render inline from A2A task and status events.
-- **A2A mapping.** One chat maps to one A2A `contextId` with its target. The backend stores the messages it shows; Kagent keeps the agent's own memory and task state.
-- **Streaming.** The backend consumes the A2A stream (or push-notification webhooks for long tasks) and streams updates to the frontend, so closing the tab never loses a run.
+- **A2A mapping.** One chat maps to one A2A `contextId`; each turn is a new task in that context. Reply text arrives as artifact updates; the final `Task` carries the full artifact. The backend stores the messages it shows; Kagent keeps the agent's own memory and task state. ([S1](spikes/s1.md))
+- **Streaming.** The backend consumes the A2A stream and streams updates to the frontend. Reconnect with `GetTask` followed by `SubscribeToTask`: the snapshot replaces the backend's projection because events are not replayed. Push callbacks carry status, not artifacts, and must be public HTTPS unless Kagent's `push.allowHttp` and `allowPrivateNetworks` are enabled. ([S1](spikes/s1.md))
 - **History.** The sidebar lists all of a user's chats grouped by Today, Yesterday, This week and Earlier, each with the target's icon. A filter narrows it to model chats or one agent. An amber dot marks a chat waiting for approval.
-- **Agent icons.** Taken from the agent card's `iconUrl`, else an annotation on the Agent CRD, else generated initials on a colour derived from the name. The backend serves and caches them at `/api/agents/{name}/icon`.
+- **Agent icons.** Taken from the `harness.mirceanton.com/icon-url` annotation on the Agent CRD, else generated initials on a colour derived from the name. Kagent v1alpha3 cards have no `iconUrl`; the card is not consulted for icons. The backend serves and caches them at `/api/agents/{name}/icon`. ([S4](spikes/s4.md))
 
 ## Agents, teams and the GitOps flow
 
 Agents and teams are Kagent Agent CRDs in the `homelab-gitops` repo, which stays the single source of truth for agents, their cards and their permissions. The app never changes the cluster directly.
 
 - **Teams.** A team is an Agent whose tools are member agents, called over A2A. Members must be specialized agents, so teams never contain teams.
-- **New agent form.** Name, icon (becomes the card's `iconUrl`), model, description (published in the agent card), instructions, MCP servers and individual tools, and a credential reference. Only credentials that already exist in Git can be chosen; new secrets go in with SOPS.
+- **New agent form.** Name, icon (becomes the `harness.mirceanton.com/icon-url` annotation on the Agent CRD), model, description (published in the agent card), instructions, MCP servers and individual tools, and a credential reference. Only credentials that already exist in Git can be chosen; new secrets go in with SOPS. ([S4](spikes/s4.md))
 - **New team form.** Name, description, lead model, members, how the lead works (parallel or one at a time) and extra instructions for the lead.
 - **Pull requests.** The backend renders the CRD (and any RBAC) from a template and opens a PR with its own GitHub App, which may only write under `agents/` and `teams/`. Preview YAML shows the exact file first. Editing and deleting are PRs too.
 - **CI checks on every PR.** Validate against the Kagent CRD schemas (kubeconform); check that members exist and are not teams; check that MCP servers, tools and credential references exist.
-- **Status.** The backend stores the PR number. A card shows "PR open" until the matching Agent is Ready in the cluster, then becomes a normal agent or team. A GitHub webhook on merge refreshes it sooner.
+- **Status.** The backend stores the PR number. A card shows "PR open" until the Agent's `Ready` condition is True with a matching `observedGeneration`, then becomes a normal agent or team. A GitHub webhook on merge refreshes it sooner. ([S4](spikes/s4.md))
 - **Agents page.** Teams first, then specialized agents, each showing its identity, tools and team membership.
 
 ## Identity, credentials and access
@@ -84,7 +84,7 @@ The user's identity travels with every call, and no agent or model ever holds a 
 | User app credential | Personal GitHub (OAuth), Grafana token | Credential store, encrypted; injected by AgentGateway | The user |
 
 - **Login.** OIDC with Keycloak through the backend. Tokens never reach the browser; the session is an `HttpOnly`, `SameSite=Strict` cookie.
-- **Identity on every hop.** The backend calls AgentGateway with the user's token. The generic agent and team leads present an exchanged token (RFC 8693, delegation with an `act` claim) when they call MCP servers or member agents, so the gateway can authorize each call per user and logs read "agent on behalf of user".
+- **Identity on every hop.** Kagent runs in insecure auth mode and does not distinguish users; the backend alone enforces per-user chat ownership. The backend calls AgentGateway with the user's token. Each agent exchanges the original user token at Keycloak as its own client and presents the exchanged token (`sub` = user, `azp` = agent, plus `act.sub` from a hardcoded-claim mapper) when calling gateway backends. AgentGateway authorizes on `jwt.azp`, `jwt.act.sub` and the user's roles, then forwards the caller's token to the backend. Token exchange is agent-side; Keycloak cannot chain an exchange from a token that already has `act`. ([S1](spikes/s1.md), [S5](spikes/s5.md))
 - **Credential mode per MCP server.** Each MCP server declares in Git whether it uses an agent credential or each user's own. For user mode, AgentGateway asks the credential store for that user's token and attaches it to the MCP call.
 - **Not connected yet.** The tool returns a "not connected" error and the chat shows a Connect prompt that opens Connected apps.
 - **Connected apps.** A profile tab per user: OAuth where the app supports it, a pasted token otherwise. Test, replace, remove, and an Expired state when the upstream rejects a token. Tokens can be replaced but never viewed again.
@@ -126,7 +126,7 @@ AgentGateway enforces limits in real time and ClickHouse reports usage; the app 
 
 All three go through the backend, so the browser never talks to storage, speech models or notification services directly.
 
-- **Attachments.** Uploaded to the backend and stored in S3 on the NAS. Agents receive them as an A2A `FilePart`: a short-lived presigned URL, or inline bytes for small files. Each agent card's accepted input types decide whether attach is enabled for that agent. S3 lifecycle rules set retention at deploy time; the database keeps everything, and a file S3 has removed shows as expired.
+- **Attachments.** Uploaded to the backend and stored in S3 on the NAS. Agents receive them as an A2A `FilePart`: a short-lived presigned URL, or inline bytes for small files. Each agent card's accepted input types decide whether attach is enabled for that agent; Kagent v1alpha3 cards always advertise `text` only, so attachments are enabled for model chats, not Kagent agents. S3 lifecycle rules set retention at deploy time; the database keeps everything, and a file S3 has removed shows as expired. ([S4](spikes/s4.md))
 - **Voice.** Speech-to-text and text-to-speech run only through AgentGateway's model routes, called by the backend. The composer has dictate and voice mode; replies can be read aloud. Users choose the dictation language and voice in Settings.
 - **Notification channels.** ntfy, Pushover, email and Web Push, each with a test button.
 - **What notifies.** A per-user matrix of events by channel: approval needed, run failed, run finished, agent or team PR merged, weekly usage summary. Quiet hours let only approvals and failures through.
@@ -180,7 +180,7 @@ Go for the backend and worker, a static SvelteKit frontend, and Python only for 
 
 - **Workloads.** Three: frontend (nginx), api and worker (same image, different mode), each scaled on its own. Deploying them is out of scope for this repo.
 - **Routing.** One HTTPRoute on one origin: `/api` to the backend, `/` to the frontend. No CORS, and the session cookie stays simple.
-- **Streams.** Nothing on the path may buffer streaming responses; the backend sends `X-Accel-Buffering: no`.
+- **Streams.** Nothing on the path may buffer streaming responses; the backend sends `X-Accel-Buffering: no`. Kagent push-notification callbacks must be public HTTPS unless `push.allowHttp` and `allowPrivateNetworks` are enabled. ([S1](spikes/s1.md))
 
 ## V1 milestones
 
@@ -202,11 +202,11 @@ V1 ships everything in this doc, in nine checkpoints. At each one, development s
 
 None of these block the design, but each should be checked before the milestone that depends on it.
 
-- [ ] **A2A version.** Which A2A version the Kagent release speaks, compared with `a2a-go`'s v1.0 support. Test one streaming round trip through AgentGateway. (Milestone 2)
+- [x] **A2A version.** Kagent 1.0.1 speaks A2A v1.0 only; `a2a-go/v2` talks to it directly. Streaming, `GetTask`, `SubscribeToTask` and push registration were verified. ([S1](spikes/s1.md))
 - [ ] **Approvals inside teams.** Whether a member agent's `input-required` passes up through the lead's tool call to the chat. If not, the lead stops and asks itself. (Milestone 4)
 - [ ] **Per-tool approval.** Whether the Agent CRD can require approval for single tools, or whether it needs an AgentGateway policy or a separate write-only MCP server. (Milestone 4)
-- [ ] **Agent card fields.** Whether the Agent CRD can set `iconUrl`, and how member agents appear in a team's CRD. (Milestone 2 and 7)
-- [ ] **Token exchange.** Keycloak version support for the exchange the generic agent needs, and the matching AgentGateway config. (Milestone 3)
+- [x] **Agent card fields.** Kagent v1alpha3 cards have no `iconUrl`; input modes are fixed to text. The icon comes from the `harness.mirceanton.com/icon-url` annotation. ([S4](spikes/s4.md))
+- [x] **Token exchange.** Keycloak Standard Token Exchange V2 works; `sub` is the user, `azp` the agent, and `act` requires a hardcoded-claim mapper per agent client. AgentGateway's exchange replaces the agent with the gateway client, so agents exchange themselves. ([S5](spikes/s5.md))
 - [ ] **Credential injection.** Which AgentGateway hook adds a per-user token to MCP calls: an external auth service that can set headers, or native token exchange for OAuth servers. (Milestone 6)
 - [ ] **iOS login.** That Keycloak login works in the iOS home-screen app. (Milestone 10)
 - [ ] **App name.** "harness" is a placeholder; branding config makes the final name a deploy-time choice.
