@@ -302,6 +302,56 @@ func (Origin) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_common_proto_rawDescGZIP(), []int{4}
 }
 
+// ApprovalKind distinguishes the two input-required payloads Kagent emits.
+type ApprovalKind int32
+
+const (
+	ApprovalKind_APPROVAL_KIND_UNSPECIFIED   ApprovalKind = 0
+	ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL ApprovalKind = 1
+	ApprovalKind_APPROVAL_KIND_ASK_USER      ApprovalKind = 2
+)
+
+// Enum value maps for ApprovalKind.
+var (
+	ApprovalKind_name = map[int32]string{
+		0: "APPROVAL_KIND_UNSPECIFIED",
+		1: "APPROVAL_KIND_TOOL_APPROVAL",
+		2: "APPROVAL_KIND_ASK_USER",
+	}
+	ApprovalKind_value = map[string]int32{
+		"APPROVAL_KIND_UNSPECIFIED":   0,
+		"APPROVAL_KIND_TOOL_APPROVAL": 1,
+		"APPROVAL_KIND_ASK_USER":      2,
+	}
+)
+
+func (x ApprovalKind) Enum() *ApprovalKind {
+	p := new(ApprovalKind)
+	*p = x
+	return p
+}
+
+func (x ApprovalKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ApprovalKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_common_proto_enumTypes[5].Descriptor()
+}
+
+func (ApprovalKind) Type() protoreflect.EnumType {
+	return &file_harness_v1_common_proto_enumTypes[5]
+}
+
+func (x ApprovalKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ApprovalKind.Descriptor instead.
+func (ApprovalKind) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_common_proto_rawDescGZIP(), []int{5}
+}
+
 // ModelTarget is the model and tool set selected by the caller for a turn.
 type ModelTarget struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -785,7 +835,15 @@ type Approval struct {
 	DecidedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
 	Origin    Origin                 `protobuf:"varint,12,opt,name=origin,proto3,enum=harness.v1.Origin" json:"origin,omitempty"`
 	// Set only for automation-origin approvals.
-	AutomationId  string `protobuf:"bytes,13,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
+	AutomationId string `protobuf:"bytes,13,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
+	// Output-only: what kind of pause the agent raised.
+	Kind ApprovalKind `protobuf:"varint,14,opt,name=kind,proto3,enum=harness.v1.ApprovalKind" json:"kind,omitempty"`
+	// Output-only: pending tool calls of a TOOL_APPROVAL request (one decision answers all).
+	Tools []*ApprovalTool `protobuf:"bytes,15,rep,name=tools,proto3" json:"tools,omitempty"`
+	// Output-only: questions of an ASK_USER request, in answer order.
+	Questions []*ApprovalQuestion `protobuf:"bytes,16,rep,name=questions,proto3" json:"questions,omitempty"`
+	// Output-only: the agent's correlation id of an ASK_USER request.
+	RequestId     string `protobuf:"bytes,17,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -911,6 +969,166 @@ func (x *Approval) GetAutomationId() string {
 	return ""
 }
 
+func (x *Approval) GetKind() ApprovalKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ApprovalKind_APPROVAL_KIND_UNSPECIFIED
+}
+
+func (x *Approval) GetTools() []*ApprovalTool {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *Approval) GetQuestions() []*ApprovalQuestion {
+	if x != nil {
+		return x.Questions
+	}
+	return nil
+}
+
+func (x *Approval) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+// ApprovalTool is one tool call waiting for an owner decision.
+type ApprovalTool struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Correlation id to echo in the decision (never call_id).
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The model's function-call id, matching the tool call in the transcript.
+	CallId        string           `protobuf:"bytes,2,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	Name          string           `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Args          *structpb.Struct `protobuf:"bytes,4,opt,name=args,proto3" json:"args,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovalTool) Reset() {
+	*x = ApprovalTool{}
+	mi := &file_harness_v1_common_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalTool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalTool) ProtoMessage() {}
+
+func (x *ApprovalTool) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_common_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalTool.ProtoReflect.Descriptor instead.
+func (*ApprovalTool) Descriptor() ([]byte, []int) {
+	return file_harness_v1_common_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ApprovalTool) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ApprovalTool) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ApprovalTool) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ApprovalTool) GetArgs() *structpb.Struct {
+	if x != nil {
+		return x.Args
+	}
+	return nil
+}
+
+// ApprovalQuestion is one question of an ask_user request.
+type ApprovalQuestion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Question      string                 `protobuf:"bytes,1,opt,name=question,proto3" json:"question,omitempty"`
+	Choices       []string               `protobuf:"bytes,2,rep,name=choices,proto3" json:"choices,omitempty"`
+	Multiple      bool                   `protobuf:"varint,3,opt,name=multiple,proto3" json:"multiple,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovalQuestion) Reset() {
+	*x = ApprovalQuestion{}
+	mi := &file_harness_v1_common_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalQuestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalQuestion) ProtoMessage() {}
+
+func (x *ApprovalQuestion) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_common_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalQuestion.ProtoReflect.Descriptor instead.
+func (*ApprovalQuestion) Descriptor() ([]byte, []int) {
+	return file_harness_v1_common_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ApprovalQuestion) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *ApprovalQuestion) GetChoices() []string {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *ApprovalQuestion) GetMultiple() bool {
+	if x != nil {
+		return x.Multiple
+	}
+	return false
+}
+
 // Run is an output-only automation execution and its associated chat.
 type Run struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
@@ -930,7 +1148,7 @@ type Run struct {
 
 func (x *Run) Reset() {
 	*x = Run{}
-	mi := &file_harness_v1_common_proto_msgTypes[7]
+	mi := &file_harness_v1_common_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -942,7 +1160,7 @@ func (x *Run) String() string {
 func (*Run) ProtoMessage() {}
 
 func (x *Run) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_common_proto_msgTypes[7]
+	mi := &file_harness_v1_common_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -955,7 +1173,7 @@ func (x *Run) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Run.ProtoReflect.Descriptor instead.
 func (*Run) Descriptor() ([]byte, []int) {
-	return file_harness_v1_common_proto_rawDescGZIP(), []int{7}
+	return file_harness_v1_common_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Run) GetId() string {
@@ -1059,7 +1277,7 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"agent_name\x18\x06 \x01(\tR\tagentName\"\xea\x03\n" +
+	"agent_name\x18\x06 \x01(\tR\tagentName\"\xa3\x05\n" +
 	"\bApproval\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x17\n" +
@@ -1078,7 +1296,21 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"decided_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12*\n" +
 	"\x06origin\x18\f \x01(\x0e2\x12.harness.v1.OriginR\x06origin\x12#\n" +
-	"\rautomation_id\x18\r \x01(\tR\fautomationId\"\xf0\x02\n" +
+	"\rautomation_id\x18\r \x01(\tR\fautomationId\x12,\n" +
+	"\x04kind\x18\x0e \x01(\x0e2\x18.harness.v1.ApprovalKindR\x04kind\x12.\n" +
+	"\x05tools\x18\x0f \x03(\v2\x18.harness.v1.ApprovalToolR\x05tools\x12:\n" +
+	"\tquestions\x18\x10 \x03(\v2\x1c.harness.v1.ApprovalQuestionR\tquestions\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x11 \x01(\tR\trequestId\"x\n" +
+	"\fApprovalTool\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\acall_id\x18\x02 \x01(\tR\x06callId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12+\n" +
+	"\x04args\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x04args\"d\n" +
+	"\x10ApprovalQuestion\x12\x1a\n" +
+	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x18\n" +
+	"\achoices\x18\x02 \x03(\tR\achoices\x12\x1a\n" +
+	"\bmultiple\x18\x03 \x01(\bR\bmultiple\"\xf0\x02\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rautomation_id\x18\x02 \x01(\tR\fautomationId\x12\x17\n" +
@@ -1120,7 +1352,11 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\x06Origin\x12\x16\n" +
 	"\x12ORIGIN_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vORIGIN_CHAT\x10\x01\x12\x19\n" +
-	"\x15ORIGIN_AUTOMATION_RUN\x10\x02BDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
+	"\x15ORIGIN_AUTOMATION_RUN\x10\x02*j\n" +
+	"\fApprovalKind\x12\x1d\n" +
+	"\x19APPROVAL_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bAPPROVAL_KIND_TOOL_APPROVAL\x10\x01\x12\x1a\n" +
+	"\x16APPROVAL_KIND_ASK_USER\x10\x02BDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
 
 var (
 	file_harness_v1_common_proto_rawDescOnce sync.Once
@@ -1134,48 +1370,55 @@ func file_harness_v1_common_proto_rawDescGZIP() []byte {
 	return file_harness_v1_common_proto_rawDescData
 }
 
-var file_harness_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_harness_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_harness_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_harness_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_harness_v1_common_proto_goTypes = []any{
 	(AgentKind)(0),                // 0: harness.v1.AgentKind
 	(MessageAuthor)(0),            // 1: harness.v1.MessageAuthor
 	(TaskState)(0),                // 2: harness.v1.TaskState
 	(ApprovalState)(0),            // 3: harness.v1.ApprovalState
 	(Origin)(0),                   // 4: harness.v1.Origin
-	(*ModelTarget)(nil),           // 5: harness.v1.ModelTarget
-	(*AgentTarget)(nil),           // 6: harness.v1.AgentTarget
-	(*Target)(nil),                // 7: harness.v1.Target
-	(*Attachment)(nil),            // 8: harness.v1.Attachment
-	(*Part)(nil),                  // 9: harness.v1.Part
-	(*Message)(nil),               // 10: harness.v1.Message
-	(*Approval)(nil),              // 11: harness.v1.Approval
-	(*Run)(nil),                   // 12: harness.v1.Run
-	(*structpb.Struct)(nil),       // 13: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
+	(ApprovalKind)(0),             // 5: harness.v1.ApprovalKind
+	(*ModelTarget)(nil),           // 6: harness.v1.ModelTarget
+	(*AgentTarget)(nil),           // 7: harness.v1.AgentTarget
+	(*Target)(nil),                // 8: harness.v1.Target
+	(*Attachment)(nil),            // 9: harness.v1.Attachment
+	(*Part)(nil),                  // 10: harness.v1.Part
+	(*Message)(nil),               // 11: harness.v1.Message
+	(*Approval)(nil),              // 12: harness.v1.Approval
+	(*ApprovalTool)(nil),          // 13: harness.v1.ApprovalTool
+	(*ApprovalQuestion)(nil),      // 14: harness.v1.ApprovalQuestion
+	(*Run)(nil),                   // 15: harness.v1.Run
+	(*structpb.Struct)(nil),       // 16: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
 }
 var file_harness_v1_common_proto_depIdxs = []int32{
 	0,  // 0: harness.v1.AgentTarget.kind:type_name -> harness.v1.AgentKind
-	5,  // 1: harness.v1.Target.model:type_name -> harness.v1.ModelTarget
-	6,  // 2: harness.v1.Target.agent:type_name -> harness.v1.AgentTarget
-	8,  // 3: harness.v1.Part.file:type_name -> harness.v1.Attachment
-	13, // 4: harness.v1.Part.data:type_name -> google.protobuf.Struct
+	6,  // 1: harness.v1.Target.model:type_name -> harness.v1.ModelTarget
+	7,  // 2: harness.v1.Target.agent:type_name -> harness.v1.AgentTarget
+	9,  // 3: harness.v1.Part.file:type_name -> harness.v1.Attachment
+	16, // 4: harness.v1.Part.data:type_name -> google.protobuf.Struct
 	1,  // 5: harness.v1.Message.author:type_name -> harness.v1.MessageAuthor
-	9,  // 6: harness.v1.Message.parts:type_name -> harness.v1.Part
-	14, // 7: harness.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	10, // 6: harness.v1.Message.parts:type_name -> harness.v1.Part
+	17, // 7: harness.v1.Message.created_at:type_name -> google.protobuf.Timestamp
 	3,  // 8: harness.v1.Approval.state:type_name -> harness.v1.ApprovalState
-	14, // 9: harness.v1.Approval.created_at:type_name -> google.protobuf.Timestamp
-	14, // 10: harness.v1.Approval.expires_at:type_name -> google.protobuf.Timestamp
-	14, // 11: harness.v1.Approval.decided_at:type_name -> google.protobuf.Timestamp
+	17, // 9: harness.v1.Approval.created_at:type_name -> google.protobuf.Timestamp
+	17, // 10: harness.v1.Approval.expires_at:type_name -> google.protobuf.Timestamp
+	17, // 11: harness.v1.Approval.decided_at:type_name -> google.protobuf.Timestamp
 	4,  // 12: harness.v1.Approval.origin:type_name -> harness.v1.Origin
-	6,  // 13: harness.v1.Run.target:type_name -> harness.v1.AgentTarget
-	2,  // 14: harness.v1.Run.state:type_name -> harness.v1.TaskState
-	14, // 15: harness.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	14, // 16: harness.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	5,  // 13: harness.v1.Approval.kind:type_name -> harness.v1.ApprovalKind
+	13, // 14: harness.v1.Approval.tools:type_name -> harness.v1.ApprovalTool
+	14, // 15: harness.v1.Approval.questions:type_name -> harness.v1.ApprovalQuestion
+	16, // 16: harness.v1.ApprovalTool.args:type_name -> google.protobuf.Struct
+	7,  // 17: harness.v1.Run.target:type_name -> harness.v1.AgentTarget
+	2,  // 18: harness.v1.Run.state:type_name -> harness.v1.TaskState
+	17, // 19: harness.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	17, // 20: harness.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_common_proto_init() }
@@ -1197,8 +1440,8 @@ func file_harness_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_common_proto_rawDesc), len(file_harness_v1_common_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   8,
+			NumEnums:      6,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
