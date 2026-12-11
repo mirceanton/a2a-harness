@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.mirceanton.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Copy to apps/ai/harness/app.ks.yaml in home-ops (see README.md).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app harness
+spec:
+  interval: 10m
+  prune: true
+  wait: true
+  timeout: 15m
+  targetNamespace: ai
+
+  path: ./apps/ai/harness/app
+  components:
+    - ../../../../components/cnpg/
+    - ../../../../components/keycloak-client/
+    - ../../../../components/keycloak-access/
+    - ../../../../components/keycloak-access-flow/
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+
+  postBuild:
+    substitute:
+      APP: *app
+      KEYCLOAK_CLIENT_NAME: "Harness"
+      KEYCLOAK_CLIENT_DESCRIPTION: "Chat with the homelab agents"
+      KEYCLOAK_ACCESS_GROUP: ai
+      KEYCLOAK_DASHBOARD_ENABLED: '"true"'
+      # KEYCLOAK_DASHBOARD_ICON: pick a dashboard icon URL if wanted
+      KEYCLOAK_CLIENT_HOME_URL: "https://harness.home.mirceanton.com"
+      # The backend's OIDC callback; publicOrigin (CSRF + post-logout redirect)
+      # is derived from it, so it must be the exact public origin + path.
+      KEYCLOAK_CLIENT_REDIRECT_URLS: '["https://harness.home.mirceanton.com/api/auth/callback"]'
+      KEYCLOAK_CLIENT_WEB_ORIGINS: '["https://harness.home.mirceanton.com"]'
+      # agentgateway-audience is the EXISTING client scope (ai-system/agentgateway
+      # policies/keycloak-audience.yaml): it puts aud=agentgateway in the user
+      # token, which the gateway's Strict JWT policy requires. Without it every
+      # A2A call is 401.
+      KEYCLOAK_CLIENT_DEFAULT_SCOPES: '["profile", "email", "roles", "web-origins", "acr", "groups", "agentgateway-audience"]'
+      # Browser login only; the access-flow component disables direct grants.
+      KEYCLOAK_CLIENT_DIRECT_ACCESS_GRANTS: "false"
+      KEYCLOAK_CLIENT_SERVICE_ACCOUNTS: "false"
+
+  decryption: { provider: sops }
+  dependsOn:
+    - name: agentgateway-app
+      namespace: ai-system
+    - name: external-secrets-operator-cluster-secret-store
+      namespace: security-system
+    - name: cloudnative-pg-operator
+      namespace: database-system
+    - name: cloudnative-pg-plugins
+      namespace: database-system
+    - name: keycloak-operator-config
+      namespace: security-system
+    - name: keycloak-homelab
+      namespace: security-system
