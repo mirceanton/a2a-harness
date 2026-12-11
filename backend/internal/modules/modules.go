@@ -5,7 +5,7 @@ package modules
 import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
-	"github.com/mirceanton/a2a-harness/backend/internal/worker"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
 // All returns every feature module registered in the application.
@@ -15,6 +15,6 @@ import (
 func All() []app.Module {
 	return []app.Module{
 		branding.Module{},
-		worker.Module{},
+		workermodule.Module{},
 	}
 }

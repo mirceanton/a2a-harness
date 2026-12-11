@@ -472,3 +472,23 @@ func TestRegistryClient(t *testing.T) {
 		t.Fatal("workers should not be nil")
 	}
 }
+
+func TestInsertOnlyWithoutWorkers(t *testing.T) {
+	// API mode: Build succeeds with no workers registered.
+	// River's NewClient accepts empty Workers; Insert fails cleanly
+	// (not a panic) when the job kind isn't registered.
+	pool := testDB(t)
+	r := NewRegistry()
+	// Deliberately DO NOT register any workers.
+
+	if err := r.Build(context.Background(), pool, &Config{}); err != nil {
+		t.Fatalf("Build without workers: %v", err)
+	}
+
+	// Insert with an unregistered kind fails cleanly (not a panic).
+	_, err := r.Insert(context.Background(), counterArgs{Label: "no-worker"}, nil)
+	if err == nil {
+		t.Fatal("expected Insert to fail for unregistered job kind")
+	}
+	t.Logf("Insert error (expected): %v", err)
+}

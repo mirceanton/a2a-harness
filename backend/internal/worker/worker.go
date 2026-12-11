@@ -1,8 +1,7 @@
 // Package worker provides a River-based job processing framework.
 // Modules register job workers and periodic jobs on the shared Registry
-// (accessible via app.Deps.Jobs). The worker module runs River migrations
-// at startup in both modes, starts the River client in worker mode, and
-// exposes an insert-only client in api mode.
+// (accessible via app.Deps.Jobs). River migrations run at startup in both,
+// the River client starts only in worker mode, and insert-only in api mode.
 package worker
 
 import (
@@ -64,11 +63,9 @@ func NewRegistry() *Registry {
 }
 
 // Workers returns the underlying River Workers bundle so that modules can
-// register typed workers via river.AddWorker. Example from a module's
-// Register method:
+// register typed workers via river.AddWorker.
 //
-//	jobs := d.Jobs.(*worker.Registry)
-//	river.AddWorker(jobs.Workers(), &MyWorker{})
+//	river.AddWorker(d.Jobs.Workers(), &MyWorker{})
 func (r *Registry) Workers() *river.Workers { return r.workers }
 
 // RegisterPeriodic registers a periodic job.
