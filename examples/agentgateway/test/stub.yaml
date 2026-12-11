@@ -1,0 +1,25 @@
+# The single upstream every test route points at. The script is shipped as a ConfigMap by kustomization.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: stub, namespace: harness-spikes}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: spike-t09-stub}}
+  template:
+    metadata: {labels: {app: spike-t09-stub}}
+    spec:
+      containers:
+      - name: stub
+        image: python:3.13-alpine
+        command: [python, -u, /data/stub.py]
+        env: [{name: STORE_SECRET, value: change-me}]
+        ports: [{containerPort: 8080}]
+        volumeMounts: [{name: data, mountPath: /data}]
+      volumes: [{name: data, configMap: {name: spike-t09-stub-script}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: stub, namespace: harness-spikes}
+spec:
+  selector: {app: spike-t09-stub}
+  ports: [{port: 8080, targetPort: 8080}]

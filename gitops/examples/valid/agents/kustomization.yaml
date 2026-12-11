@@ -1,0 +1,7 @@
+# Aggregator maintained by the app (T28): one entry per agent directory.
+# The owner wires this into Flux once (gitops/README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./media-agent
+  - ./storage-agent

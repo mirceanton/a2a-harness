@@ -7,12 +7,12 @@ const respond = (body: unknown, ok = true) =>
 describe("config", () => {
   it("merges the backend response over defaults", async () => {
     const cfg = await loadConfig(
-      respond({ appName: "Lab", iconUrl: "/branding/icon.svg" }),
+      respond({ appName: "Lab", iconUrl: "/api/branding/icon.svg" }),
     );
     expect(cfg).toMatchObject({
       appName: "Lab",
-      iconUrl: "/branding/icon.svg",
-      customCssUrl: "/branding/custom.css",
+      iconUrl: "/api/branding/icon.svg",
+      customCssUrl: "/api/branding/custom.css",
     });
   });
 
@@ -28,14 +28,14 @@ describe("config", () => {
     const cfg = {
       appName: "Lab",
       iconUrl: "/i.svg",
-      customCssUrl: "/branding/custom.css",
+      customCssUrl: "/api/branding/custom.css",
     };
     applyBranding(cfg);
     applyBranding(cfg);
     expect(document.title).toBe("Lab");
     expect(document.querySelectorAll("link#branding-css")).toHaveLength(1);
     expect(document.getElementById("branding-css")?.getAttribute("href")).toBe(
-      "/branding/custom.css",
+      "/api/branding/custom.css",
     );
     expect(document.getElementById("branding-icon")?.getAttribute("href")).toBe(
       "/i.svg",

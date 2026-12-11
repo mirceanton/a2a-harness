@@ -1,0 +1,23 @@
+# Lets the AgentGateway data-plane pods reach the Kagent controller's A2A endpoint (port 8083).
+# The existing kagent-controller-ingress policy only admits the Kagent UI, the controller and substrate
+# atenet-egress, so without this the gateway answers 503 "connection timed out" (S1).
+# NetworkPolicies are additive: leave kagent-controller-ingress as it is and apply this next to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kagent-controller-from-agentgateway
+  namespace: ai-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+      app.kubernetes.io/name: kagent
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: agentgateway
+          gateway.networking.k8s.io/gateway-name: agentgateway
+    ports:
+    - {port: 8083, protocol: TCP}

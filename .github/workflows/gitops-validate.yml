@@ -1,0 +1,72 @@
+name: GitOps validate
+
+# Reusable validation for the gitops repo (homelab-gitops):
+#   uses: mirceanton/a2a-harness/.github/workflows/gitops-validate.yml@main
+# Runs the semantic checker (members exist and are not teams, MCP servers /
+# tools / credential references exist, names unique, annotations well-formed)
+# and kubeconform against the Kagent + Keycloak-operator + external-secrets
+# CRD schemas bundled with a2a-harness (or a caller-provided schema location).
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: Space-separated manifest roots to validate, relative to the caller repo root.
+        required: false
+        type: string
+        default: agents teams
+      schema-location:
+        description: kubeconform -schema-location for CRD schemas (Go template). Empty uses the schemas bundled with a2a-harness.
+        required: false
+        type: string
+        default: ""
+      catalog:
+        description: MCP catalog JSON (path in the caller repo or http(s) URL). Empty skips tool checks with a warning.
+        required: false
+        type: string
+        default: ""
+      harness-ref:
+        description: Ref of mirceanton/a2a-harness to take the checker and schemas from.
+        required: false
+        type: string
+        default: main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      PATHS: ${{ inputs.paths }}
+      SCHEMA_LOCATION: ${{ inputs.schema-location }}
+      CATALOG: ${{ inputs.catalog }}
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@v4
+      - name: Checkout a2a-harness (checker + schemas)
+        uses: actions/checkout@v4
+        with:
+          repository: mirceanton/a2a-harness
+          ref: ${{ inputs.harness-ref }}
+          path: .harness
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .harness/gitops/go.mod
+          cache-dependency-path: .harness/gitops/go.sum
+      - name: Semantic checks
+        run: |
+          (cd .harness/gitops && go build -o "$RUNNER_TEMP/gitops-check" ./cmd/check)
+          args=(-repo . -paths "${PATHS// /,}")
+          if [ -n "$CATALOG" ]; then args+=(-catalog "$CATALOG"); fi
+          "$RUNNER_TEMP/gitops-check" "${args[@]}"
+      - name: kubeconform
+        run: |
+          schema="$SCHEMA_LOCATION"
+          if [ -z "$schema" ]; then
+            schema="$GITHUB_WORKSPACE/.harness/gitops/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+          fi
+          # No -strict: SOPS secrets carry a sops block; the bundled CRD
+          # schemas still enforce additionalProperties: false inside specs.
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 \
+            -summary \
+            -schema-location default \
+            -schema-location "$schema" \
+            -skip kustomize.config.k8s.io/v1beta1/Kustomization \
+            $PATHS

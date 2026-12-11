@@ -1,0 +1,12 @@
+# Invalid: the kind annotation is missing.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: rogue-agent
+  namespace: ai-agents
+spec:
+  harnessRef: { name: kagent-rogue-agent }
+  template:
+    inline:
+      description: Fixture agent without the kind annotation
+      modelConfig: { name: rogue-agent }
