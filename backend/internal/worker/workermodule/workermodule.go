@@ -21,14 +21,13 @@ func (Module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Jobs == nil {
 		return fmt.Errorf("worker: Deps.Jobs is nil — ensure it is initialised in main.go")
 	}
-	// Readiness check for worker mode verifies River started.
-	r.Readiness(func(ctx context.Context) error {
-		if d.Mode == "worker" && d.Jobs.Client() == nil {
-			return fmt.Errorf("river client not started")
-		}
-		return nil
-	})
 	if d.Mode == "worker" {
+		r.Readiness(func(context.Context) error {
+			if !d.Jobs.Ready() {
+				return fmt.Errorf("job runner not ready")
+			}
+			return nil
+		})
 		r.Worker(func(ctx context.Context) error {
 			return d.Jobs.Start(ctx)
 		})

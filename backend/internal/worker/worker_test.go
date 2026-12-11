@@ -104,7 +104,7 @@ func TestBuildAndInsert(t *testing.T) {
 	r := NewRegistry()
 
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	// Register a periodic job.
 	r.RegisterPeriodic(river.NewPeriodicJob(
@@ -141,7 +141,7 @@ func TestInsertTxCommitAndRollback(t *testing.T) {
 	pool := testDB(t)
 	r := NewRegistry()
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	if err := r.Build(context.Background(), pool, &Config{
 		Queues: map[string]river.QueueConfig{
@@ -220,7 +220,7 @@ func TestPeriodicJobOnceAcrossTwoClients(t *testing.T) {
 
 	// Create both clients via the Registry (so migrations run for both).
 	r1 := NewRegistry()
-	river.AddWorker(r1.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r1, &counterWorker{counter: counter})
 	r1.RegisterPeriodic(makePeriodic())
 	if err := r1.Build(context.Background(), pool, &Config{
 		Queues: map[string]river.QueueConfig{
@@ -231,7 +231,7 @@ func TestPeriodicJobOnceAcrossTwoClients(t *testing.T) {
 	}
 
 	r2 := NewRegistry()
-	river.AddWorker(r2.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r2, &counterWorker{counter: counter})
 	r2.RegisterPeriodic(makePeriodic())
 	if err := r2.Build(context.Background(), pool, &Config{
 		Queues: map[string]river.QueueConfig{
@@ -280,7 +280,7 @@ func TestGracefulShutdown(t *testing.T) {
 	pool := testDB(t)
 	r := NewRegistry()
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	if err := r.Build(context.Background(), pool, &Config{
 		Queues: map[string]river.QueueConfig{
@@ -313,7 +313,7 @@ func TestInsertAfterBuild(t *testing.T) {
 	pool := testDB(t)
 	r := NewRegistry()
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	if err := r.Build(context.Background(), pool, &Config{
 		Queues: map[string]river.QueueConfig{
@@ -346,7 +346,7 @@ func TestInsertTxType(t *testing.T) {
 	pool := testDB(t)
 	r := NewRegistry()
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	if err := r.Build(context.Background(), pool, &Config{}); err != nil {
 		t.Fatal(err)
@@ -387,7 +387,7 @@ func TestInsertOpts(t *testing.T) {
 	pool := testDB(t)
 	r := NewRegistry()
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	if err := r.Build(context.Background(), pool, &Config{}); err != nil {
 		t.Fatal(err)
@@ -450,7 +450,7 @@ func TestRiverStartStopCycle(t *testing.T) {
 	// Must use a Registry to run migrations first.
 	r := NewRegistry()
 	counter := &atomic.Int64{}
-	river.AddWorker(r.Workers(), &counterWorker{counter: counter})
+	RegisterWorker(r, &counterWorker{counter: counter})
 
 	if err := r.Build(context.Background(), pool, &Config{
 		Queues: map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}},
@@ -486,9 +486,6 @@ func TestRegistryClient(t *testing.T) {
 	r := NewRegistry()
 	if r.Client() != nil {
 		t.Fatal("client should be nil before Build")
-	}
-	if r.Workers() == nil {
-		t.Fatal("workers should not be nil")
 	}
 }
 
