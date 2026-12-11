@@ -1,0 +1,27 @@
+# Reference per-user credential hook for ONE user-mode MCP backend (final form used in the spike).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: spike-s6-cred-hook, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: spike-s6-mcp-user}   # only user-mode backends
+  backend:
+    extAuth:
+      backendRef: {group: "", kind: Service, name: spike-s6-store, port: 8080}
+      failureMode: FailClosed                       # FailOpen would forward the call with NO user credential
+      cache:
+        key: ['jwt.sub']                            # one entry per user (policy is per backend)
+        ttl: 'duration(extauthz.cache_ttl)'         # store decides: "20s" for a grant, "0s" for not-connected
+      http:
+        path: '"/check/echo"'                       # CEL string: identifies the MCP server to the store
+        addRequestHeaders:                          # CEL values; the store sees ONLY these (Authorization is stripped)
+          x-secret: '"<shared secret, from a Secret in real use>"'
+          x-sub: 'jwt.sub'
+          x-azp: 'jwt.azp'
+          x-act: 'has(jwt.act) ? jwt.act.sub : ""'
+          x-mcp-method: 'request.headers["mcp-method"]'
+          x-mcp-tool: 'has(mcp.tool.name) ? mcp.tool.name : ""'
+        responseMetadata:
+          cache_ttl: 'response.headers["x-cache-ttl"]'
+        allowedRequestHeaders: []
+        allowedResponseHeaders: [authorization, x-credential-user]   # copied onto the call to the MCP server
