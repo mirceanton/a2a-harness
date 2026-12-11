@@ -61,6 +61,50 @@ function view(client: ReturnType<typeof fakeClient>["client"], extra = {}) {
 beforeEach(() => vi.restoreAllMocks());
 
 describe("ChatView", () => {
+  it("links available files and marks expired files without linking them", async () => {
+    const { client } = fakeClient(
+      snapshot({
+        messages: [
+          {
+            id: "attachments",
+            author: MessageAuthor.USER,
+            parts: [
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "fresh",
+                    name: "new.csv",
+                    sizeBytes: 42n,
+                    downloadUrl: "/api/attachments/fresh",
+                  },
+                },
+              },
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "gone",
+                    name: "old.csv",
+                    expired: true,
+                    downloadUrl: "/api/attachments/gone",
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    view(client);
+    const link = await screen.findByRole("link", { name: "new.csv" });
+    expect(link.getAttribute("href")).toBe("/api/attachments/fresh");
+    expect(link.getAttribute("download")).toBe("new.csv");
+    expect(screen.getByText("old.csv")).toBeTruthy();
+    expect(screen.getByText("Expired")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "old.csv" })).toBeNull();
+  });
+
   it("renders the snapshot, then streams deltas: append, replace and completion", async () => {
     const feed = new Feed();
     const { client } = fakeClient(
