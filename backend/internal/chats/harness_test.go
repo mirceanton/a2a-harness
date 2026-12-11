@@ -199,7 +199,7 @@ func (f fakeAgents) Lookup(_ context.Context, name string) (catalog.Entry, error
 	return catalog.Entry{}, catalog.ErrNotFound
 }
 
-func (f fakeAgents) LookupWithCard(ctx context.Context, name string, _ a2a.TokenSource) (catalog.Entry, error) {
+func (f fakeAgents) LookupWithCard(ctx context.Context, name string, _ a2apkg.TokenSource) (catalog.Entry, error) {
 	return f.Lookup(ctx, name)
 }
 

@@ -318,7 +318,10 @@ export class ChatStore {
       return;
     }
     item.pending = false;
-    if (message) item.id = message.id;
+    if (message) {
+      item.id = message.id;
+      item.files = messageFiles(message);
+    }
   }
 
   failUser(requestId: string): void {
@@ -349,7 +352,16 @@ export class ChatStore {
 }
 
 function userItem(m: Message): Item {
-  const files = m.parts.flatMap((p) =>
+  return {
+    kind: "user",
+    id: m.id,
+    text: partsText(m.parts),
+    files: messageFiles(m),
+  };
+}
+
+function messageFiles(m: Message) {
+  return (m.parts ?? []).flatMap((p) =>
     p.content.case === "file"
       ? [
           {
@@ -362,5 +374,4 @@ function userItem(m: Message): Item {
         ]
       : [],
   );
-  return { kind: "user", id: m.id, text: partsText(m.parts), files };
 }

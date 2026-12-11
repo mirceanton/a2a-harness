@@ -37,7 +37,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	m.Service = New(cfg)
 	r.AttachmentsAvailable = cfg.Store != nil
 	mux := http.NewServeMux()
-	m.Service.RegisterHTTP(mux)
+	m.RegisterHTTP(mux)
 	r.Route("/api/attachments", mux, true)
 	r.Route("/api/attachments/", mux, true)
 	return nil

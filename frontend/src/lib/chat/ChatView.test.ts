@@ -105,6 +105,62 @@ describe("ChatView", () => {
     expect(screen.queryByRole("link", { name: "old.csv" })).toBeNull();
   });
 
+  it("keeps a failed file-only draft and links its upload after retry", async () => {
+    const { client } = fakeClient();
+    const attachment = {
+      id: "uploaded",
+      name: "report.csv",
+      downloadUrl: "/api/attachments/uploaded",
+      sizeBytes: 3n,
+    };
+    client.sendMessage.mockResolvedValueOnce({
+      message: create(MessageSchema, {
+        id: "with-file",
+        author: MessageAuthor.USER,
+        parts: [{ content: { case: "file", value: attachment } }],
+      }),
+    });
+    const file = new File(["a,b"], attachment.name, { type: "text/csv" });
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
+      this: HTMLInputElement,
+    ) {
+      Object.defineProperty(this, "files", { value: [file] });
+      this.dispatchEvent(new Event("change"));
+    });
+    const realFetch = globalThis.fetch;
+    let attempts = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (input !== "/api/attachments") return realFetch(input, init);
+      const form = init?.body as FormData;
+      expect(form.get("thread_id")).toBe("c1");
+      expect((form.get("file") as File).name).toBe(attachment.name);
+      return ++attempts === 1
+        ? new Response("storage unavailable", { status: 503 })
+        : Response.json({ id: attachment.id }, { status: 201 });
+    });
+
+    view(client, { attachmentsAvailable: true });
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Attach files" }),
+    );
+    const send = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Send",
+    });
+    await fireEvent.click(send);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "storage unavailable",
+    );
+    expect(client.sendMessage).not.toHaveBeenCalled();
+    await waitFor(() => expect(send.disabled).toBe(false));
+    await fireEvent.click(send);
+    const link = await screen.findByRole("link", { name: attachment.name });
+    expect(link.getAttribute("href")).toBe(attachment.downloadUrl);
+    expect(client.sendMessage).toHaveBeenCalledTimes(1);
+    expect(client.sendMessage.mock.calls[0][0].parts).toEqual([
+      { content: { case: "file", value: { id: attachment.id } } },
+    ]);
+  });
+
   it("renders the snapshot, then streams deltas: append, replace and completion", async () => {
     const feed = new Feed();
     const { client } = fakeClient(
