@@ -159,6 +159,11 @@ type Turn struct {
 	MessageID string
 	// Files carries optional attachment file parts.
 	Files []FileRef
+	// Model marks a model chat served by a generic agent (T17): the thread targets a model, not Agent, so the
+	// thread check expects a MODEL target and AgentName stays empty (messages carry no agent attribution).
+	Model bool
+	// Metadata is attached to the user message (the generic agent reads its per-turn config there).
+	Metadata map[string]any
 }
 
 type runState struct {
@@ -199,12 +204,18 @@ func (t *Tracker) newState(owner, thread uuid.UUID, agentName string, ref AgentR
 		agent: t.o.Gateway.Agent(ref, t.tokens(owner, token))}
 }
 
-func (t *Tracker) agentThread(ctx context.Context, owner, thread uuid.UUID, agentName string) (db.Thread, error) {
+func (t *Tracker) agentThread(ctx context.Context, owner, thread uuid.UUID, turn Turn) (db.Thread, error) {
 	th, err := t.o.Store.Thread(ctx, owner, thread)
 	if err != nil {
 		return th, err
 	}
-	if th.TargetKind != "AGENT" || th.AgentName.String != agentName {
+	if turn.Model {
+		if th.TargetKind != "MODEL" {
+			return th, ErrWrongTarget
+		}
+		return th, nil
+	}
+	if th.TargetKind != "AGENT" || th.AgentName.String != turn.AgentName {
 		return th, ErrWrongTarget
 	}
 	return th, nil
@@ -239,7 +250,7 @@ func (t *Tracker) running(thread uuid.UUID) bool {
 // or the send was refused; refusals (budget, sign-in, access) are also stored as chat error events and
 // returned. The returned Run ends when the task finishes or pauses.
 func (t *Tracker) Send(ctx context.Context, turn Turn) (*Run, error) {
-	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn.AgentName); err != nil {
+	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn); err != nil {
 		return nil, err
 	}
 	contextID, err := t.o.Store.ContextID(ctx, turn.Owner, turn.Thread)
@@ -248,7 +259,7 @@ func (t *Tracker) Send(ctx context.Context, turn Turn) (*Run, error) {
 	}
 	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.Agent, turn.Token)
 	return t.start(ctx, rs, func(ctx context.Context) iter.Seq2[a2a.Event, error] {
-		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files})
+		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata})
 	})
 }
 
@@ -537,7 +548,7 @@ func (t *Tracker) StartLong(ctx context.Context, turn Turn) (TaskRef, error) {
 	if t.o.PushBaseURL == "" {
 		return TaskRef{}, ErrPushDisabled
 	}
-	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn.AgentName); err != nil {
+	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn); err != nil {
 		return TaskRef{}, err
 	}
 	contextID, err := t.o.Store.ContextID(ctx, turn.Owner, turn.Thread)

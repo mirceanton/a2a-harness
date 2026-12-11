@@ -1,0 +1,9 @@
+# Generic chat in the backend (T17)
+
+Model chats run on the generic chat agent (T16, `agents/generic/README.md`). This package is the backend half.
+
+- **Pickers.** `Generic` implements `catalog.Pickers`, so `AgentService.ListModels` / `ListMcpServers` list the configured allowlist (display name, description, MCP credential mode).
+- **Sending.** `Generic.SendModelTurn` (the chats `ModelChatSender`) starts an A2A turn on `ai-agents/generic-agent` through the normal tracker (`a2a.Turn{Model: true}`), so streaming, reconnect, cancel and event storage are the agent path's. The message metadata is `harness.mirceanton.com/chat-config` = `{model, mcpServers, systemPrompt?}`, rebuilt from the chat's current target on every turn; the user's access token is the bearer (the agent exchanges it); attachments go as file parts. The A2A context is bound once per chat, so a model change keeps the history. Messages of a model chat carry no agent name.
+- **Allowlist.** Configured here (`HARNESS_GENERIC_MODELS`, `HARNESS_GENERIC_MCP_SERVERS`, see `config.go`), checked when a target is chosen and again before each send. The agent has its own copy (`GENERIC_AGENT_ALLOWED_*`) which must be a superset. Why not discover from AgentGateway: a gateway model is not always one to offer in chat, and the pickers need display names, so the harness-side list is the source of truth.
+- **Errors.** The agent's structured errors (data part and `harness.mirceanton.com/errors` metadata) become chat `error` events in `a2a/agenterrors.go`: `NOT_CONNECTED` (`app_id`, `connect_url`), `UPSTREAM_UNAUTHORIZED` (`app_id`), `NOT_ALLOWED`, otherwise `OTHER` with the agent's message.
+- **Automations.** `Generic.CheckAutomationTarget(namespace, name)` returns `ErrAutomationTarget` for the generic agent. T22's target validator must call it (the agent is also hidden from the catalog).

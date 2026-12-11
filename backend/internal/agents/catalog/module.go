@@ -33,6 +33,7 @@ type Module struct {
 	handlers []connect.HandlerOption
 	dynamic  dynamic.Interface
 	catalog  *Catalog
+	pickers  Pickers
 }
 
 // Option customises the module.
@@ -47,6 +48,9 @@ func WithTokenSource(t a2a.TokenSource) Option { return func(m *Module) { m.toke
 func WithHandlerOptions(o ...connect.HandlerOption) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
+
+// WithPickers serves ListModels and ListMcpServers from p (T17).
+func WithPickers(p Pickers) Option { return func(m *Module) { m.pickers = p } }
 
 // WithDynamicClient replaces the Kubernetes client (tests).
 func WithDynamicClient(c dynamic.Interface) Option { return func(m *Module) { m.dynamic = c } }
@@ -119,6 +123,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	}
 	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
 	svc := NewService(m.catalog, m.tokens, d.Config.Environment == "development")
+	svc.pickers = m.pickers
 	svc.attachmentsAvailable = func() bool { return r.AttachmentsAvailable }
 	path, h := harnessv1connect.NewAgentServiceHandler(svc, opts...)
 	return r.Service(path, h)

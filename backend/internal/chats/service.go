@@ -76,6 +76,12 @@ type ModelChatSender interface {
 	SendModelTurn(ctx context.Context, turn ModelTurn) error
 }
 
+// ModelTargetValidator is optionally implemented by the ModelChatSender to refuse a model or MCP server outside
+// its allowlist when a target is chosen (CreateChat, SendMessage).
+type ModelTargetValidator interface {
+	ValidateModelTarget(model string, mcpServers []string) error
+}
+
 // AttachmentResolver validates and resolves attachment IDs for delivery to agents.
 type AttachmentResolver interface {
 	Resolve(ctx context.Context, ownerID, threadID uuid.UUID, ids []uuid.UUID) ([]db.Attachment, []a2a.FileRef, error)
@@ -206,6 +212,11 @@ func (s *Service) checkTarget(ctx context.Context, t *harnessv1.Target) (*harnes
 	case *harnessv1.Target_Model:
 		if strings.TrimSpace(v.Model.GetModelId()) == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("model_id is required"))
+		}
+		if val, ok := s.cfg.Models.(ModelTargetValidator); ok {
+			if err := val.ValidateModelTarget(v.Model.GetModelId(), v.Model.GetMcpServerIds()); err != nil {
+				return nil, err
+			}
 		}
 		return &harnessv1.Target{Target: &harnessv1.Target_Model{Model: &harnessv1.ModelTarget{
 			ModelId: v.Model.GetModelId(), McpServerIds: v.Model.GetMcpServerIds()}}}, nil
@@ -593,10 +604,11 @@ func (s *Service) dispatch(ctx context.Context, owner uuid.UUID, thread db.Threa
 	case *harnessv1.Target_Model:
 		err := s.cfg.Models.SendModelTurn(ctx, ModelTurn{Owner: owner, Thread: fromPG(thread.ID), Model: t.Model.GetModelId(),
 			MCPServers: t.Model.GetMcpServerIds(), Text: text, Token: token, Files: files})
-		if err != nil {
-			return connect.NewError(connect.CodeUnavailable, errors.New("the model could not take this message"))
+		var refusal *connect.Error
+		if errors.As(err, &refusal) {
+			return err
 		}
-		return nil
+		return sendError(err)
 	case *harnessv1.Target_Agent:
 		e, err := s.agent(ctx, t.Agent.GetName())
 		if err != nil {
