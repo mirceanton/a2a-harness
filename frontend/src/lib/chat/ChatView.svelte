@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Code, ConnectError } from "@connectrpc/connect";
   import { tick, type Snippet } from "svelte";
+  import { approvals } from "$lib/approvals/client";
+  import { refreshInboxCount } from "$lib/layout/inbox-count.svelte";
   import { clients } from "$lib/api/clients";
   import { redirectIfUnauthenticated } from "../auth/guard";
   import type { Agent } from "../gen/harness/v1/agent_pb";
@@ -88,12 +90,16 @@
       chat = snapshot.chat;
       store.load(snapshot);
       void loadAgent(signal);
+      void resolveApprovals();
       await followChat({
         client: chatClient,
         chatId,
         store,
         signal,
-        onActivity: () => onactivity?.(),
+        onActivity: () => {
+          onactivity?.();
+          void resolveApprovals();
+        },
         onConnection: (isLost) => (lost = isLost),
         backoff,
       });
@@ -104,6 +110,44 @@
           ? "This chat doesn't exist."
           : "This chat couldn't be loaded.";
     }
+  }
+
+  async function resolveApprovals() {
+    try {
+      let token = "";
+      const all = [];
+      do {
+        const page = await approvals.list(chatId, true, token);
+        all.push(...page.approvals);
+        token = page.nextPageToken;
+      } while (token);
+      for (const item of store.items) {
+        if (item.kind !== "approval") continue;
+        const match =
+          all.find((a) => a.id === item.approval.id && !!a.id) ??
+          all.find(
+            (a) =>
+              a.taskId === item.approval.taskId &&
+              (a.requestId === item.approval.requestId ||
+                a.tools.some((t) =>
+                  item.approval.tools.some((old) => old.id === t.id),
+                )),
+          ) ??
+          all.find((a) => a.taskId === item.approval.taskId);
+        if (match) item.approval = match;
+      }
+      void refreshInboxCount();
+    } catch {
+      /* Keep the streamed card visible and retry on the next event. */
+    }
+  }
+
+  function updateApproval(
+    item: Extract<Item, { kind: "approval" }>,
+    approval: typeof item.approval,
+  ) {
+    item.approval = approval;
+    onactivity?.();
   }
 
   async function loadAgent(signal: AbortSignal) {
@@ -310,7 +354,10 @@
                   {:else if item.kind === "tool"}
                     <ToolCallRow call={item} />
                   {:else if item.kind === "approval"}
-                    <ApprovalCard approval={item.approval} />
+                    <ApprovalCard
+                      approval={item.approval}
+                      onchange={(approval) => updateApproval(item, approval)}
+                    />
                   {:else if item.kind === "notice"}
                     <Notice
                       code={item.code}

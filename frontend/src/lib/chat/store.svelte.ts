@@ -289,10 +289,11 @@ export class ChatStore {
     for (const i of this.items) {
       if (
         i.kind === "approval" &&
-        (i.approval.id === a.id || i.approval.taskId === a.taskId) &&
+        ((!!a.id && i.approval.id === a.id) ||
+          (!!a.taskId && i.approval.taskId === a.taskId)) &&
         i.approval.state === ApprovalState.PENDING
       ) {
-        i.approval = a;
+        i.approval = { ...i.approval, ...a };
       }
     }
   }
