@@ -21,7 +21,7 @@
   <AppShell
     appName={data.config.appName}
     iconUrl={data.config.iconUrl}
-    displayName={data.profile.username || data.profile.displayName}
+    displayName={data.profile.displayName || data.profile.username}
     pathname={page.url.pathname}
     inboxCount={inboxCount.value}
   >

@@ -100,8 +100,11 @@ func (s *Store) Delete(ctx context.Context, hash []byte) error {
 	return s.queries.DeleteSession(ctx, hash)
 }
 func (s *Store) DeleteExpired(ctx context.Context) error { return s.queries.DeleteExpiredSessions(ctx) }
-func (s *Store) UpsertUser(ctx context.Context, subject, name, email string) (pgtype.UUID, error) {
-	u, err := s.queries.CreateUser(ctx, db.CreateUserParams{KeycloakSubject: subject, DisplayName: name, Email: email})
+func (s *Store) UpsertUser(ctx context.Context, subject, username, name, email string) (pgtype.UUID, error) {
+	if username == "" {
+		username = subject
+	}
+	u, err := s.queries.CreateUser(ctx, db.CreateUserParams{KeycloakSubject: subject, Username: username, DisplayName: name, Email: email})
 	return u.ID, err
 }
 func uuidString(value pgtype.UUID) string {

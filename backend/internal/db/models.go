@@ -194,4 +194,5 @@ type User struct {
 	Preferences     []byte             `json:"preferences"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	Username        string             `json:"username"`
 }

@@ -238,7 +238,7 @@ func (s *serverState) callback(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = claims.PreferredUsername
 	}
-	userID, e := s.store.UpsertUser(r.Context(), idToken.Subject, name, claims.Email)
+	userID, e := s.store.UpsertUser(r.Context(), idToken.Subject, claims.PreferredUsername, name, claims.Email)
 	if e != nil {
 		fail()
 		return
@@ -314,7 +314,7 @@ func (s *serverState) middleware(next http.Handler) http.Handler {
 			return
 		}
 		roles := tokenRoles(session.Tokens.AccessToken, s.settings.ClientID)
-		user := User{ID: session.UserID, Subject: userRow.KeycloakSubject, Name: userRow.DisplayName, Email: userRow.Email, Roles: roles}
+		user := User{ID: session.UserID, Subject: userRow.KeycloakSubject, Username: userRow.Username, Name: userRow.DisplayName, Email: userRow.Email, Roles: roles}
 		for _, role := range roles {
 			if role == s.settings.AdminRole {
 				user.IsAdmin = true

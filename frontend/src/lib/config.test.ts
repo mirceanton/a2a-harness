@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG, applyBranding, loadConfig } from "./config";
 
 const respond = (body: unknown, ok = true) =>
@@ -6,9 +6,13 @@ const respond = (body: unknown, ok = true) =>
 
 describe("config", () => {
   it("merges the backend response over defaults", async () => {
-    const cfg = await loadConfig(
+    const fetch = vi.fn(
       respond({ appName: "Lab", iconUrl: "/api/branding/icon.svg" }),
     );
+    const cfg = await loadConfig(fetch);
+    expect(fetch).toHaveBeenCalledWith("/api/config", {
+      credentials: "same-origin",
+    });
     expect(cfg).toMatchObject({
       appName: "Lab",
       iconUrl: "/api/branding/icon.svg",

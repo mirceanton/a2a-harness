@@ -18,6 +18,9 @@
     { href: "/profile/access", label: "Access" },
   ];
   const path = $derived(page.url.pathname);
+  const displayName = $derived(
+    data.profile?.displayName || data.profile?.username || "",
+  );
   const current = (href: string) =>
     href === "/profile" ? path === "/profile" : isActive(path, href);
   const close = () => goto("/");
@@ -28,11 +31,9 @@
 <div class="backdrop">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Profile">
     <header>
-      <span class="avatar" aria-hidden="true"
-        >{data.profile?.displayName.charAt(0)}</span
-      >
+      <span class="avatar" aria-hidden="true">{displayName.charAt(0)}</span>
       <div class="who">
-        <div class="name">{data.profile?.displayName}</div>
+        <div class="name">{displayName}</div>
         <div class="sub">
           {data.profile?.username} · signed in with Keycloak, realm
           <span class="mono">{data.profile?.realm}</span>

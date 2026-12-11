@@ -1,5 +1,5 @@
 // Package branding serves operator-controlled branding (name, icon, CSS,
-// manifest) and a public /api/branding/config endpoint consumed by the
+// manifest) and a public /api/config endpoint consumed by the
 // frontend's loadConfig() (frontend/src/lib/config.ts). All files are
 // re-read on every request with a short cache so Kubernetes ConfigMap
 // updates (which swap symlinks) take effect without a restart.
@@ -27,7 +27,7 @@ type BrandingConfig struct {
 	Features        map[string]bool `yaml:"features"`
 }
 
-// AppConfig is the JSON returned by GET /api/branding/config (matches the
+// AppConfig is the JSON returned by GET /api/config (matches the
 // frontend's AppConfig interface).
 type AppConfig struct {
 	AppName      string          `json:"appName"`

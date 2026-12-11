@@ -5,7 +5,7 @@
  * (not Connect), unauthenticated, returns JSON of the shape `AppConfig` below
  * and is safe to cache briefly. Every field except `appName` is optional;
  * missing values fall back to DEFAULT_CONFIG. The stylesheet is served at
- * `customCssUrl` (default `/branding/custom.css`) and is loaded after the app's
+ * `customCssUrl` (default `/api/branding/custom.css`) and is loaded after the app's
  * CSS so it can override the variables in theme/tokens.css.
  */
 export interface AppConfig {
@@ -27,7 +27,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   customCssUrl: "/api/branding/custom.css",
 };
 
-export const CONFIG_URL = "/api/branding/config";
+export const CONFIG_URL = "/api/config";
 
 /** Loads the config; a failing endpoint must not block the app, so defaults apply. */
 export async function loadConfig(

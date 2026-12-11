@@ -121,7 +121,7 @@ func TestLogoutDeletesSessionClearsCookieAndRedirects(t *testing.T) {
 	defer fake.server.Close()
 	s := testState(provider, store)
 	s.publicOrigin = "https://app.example.test"
-	id, err := store.UpsertUser(context.Background(), "test-logout-subject", "Logout User", "logout@example.test")
+	id, err := store.UpsertUser(context.Background(), "test-logout-subject", "logout-user", "Logout User", "logout@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,23 +169,32 @@ func TestGetProfileRequiresUserAndMapsProfile(t *testing.T) {
 	if _, err := handler.GetProfile(context.Background(), connect.NewRequest(&harnessv1.GetProfileRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous GetProfile code=%v err=%v", connect.CodeOf(err), err)
 	}
-	user := User{ID: "u", Subject: "alice", Name: "Alice Example", Email: "alice@example.test", Roles: []string{"user", "harness-admin"}, IsAdmin: true}
+	user := User{ID: "u", Subject: "alice-subject", Username: "alice", Name: "Alice Example", Email: "alice@example.test", Roles: []string{"user", "harness-admin"}, IsAdmin: true}
 	ctx := context.WithValue(context.Background(), identityKey{}, identity{user: user})
 	response, err := handler.GetProfile(ctx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := response.Msg
-	if got.DisplayName != user.Name || got.Username != user.Subject || got.Email != user.Email ||
+	if got.DisplayName != user.Name || got.Username != user.Username || got.Email != user.Email ||
 		got.Realm != "Home" || got.Initials != "AE" || !got.IsAdmin ||
 		len(got.Roles) != 2 || got.Roles[1] != "harness-admin" {
 		t.Fatalf("profile response=%+v", got)
+	}
+	user.Username = ""
+	legacyCtx := context.WithValue(context.Background(), identityKey{}, identity{user: user})
+	response, err = handler.GetProfile(legacyCtx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Msg.Username != user.Subject {
+		t.Fatalf("legacy username = %q, want subject %q", response.Msg.Username, user.Subject)
 	}
 }
 
 func TestCleanupRunnerDeletesExpiredSessions(t *testing.T) {
 	_, store := testStore(t)
-	userID, err := store.UpsertUser(context.Background(), "test-cleanup-subject", "Cleanup User", "cleanup@example.test")
+	userID, err := store.UpsertUser(context.Background(), "test-cleanup-subject", "cleanup-user", "Cleanup User", "cleanup@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}

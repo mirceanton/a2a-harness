@@ -295,7 +295,7 @@ it; the frontend reads none of these.
 | `HARNESS_SESSION_IDLE_TIMEOUT` | no | `168h` (7 d) | Session idle expiry. |
 | `HARNESS_SESSION_MAX_AGE` | no | `720h` (30 d) | Session absolute expiry. |
 | `HARNESS_ADMIN_ROLE` | no | `harness-admin` | Realm role whose holders may cancel anyone's runs/approvals. |
-| `HARNESS_OIDC_REALM` | no | unset | Display-only realm label in `GET /api/branding/config` (frontend login screen). |
+| `HARNESS_OIDC_REALM` | no | unset | Display-only realm label in `GET /api/config` (frontend login screen). |
 
 Cookies are `__Host-harness_session` / `__Host-harness_login`: **Secure,
 HttpOnly, no Domain, Path=/** — the app must be served over https on the exact
@@ -389,7 +389,7 @@ Standard OpenTelemetry SDK variables — **no `HARNESS_` prefix, no `_FILE`**:
 9. **Smoke-test through the edge**:
    ```sh
    curl -sI https://harness.home.mirceanton.com/healthz        # 200 (nginx)
-   curl -s https://harness.home.mirceanton.com/api/branding/config | jq .appName
+   curl -s https://harness.home.mirceanton.com/api/config | jq .appName
    curl -s -o /dev/null -w '%{http_code}\n' https://harness.home.mirceanton.com/api/auth/login
    # 302 → Keycloak (Location starts with https://auth.home.mirceanton.com/realms/Homelab/...)
    ```
@@ -546,7 +546,7 @@ That is Checkpoint 3 territory, not a Checkpoint 1 failure.
    image rebuild.**
 3. Reload the app → new name in the header/tab title, new icon, CSS applied.
    ```sh
-   curl -s https://<host>/api/branding/config | jq '{appName, customCssUrl}'
+   curl -s https://<host>/api/config | jq '{appName, customCssUrl}'
    curl -s https://<host>/api/branding/custom.css | head
    kubectl -n ai get deploy harness-api -o jsonpath='{.status.conditions[?(@.type=="Progressing")].lastUpdateTime}'
    # unchanged — no rollout happened
