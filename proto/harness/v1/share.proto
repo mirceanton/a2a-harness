@@ -1,0 +1,75 @@
+syntax = "proto3";
+package harness.v1;
+
+import "google/protobuf/timestamp.proto";
+import "harness/v1/chat.proto";
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service ShareService {
+  rpc CreateShare(CreateShareRequest) returns (CreateShareResponse);
+  rpc ListShares(ListSharesRequest) returns (ListSharesResponse);
+  rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
+  rpc GetSharedView(GetSharedViewRequest) returns (GetSharedViewResponse);
+}
+
+// ShareOptions opts sensitive content into the immutable snapshot.
+message ShareOptions {
+  bool include_pending_approvals = 1;
+  bool include_tool_details = 2;
+  bool include_attachments = 3;
+}
+
+// Share is output-only metadata for an owner-created snapshot link.
+message Share {
+  string id = 1;
+  string chat_id = 2;
+  string url = 3;
+  ShareOptions options = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp revoked_at = 6;
+}
+
+// CreateShareRequest snapshots an owned chat with optional inclusions.
+message CreateShareRequest {
+  string chat_id = 1;
+  ShareOptions options = 2;
+}
+
+// CreateShareResponse returns the created share link.
+message CreateShareResponse {
+  Share share = 1;
+}
+
+// ListSharesRequest requests a page of an owned chat's shares.
+message ListSharesRequest {
+  string chat_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+// ListSharesResponse returns a page of share metadata.
+message ListSharesResponse {
+  repeated Share shares = 1;
+  string next_page_token = 2;
+}
+
+// RevokeShareRequest identifies an owner-created share to revoke.
+message RevokeShareRequest {
+  string share_id = 1;
+}
+
+// RevokeShareResponse acknowledges revocation.
+message RevokeShareResponse {}
+
+// Viewers must be signed in; the response is an immutable snapshot.
+message GetSharedViewRequest {
+  string share_id = 1;
+}
+
+// GetSharedViewResponse contains the read-only, filtered snapshot.
+message GetSharedViewResponse {
+  Chat chat = 1;
+  repeated Message messages = 2;
+  repeated ChatEvent events = 3;
+}

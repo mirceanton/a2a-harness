@@ -1,0 +1,18 @@
+syntax = "proto3";
+package harness.v1;
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+
+// Runtime deployment branding remains available over plain HTTP at /api/config.
+service ConfigService {
+  rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
+}
+
+// GetConfigRequest requests runtime feature configuration.
+message GetConfigRequest {}
+
+// GetConfigResponse contains deployment-provided, output-only values.
+message GetConfigResponse {
+  string app_name = 1;
+  map<string, bool> feature_flags = 2;
+}

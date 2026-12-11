@@ -1,0 +1,23 @@
+# Route-level JWT validation that keeps the token so oauthTokenExchange can read it.
+# (The gateway-wide `jwt` policy strips it; we cannot change that, so this targets only our routes.)
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: spike-s5-jwt-preserve-http
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: spike-s5-http-x}
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: spike-s5-a2a-x}
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: spike-s5-mcp-x}
+  traffic:
+    jwtAuthentication:
+      mode: Strict
+      preserveToken: true
+      providers:
+      - issuer: https://auth.home.mirceanton.com/realms/Homelab
+        audiences: [agentgateway]
+        jwks:
+          remote:
+            url: https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/certs

@@ -54,6 +54,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
@@ -65,3 +67,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --prefix frontend
       - run: make proto-lint proto-test proto-build check-generated
+      - name: Check proto compatibility
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin main:refs/heads/main
+          # The first contract replaces the placeholder; enforce after it lands.
+          if ! git cat-file -e main:proto/harness/v1/health.proto 2>/dev/null; then
+            make proto-breaking
+          fi

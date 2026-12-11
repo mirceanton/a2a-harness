@@ -1,0 +1,194 @@
+syntax = "proto3";
+package harness.v1;
+
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+service AgentService {
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  rpc ListMcpServers(ListMcpServersRequest) returns (ListMcpServersResponse);
+  rpc ListCredentialReferences(ListCredentialReferencesRequest) returns (ListCredentialReferencesResponse);
+  rpc PreviewAgentChange(PreviewAgentChangeRequest) returns (PreviewAgentChangeResponse);
+  rpc OpenAgentChange(OpenAgentChangeRequest) returns (OpenAgentChangeResponse);
+  rpc GetAgentChange(GetAgentChangeRequest) returns (GetAgentChangeResponse);
+}
+
+// Model describes an allowlisted model in the picker.
+message Model {
+  string id = 1;
+  string display_name = 2;
+  string description = 3;
+  string route = 4;
+}
+
+// Tool describes an available MCP tool.
+message Tool {
+  string name = 1;
+  string description = 2;
+  bool requires_approval = 3;
+}
+
+// McpServer describes a catalog server and its tools.
+message McpServer {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated Tool tools = 4;
+  string credential_mode = 5;
+}
+
+// Agent is an output-only picker and Agents-page catalog entry.
+message Agent {
+  string name = 1;
+  AgentKind kind = 2;
+  string description = 3;
+  // Backend-served icon URL, normally /api/agents/{name}/icon.
+  string icon_url = 4;
+  string status = 5;
+  repeated string mcp_server_ids = 6;
+  repeated string member_names = 7;
+  repeated string team_names = 8;
+  string credential_description = 9;
+  // Optional pending or completed PR state.
+  AgentChange change = 10;
+  // Agent-card accepted input modes; controls attachment availability.
+  repeated string accepted_input_types = 11;
+  // Output-only user-facing name; name remains the stable catalog identifier.
+  string display_name = 12;
+  // Output-only per-server tools made available to this agent.
+  repeated ToolSelection tools = 13;
+}
+
+// ListModelsRequest requests a page of allowlisted models.
+message ListModelsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// ListModelsResponse returns a page of models.
+message ListModelsResponse {
+  repeated Model models = 1;
+  string next_page_token = 2;
+}
+
+// ListAgentsRequest requests a page of agents and teams.
+message ListAgentsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// ListAgentsResponse returns teams and specialized agents, teams first.
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+  string next_page_token = 2;
+}
+
+// ListMcpServersRequest requests a page of MCP servers.
+message ListMcpServersRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// ListMcpServersResponse returns servers and their tools.
+message ListMcpServersResponse {
+  repeated McpServer servers = 1;
+  string next_page_token = 2;
+}
+
+// ListCredentialReferencesRequest requests existing Git credential references.
+message ListCredentialReferencesRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// ListCredentialReferencesResponse returns a page of references, not secrets.
+message ListCredentialReferencesResponse {
+  repeated string references = 1;
+  string next_page_token = 2;
+}
+
+// ToolSelection identifies tools enabled on one server.
+message ToolSelection {
+  string server_id = 1;
+  repeated string tool_names = 2;
+}
+enum TeamStrategy {
+  TEAM_STRATEGY_UNSPECIFIED = 0;
+  TEAM_STRATEGY_PARALLEL = 1;
+  TEAM_STRATEGY_SEQUENTIAL = 2;
+}
+
+// AgentDefinition is the caller-provided desired agent or team definition.
+message AgentDefinition {
+  string name = 1;
+  AgentKind kind = 2;
+  string description = 3;
+  string icon_url = 4;
+  string model_id = 5;
+  string instructions = 6;
+  repeated ToolSelection tools = 7;
+  repeated string credential_references = 8;
+  repeated string member_names = 9;
+  TeamStrategy team_strategy = 10;
+}
+enum ChangeOperation {
+  CHANGE_OPERATION_UNSPECIFIED = 0;
+  CHANGE_OPERATION_CREATE = 1;
+  CHANGE_OPERATION_EDIT = 2;
+  CHANGE_OPERATION_DELETE = 3;
+}
+
+// AgentChangeSpec describes a create, edit, or delete PR.
+message AgentChangeSpec {
+  ChangeOperation operation = 1;
+  AgentDefinition definition = 2;
+}
+
+// PreviewFile contains one exact generated Git file.
+message PreviewFile {
+  string path = 1;
+  string yaml = 2;
+}
+
+// PreviewAgentChangeRequest requests generated files without opening a PR.
+message PreviewAgentChangeRequest {
+  AgentChangeSpec change = 1;
+}
+
+// PreviewAgentChangeResponse includes files and a token binding the preview.
+message PreviewAgentChangeResponse {
+  repeated PreviewFile files = 1;
+  string preview_token = 2;
+}
+
+// OpenAgentChangeRequest opens a PR for the previewed change.
+message OpenAgentChangeRequest {
+  AgentChangeSpec change = 1;
+  string preview_token = 2;
+}
+
+// OpenAgentChangeResponse identifies the newly opened PR.
+message OpenAgentChangeResponse {
+  AgentChange change = 1;
+}
+
+// GetAgentChangeRequest identifies an agent change.
+message GetAgentChangeRequest {
+  string change_id = 1;
+}
+
+// GetAgentChangeResponse returns tracked PR and readiness state.
+message GetAgentChangeResponse {
+  AgentChange change = 1;
+}
+
+// AgentChange is output-only Git PR and rollout state.
+message AgentChange {
+  string id = 1;
+  int64 pr_number = 2;
+  string pr_url = 3;
+  string state = 4;
+  string agent_name = 5;
+  AgentKind kind = 6;
+}

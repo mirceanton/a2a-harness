@@ -1,0 +1,210 @@
+syntax = "proto3";
+package harness.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "harness/v1/common.proto";
+
+option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
+
+service ChatService {
+  rpc CreateChat(CreateChatRequest) returns (CreateChatResponse);
+  rpc ListChats(ListChatsRequest) returns (ListChatsResponse);
+  rpc GetChat(GetChatRequest) returns (GetChatResponse);
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
+  rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
+}
+
+// Chat is an output-only summary. The A2A context is private to the backend.
+message Chat {
+  string id = 1;
+  string title = 2;
+  Target target = 3;
+  bool target_locked = 4;
+  reserved 5;
+  reserved "context_id";
+  bool waiting_for_approval = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  Origin origin = 8;
+  // Set for an automation run, otherwise empty.
+  string automation_id = 9;
+}
+
+// CreateChatRequest selects the initial target before the first message.
+message CreateChatRequest {
+  // Required initial target; a first-message mention may override it.
+  Target target = 1;
+}
+
+// CreateChatResponse contains the created owned chat.
+message CreateChatResponse {
+  Chat chat = 1;
+}
+enum ChatGroup {
+  CHAT_GROUP_UNSPECIFIED = 0;
+  CHAT_GROUP_TODAY = 1;
+  CHAT_GROUP_YESTERDAY = 2;
+  CHAT_GROUP_THIS_WEEK = 3;
+  CHAT_GROUP_EARLIER = 4;
+}
+
+// ListChatsRequest selects a page of the caller's chats.
+message ListChatsRequest {
+  // Optional; zero selects the server default.
+  int32 page_size = 1;
+  // Optional opaque token from a previous response.
+  string page_token = 2;
+  // Filter by model chats or by an agent; unset means all.
+  oneof filter {
+    bool model_chats = 3;
+    string agent_name = 4;
+  }
+  // Optional IANA time zone for date grouping; defaults to server policy.
+  string time_zone = 5;
+}
+
+// ChatGroupItems contains chats from one date bucket.
+message ChatGroupItems {
+  ChatGroup group = 1;
+  repeated Chat chats = 2;
+}
+
+// ListChatsResponse contains grouped results; an empty next token means end.
+message ListChatsResponse {
+  repeated ChatGroupItems groups = 1;
+  string next_page_token = 2;
+}
+
+// GetChatRequest identifies an owned chat.
+message GetChatRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+}
+
+// GetChatResponse contains an atomic snapshot and its stream cursor.
+message GetChatResponse {
+  Chat chat = 1;
+  repeated Message messages = 2;
+  repeated ChatEvent events = 3;
+  // Cursor corresponding to the returned snapshot, for race-free stream resume.
+  string last_event_id = 4;
+}
+
+// SendMessageRequest submits a turn in an owned chat.
+message SendMessageRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+  // Required content, with server-issued attachment IDs where applicable.
+  repeated Part parts = 2;
+  // Optional before the first message; thereafter only model settings can change.
+  Target target = 3;
+  // Optional caller-generated idempotency key.
+  string request_id = 4;
+}
+
+// SendMessageResponse returns the persisted user message.
+message SendMessageResponse {
+  Message message = 1;
+}
+
+// StreamChatRequest subscribes to an owned chat's persisted events.
+message StreamChatRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+  // Exclusive durable cursor; empty requests the retained event history.
+  string after_event_id = 2;
+}
+
+// StreamChatResponse contains a single durable event.
+message StreamChatResponse {
+  ChatEvent event = 1;
+}
+
+// CancelTurnRequest cancels the active turn by chat, never by an arbitrary A2A ID.
+message CancelTurnRequest {
+  // Required server-issued chat ID; owner or administrator only.
+  string chat_id = 1;
+}
+
+// CancelTurnResponse acknowledges the cancellation request, not completion.
+message CancelTurnResponse {}
+
+// MessageStarted begins a streamed message projection.
+message MessageStarted {
+  Message message = 1;
+}
+
+// MessageDelta maps an A2A artifact text update to a message.
+message MessageDelta {
+  string message_id = 1;
+  string text = 2;
+  // True appends text; false replaces the current text, including final snapshots.
+  bool append = 3;
+  // True marks the last artifact chunk; it may replace all preceding chunks.
+  bool last_chunk = 4;
+}
+
+// MessageCompleted supplies the final persisted message.
+message MessageCompleted {
+  Message message = 1;
+}
+
+// SubAgentFinding contains a team member's output.
+message SubAgentFinding {
+  string agent_name = 1;
+  repeated Part parts = 2;
+}
+
+// ToolCall describes a tool invocation and optional expandable details.
+message ToolCall {
+  string id = 1;
+  string agent_name = 2;
+  string server_id = 3;
+  string tool_name = 4;
+  google.protobuf.Struct arguments = 5;
+  // Output-only; set on completion when available.
+  google.protobuf.Struct result = 6;
+  string summary = 7;
+  // Elapsed milliseconds, set on completion.
+  int64 duration_ms = 8;
+  string error = 9;
+}
+
+// TaskStateChange reports a per-turn A2A task state.
+message TaskStateChange {
+  string task_id = 1;
+  TaskState state = 2;
+}
+enum ChatErrorCode {
+  CHAT_ERROR_CODE_UNSPECIFIED = 0;
+  CHAT_ERROR_CODE_OTHER = 1;
+  CHAT_ERROR_CODE_BUDGET_REACHED = 2;
+  CHAT_ERROR_CODE_NOT_CONNECTED = 3;
+}
+
+// ChatError describes a streamed failure, including actionable connection errors.
+message ChatError {
+  ChatErrorCode code = 1;
+  string message = 2;
+  // Set for NOT_CONNECTED to identify the app to connect.
+  string app_id = 3;
+}
+
+// ChatEvent is a server-issued durable event; exactly one payload is set.
+message ChatEvent {
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  oneof event {
+    MessageStarted message_started = 3;
+    MessageDelta message_delta = 4;
+    MessageCompleted message_completed = 5;
+    SubAgentFinding sub_agent_finding = 6;
+    ToolCall tool_call_started = 7;
+    ToolCall tool_call_finished = 8;
+    Approval approval_requested = 9;
+    Approval approval_decided = 10;
+    TaskStateChange task_state_change = 11;
+    ChatError error = 12;
+  }
+}

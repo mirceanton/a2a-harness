@@ -1,4 +1,4 @@
-.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build agent-lint agent-test agent-build proto-lint proto-test proto-build db-generate db-migrate-test
+.PHONY: lint test build generate check-generated backend-lint backend-test backend-build frontend-lint frontend-test frontend-build agent-lint agent-test agent-build proto-lint proto-test proto-build proto-breaking db-generate db-migrate-test
 
 BUF = go run github.com/bufbuild/buf/cmd/buf@v1.61.0
 GOLANGCI = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
@@ -31,6 +31,8 @@ proto-lint:
 proto-test:
 	cd proto && $(BUF) build -o /dev/null
 proto-build: proto-test
+proto-breaking:
+	cd proto && $(BUF) breaking --against '../.git#branch=main,subdir=proto'
 generate:
 	cd proto && $(BUF) generate
 db-generate:
@@ -38,4 +40,4 @@ db-generate:
 db-migrate-test:
 	cd backend && go test -run TestMigrationsUpDownUp .
 check-generated: generate db-generate
-	@test -z "$$(git status --porcelain --untracked-files=all -- backend/gen frontend/src/lib/gen)" || (echo 'Generated code is stale; run make generate and commit the result' && exit 1)
+	@test -z "$$(git status --porcelain --untracked-files=all -- backend/gen backend/internal/db frontend/src/lib/gen)" || (echo 'Generated code is stale; run make generate and commit the result' && exit 1)

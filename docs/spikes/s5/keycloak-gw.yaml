@@ -1,0 +1,85 @@
+# Extra clients for testing the gateway-performed exchange (oauthTokenExchange).
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s5-gw
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  clientId: spike-s5-gw
+  clientSecretRef: {name: spike-s5-gw-oidc, create: true}
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike S5 gateway exchanger
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    attributes:
+      standard.token.exchange.enabled: "true"
+    defaultClientScopes: [basic, profile, roles, spike-s5-rs-audience]
+---
+# the downstream resource (MCP server) audience
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s5-rs
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  clientId: spike-s5-rs
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike S5 resource server
+    protocol: openid-connect
+    publicClient: false
+    bearerOnly: true
+---
+# frontend (user) tokens also carry aud spike-s5-gw so the gateway client may exchange them
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata:
+  name: spike-s5-aud-gw
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  name: aud-spike-s5-gw
+  clientRef: {name: spike-s5-frontend}
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-audience-mapper
+    config:
+      included.client.audience: spike-s5-gw
+      id.token.claim: "false"
+      access.token.claim: "true"
+---
+# Scope that lets a client request audience spike-s5-rs in an exchange (V2: audience must come from the exchanging client's scopes)
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClientScope
+metadata:
+  name: spike-s5-rs-audience
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  name: spike-s5-rs-audience
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    protocol: openid-connect
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata:
+  name: spike-s5-rs-aud-mapper
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  name: aud-spike-s5-rs
+  clientScopeRef: {name: spike-s5-rs-audience}
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-audience-mapper
+    config:
+      included.client.audience: spike-s5-rs
+      id.token.claim: "false"
+      access.token.claim: "true"
