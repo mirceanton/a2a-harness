@@ -15,6 +15,8 @@ export const file_harness_v1_connected_app: GenFile = /*@__PURE__*/
   fileDesc("Ch5oYXJuZXNzL3YxL2Nvbm5lY3RlZF9hcHAucHJvdG8SCmhhcm5lc3MudjEi9QIKDENvbm5lY3RlZEFwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEi4KBnN0YXR1cxgEIAEoDjIeLmhhcm5lc3MudjEuQ29ubmVjdGVkQXBwU3RhdHVzEjMKD2NyZWRlbnRpYWxfdHlwZRgFIAEoDjIaLmhhcm5lc3MudjEuQ3JlZGVudGlhbFR5cGUSDgoGc2NvcGVzGAYgAygJEhYKDm1jcF9zZXJ2ZXJfaWRzGAcgAygJEhgKEGF1dG9tYXRpb25fY291bnQYCCABKAUSLAoIYWRkZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLcmVqZWN0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkEKGExpc3RDb25uZWN0ZWRBcHBzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJcChlMaXN0Q29ubmVjdGVkQXBwc1Jlc3BvbnNlEiYKBGFwcHMYASADKAsyGC5oYXJuZXNzLnYxLkNvbm5lY3RlZEFwcBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiMAoPQWRkVG9rZW5SZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCRINCgV0b2tlbhgCIAEoCSI5ChBBZGRUb2tlblJlc3BvbnNlEiUKA2FwcBgBIAEoCzIYLmhhcm5lc3MudjEuQ29ubmVjdGVkQXBwIjQKE1JlcGxhY2VUb2tlblJlcXVlc3QSDgoGYXBwX2lkGAEgASgJEg0KBXRva2VuGAIgASgJIj0KFFJlcGxhY2VUb2tlblJlc3BvbnNlEiUKA2FwcBgBIAEoCzIYLmhhcm5lc3MudjEuQ29ubmVjdGVkQXBwIiMKEVN0YXJ0T0F1dGhSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCSIvChJTdGFydE9BdXRoUmVzcG9uc2USGQoRYXV0aG9yaXphdGlvbl91cmwYASABKAkiKQoXVGVzdENvbm5lY3RlZEFwcFJlcXVlc3QSDgoGYXBwX2lkGAEgASgJImMKGFRlc3RDb25uZWN0ZWRBcHBSZXNwb25zZRIlCgNhcHAYASABKAsyGC5oYXJuZXNzLnYxLkNvbm5lY3RlZEFwcBIPCgdzdWNjZXNzGAIgASgIEg8KB21lc3NhZ2UYAyABKAkiKwoZUmVtb3ZlQ29ubmVjdGVkQXBwUmVxdWVzdBIOCgZhcHBfaWQYASABKAkiHAoaUmVtb3ZlQ29ubmVjdGVkQXBwUmVzcG9uc2UqqAEKEkNvbm5lY3RlZEFwcFN0YXR1cxIkCiBDT05ORUNURURfQVBQX1NUQVRVU19VTlNQRUNJRklFRBAAEiIKHkNPTk5FQ1RFRF9BUFBfU1RBVFVTX0NPTk5FQ1RFRBABEiAKHENPTk5FQ1RFRF9BUFBfU1RBVFVTX0VYUElSRUQQAhImCiJDT05ORUNURURfQVBQX1NUQVRVU19OT1RfQ09OTkVDVEVEEAMqZwoOQ3JlZGVudGlhbFR5cGUSHwobQ1JFREVOVElBTF9UWVBFX1VOU1BFQ0lGSUVEEAASGQoVQ1JFREVOVElBTF9UWVBFX1RPS0VOEAESGQoVQ1JFREVOVElBTF9UWVBFX09BVVRIEAIyogQKE0Nvbm5lY3RlZEFwcFNlcnZpY2USYAoRTGlzdENvbm5lY3RlZEFwcHMSJC5oYXJuZXNzLnYxLkxpc3RDb25uZWN0ZWRBcHBzUmVxdWVzdBolLmhhcm5lc3MudjEuTGlzdENvbm5lY3RlZEFwcHNSZXNwb25zZRJFCghBZGRUb2tlbhIbLmhhcm5lc3MudjEuQWRkVG9rZW5SZXF1ZXN0GhwuaGFybmVzcy52MS5BZGRUb2tlblJlc3BvbnNlElEKDFJlcGxhY2VUb2tlbhIfLmhhcm5lc3MudjEuUmVwbGFjZVRva2VuUmVxdWVzdBogLmhhcm5lc3MudjEuUmVwbGFjZVRva2VuUmVzcG9uc2USSwoKU3RhcnRPQXV0aBIdLmhhcm5lc3MudjEuU3RhcnRPQXV0aFJlcXVlc3QaHi5oYXJuZXNzLnYxLlN0YXJ0T0F1dGhSZXNwb25zZRJdChBUZXN0Q29ubmVjdGVkQXBwEiMuaGFybmVzcy52MS5UZXN0Q29ubmVjdGVkQXBwUmVxdWVzdBokLmhhcm5lc3MudjEuVGVzdENvbm5lY3RlZEFwcFJlc3BvbnNlEmMKElJlbW92ZUNvbm5lY3RlZEFwcBIlLmhhcm5lc3MudjEuUmVtb3ZlQ29ubmVjdGVkQXBwUmVxdWVzdBomLmhhcm5lc3MudjEuUmVtb3ZlQ29ubmVjdGVkQXBwUmVzcG9uc2VCRFpCZ2l0aHViLmNvbS9taXJjZWFudG9uL2EyYS1oYXJuZXNzL2JhY2tlbmQvZ2VuL2hhcm5lc3MvdjE7aGFybmVzc3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
+ * ConnectedApp is output-only metadata; credentials are never returned.
+ *
  * @generated from message harness.v1.ConnectedApp
  */
 export type ConnectedApp = Message<"harness.v1.ConnectedApp"> & {
@@ -82,6 +84,8 @@ export const ConnectedAppSchema: GenMessage<ConnectedApp> = /*@__PURE__*/
   messageDesc(file_harness_v1_connected_app, 0);
 
 /**
+ * ListConnectedAppsRequest requests a page of configured apps.
+ *
  * @generated from message harness.v1.ListConnectedAppsRequest
  */
 export type ListConnectedAppsRequest = Message<"harness.v1.ListConnectedAppsRequest"> & {
@@ -104,6 +108,8 @@ export const ListConnectedAppsRequestSchema: GenMessage<ListConnectedAppsRequest
   messageDesc(file_harness_v1_connected_app, 1);
 
 /**
+ * ListConnectedAppsResponse returns app metadata and statuses.
+ *
  * @generated from message harness.v1.ListConnectedAppsResponse
  */
 export type ListConnectedAppsResponse = Message<"harness.v1.ListConnectedAppsResponse"> & {
@@ -150,6 +156,8 @@ export const AddTokenRequestSchema: GenMessage<AddTokenRequest> = /*@__PURE__*/
   messageDesc(file_harness_v1_connected_app, 3);
 
 /**
+ * AddTokenResponse returns metadata only.
+ *
  * @generated from message harness.v1.AddTokenResponse
  */
 export type AddTokenResponse = Message<"harness.v1.AddTokenResponse"> & {
@@ -167,6 +175,8 @@ export const AddTokenResponseSchema: GenMessage<AddTokenResponse> = /*@__PURE__*
   messageDesc(file_harness_v1_connected_app, 4);
 
 /**
+ * ReplaceTokenRequest supplies a new write-only credential; never log it.
+ *
  * @generated from message harness.v1.ReplaceTokenRequest
  */
 export type ReplaceTokenRequest = Message<"harness.v1.ReplaceTokenRequest"> & {
@@ -189,6 +199,8 @@ export const ReplaceTokenRequestSchema: GenMessage<ReplaceTokenRequest> = /*@__P
   messageDesc(file_harness_v1_connected_app, 5);
 
 /**
+ * ReplaceTokenResponse returns metadata only.
+ *
  * @generated from message harness.v1.ReplaceTokenResponse
  */
 export type ReplaceTokenResponse = Message<"harness.v1.ReplaceTokenResponse"> & {
@@ -206,6 +218,8 @@ export const ReplaceTokenResponseSchema: GenMessage<ReplaceTokenResponse> = /*@_
   messageDesc(file_harness_v1_connected_app, 6);
 
 /**
+ * StartOAuthRequest begins a connection for the signed-in user.
+ *
  * @generated from message harness.v1.StartOAuthRequest
  */
 export type StartOAuthRequest = Message<"harness.v1.StartOAuthRequest"> & {
@@ -223,6 +237,8 @@ export const StartOAuthRequestSchema: GenMessage<StartOAuthRequest> = /*@__PURE_
   messageDesc(file_harness_v1_connected_app, 7);
 
 /**
+ * StartOAuthResponse provides the provider authorization URL.
+ *
  * @generated from message harness.v1.StartOAuthResponse
  */
 export type StartOAuthResponse = Message<"harness.v1.StartOAuthResponse"> & {
@@ -240,6 +256,8 @@ export const StartOAuthResponseSchema: GenMessage<StartOAuthResponse> = /*@__PUR
   messageDesc(file_harness_v1_connected_app, 8);
 
 /**
+ * TestConnectedAppRequest tests a connection for the signed-in user.
+ *
  * @generated from message harness.v1.TestConnectedAppRequest
  */
 export type TestConnectedAppRequest = Message<"harness.v1.TestConnectedAppRequest"> & {
@@ -257,6 +275,8 @@ export const TestConnectedAppRequestSchema: GenMessage<TestConnectedAppRequest> 
   messageDesc(file_harness_v1_connected_app, 9);
 
 /**
+ * TestConnectedAppResponse contains the test result and updated metadata.
+ *
  * @generated from message harness.v1.TestConnectedAppResponse
  */
 export type TestConnectedAppResponse = Message<"harness.v1.TestConnectedAppResponse"> & {
@@ -284,6 +304,8 @@ export const TestConnectedAppResponseSchema: GenMessage<TestConnectedAppResponse
   messageDesc(file_harness_v1_connected_app, 10);
 
 /**
+ * RemoveConnectedAppRequest removes the caller's credential.
+ *
  * @generated from message harness.v1.RemoveConnectedAppRequest
  */
 export type RemoveConnectedAppRequest = Message<"harness.v1.RemoveConnectedAppRequest"> & {
@@ -301,6 +323,8 @@ export const RemoveConnectedAppRequestSchema: GenMessage<RemoveConnectedAppReque
   messageDesc(file_harness_v1_connected_app, 11);
 
 /**
+ * RemoveConnectedAppResponse acknowledges removal.
+ *
  * @generated from message harness.v1.RemoveConnectedAppResponse
  */
 export type RemoveConnectedAppResponse = Message<"harness.v1.RemoveConnectedAppResponse"> & {

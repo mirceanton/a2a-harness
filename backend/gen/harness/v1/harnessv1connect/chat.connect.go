@@ -43,6 +43,8 @@ const (
 	ChatServiceSendMessageProcedure = "/harness.v1.ChatService/SendMessage"
 	// ChatServiceStreamChatProcedure is the fully-qualified name of the ChatService's StreamChat RPC.
 	ChatServiceStreamChatProcedure = "/harness.v1.ChatService/StreamChat"
+	// ChatServiceCancelTurnProcedure is the fully-qualified name of the ChatService's CancelTurn RPC.
+	ChatServiceCancelTurnProcedure = "/harness.v1.ChatService/CancelTurn"
 )
 
 // ChatServiceClient is a client for the harness.v1.ChatService service.
@@ -52,6 +54,7 @@ type ChatServiceClient interface {
 	GetChat(context.Context, *connect.Request[v1.GetChatRequest]) (*connect.Response[v1.GetChatResponse], error)
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	StreamChat(context.Context, *connect.Request[v1.StreamChatRequest]) (*connect.ServerStreamForClient[v1.StreamChatResponse], error)
+	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
 }
 
 // NewChatServiceClient constructs a client for the harness.v1.ChatService service. By default, it
@@ -95,6 +98,12 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("StreamChat")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelTurn: connect.NewClient[v1.CancelTurnRequest, v1.CancelTurnResponse](
+			httpClient,
+			baseURL+ChatServiceCancelTurnProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("CancelTurn")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -105,6 +114,7 @@ type chatServiceClient struct {
 	getChat     *connect.Client[v1.GetChatRequest, v1.GetChatResponse]
 	sendMessage *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	streamChat  *connect.Client[v1.StreamChatRequest, v1.StreamChatResponse]
+	cancelTurn  *connect.Client[v1.CancelTurnRequest, v1.CancelTurnResponse]
 }
 
 // CreateChat calls harness.v1.ChatService.CreateChat.
@@ -132,6 +142,11 @@ func (c *chatServiceClient) StreamChat(ctx context.Context, req *connect.Request
 	return c.streamChat.CallServerStream(ctx, req)
 }
 
+// CancelTurn calls harness.v1.ChatService.CancelTurn.
+func (c *chatServiceClient) CancelTurn(ctx context.Context, req *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error) {
+	return c.cancelTurn.CallUnary(ctx, req)
+}
+
 // ChatServiceHandler is an implementation of the harness.v1.ChatService service.
 type ChatServiceHandler interface {
 	CreateChat(context.Context, *connect.Request[v1.CreateChatRequest]) (*connect.Response[v1.CreateChatResponse], error)
@@ -139,6 +154,7 @@ type ChatServiceHandler interface {
 	GetChat(context.Context, *connect.Request[v1.GetChatRequest]) (*connect.Response[v1.GetChatResponse], error)
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	StreamChat(context.Context, *connect.Request[v1.StreamChatRequest], *connect.ServerStream[v1.StreamChatResponse]) error
+	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
 }
 
 // NewChatServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -178,6 +194,12 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("StreamChat")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chatServiceCancelTurnHandler := connect.NewUnaryHandler(
+		ChatServiceCancelTurnProcedure,
+		svc.CancelTurn,
+		connect.WithSchema(chatServiceMethods.ByName("CancelTurn")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.v1.ChatService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChatServiceCreateChatProcedure:
@@ -190,6 +212,8 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceSendMessageHandler.ServeHTTP(w, r)
 		case ChatServiceStreamChatProcedure:
 			chatServiceStreamChatHandler.ServeHTTP(w, r)
+		case ChatServiceCancelTurnProcedure:
+			chatServiceCancelTurnHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -217,4 +241,8 @@ func (UnimplementedChatServiceHandler) SendMessage(context.Context, *connect.Req
 
 func (UnimplementedChatServiceHandler) StreamChat(context.Context, *connect.Request[v1.StreamChatRequest], *connect.ServerStream[v1.StreamChatResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.StreamChat is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.CancelTurn is not implemented"))
 }

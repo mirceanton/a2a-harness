@@ -187,6 +187,7 @@ func (AccessKind) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_profile_proto_rawDescGZIP(), []int{2}
 }
 
+// GetProfileRequest requests the signed-in user's identity.
 type GetProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -223,6 +224,7 @@ func (*GetProfileRequest) Descriptor() ([]byte, []int) {
 	return file_harness_v1_profile_proto_rawDescGZIP(), []int{0}
 }
 
+// GetProfileResponse contains output-only identity and roles.
 type GetProfileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DisplayName   string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
@@ -299,6 +301,7 @@ func (x *GetProfileResponse) GetRoles() []string {
 	return nil
 }
 
+// NotificationRoute selects channels for an event.
 type NotificationRoute struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Event         NotificationEvent      `protobuf:"varint,1,opt,name=event,proto3,enum=harness.v1.NotificationEvent" json:"event,omitempty"`
@@ -351,12 +354,14 @@ func (x *NotificationRoute) GetChannels() []NotificationChannel {
 	return nil
 }
 
+// ChannelSettings describes a notification destination and its status.
 type ChannelSettings struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channel       NotificationChannel    `protobuf:"varint,1,opt,name=channel,proto3,enum=harness.v1.NotificationChannel" json:"channel,omitempty"`
-	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Destination   string                 `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
-	Connected     bool                   `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Channel     NotificationChannel    `protobuf:"varint,1,opt,name=channel,proto3,enum=harness.v1.NotificationChannel" json:"channel,omitempty"`
+	Enabled     bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Destination string                 `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
+	// Output-only connectivity state.
+	Connected     bool `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -419,12 +424,14 @@ func (x *ChannelSettings) GetConnected() bool {
 	return false
 }
 
+// QuietHours defines a local daily interval; approvals and failures bypass it.
 type QuietHours struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Start         string                 `protobuf:"bytes,2,opt,name=start,proto3" json:"start,omitempty"`
-	End           string                 `protobuf:"bytes,3,opt,name=end,proto3" json:"end,omitempty"`
-	TimeZone      string                 `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Start and end are local HH:MM; time_zone is an IANA zone.
+	Start         string `protobuf:"bytes,2,opt,name=start,proto3" json:"start,omitempty"`
+	End           string `protobuf:"bytes,3,opt,name=end,proto3" json:"end,omitempty"`
+	TimeZone      string `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -487,6 +494,7 @@ func (x *QuietHours) GetTimeZone() string {
 	return ""
 }
 
+// Settings is the caller's appearance, voice, and notification configuration.
 type Settings struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Theme              string                 `protobuf:"bytes,1,opt,name=theme,proto3" json:"theme,omitempty"`
@@ -603,6 +611,7 @@ func (x *Settings) GetQuietHours() *QuietHours {
 	return nil
 }
 
+// GetSettingsRequest requests the caller's settings.
 type GetSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -639,6 +648,7 @@ func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
 	return file_harness_v1_profile_proto_rawDescGZIP(), []int{6}
 }
 
+// GetSettingsResponse returns the settings.
 type GetSettingsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Settings      *Settings              `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
@@ -683,6 +693,7 @@ func (x *GetSettingsResponse) GetSettings() *Settings {
 	return nil
 }
 
+// UpdateSettingsRequest replaces the caller's settings.
 type UpdateSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Settings      *Settings              `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
@@ -727,6 +738,7 @@ func (x *UpdateSettingsRequest) GetSettings() *Settings {
 	return nil
 }
 
+// UpdateSettingsResponse returns saved settings.
 type UpdateSettingsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Settings      *Settings              `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
@@ -771,6 +783,7 @@ func (x *UpdateSettingsResponse) GetSettings() *Settings {
 	return nil
 }
 
+// TestNotificationRequest sends a test to the selected configured channel.
 type TestNotificationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Channel       NotificationChannel    `protobuf:"varint,1,opt,name=channel,proto3,enum=harness.v1.NotificationChannel" json:"channel,omitempty"`
@@ -815,6 +828,7 @@ func (x *TestNotificationRequest) GetChannel() NotificationChannel {
 	return NotificationChannel_NOTIFICATION_CHANNEL_UNSPECIFIED
 }
 
+// TestNotificationResponse reports delivery attempt status.
 type TestNotificationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sent          bool                   `protobuf:"varint,1,opt,name=sent,proto3" json:"sent,omitempty"`
@@ -867,6 +881,7 @@ func (x *TestNotificationResponse) GetMessage() string {
 	return ""
 }
 
+// UsageTotals contains output-only aggregate token, request, chat, and cost data.
 type UsageTotals struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	InputTokens   int64                  `protobuf:"varint,1,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
@@ -943,6 +958,7 @@ func (x *UsageTotals) GetChats() int64 {
 	return 0
 }
 
+// UsageDay aggregates usage for an ISO calendar date.
 type UsageDay struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
@@ -995,6 +1011,7 @@ func (x *UsageDay) GetTotals() *UsageTotals {
 	return nil
 }
 
+// UsageBreakdown aggregates usage for a model or agent.
 type UsageBreakdown struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1055,6 +1072,7 @@ func (x *UsageBreakdown) GetTotals() *UsageTotals {
 	return nil
 }
 
+// GetUsageRequest selects a reporting interval and activity grid year.
 type GetUsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StartTime     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
@@ -1115,6 +1133,7 @@ func (x *GetUsageRequest) GetActivityYear() int32 {
 	return 0
 }
 
+// GetUsageResponse returns aggregates for the signed-in user.
 type GetUsageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Totals        *UsageTotals           `protobuf:"bytes,1,opt,name=totals,proto3" json:"totals,omitempty"`
@@ -1191,6 +1210,7 @@ func (x *GetUsageResponse) GetMostUsedAgent() *UsageBreakdown {
 	return nil
 }
 
+// AccessEntry describes one output-only policy-derived grant.
 type AccessEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          AccessKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=harness.v1.AccessKind" json:"kind,omitempty"`
@@ -1283,6 +1303,7 @@ func (x *AccessEntry) GetAgent() *Agent {
 	return nil
 }
 
+// ListAccessRequest selects a page and optional resource kind.
 type ListAccessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          AccessKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=harness.v1.AccessKind" json:"kind,omitempty"`
@@ -1343,6 +1364,7 @@ func (x *ListAccessRequest) GetPageToken() string {
 	return ""
 }
 
+// ListAccessResponse returns grants and the caller's roles.
 type ListAccessResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Entries       []*AccessEntry         `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`

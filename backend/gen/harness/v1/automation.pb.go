@@ -71,6 +71,7 @@ func (AutomationPolicy) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_automation_proto_rawDescGZIP(), []int{0}
 }
 
+// ScheduleTrigger specifies a cron schedule in an IANA time zone.
 type ScheduleTrigger struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cron          string                 `protobuf:"bytes,1,opt,name=cron,proto3" json:"cron,omitempty"`
@@ -123,6 +124,7 @@ func (x *ScheduleTrigger) GetTimeZone() string {
 	return ""
 }
 
+// WebhookTrigger describes the server-issued signed webhook URL.
 type WebhookTrigger struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -167,6 +169,7 @@ func (x *WebhookTrigger) GetUrl() string {
 	return ""
 }
 
+// Automation is an owner-managed definition; id and last_run are output-only.
 type Automation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -180,11 +183,12 @@ type Automation struct {
 	PromptTemplate              string               `protobuf:"bytes,6,opt,name=prompt_template,json=promptTemplate,proto3" json:"prompt_template,omitempty"`
 	Policy                      AutomationPolicy     `protobuf:"varint,7,opt,name=policy,proto3,enum=harness.v1.AutomationPolicy" json:"policy,omitempty"`
 	NotifyOnlyApprovalOrFailure bool                 `protobuf:"varint,8,opt,name=notify_only_approval_or_failure,json=notifyOnlyApprovalOrFailure,proto3" json:"notify_only_approval_or_failure,omitempty"`
-	Continuity                  bool                 `protobuf:"varint,9,opt,name=continuity,proto3" json:"continuity,omitempty"`
-	Paused                      bool                 `protobuf:"varint,10,opt,name=paused,proto3" json:"paused,omitempty"`
-	LastRun                     *Run                 `protobuf:"bytes,11,opt,name=last_run,json=lastRun,proto3" json:"last_run,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	// If enabled, include the previous run's summary in a fresh context.
+	Continuity    bool `protobuf:"varint,9,opt,name=continuity,proto3" json:"continuity,omitempty"`
+	Paused        bool `protobuf:"varint,10,opt,name=paused,proto3" json:"paused,omitempty"`
+	LastRun       *Run `protobuf:"bytes,11,opt,name=last_run,json=lastRun,proto3" json:"last_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Automation) Reset() {
@@ -321,6 +325,7 @@ func (*Automation_Schedule) isAutomation_Trigger() {}
 
 func (*Automation_Webhook) isAutomation_Trigger() {}
 
+// CreateAutomationRequest supplies a new automation definition.
 type CreateAutomationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
@@ -365,6 +370,7 @@ func (x *CreateAutomationRequest) GetAutomation() *Automation {
 	return nil
 }
 
+// CreateAutomationResponse returns the created automation.
 type CreateAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
@@ -409,6 +415,7 @@ func (x *CreateAutomationResponse) GetAutomation() *Automation {
 	return nil
 }
 
+// ListAutomationsRequest requests a page of the caller's automations.
 type ListAutomationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -461,6 +468,7 @@ func (x *ListAutomationsRequest) GetPageToken() string {
 	return ""
 }
 
+// ListAutomationsResponse returns a page of automations.
 type ListAutomationsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automations   []*Automation          `protobuf:"bytes,1,rep,name=automations,proto3" json:"automations,omitempty"`
@@ -513,6 +521,7 @@ func (x *ListAutomationsResponse) GetNextPageToken() string {
 	return ""
 }
 
+// GetAutomationRequest identifies an owned automation.
 type GetAutomationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -557,6 +566,7 @@ func (x *GetAutomationRequest) GetAutomationId() string {
 	return ""
 }
 
+// GetAutomationResponse returns the automation.
 type GetAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
@@ -601,6 +611,7 @@ func (x *GetAutomationResponse) GetAutomation() *Automation {
 	return nil
 }
 
+// UpdateAutomationRequest replaces the owned automation definition.
 type UpdateAutomationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
@@ -645,6 +656,7 @@ func (x *UpdateAutomationRequest) GetAutomation() *Automation {
 	return nil
 }
 
+// UpdateAutomationResponse returns the updated automation.
 type UpdateAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
@@ -689,6 +701,7 @@ func (x *UpdateAutomationResponse) GetAutomation() *Automation {
 	return nil
 }
 
+// DeleteAutomationRequest identifies an owned automation to delete.
 type DeleteAutomationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -733,6 +746,7 @@ func (x *DeleteAutomationRequest) GetAutomationId() string {
 	return ""
 }
 
+// DeleteAutomationResponse acknowledges deletion.
 type DeleteAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -769,6 +783,7 @@ func (*DeleteAutomationResponse) Descriptor() ([]byte, []int) {
 	return file_harness_v1_automation_proto_rawDescGZIP(), []int{12}
 }
 
+// PauseAutomationRequest sets the paused state of an owned automation.
 type PauseAutomationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -821,6 +836,7 @@ func (x *PauseAutomationRequest) GetPaused() bool {
 	return false
 }
 
+// PauseAutomationResponse returns the updated automation.
 type PauseAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
@@ -865,6 +881,7 @@ func (x *PauseAutomationResponse) GetAutomation() *Automation {
 	return nil
 }
 
+// RotateWebhookSecretRequest rotates an owned webhook's signing secret.
 type RotateWebhookSecretRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -954,6 +971,7 @@ func (x *RotateWebhookSecretResponse) GetSecret() string {
 	return ""
 }
 
+// TestAutomationRequest starts an owned automation with an optional sample payload.
 type TestAutomationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -1006,6 +1024,7 @@ func (x *TestAutomationRequest) GetSamplePayload() *structpb.Struct {
 	return nil
 }
 
+// TestAutomationResponse identifies the newly started run.
 type TestAutomationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Run           *Run                   `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
@@ -1050,6 +1069,7 @@ func (x *TestAutomationResponse) GetRun() *Run {
 	return nil
 }
 
+// ListAutomationRunsRequest requests a page of an owned automation's runs.
 type ListAutomationRunsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -1110,6 +1130,7 @@ func (x *ListAutomationRunsRequest) GetPageToken() string {
 	return ""
 }
 
+// ListAutomationRunsResponse returns a page of runs.
 type ListAutomationRunsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Runs          []*Run                 `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`

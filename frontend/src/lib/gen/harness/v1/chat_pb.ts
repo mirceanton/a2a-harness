@@ -6,7 +6,7 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Approval, Message as Message$1, Part, Target, TaskState } from "./common_pb";
+import type { Approval, Message as Message$1, Origin, Part, Target, TaskState } from "./common_pb";
 import { file_harness_v1_common } from "./common_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
@@ -14,9 +14,11 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/chat.proto.
  */
 export const file_harness_v1_chat: GenFile = /*@__PURE__*/
-  fileDesc("ChVoYXJuZXNzL3YxL2NoYXQucHJvdG8SCmhhcm5lc3MudjEizgEKBENoYXQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSIgoGdGFyZ2V0GAMgASgLMhIuaGFybmVzcy52MS5UYXJnZXQSFQoNdGFyZ2V0X2xvY2tlZBgEIAEoCBISCgpjb250ZXh0X2lkGAUgASgJEhwKFHdhaXRpbmdfZm9yX2FwcHJvdmFsGAYgASgIEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBm9yaWdpbhgIIAEoCSI3ChFDcmVhdGVDaGF0UmVxdWVzdBIiCgZ0YXJnZXQYASABKAsyEi5oYXJuZXNzLnYxLlRhcmdldCI0ChJDcmVhdGVDaGF0UmVzcG9uc2USHgoEY2hhdBgBIAEoCzIQLmhhcm5lc3MudjEuQ2hhdCKDAQoQTGlzdENoYXRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRIVCgttb2RlbF9jaGF0cxgDIAEoCEgAEhQKCmFnZW50X25hbWUYBCABKAlIABIRCgl0aW1lX3pvbmUYBSABKAlCCAoGZmlsdGVyIlcKDkNoYXRHcm91cEl0ZW1zEiQKBWdyb3VwGAEgASgOMhUuaGFybmVzcy52MS5DaGF0R3JvdXASHwoFY2hhdHMYAiADKAsyEC5oYXJuZXNzLnYxLkNoYXQiWAoRTGlzdENoYXRzUmVzcG9uc2USKgoGZ3JvdXBzGAEgAygLMhouaGFybmVzcy52MS5DaGF0R3JvdXBJdGVtcxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiIQoOR2V0Q2hhdFJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCSKWAQoPR2V0Q2hhdFJlc3BvbnNlEh4KBGNoYXQYASABKAsyEC5oYXJuZXNzLnYxLkNoYXQSJQoIbWVzc2FnZXMYAiADKAsyEy5oYXJuZXNzLnYxLk1lc3NhZ2USJQoGZXZlbnRzGAMgAygLMhUuaGFybmVzcy52MS5DaGF0RXZlbnQSFQoNbGFzdF9ldmVudF9pZBgEIAEoCSJ+ChJTZW5kTWVzc2FnZVJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCRIfCgVwYXJ0cxgCIAMoCzIQLmhhcm5lc3MudjEuUGFydBIiCgZ0YXJnZXQYAyABKAsyEi5oYXJuZXNzLnYxLlRhcmdldBISCgpyZXF1ZXN0X2lkGAQgASgJIjsKE1NlbmRNZXNzYWdlUmVzcG9uc2USJAoHbWVzc2FnZRgBIAEoCzITLmhhcm5lc3MudjEuTWVzc2FnZSI8ChFTdHJlYW1DaGF0UmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJEhYKDmFmdGVyX2V2ZW50X2lkGAIgASgJIjoKElN0cmVhbUNoYXRSZXNwb25zZRIkCgVldmVudBgBIAEoCzIVLmhhcm5lc3MudjEuQ2hhdEV2ZW50IjYKDk1lc3NhZ2VTdGFydGVkEiQKB21lc3NhZ2UYASABKAsyEy5oYXJuZXNzLnYxLk1lc3NhZ2UiMAoMTWVzc2FnZURlbHRhEhIKCm1lc3NhZ2VfaWQYASABKAkSDAoEdGV4dBgCIAEoCSI4ChBNZXNzYWdlQ29tcGxldGVkEiQKB21lc3NhZ2UYASABKAsyEy5oYXJuZXNzLnYxLk1lc3NhZ2UiRgoPU3ViQWdlbnRGaW5kaW5nEhIKCmFnZW50X25hbWUYASABKAkSHwoFcGFydHMYAiADKAsyEC5oYXJuZXNzLnYxLlBhcnQi2gEKCFRvb2xDYWxsEgoKAmlkGAEgASgJEhIKCmFnZW50X25hbWUYAiABKAkSEQoJc2VydmVyX2lkGAMgASgJEhEKCXRvb2xfbmFtZRgEIAEoCRIqCglhcmd1bWVudHMYBSABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EicKBnJlc3VsdBgGIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSDwoHc3VtbWFyeRgHIAEoCRITCgtkdXJhdGlvbl9tcxgIIAEoAxINCgVlcnJvchgJIAEoCSJICg9UYXNrU3RhdGVDaGFuZ2USDwoHdGFza19pZBgBIAEoCRIkCgVzdGF0ZRgCIAEoDjIVLmhhcm5lc3MudjEuVGFza1N0YXRlIlUKCUNoYXRFcnJvchInCgRjb2RlGAEgASgOMhkuaGFybmVzcy52MS5DaGF0RXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkSDgoGYXBwX2lkGAMgASgJIt4ECglDaGF0RXZlbnQSCgoCaWQYASABKAkSLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoPbWVzc2FnZV9zdGFydGVkGAMgASgLMhouaGFybmVzcy52MS5NZXNzYWdlU3RhcnRlZEgAEjEKDW1lc3NhZ2VfZGVsdGEYBCABKAsyGC5oYXJuZXNzLnYxLk1lc3NhZ2VEZWx0YUgAEjkKEW1lc3NhZ2VfY29tcGxldGVkGAUgASgLMhwuaGFybmVzcy52MS5NZXNzYWdlQ29tcGxldGVkSAASOAoRc3ViX2FnZW50X2ZpbmRpbmcYBiABKAsyGy5oYXJuZXNzLnYxLlN1YkFnZW50RmluZGluZ0gAEjEKEXRvb2xfY2FsbF9zdGFydGVkGAcgASgLMhQuaGFybmVzcy52MS5Ub29sQ2FsbEgAEjIKEnRvb2xfY2FsbF9maW5pc2hlZBgIIAEoCzIULmhhcm5lc3MudjEuVG9vbENhbGxIABIyChJhcHByb3ZhbF9yZXF1ZXN0ZWQYCSABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsSAASMAoQYXBwcm92YWxfZGVjaWRlZBgKIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWxIABI4ChF0YXNrX3N0YXRlX2NoYW5nZRgLIAEoCzIbLmhhcm5lc3MudjEuVGFza1N0YXRlQ2hhbmdlSAASJgoFZXJyb3IYDCABKAsyFS5oYXJuZXNzLnYxLkNoYXRFcnJvckgAQgcKBWV2ZW50KokBCglDaGF0R3JvdXASGgoWQ0hBVF9HUk9VUF9VTlNQRUNJRklFRBAAEhQKEENIQVRfR1JPVVBfVE9EQVkQARIYChRDSEFUX0dST1VQX1lFU1RFUkRBWRACEhgKFENIQVRfR1JPVVBfVEhJU19XRUVLEAMSFgoSQ0hBVF9HUk9VUF9FQVJMSUVSEAQqkgEKDUNoYXRFcnJvckNvZGUSHwobQ0hBVF9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASGQoVQ0hBVF9FUlJPUl9DT0RFX09USEVSEAESIgoeQ0hBVF9FUlJPUl9DT0RFX0JVREdFVF9SRUFDSEVEEAISIQodQ0hBVF9FUlJPUl9DT0RFX05PVF9DT05ORUNURUQQAzKHAwoLQ2hhdFNlcnZpY2USSwoKQ3JlYXRlQ2hhdBIdLmhhcm5lc3MudjEuQ3JlYXRlQ2hhdFJlcXVlc3QaHi5oYXJuZXNzLnYxLkNyZWF0ZUNoYXRSZXNwb25zZRJICglMaXN0Q2hhdHMSHC5oYXJuZXNzLnYxLkxpc3RDaGF0c1JlcXVlc3QaHS5oYXJuZXNzLnYxLkxpc3RDaGF0c1Jlc3BvbnNlEkIKB0dldENoYXQSGi5oYXJuZXNzLnYxLkdldENoYXRSZXF1ZXN0GhsuaGFybmVzcy52MS5HZXRDaGF0UmVzcG9uc2USTgoLU2VuZE1lc3NhZ2USHi5oYXJuZXNzLnYxLlNlbmRNZXNzYWdlUmVxdWVzdBofLmhhcm5lc3MudjEuU2VuZE1lc3NhZ2VSZXNwb25zZRJNCgpTdHJlYW1DaGF0Eh0uaGFybmVzcy52MS5TdHJlYW1DaGF0UmVxdWVzdBoeLmhhcm5lc3MudjEuU3RyZWFtQ2hhdFJlc3BvbnNlMAFCRFpCZ2l0aHViLmNvbS9taXJjZWFudG9uL2EyYS1oYXJuZXNzL2JhY2tlbmQvZ2VuL2hhcm5lc3MvdjE7aGFybmVzc3YxYgZwcm90bzM", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_harness_v1_common]);
+  fileDesc("ChVoYXJuZXNzL3YxL2NoYXQucHJvdG8SCmhhcm5lc3MudjEi9wEKBENoYXQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSIgoGdGFyZ2V0GAMgASgLMhIuaGFybmVzcy52MS5UYXJnZXQSFQoNdGFyZ2V0X2xvY2tlZBgEIAEoCBIcChR3YWl0aW5nX2Zvcl9hcHByb3ZhbBgGIAEoCBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgZvcmlnaW4YCCABKA4yEi5oYXJuZXNzLnYxLk9yaWdpbhIVCg1hdXRvbWF0aW9uX2lkGAkgASgJSgQIBRAGUgpjb250ZXh0X2lkIjcKEUNyZWF0ZUNoYXRSZXF1ZXN0EiIKBnRhcmdldBgBIAEoCzISLmhhcm5lc3MudjEuVGFyZ2V0IjQKEkNyZWF0ZUNoYXRSZXNwb25zZRIeCgRjaGF0GAEgASgLMhAuaGFybmVzcy52MS5DaGF0IoMBChBMaXN0Q2hhdHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEhUKC21vZGVsX2NoYXRzGAMgASgISAASFAoKYWdlbnRfbmFtZRgEIAEoCUgAEhEKCXRpbWVfem9uZRgFIAEoCUIICgZmaWx0ZXIiVwoOQ2hhdEdyb3VwSXRlbXMSJAoFZ3JvdXAYASABKA4yFS5oYXJuZXNzLnYxLkNoYXRHcm91cBIfCgVjaGF0cxgCIAMoCzIQLmhhcm5lc3MudjEuQ2hhdCJYChFMaXN0Q2hhdHNSZXNwb25zZRIqCgZncm91cHMYASADKAsyGi5oYXJuZXNzLnYxLkNoYXRHcm91cEl0ZW1zEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIhCg5HZXRDaGF0UmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJIpYBCg9HZXRDaGF0UmVzcG9uc2USHgoEY2hhdBgBIAEoCzIQLmhhcm5lc3MudjEuQ2hhdBIlCghtZXNzYWdlcxgCIAMoCzITLmhhcm5lc3MudjEuTWVzc2FnZRIlCgZldmVudHMYAyADKAsyFS5oYXJuZXNzLnYxLkNoYXRFdmVudBIVCg1sYXN0X2V2ZW50X2lkGAQgASgJIn4KElNlbmRNZXNzYWdlUmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJEh8KBXBhcnRzGAIgAygLMhAuaGFybmVzcy52MS5QYXJ0EiIKBnRhcmdldBgDIAEoCzISLmhhcm5lc3MudjEuVGFyZ2V0EhIKCnJlcXVlc3RfaWQYBCABKAkiOwoTU2VuZE1lc3NhZ2VSZXNwb25zZRIkCgdtZXNzYWdlGAEgASgLMhMuaGFybmVzcy52MS5NZXNzYWdlIjwKEVN0cmVhbUNoYXRSZXF1ZXN0Eg8KB2NoYXRfaWQYASABKAkSFgoOYWZ0ZXJfZXZlbnRfaWQYAiABKAkiOgoSU3RyZWFtQ2hhdFJlc3BvbnNlEiQKBWV2ZW50GAEgASgLMhUuaGFybmVzcy52MS5DaGF0RXZlbnQiJAoRQ2FuY2VsVHVyblJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCSIUChJDYW5jZWxUdXJuUmVzcG9uc2UiNgoOTWVzc2FnZVN0YXJ0ZWQSJAoHbWVzc2FnZRgBIAEoCzITLmhhcm5lc3MudjEuTWVzc2FnZSJUCgxNZXNzYWdlRGVsdGESEgoKbWVzc2FnZV9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg4KBmFwcGVuZBgDIAEoCBISCgpsYXN0X2NodW5rGAQgASgIIjgKEE1lc3NhZ2VDb21wbGV0ZWQSJAoHbWVzc2FnZRgBIAEoCzITLmhhcm5lc3MudjEuTWVzc2FnZSJGCg9TdWJBZ2VudEZpbmRpbmcSEgoKYWdlbnRfbmFtZRgBIAEoCRIfCgVwYXJ0cxgCIAMoCzIQLmhhcm5lc3MudjEuUGFydCLaAQoIVG9vbENhbGwSCgoCaWQYASABKAkSEgoKYWdlbnRfbmFtZRgCIAEoCRIRCglzZXJ2ZXJfaWQYAyABKAkSEQoJdG9vbF9uYW1lGAQgASgJEioKCWFyZ3VtZW50cxgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGcmVzdWx0GAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIPCgdzdW1tYXJ5GAcgASgJEhMKC2R1cmF0aW9uX21zGAggASgDEg0KBWVycm9yGAkgASgJIkgKD1Rhc2tTdGF0ZUNoYW5nZRIPCgd0YXNrX2lkGAEgASgJEiQKBXN0YXRlGAIgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUiVQoJQ2hhdEVycm9yEicKBGNvZGUYASABKA4yGS5oYXJuZXNzLnYxLkNoYXRFcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRIOCgZhcHBfaWQYAyABKAki3gQKCUNoYXRFdmVudBIKCgJpZBgBIAEoCRIuCgpjcmVhdGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1Cg9tZXNzYWdlX3N0YXJ0ZWQYAyABKAsyGi5oYXJuZXNzLnYxLk1lc3NhZ2VTdGFydGVkSAASMQoNbWVzc2FnZV9kZWx0YRgEIAEoCzIYLmhhcm5lc3MudjEuTWVzc2FnZURlbHRhSAASOQoRbWVzc2FnZV9jb21wbGV0ZWQYBSABKAsyHC5oYXJuZXNzLnYxLk1lc3NhZ2VDb21wbGV0ZWRIABI4ChFzdWJfYWdlbnRfZmluZGluZxgGIAEoCzIbLmhhcm5lc3MudjEuU3ViQWdlbnRGaW5kaW5nSAASMQoRdG9vbF9jYWxsX3N0YXJ0ZWQYByABKAsyFC5oYXJuZXNzLnYxLlRvb2xDYWxsSAASMgoSdG9vbF9jYWxsX2ZpbmlzaGVkGAggASgLMhQuaGFybmVzcy52MS5Ub29sQ2FsbEgAEjIKEmFwcHJvdmFsX3JlcXVlc3RlZBgJIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWxIABIwChBhcHByb3ZhbF9kZWNpZGVkGAogASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbEgAEjgKEXRhc2tfc3RhdGVfY2hhbmdlGAsgASgLMhsuaGFybmVzcy52MS5UYXNrU3RhdGVDaGFuZ2VIABImCgVlcnJvchgMIAEoCzIVLmhhcm5lc3MudjEuQ2hhdEVycm9ySABCBwoFZXZlbnQqiQEKCUNoYXRHcm91cBIaChZDSEFUX0dST1VQX1VOU1BFQ0lGSUVEEAASFAoQQ0hBVF9HUk9VUF9UT0RBWRABEhgKFENIQVRfR1JPVVBfWUVTVEVSREFZEAISGAoUQ0hBVF9HUk9VUF9USElTX1dFRUsQAxIWChJDSEFUX0dST1VQX0VBUkxJRVIQBCqSAQoNQ2hhdEVycm9yQ29kZRIfChtDSEFUX0VSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIZChVDSEFUX0VSUk9SX0NPREVfT1RIRVIQARIiCh5DSEFUX0VSUk9SX0NPREVfQlVER0VUX1JFQUNIRUQQAhIhCh1DSEFUX0VSUk9SX0NPREVfTk9UX0NPTk5FQ1RFRBADMtQDCgtDaGF0U2VydmljZRJLCgpDcmVhdGVDaGF0Eh0uaGFybmVzcy52MS5DcmVhdGVDaGF0UmVxdWVzdBoeLmhhcm5lc3MudjEuQ3JlYXRlQ2hhdFJlc3BvbnNlEkgKCUxpc3RDaGF0cxIcLmhhcm5lc3MudjEuTGlzdENoYXRzUmVxdWVzdBodLmhhcm5lc3MudjEuTGlzdENoYXRzUmVzcG9uc2USQgoHR2V0Q2hhdBIaLmhhcm5lc3MudjEuR2V0Q2hhdFJlcXVlc3QaGy5oYXJuZXNzLnYxLkdldENoYXRSZXNwb25zZRJOCgtTZW5kTWVzc2FnZRIeLmhhcm5lc3MudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0Gh8uaGFybmVzcy52MS5TZW5kTWVzc2FnZVJlc3BvbnNlEk0KClN0cmVhbUNoYXQSHS5oYXJuZXNzLnYxLlN0cmVhbUNoYXRSZXF1ZXN0Gh4uaGFybmVzcy52MS5TdHJlYW1DaGF0UmVzcG9uc2UwARJLCgpDYW5jZWxUdXJuEh0uaGFybmVzcy52MS5DYW5jZWxUdXJuUmVxdWVzdBoeLmhhcm5lc3MudjEuQ2FuY2VsVHVyblJlc3BvbnNlQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_harness_v1_common]);
 
 /**
+ * Chat is an output-only summary. The A2A context is private to the backend.
+ *
  * @generated from message harness.v1.Chat
  */
 export type Chat = Message<"harness.v1.Chat"> & {
@@ -41,11 +43,6 @@ export type Chat = Message<"harness.v1.Chat"> & {
   targetLocked: boolean;
 
   /**
-   * @generated from field: string context_id = 5;
-   */
-  contextId: string;
-
-  /**
    * @generated from field: bool waiting_for_approval = 6;
    */
   waitingForApproval: boolean;
@@ -56,9 +53,16 @@ export type Chat = Message<"harness.v1.Chat"> & {
   updatedAt?: Timestamp;
 
   /**
-   * @generated from field: string origin = 8;
+   * @generated from field: harness.v1.Origin origin = 8;
    */
-  origin: string;
+  origin: Origin;
+
+  /**
+   * Set for an automation run, otherwise empty.
+   *
+   * @generated from field: string automation_id = 9;
+   */
+  automationId: string;
 };
 
 /**
@@ -69,10 +73,14 @@ export const ChatSchema: GenMessage<Chat> = /*@__PURE__*/
   messageDesc(file_harness_v1_chat, 0);
 
 /**
+ * CreateChatRequest selects the initial target before the first message.
+ *
  * @generated from message harness.v1.CreateChatRequest
  */
 export type CreateChatRequest = Message<"harness.v1.CreateChatRequest"> & {
   /**
+   * Required initial target; a first-message mention may override it.
+   *
    * @generated from field: harness.v1.Target target = 1;
    */
   target?: Target;
@@ -86,6 +94,8 @@ export const CreateChatRequestSchema: GenMessage<CreateChatRequest> = /*@__PURE_
   messageDesc(file_harness_v1_chat, 1);
 
 /**
+ * CreateChatResponse contains the created owned chat.
+ *
  * @generated from message harness.v1.CreateChatResponse
  */
 export type CreateChatResponse = Message<"harness.v1.CreateChatResponse"> & {
@@ -103,15 +113,21 @@ export const CreateChatResponseSchema: GenMessage<CreateChatResponse> = /*@__PUR
   messageDesc(file_harness_v1_chat, 2);
 
 /**
+ * ListChatsRequest selects a page of the caller's chats.
+ *
  * @generated from message harness.v1.ListChatsRequest
  */
 export type ListChatsRequest = Message<"harness.v1.ListChatsRequest"> & {
   /**
+   * Optional; zero selects the server default.
+   *
    * @generated from field: int32 page_size = 1;
    */
   pageSize: number;
 
   /**
+   * Optional opaque token from a previous response.
+   *
    * @generated from field: string page_token = 2;
    */
   pageToken: string;
@@ -136,6 +152,8 @@ export type ListChatsRequest = Message<"harness.v1.ListChatsRequest"> & {
   } | { case: undefined; value?: undefined };
 
   /**
+   * Optional IANA time zone for date grouping; defaults to server policy.
+   *
    * @generated from field: string time_zone = 5;
    */
   timeZone: string;
@@ -149,6 +167,8 @@ export const ListChatsRequestSchema: GenMessage<ListChatsRequest> = /*@__PURE__*
   messageDesc(file_harness_v1_chat, 3);
 
 /**
+ * ChatGroupItems contains chats from one date bucket.
+ *
  * @generated from message harness.v1.ChatGroupItems
  */
 export type ChatGroupItems = Message<"harness.v1.ChatGroupItems"> & {
@@ -171,6 +191,8 @@ export const ChatGroupItemsSchema: GenMessage<ChatGroupItems> = /*@__PURE__*/
   messageDesc(file_harness_v1_chat, 4);
 
 /**
+ * ListChatsResponse contains grouped results; an empty next token means end.
+ *
  * @generated from message harness.v1.ListChatsResponse
  */
 export type ListChatsResponse = Message<"harness.v1.ListChatsResponse"> & {
@@ -193,10 +215,14 @@ export const ListChatsResponseSchema: GenMessage<ListChatsResponse> = /*@__PURE_
   messageDesc(file_harness_v1_chat, 5);
 
 /**
+ * GetChatRequest identifies an owned chat.
+ *
  * @generated from message harness.v1.GetChatRequest
  */
 export type GetChatRequest = Message<"harness.v1.GetChatRequest"> & {
   /**
+   * Required server-issued chat ID.
+   *
    * @generated from field: string chat_id = 1;
    */
   chatId: string;
@@ -210,6 +236,8 @@ export const GetChatRequestSchema: GenMessage<GetChatRequest> = /*@__PURE__*/
   messageDesc(file_harness_v1_chat, 6);
 
 /**
+ * GetChatResponse contains an atomic snapshot and its stream cursor.
+ *
  * @generated from message harness.v1.GetChatResponse
  */
 export type GetChatResponse = Message<"harness.v1.GetChatResponse"> & {
@@ -244,15 +272,21 @@ export const GetChatResponseSchema: GenMessage<GetChatResponse> = /*@__PURE__*/
   messageDesc(file_harness_v1_chat, 7);
 
 /**
+ * SendMessageRequest submits a turn in an owned chat.
+ *
  * @generated from message harness.v1.SendMessageRequest
  */
 export type SendMessageRequest = Message<"harness.v1.SendMessageRequest"> & {
   /**
+   * Required server-issued chat ID.
+   *
    * @generated from field: string chat_id = 1;
    */
   chatId: string;
 
   /**
+   * Required content, with server-issued attachment IDs where applicable.
+   *
    * @generated from field: repeated harness.v1.Part parts = 2;
    */
   parts: Part[];
@@ -265,6 +299,8 @@ export type SendMessageRequest = Message<"harness.v1.SendMessageRequest"> & {
   target?: Target;
 
   /**
+   * Optional caller-generated idempotency key.
+   *
    * @generated from field: string request_id = 4;
    */
   requestId: string;
@@ -278,6 +314,8 @@ export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PUR
   messageDesc(file_harness_v1_chat, 8);
 
 /**
+ * SendMessageResponse returns the persisted user message.
+ *
  * @generated from message harness.v1.SendMessageResponse
  */
 export type SendMessageResponse = Message<"harness.v1.SendMessageResponse"> & {
@@ -295,10 +333,14 @@ export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__P
   messageDesc(file_harness_v1_chat, 9);
 
 /**
+ * StreamChatRequest subscribes to an owned chat's persisted events.
+ *
  * @generated from message harness.v1.StreamChatRequest
  */
 export type StreamChatRequest = Message<"harness.v1.StreamChatRequest"> & {
   /**
+   * Required server-issued chat ID.
+   *
    * @generated from field: string chat_id = 1;
    */
   chatId: string;
@@ -319,6 +361,8 @@ export const StreamChatRequestSchema: GenMessage<StreamChatRequest> = /*@__PURE_
   messageDesc(file_harness_v1_chat, 10);
 
 /**
+ * StreamChatResponse contains a single durable event.
+ *
  * @generated from message harness.v1.StreamChatResponse
  */
 export type StreamChatResponse = Message<"harness.v1.StreamChatResponse"> & {
@@ -336,6 +380,44 @@ export const StreamChatResponseSchema: GenMessage<StreamChatResponse> = /*@__PUR
   messageDesc(file_harness_v1_chat, 11);
 
 /**
+ * CancelTurnRequest cancels the active turn by chat, never by an arbitrary A2A ID.
+ *
+ * @generated from message harness.v1.CancelTurnRequest
+ */
+export type CancelTurnRequest = Message<"harness.v1.CancelTurnRequest"> & {
+  /**
+   * Required server-issued chat ID; owner or administrator only.
+   *
+   * @generated from field: string chat_id = 1;
+   */
+  chatId: string;
+};
+
+/**
+ * Describes the message harness.v1.CancelTurnRequest.
+ * Use `create(CancelTurnRequestSchema)` to create a new message.
+ */
+export const CancelTurnRequestSchema: GenMessage<CancelTurnRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_chat, 12);
+
+/**
+ * CancelTurnResponse acknowledges the cancellation request, not completion.
+ *
+ * @generated from message harness.v1.CancelTurnResponse
+ */
+export type CancelTurnResponse = Message<"harness.v1.CancelTurnResponse"> & {
+};
+
+/**
+ * Describes the message harness.v1.CancelTurnResponse.
+ * Use `create(CancelTurnResponseSchema)` to create a new message.
+ */
+export const CancelTurnResponseSchema: GenMessage<CancelTurnResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_chat, 13);
+
+/**
+ * MessageStarted begins a streamed message projection.
+ *
  * @generated from message harness.v1.MessageStarted
  */
 export type MessageStarted = Message<"harness.v1.MessageStarted"> & {
@@ -350,9 +432,11 @@ export type MessageStarted = Message<"harness.v1.MessageStarted"> & {
  * Use `create(MessageStartedSchema)` to create a new message.
  */
 export const MessageStartedSchema: GenMessage<MessageStarted> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 12);
+  messageDesc(file_harness_v1_chat, 14);
 
 /**
+ * MessageDelta maps an A2A artifact text update to a message.
+ *
  * @generated from message harness.v1.MessageDelta
  */
 export type MessageDelta = Message<"harness.v1.MessageDelta"> & {
@@ -365,6 +449,20 @@ export type MessageDelta = Message<"harness.v1.MessageDelta"> & {
    * @generated from field: string text = 2;
    */
   text: string;
+
+  /**
+   * True appends text; false replaces the current text, including final snapshots.
+   *
+   * @generated from field: bool append = 3;
+   */
+  append: boolean;
+
+  /**
+   * True marks the last artifact chunk; it may replace all preceding chunks.
+   *
+   * @generated from field: bool last_chunk = 4;
+   */
+  lastChunk: boolean;
 };
 
 /**
@@ -372,9 +470,11 @@ export type MessageDelta = Message<"harness.v1.MessageDelta"> & {
  * Use `create(MessageDeltaSchema)` to create a new message.
  */
 export const MessageDeltaSchema: GenMessage<MessageDelta> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 13);
+  messageDesc(file_harness_v1_chat, 15);
 
 /**
+ * MessageCompleted supplies the final persisted message.
+ *
  * @generated from message harness.v1.MessageCompleted
  */
 export type MessageCompleted = Message<"harness.v1.MessageCompleted"> & {
@@ -389,9 +489,11 @@ export type MessageCompleted = Message<"harness.v1.MessageCompleted"> & {
  * Use `create(MessageCompletedSchema)` to create a new message.
  */
 export const MessageCompletedSchema: GenMessage<MessageCompleted> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 14);
+  messageDesc(file_harness_v1_chat, 16);
 
 /**
+ * SubAgentFinding contains a team member's output.
+ *
  * @generated from message harness.v1.SubAgentFinding
  */
 export type SubAgentFinding = Message<"harness.v1.SubAgentFinding"> & {
@@ -411,9 +513,11 @@ export type SubAgentFinding = Message<"harness.v1.SubAgentFinding"> & {
  * Use `create(SubAgentFindingSchema)` to create a new message.
  */
 export const SubAgentFindingSchema: GenMessage<SubAgentFinding> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 15);
+  messageDesc(file_harness_v1_chat, 17);
 
 /**
+ * ToolCall describes a tool invocation and optional expandable details.
+ *
  * @generated from message harness.v1.ToolCall
  */
 export type ToolCall = Message<"harness.v1.ToolCall"> & {
@@ -443,6 +547,8 @@ export type ToolCall = Message<"harness.v1.ToolCall"> & {
   arguments?: JsonObject;
 
   /**
+   * Output-only; set on completion when available.
+   *
    * @generated from field: google.protobuf.Struct result = 6;
    */
   result?: JsonObject;
@@ -453,6 +559,8 @@ export type ToolCall = Message<"harness.v1.ToolCall"> & {
   summary: string;
 
   /**
+   * Elapsed milliseconds, set on completion.
+   *
    * @generated from field: int64 duration_ms = 8;
    */
   durationMs: bigint;
@@ -468,9 +576,11 @@ export type ToolCall = Message<"harness.v1.ToolCall"> & {
  * Use `create(ToolCallSchema)` to create a new message.
  */
 export const ToolCallSchema: GenMessage<ToolCall> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 16);
+  messageDesc(file_harness_v1_chat, 18);
 
 /**
+ * TaskStateChange reports a per-turn A2A task state.
+ *
  * @generated from message harness.v1.TaskStateChange
  */
 export type TaskStateChange = Message<"harness.v1.TaskStateChange"> & {
@@ -490,9 +600,11 @@ export type TaskStateChange = Message<"harness.v1.TaskStateChange"> & {
  * Use `create(TaskStateChangeSchema)` to create a new message.
  */
 export const TaskStateChangeSchema: GenMessage<TaskStateChange> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 17);
+  messageDesc(file_harness_v1_chat, 19);
 
 /**
+ * ChatError describes a streamed failure, including actionable connection errors.
+ *
  * @generated from message harness.v1.ChatError
  */
 export type ChatError = Message<"harness.v1.ChatError"> & {
@@ -507,6 +619,8 @@ export type ChatError = Message<"harness.v1.ChatError"> & {
   message: string;
 
   /**
+   * Set for NOT_CONNECTED to identify the app to connect.
+   *
    * @generated from field: string app_id = 3;
    */
   appId: string;
@@ -517,9 +631,11 @@ export type ChatError = Message<"harness.v1.ChatError"> & {
  * Use `create(ChatErrorSchema)` to create a new message.
  */
 export const ChatErrorSchema: GenMessage<ChatError> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 18);
+  messageDesc(file_harness_v1_chat, 20);
 
 /**
+ * ChatEvent is a server-issued durable event; exactly one payload is set.
+ *
  * @generated from message harness.v1.ChatEvent
  */
 export type ChatEvent = Message<"harness.v1.ChatEvent"> & {
@@ -604,7 +720,7 @@ export type ChatEvent = Message<"harness.v1.ChatEvent"> & {
  * Use `create(ChatEventSchema)` to create a new message.
  */
 export const ChatEventSchema: GenMessage<ChatEvent> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 19);
+  messageDesc(file_harness_v1_chat, 21);
 
 /**
  * @generated from enum harness.v1.ChatGroup
@@ -716,6 +832,14 @@ export const ChatService: GenService<{
     methodKind: "server_streaming";
     input: typeof StreamChatRequestSchema;
     output: typeof StreamChatResponseSchema;
+  },
+  /**
+   * @generated from rpc harness.v1.ChatService.CancelTurn
+   */
+  cancelTurn: {
+    methodKind: "unary";
+    input: typeof CancelTurnRequestSchema;
+    output: typeof CancelTurnResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_harness_v1_chat, 0);

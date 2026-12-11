@@ -22,6 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ShareOptions opts sensitive content into the immutable snapshot.
 type ShareOptions struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	IncludePendingApprovals bool                   `protobuf:"varint,1,opt,name=include_pending_approvals,json=includePendingApprovals,proto3" json:"include_pending_approvals,omitempty"`
@@ -82,6 +83,7 @@ func (x *ShareOptions) GetIncludeAttachments() bool {
 	return false
 }
 
+// Share is output-only metadata for an owner-created snapshot link.
 type Share struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -166,6 +168,7 @@ func (x *Share) GetRevokedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// CreateShareRequest snapshots an owned chat with optional inclusions.
 type CreateShareRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChatId        string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
@@ -218,6 +221,7 @@ func (x *CreateShareRequest) GetOptions() *ShareOptions {
 	return nil
 }
 
+// CreateShareResponse returns the created share link.
 type CreateShareResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Share         *Share                 `protobuf:"bytes,1,opt,name=share,proto3" json:"share,omitempty"`
@@ -262,6 +266,7 @@ func (x *CreateShareResponse) GetShare() *Share {
 	return nil
 }
 
+// ListSharesRequest requests a page of an owned chat's shares.
 type ListSharesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChatId        string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
@@ -322,6 +327,7 @@ func (x *ListSharesRequest) GetPageToken() string {
 	return ""
 }
 
+// ListSharesResponse returns a page of share metadata.
 type ListSharesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Shares        []*Share               `protobuf:"bytes,1,rep,name=shares,proto3" json:"shares,omitempty"`
@@ -374,6 +380,7 @@ func (x *ListSharesResponse) GetNextPageToken() string {
 	return ""
 }
 
+// RevokeShareRequest identifies an owner-created share to revoke.
 type RevokeShareRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ShareId       string                 `protobuf:"bytes,1,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
@@ -418,6 +425,7 @@ func (x *RevokeShareRequest) GetShareId() string {
 	return ""
 }
 
+// RevokeShareResponse acknowledges revocation.
 type RevokeShareResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -499,6 +507,7 @@ func (x *GetSharedViewRequest) GetShareId() string {
 	return ""
 }
 
+// GetSharedViewResponse contains the read-only, filtered snapshot.
 type GetSharedViewResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Chat          *Chat                  `protobuf:"bytes,1,opt,name=chat,proto3" json:"chat,omitempty"`

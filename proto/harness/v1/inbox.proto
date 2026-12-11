@@ -11,42 +11,68 @@ service InboxService {
   rpc Reject(RejectRequest) returns (RejectResponse);
   rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
 }
+
+// ListApprovalsRequest lists pending approvals owned by the caller.
 message ListApprovalsRequest {
+  // Optional; zero selects the server default.
   int32 page_size = 1;
+  // Optional opaque pagination token.
   string page_token = 2;
 }
+
+// ListApprovalsResponse contains pending approvals and their total count.
 message ListApprovalsResponse {
   repeated Approval approvals = 1;
   string next_page_token = 2;
   int32 total_pending = 3;
 }
+
+// ListRunsRequest lists the caller's recent automation runs.
 message ListRunsRequest {
+  // Optional; zero selects the server default.
   int32 page_size = 1;
+  // Optional opaque pagination token.
   string page_token = 2;
+  // Optional state filter; unspecified returns all runs.
   TaskState state = 3;
 }
+
+// ListRunsResponse contains a page; an empty next token means end.
 message ListRunsResponse {
   repeated Run runs = 1;
   string next_page_token = 2;
 }
 
-// Only the owner may approve or reject. Administrators may cancel, never decide.
+// ApproveRequest identifies a pending approval; only its owner may decide.
 message ApproveRequest {
+  // Required server-issued approval ID.
   string approval_id = 1;
 }
+
+// ApproveResponse contains the resulting approval state.
 message ApproveResponse {
   Approval approval = 1;
 }
+
+// RejectRequest identifies a pending approval; only its owner may decide.
 message RejectRequest {
   string approval_id = 1;
+  // Optional owner-provided explanation.
   string reason = 2;
 }
+
+// RejectResponse contains the resulting approval state.
 message RejectResponse {
   Approval approval = 1;
 }
+
+// CancelRunRequest identifies a run; its owner or an administrator may cancel.
 message CancelRunRequest {
+  // Required server-issued run ID.
   string run_id = 1;
 }
+
+// CancelRunResponse contains the current run state.
 message CancelRunResponse {
   Run run = 1;
 }

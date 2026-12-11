@@ -12,9 +12,11 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/agent.proto.
  */
 export const file_harness_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("ChZoYXJuZXNzL3YxL2FnZW50LnByb3RvEgpoYXJuZXNzLnYxIk0KBU1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRINCgVyb3V0ZRgEIAEoCSJECgRUb29sEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGQoRcmVxdWlyZXNfYXBwcm92YWwYAyABKAgidAoJTWNwU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSHwoFdG9vbHMYBCADKAsyEC5oYXJuZXNzLnYxLlRvb2wSFwoPY3JlZGVudGlhbF9tb2RlGAUgASgJIpoCCgVBZ2VudBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZBITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghpY29uX3VybBgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFgoObWNwX3NlcnZlcl9pZHMYBiADKAkSFAoMbWVtYmVyX25hbWVzGAcgAygJEhIKCnRlYW1fbmFtZXMYCCADKAkSHgoWY3JlZGVudGlhbF9kZXNjcmlwdGlvbhgJIAEoCRInCgZjaGFuZ2UYCiABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlEhwKFGFjY2VwdGVkX2lucHV0X3R5cGVzGAsgAygJIjoKEUxpc3RNb2RlbHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIlAKEkxpc3RNb2RlbHNSZXNwb25zZRIhCgZtb2RlbHMYASADKAsyES5oYXJuZXNzLnYxLk1vZGVsEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSI6ChFMaXN0QWdlbnRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJQChJMaXN0QWdlbnRzUmVzcG9uc2USIQoGYWdlbnRzGAEgAygLMhEuaGFybmVzcy52MS5BZ2VudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiPgoVTGlzdE1jcFNlcnZlcnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIlkKFkxpc3RNY3BTZXJ2ZXJzUmVzcG9uc2USJgoHc2VydmVycxgBIAMoCzIVLmhhcm5lc3MudjEuTWNwU2VydmVyEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJICh9MaXN0Q3JlZGVudGlhbFJlZmVyZW5jZXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIk8KIExpc3RDcmVkZW50aWFsUmVmZXJlbmNlc1Jlc3BvbnNlEhIKCnJlZmVyZW5jZXMYASADKAkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIjYKDVRvb2xTZWxlY3Rpb24SEQoJc2VydmVyX2lkGAEgASgJEhIKCnRvb2xfbmFtZXMYAiADKAkiowIKD0FnZW50RGVmaW5pdGlvbhIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZBITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghpY29uX3VybBgEIAEoCRIQCghtb2RlbF9pZBgFIAEoCRIUCgxpbnN0cnVjdGlvbnMYBiABKAkSKAoFdG9vbHMYByADKAsyGS5oYXJuZXNzLnYxLlRvb2xTZWxlY3Rpb24SHQoVY3JlZGVudGlhbF9yZWZlcmVuY2VzGAggAygJEhQKDG1lbWJlcl9uYW1lcxgJIAMoCRIvCg10ZWFtX3N0cmF0ZWd5GAogASgOMhguaGFybmVzcy52MS5UZWFtU3RyYXRlZ3kicgoPQWdlbnRDaGFuZ2VTcGVjEi4KCW9wZXJhdGlvbhgBIAEoDjIbLmhhcm5lc3MudjEuQ2hhbmdlT3BlcmF0aW9uEi8KCmRlZmluaXRpb24YAiABKAsyGy5oYXJuZXNzLnYxLkFnZW50RGVmaW5pdGlvbiIpCgtQcmV2aWV3RmlsZRIMCgRwYXRoGAEgASgJEgwKBHlhbWwYAiABKAkiSAoZUHJldmlld0FnZW50Q2hhbmdlUmVxdWVzdBIrCgZjaGFuZ2UYASABKAsyGy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlU3BlYyJbChpQcmV2aWV3QWdlbnRDaGFuZ2VSZXNwb25zZRImCgVmaWxlcxgBIAMoCzIXLmhhcm5lc3MudjEuUHJldmlld0ZpbGUSFQoNcHJldmlld190b2tlbhgCIAEoCSJcChZPcGVuQWdlbnRDaGFuZ2VSZXF1ZXN0EisKBmNoYW5nZRgBIAEoCzIbLmhhcm5lc3MudjEuQWdlbnRDaGFuZ2VTcGVjEhUKDXByZXZpZXdfdG9rZW4YAiABKAkiQgoXT3BlbkFnZW50Q2hhbmdlUmVzcG9uc2USJwoGY2hhbmdlGAEgASgLMhcuaGFybmVzcy52MS5BZ2VudENoYW5nZSIqChVHZXRBZ2VudENoYW5nZVJlcXVlc3QSEQoJY2hhbmdlX2lkGAEgASgJIkEKFkdldEFnZW50Q2hhbmdlUmVzcG9uc2USJwoGY2hhbmdlGAEgASgLMhcuaGFybmVzcy52MS5BZ2VudENoYW5nZSKEAQoLQWdlbnRDaGFuZ2USCgoCaWQYASABKAkSEQoJcHJfbnVtYmVyGAIgASgDEg4KBnByX3VybBgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgphZ2VudF9uYW1lGAUgASgJEiMKBGtpbmQYBiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZCpnCgxUZWFtU3RyYXRlZ3kSHQoZVEVBTV9TVFJBVEVHWV9VTlNQRUNJRklFRBAAEhoKFlRFQU1fU1RSQVRFR1lfUEFSQUxMRUwQARIcChhURUFNX1NUUkFURUdZX1NFUVVFTlRJQUwQAiqIAQoPQ2hhbmdlT3BlcmF0aW9uEiAKHENIQU5HRV9PUEVSQVRJT05fVU5TUEVDSUZJRUQQABIbChdDSEFOR0VfT1BFUkFUSU9OX0NSRUFURRABEhkKFUNIQU5HRV9PUEVSQVRJT05fRURJVBACEhsKF0NIQU5HRV9PUEVSQVRJT05fREVMRVRFEAMykgUKDEFnZW50U2VydmljZRJLCgpMaXN0TW9kZWxzEh0uaGFybmVzcy52MS5MaXN0TW9kZWxzUmVxdWVzdBoeLmhhcm5lc3MudjEuTGlzdE1vZGVsc1Jlc3BvbnNlEksKCkxpc3RBZ2VudHMSHS5oYXJuZXNzLnYxLkxpc3RBZ2VudHNSZXF1ZXN0Gh4uaGFybmVzcy52MS5MaXN0QWdlbnRzUmVzcG9uc2USVwoOTGlzdE1jcFNlcnZlcnMSIS5oYXJuZXNzLnYxLkxpc3RNY3BTZXJ2ZXJzUmVxdWVzdBoiLmhhcm5lc3MudjEuTGlzdE1jcFNlcnZlcnNSZXNwb25zZRJ1ChhMaXN0Q3JlZGVudGlhbFJlZmVyZW5jZXMSKy5oYXJuZXNzLnYxLkxpc3RDcmVkZW50aWFsUmVmZXJlbmNlc1JlcXVlc3QaLC5oYXJuZXNzLnYxLkxpc3RDcmVkZW50aWFsUmVmZXJlbmNlc1Jlc3BvbnNlEmMKElByZXZpZXdBZ2VudENoYW5nZRIlLmhhcm5lc3MudjEuUHJldmlld0FnZW50Q2hhbmdlUmVxdWVzdBomLmhhcm5lc3MudjEuUHJldmlld0FnZW50Q2hhbmdlUmVzcG9uc2USWgoPT3BlbkFnZW50Q2hhbmdlEiIuaGFybmVzcy52MS5PcGVuQWdlbnRDaGFuZ2VSZXF1ZXN0GiMuaGFybmVzcy52MS5PcGVuQWdlbnRDaGFuZ2VSZXNwb25zZRJXCg5HZXRBZ2VudENoYW5nZRIhLmhhcm5lc3MudjEuR2V0QWdlbnRDaGFuZ2VSZXF1ZXN0GiIuaGFybmVzcy52MS5HZXRBZ2VudENoYW5nZVJlc3BvbnNlQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_harness_v1_common]);
+  fileDesc("ChZoYXJuZXNzL3YxL2FnZW50LnByb3RvEgpoYXJuZXNzLnYxIk0KBU1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRINCgVyb3V0ZRgEIAEoCSJECgRUb29sEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGQoRcmVxdWlyZXNfYXBwcm92YWwYAyABKAgidAoJTWNwU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSHwoFdG9vbHMYBCADKAsyEC5oYXJuZXNzLnYxLlRvb2wSFwoPY3JlZGVudGlhbF9tb2RlGAUgASgJItoCCgVBZ2VudBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZBITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghpY29uX3VybBgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFgoObWNwX3NlcnZlcl9pZHMYBiADKAkSFAoMbWVtYmVyX25hbWVzGAcgAygJEhIKCnRlYW1fbmFtZXMYCCADKAkSHgoWY3JlZGVudGlhbF9kZXNjcmlwdGlvbhgJIAEoCRInCgZjaGFuZ2UYCiABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlEhwKFGFjY2VwdGVkX2lucHV0X3R5cGVzGAsgAygJEhQKDGRpc3BsYXlfbmFtZRgMIAEoCRIoCgV0b29scxgNIAMoCzIZLmhhcm5lc3MudjEuVG9vbFNlbGVjdGlvbiI6ChFMaXN0TW9kZWxzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJQChJMaXN0TW9kZWxzUmVzcG9uc2USIQoGbW9kZWxzGAEgAygLMhEuaGFybmVzcy52MS5Nb2RlbBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiOgoRTGlzdEFnZW50c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiUAoSTGlzdEFnZW50c1Jlc3BvbnNlEiEKBmFnZW50cxgBIAMoCzIRLmhhcm5lc3MudjEuQWdlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIj4KFUxpc3RNY3BTZXJ2ZXJzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJZChZMaXN0TWNwU2VydmVyc1Jlc3BvbnNlEiYKB3NlcnZlcnMYASADKAsyFS5oYXJuZXNzLnYxLk1jcFNlcnZlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiSAofTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJPCiBMaXN0Q3JlZGVudGlhbFJlZmVyZW5jZXNSZXNwb25zZRISCgpyZWZlcmVuY2VzGAEgAygJEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSI2Cg1Ub29sU2VsZWN0aW9uEhEKCXNlcnZlcl9pZBgBIAEoCRISCgp0b29sX25hbWVzGAIgAygJIqMCCg9BZ2VudERlZmluaXRpb24SDAoEbmFtZRgBIAEoCRIjCgRraW5kGAIgASgOMhUuaGFybmVzcy52MS5BZ2VudEtpbmQSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIaWNvbl91cmwYBCABKAkSEAoIbW9kZWxfaWQYBSABKAkSFAoMaW5zdHJ1Y3Rpb25zGAYgASgJEigKBXRvb2xzGAcgAygLMhkuaGFybmVzcy52MS5Ub29sU2VsZWN0aW9uEh0KFWNyZWRlbnRpYWxfcmVmZXJlbmNlcxgIIAMoCRIUCgxtZW1iZXJfbmFtZXMYCSADKAkSLwoNdGVhbV9zdHJhdGVneRgKIAEoDjIYLmhhcm5lc3MudjEuVGVhbVN0cmF0ZWd5InIKD0FnZW50Q2hhbmdlU3BlYxIuCglvcGVyYXRpb24YASABKA4yGy5oYXJuZXNzLnYxLkNoYW5nZU9wZXJhdGlvbhIvCgpkZWZpbml0aW9uGAIgASgLMhsuaGFybmVzcy52MS5BZ2VudERlZmluaXRpb24iKQoLUHJldmlld0ZpbGUSDAoEcGF0aBgBIAEoCRIMCgR5YW1sGAIgASgJIkgKGVByZXZpZXdBZ2VudENoYW5nZVJlcXVlc3QSKwoGY2hhbmdlGAEgASgLMhsuaGFybmVzcy52MS5BZ2VudENoYW5nZVNwZWMiWwoaUHJldmlld0FnZW50Q2hhbmdlUmVzcG9uc2USJgoFZmlsZXMYASADKAsyFy5oYXJuZXNzLnYxLlByZXZpZXdGaWxlEhUKDXByZXZpZXdfdG9rZW4YAiABKAkiXAoWT3BlbkFnZW50Q2hhbmdlUmVxdWVzdBIrCgZjaGFuZ2UYASABKAsyGy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlU3BlYxIVCg1wcmV2aWV3X3Rva2VuGAIgASgJIkIKF09wZW5BZ2VudENoYW5nZVJlc3BvbnNlEicKBmNoYW5nZRgBIAEoCzIXLmhhcm5lc3MudjEuQWdlbnRDaGFuZ2UiKgoVR2V0QWdlbnRDaGFuZ2VSZXF1ZXN0EhEKCWNoYW5nZV9pZBgBIAEoCSJBChZHZXRBZ2VudENoYW5nZVJlc3BvbnNlEicKBmNoYW5nZRgBIAEoCzIXLmhhcm5lc3MudjEuQWdlbnRDaGFuZ2UihAEKC0FnZW50Q2hhbmdlEgoKAmlkGAEgASgJEhEKCXByX251bWJlchgCIAEoAxIOCgZwcl91cmwYAyABKAkSDQoFc3RhdGUYBCABKAkSEgoKYWdlbnRfbmFtZRgFIAEoCRIjCgRraW5kGAYgASgOMhUuaGFybmVzcy52MS5BZ2VudEtpbmQqZwoMVGVhbVN0cmF0ZWd5Eh0KGVRFQU1fU1RSQVRFR1lfVU5TUEVDSUZJRUQQABIaChZURUFNX1NUUkFURUdZX1BBUkFMTEVMEAESHAoYVEVBTV9TVFJBVEVHWV9TRVFVRU5USUFMEAIqiAEKD0NoYW5nZU9wZXJhdGlvbhIgChxDSEFOR0VfT1BFUkFUSU9OX1VOU1BFQ0lGSUVEEAASGwoXQ0hBTkdFX09QRVJBVElPTl9DUkVBVEUQARIZChVDSEFOR0VfT1BFUkFUSU9OX0VESVQQAhIbChdDSEFOR0VfT1BFUkFUSU9OX0RFTEVURRADMpIFCgxBZ2VudFNlcnZpY2USSwoKTGlzdE1vZGVscxIdLmhhcm5lc3MudjEuTGlzdE1vZGVsc1JlcXVlc3QaHi5oYXJuZXNzLnYxLkxpc3RNb2RlbHNSZXNwb25zZRJLCgpMaXN0QWdlbnRzEh0uaGFybmVzcy52MS5MaXN0QWdlbnRzUmVxdWVzdBoeLmhhcm5lc3MudjEuTGlzdEFnZW50c1Jlc3BvbnNlElcKDkxpc3RNY3BTZXJ2ZXJzEiEuaGFybmVzcy52MS5MaXN0TWNwU2VydmVyc1JlcXVlc3QaIi5oYXJuZXNzLnYxLkxpc3RNY3BTZXJ2ZXJzUmVzcG9uc2USdQoYTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzEisuaGFybmVzcy52MS5MaXN0Q3JlZGVudGlhbFJlZmVyZW5jZXNSZXF1ZXN0GiwuaGFybmVzcy52MS5MaXN0Q3JlZGVudGlhbFJlZmVyZW5jZXNSZXNwb25zZRJjChJQcmV2aWV3QWdlbnRDaGFuZ2USJS5oYXJuZXNzLnYxLlByZXZpZXdBZ2VudENoYW5nZVJlcXVlc3QaJi5oYXJuZXNzLnYxLlByZXZpZXdBZ2VudENoYW5nZVJlc3BvbnNlEloKD09wZW5BZ2VudENoYW5nZRIiLmhhcm5lc3MudjEuT3BlbkFnZW50Q2hhbmdlUmVxdWVzdBojLmhhcm5lc3MudjEuT3BlbkFnZW50Q2hhbmdlUmVzcG9uc2USVwoOR2V0QWdlbnRDaGFuZ2USIS5oYXJuZXNzLnYxLkdldEFnZW50Q2hhbmdlUmVxdWVzdBoiLmhhcm5lc3MudjEuR2V0QWdlbnRDaGFuZ2VSZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_harness_v1_common]);
 
 /**
+ * Model describes an allowlisted model in the picker.
+ *
  * @generated from message harness.v1.Model
  */
 export type Model = Message<"harness.v1.Model"> & {
@@ -47,6 +49,8 @@ export const ModelSchema: GenMessage<Model> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 0);
 
 /**
+ * Tool describes an available MCP tool.
+ *
  * @generated from message harness.v1.Tool
  */
 export type Tool = Message<"harness.v1.Tool"> & {
@@ -74,6 +78,8 @@ export const ToolSchema: GenMessage<Tool> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 1);
 
 /**
+ * McpServer describes a catalog server and its tools.
+ *
  * @generated from message harness.v1.McpServer
  */
 export type McpServer = Message<"harness.v1.McpServer"> & {
@@ -111,6 +117,8 @@ export const McpServerSchema: GenMessage<McpServer> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 2);
 
 /**
+ * Agent is an output-only picker and Agents-page catalog entry.
+ *
  * @generated from message harness.v1.Agent
  */
 export type Agent = Message<"harness.v1.Agent"> & {
@@ -130,6 +138,8 @@ export type Agent = Message<"harness.v1.Agent"> & {
   description: string;
 
   /**
+   * Backend-served icon URL, normally /api/agents/{name}/icon.
+   *
    * @generated from field: string icon_url = 4;
    */
   iconUrl: string;
@@ -160,14 +170,32 @@ export type Agent = Message<"harness.v1.Agent"> & {
   credentialDescription: string;
 
   /**
+   * Optional pending or completed PR state.
+   *
    * @generated from field: harness.v1.AgentChange change = 10;
    */
   change?: AgentChange;
 
   /**
+   * Agent-card accepted input modes; controls attachment availability.
+   *
    * @generated from field: repeated string accepted_input_types = 11;
    */
   acceptedInputTypes: string[];
+
+  /**
+   * Output-only user-facing name; name remains the stable catalog identifier.
+   *
+   * @generated from field: string display_name = 12;
+   */
+  displayName: string;
+
+  /**
+   * Output-only per-server tools made available to this agent.
+   *
+   * @generated from field: repeated harness.v1.ToolSelection tools = 13;
+   */
+  tools: ToolSelection[];
 };
 
 /**
@@ -178,6 +206,8 @@ export const AgentSchema: GenMessage<Agent> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 3);
 
 /**
+ * ListModelsRequest requests a page of allowlisted models.
+ *
  * @generated from message harness.v1.ListModelsRequest
  */
 export type ListModelsRequest = Message<"harness.v1.ListModelsRequest"> & {
@@ -200,6 +230,8 @@ export const ListModelsRequestSchema: GenMessage<ListModelsRequest> = /*@__PURE_
   messageDesc(file_harness_v1_agent, 4);
 
 /**
+ * ListModelsResponse returns a page of models.
+ *
  * @generated from message harness.v1.ListModelsResponse
  */
 export type ListModelsResponse = Message<"harness.v1.ListModelsResponse"> & {
@@ -222,6 +254,8 @@ export const ListModelsResponseSchema: GenMessage<ListModelsResponse> = /*@__PUR
   messageDesc(file_harness_v1_agent, 5);
 
 /**
+ * ListAgentsRequest requests a page of agents and teams.
+ *
  * @generated from message harness.v1.ListAgentsRequest
  */
 export type ListAgentsRequest = Message<"harness.v1.ListAgentsRequest"> & {
@@ -244,6 +278,8 @@ export const ListAgentsRequestSchema: GenMessage<ListAgentsRequest> = /*@__PURE_
   messageDesc(file_harness_v1_agent, 6);
 
 /**
+ * ListAgentsResponse returns teams and specialized agents, teams first.
+ *
  * @generated from message harness.v1.ListAgentsResponse
  */
 export type ListAgentsResponse = Message<"harness.v1.ListAgentsResponse"> & {
@@ -266,6 +302,8 @@ export const ListAgentsResponseSchema: GenMessage<ListAgentsResponse> = /*@__PUR
   messageDesc(file_harness_v1_agent, 7);
 
 /**
+ * ListMcpServersRequest requests a page of MCP servers.
+ *
  * @generated from message harness.v1.ListMcpServersRequest
  */
 export type ListMcpServersRequest = Message<"harness.v1.ListMcpServersRequest"> & {
@@ -288,6 +326,8 @@ export const ListMcpServersRequestSchema: GenMessage<ListMcpServersRequest> = /*
   messageDesc(file_harness_v1_agent, 8);
 
 /**
+ * ListMcpServersResponse returns servers and their tools.
+ *
  * @generated from message harness.v1.ListMcpServersResponse
  */
 export type ListMcpServersResponse = Message<"harness.v1.ListMcpServersResponse"> & {
@@ -310,6 +350,8 @@ export const ListMcpServersResponseSchema: GenMessage<ListMcpServersResponse> = 
   messageDesc(file_harness_v1_agent, 9);
 
 /**
+ * ListCredentialReferencesRequest requests existing Git credential references.
+ *
  * @generated from message harness.v1.ListCredentialReferencesRequest
  */
 export type ListCredentialReferencesRequest = Message<"harness.v1.ListCredentialReferencesRequest"> & {
@@ -332,6 +374,8 @@ export const ListCredentialReferencesRequestSchema: GenMessage<ListCredentialRef
   messageDesc(file_harness_v1_agent, 10);
 
 /**
+ * ListCredentialReferencesResponse returns a page of references, not secrets.
+ *
  * @generated from message harness.v1.ListCredentialReferencesResponse
  */
 export type ListCredentialReferencesResponse = Message<"harness.v1.ListCredentialReferencesResponse"> & {
@@ -354,6 +398,8 @@ export const ListCredentialReferencesResponseSchema: GenMessage<ListCredentialRe
   messageDesc(file_harness_v1_agent, 11);
 
 /**
+ * ToolSelection identifies tools enabled on one server.
+ *
  * @generated from message harness.v1.ToolSelection
  */
 export type ToolSelection = Message<"harness.v1.ToolSelection"> & {
@@ -376,6 +422,8 @@ export const ToolSelectionSchema: GenMessage<ToolSelection> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 12);
 
 /**
+ * AgentDefinition is the caller-provided desired agent or team definition.
+ *
  * @generated from message harness.v1.AgentDefinition
  */
 export type AgentDefinition = Message<"harness.v1.AgentDefinition"> & {
@@ -438,6 +486,8 @@ export const AgentDefinitionSchema: GenMessage<AgentDefinition> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 13);
 
 /**
+ * AgentChangeSpec describes a create, edit, or delete PR.
+ *
  * @generated from message harness.v1.AgentChangeSpec
  */
 export type AgentChangeSpec = Message<"harness.v1.AgentChangeSpec"> & {
@@ -460,6 +510,8 @@ export const AgentChangeSpecSchema: GenMessage<AgentChangeSpec> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 14);
 
 /**
+ * PreviewFile contains one exact generated Git file.
+ *
  * @generated from message harness.v1.PreviewFile
  */
 export type PreviewFile = Message<"harness.v1.PreviewFile"> & {
@@ -482,6 +534,8 @@ export const PreviewFileSchema: GenMessage<PreviewFile> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 15);
 
 /**
+ * PreviewAgentChangeRequest requests generated files without opening a PR.
+ *
  * @generated from message harness.v1.PreviewAgentChangeRequest
  */
 export type PreviewAgentChangeRequest = Message<"harness.v1.PreviewAgentChangeRequest"> & {
@@ -499,6 +553,8 @@ export const PreviewAgentChangeRequestSchema: GenMessage<PreviewAgentChangeReque
   messageDesc(file_harness_v1_agent, 16);
 
 /**
+ * PreviewAgentChangeResponse includes files and a token binding the preview.
+ *
  * @generated from message harness.v1.PreviewAgentChangeResponse
  */
 export type PreviewAgentChangeResponse = Message<"harness.v1.PreviewAgentChangeResponse"> & {
@@ -521,6 +577,8 @@ export const PreviewAgentChangeResponseSchema: GenMessage<PreviewAgentChangeResp
   messageDesc(file_harness_v1_agent, 17);
 
 /**
+ * OpenAgentChangeRequest opens a PR for the previewed change.
+ *
  * @generated from message harness.v1.OpenAgentChangeRequest
  */
 export type OpenAgentChangeRequest = Message<"harness.v1.OpenAgentChangeRequest"> & {
@@ -543,6 +601,8 @@ export const OpenAgentChangeRequestSchema: GenMessage<OpenAgentChangeRequest> = 
   messageDesc(file_harness_v1_agent, 18);
 
 /**
+ * OpenAgentChangeResponse identifies the newly opened PR.
+ *
  * @generated from message harness.v1.OpenAgentChangeResponse
  */
 export type OpenAgentChangeResponse = Message<"harness.v1.OpenAgentChangeResponse"> & {
@@ -560,6 +620,8 @@ export const OpenAgentChangeResponseSchema: GenMessage<OpenAgentChangeResponse> 
   messageDesc(file_harness_v1_agent, 19);
 
 /**
+ * GetAgentChangeRequest identifies an agent change.
+ *
  * @generated from message harness.v1.GetAgentChangeRequest
  */
 export type GetAgentChangeRequest = Message<"harness.v1.GetAgentChangeRequest"> & {
@@ -577,6 +639,8 @@ export const GetAgentChangeRequestSchema: GenMessage<GetAgentChangeRequest> = /*
   messageDesc(file_harness_v1_agent, 20);
 
 /**
+ * GetAgentChangeResponse returns tracked PR and readiness state.
+ *
  * @generated from message harness.v1.GetAgentChangeResponse
  */
 export type GetAgentChangeResponse = Message<"harness.v1.GetAgentChangeResponse"> & {
@@ -594,6 +658,8 @@ export const GetAgentChangeResponseSchema: GenMessage<GetAgentChangeResponse> = 
   messageDesc(file_harness_v1_agent, 21);
 
 /**
+ * AgentChange is output-only Git PR and rollout state.
+ *
  * @generated from message harness.v1.AgentChange
  */
 export type AgentChange = Message<"harness.v1.AgentChange"> & {

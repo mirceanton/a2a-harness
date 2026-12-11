@@ -12,18 +12,24 @@ import type { JsonObject, Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file harness/v1/common.proto.
  */
 export const file_harness_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChdoYXJuZXNzL3YxL2NvbW1vbi5wcm90bxIKaGFybmVzcy52MSI3CgtNb2RlbFRhcmdldBIQCghtb2RlbF9pZBgBIAEoCRIWCg5tY3Bfc2VydmVyX2lkcxgCIAMoCSJACgtBZ2VudFRhcmdldBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZCJmCgZUYXJnZXQSKAoFbW9kZWwYASABKAsyFy5oYXJuZXNzLnYxLk1vZGVsVGFyZ2V0SAASKAoFYWdlbnQYAiABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0SABCCAoGdGFyZ2V0IncKCkF0dGFjaG1lbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIPCgdleHBpcmVkGAUgASgIEhQKDGRvd25sb2FkX3VybBgGIAEoCSJyCgRQYXJ0Eg4KBHRleHQYASABKAlIABImCgRmaWxlGAIgASgLMhYuaGFybmVzcy52MS5BdHRhY2htZW50SAASJwoEZGF0YRgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RIAEIJCgdjb250ZW50IocBCgdNZXNzYWdlEgoKAmlkGAEgASgJEg4KBmF1dGhvchgCIAEoCRIfCgVwYXJ0cxgDIAMoCzIQLmhhcm5lc3MudjEuUGFydBIPCgd0YXNrX2lkGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIsgCCghBcHByb3ZhbBIKCgJpZBgBIAEoCRIPCgdjaGF0X2lkGAIgASgJEg8KB3Rhc2tfaWQYAyABKAkSEgoKYWdlbnRfbmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRITCgtkZXNjcmlwdGlvbhgGIAEoCRIMCgRkaWZmGAcgASgJEigKBXN0YXRlGAggASgOMhkuaGFybmVzcy52MS5BcHByb3ZhbFN0YXRlEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmRlY2lkZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBm9yaWdpbhgMIAEoCSKVAgoDUnVuEgoKAmlkGAEgASgJEhUKDWF1dG9tYXRpb25faWQYAiABKAkSDwoHY2hhdF9pZBgDIAEoCRINCgV0aXRsZRgEIAEoCRInCgZ0YXJnZXQYBSABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0EiQKBXN0YXRlGAYgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUSGwoTdHJpZ2dlcl9kZXNjcmlwdGlvbhgHIAEoCRIuCgpzdGFydGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAqUgoJQWdlbnRLaW5kEhoKFkFHRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIUChBBR0VOVF9LSU5EX0FHRU5UEAESEwoPQUdFTlRfS0lORF9URUFNEAIqqAEKCVRhc2tTdGF0ZRIaChZUQVNLX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSVEFTS19TVEFURV9SVU5OSU5HEAESHQoZVEFTS19TVEFURV9JTlBVVF9SRVFVSVJFRBACEhgKFFRBU0tfU1RBVEVfQ09NUExFVEVEEAMSFQoRVEFTS19TVEFURV9GQUlMRUQQBBIXChNUQVNLX1NUQVRFX0NBTkNFTEVEEAUqvgEKDUFwcHJvdmFsU3RhdGUSHgoaQVBQUk9WQUxfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZBUFBST1ZBTF9TVEFURV9QRU5ESU5HEAESGwoXQVBQUk9WQUxfU1RBVEVfQVBQUk9WRUQQAhIbChdBUFBST1ZBTF9TVEFURV9SRUpFQ1RFRBADEhoKFkFQUFJPVkFMX1NUQVRFX0VYUElSRUQQBBIbChdBUFBST1ZBTF9TVEFURV9DQU5DRUxFRBAFQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("ChdoYXJuZXNzL3YxL2NvbW1vbi5wcm90bxIKaGFybmVzcy52MSI3CgtNb2RlbFRhcmdldBIQCghtb2RlbF9pZBgBIAEoCRIWCg5tY3Bfc2VydmVyX2lkcxgCIAMoCSJACgtBZ2VudFRhcmdldBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZCJmCgZUYXJnZXQSKAoFbW9kZWwYASABKAsyFy5oYXJuZXNzLnYxLk1vZGVsVGFyZ2V0SAASKAoFYWdlbnQYAiABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0SABCCAoGdGFyZ2V0IncKCkF0dGFjaG1lbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIPCgdleHBpcmVkGAUgASgIEhQKDGRvd25sb2FkX3VybBgGIAEoCSJyCgRQYXJ0Eg4KBHRleHQYASABKAlIABImCgRmaWxlGAIgASgLMhYuaGFybmVzcy52MS5BdHRhY2htZW50SAASJwoEZGF0YRgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RIAEIJCgdjb250ZW50IrYBCgdNZXNzYWdlEgoKAmlkGAEgASgJEikKBmF1dGhvchgCIAEoDjIZLmhhcm5lc3MudjEuTWVzc2FnZUF1dGhvchIfCgVwYXJ0cxgDIAMoCzIQLmhhcm5lc3MudjEuUGFydBIPCgd0YXNrX2lkGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmFnZW50X25hbWUYBiABKAki8wIKCEFwcHJvdmFsEgoKAmlkGAEgASgJEg8KB2NoYXRfaWQYAiABKAkSDwoHdGFza19pZBgDIAEoCRISCgphZ2VudF9uYW1lGAQgASgJEg0KBXRpdGxlGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEgwKBGRpZmYYByABKAkSKAoFc3RhdGUYCCABKA4yGS5oYXJuZXNzLnYxLkFwcHJvdmFsU3RhdGUSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZGVjaWRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoGb3JpZ2luGAwgASgOMhIuaGFybmVzcy52MS5PcmlnaW4SFQoNYXV0b21hdGlvbl9pZBgNIAEoCSKVAgoDUnVuEgoKAmlkGAEgASgJEhUKDWF1dG9tYXRpb25faWQYAiABKAkSDwoHY2hhdF9pZBgDIAEoCRINCgV0aXRsZRgEIAEoCRInCgZ0YXJnZXQYBSABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0EiQKBXN0YXRlGAYgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUSGwoTdHJpZ2dlcl9kZXNjcmlwdGlvbhgHIAEoCRIuCgpzdGFydGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAqUgoJQWdlbnRLaW5kEhoKFkFHRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIUChBBR0VOVF9LSU5EX0FHRU5UEAESEwoPQUdFTlRfS0lORF9URUFNEAIqfAoNTWVzc2FnZUF1dGhvchIeChpNRVNTQUdFX0FVVEhPUl9VTlNQRUNJRklFRBAAEhcKE01FU1NBR0VfQVVUSE9SX1VTRVIQARIYChRNRVNTQUdFX0FVVEhPUl9BR0VOVBACEhgKFE1FU1NBR0VfQVVUSE9SX01PREVMEAMq+QEKCVRhc2tTdGF0ZRIaChZUQVNLX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSVEFTS19TVEFURV9XT1JLSU5HEAESHQoZVEFTS19TVEFURV9JTlBVVF9SRVFVSVJFRBACEhgKFFRBU0tfU1RBVEVfQ09NUExFVEVEEAMSFQoRVEFTS19TVEFURV9GQUlMRUQQBBIXChNUQVNLX1NUQVRFX0NBTkNFTEVEEAUSGAoUVEFTS19TVEFURV9TVUJNSVRURUQQBhIcChhUQVNLX1NUQVRFX0FVVEhfUkVRVUlSRUQQBxIXChNUQVNLX1NUQVRFX1JFSkVDVEVEEAgqvgEKDUFwcHJvdmFsU3RhdGUSHgoaQVBQUk9WQUxfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZBUFBST1ZBTF9TVEFURV9QRU5ESU5HEAESGwoXQVBQUk9WQUxfU1RBVEVfQVBQUk9WRUQQAhIbChdBUFBST1ZBTF9TVEFURV9SRUpFQ1RFRBADEhoKFkFQUFJPVkFMX1NUQVRFX0VYUElSRUQQBBIbChdBUFBST1ZBTF9TVEFURV9DQU5DRUxFRBAFKkwKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIPCgtPUklHSU5fQ0hBVBABEhkKFU9SSUdJTl9BVVRPTUFUSU9OX1JVThACQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
+ * ModelTarget is the model and tool set selected by the caller for a turn.
+ *
  * @generated from message harness.v1.ModelTarget
  */
 export type ModelTarget = Message$1<"harness.v1.ModelTarget"> & {
   /**
+   * Required allowlisted model identifier.
+   *
    * @generated from field: string model_id = 1;
    */
   modelId: string;
 
   /**
+   * Optional allowlisted MCP server identifiers.
+   *
    * @generated from field: repeated string mcp_server_ids = 2;
    */
   mcpServerIds: string[];
@@ -37,15 +43,21 @@ export const ModelTargetSchema: GenMessage<ModelTarget> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 0);
 
 /**
+ * AgentTarget identifies a specialized agent or team; no generic agent is allowed.
+ *
  * @generated from message harness.v1.AgentTarget
  */
 export type AgentTarget = Message$1<"harness.v1.AgentTarget"> & {
   /**
+   * Required catalog identifier.
+   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * Required agent or team kind.
+   *
    * @generated from field: harness.v1.AgentKind kind = 2;
    */
   kind: AgentKind;
@@ -59,6 +71,8 @@ export const AgentTargetSchema: GenMessage<AgentTarget> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 1);
 
 /**
+ * Target identifies the selected chat target.
+ *
  * @generated from message harness.v1.Target
  */
 export type Target = Message$1<"harness.v1.Target"> & {
@@ -88,15 +102,21 @@ export const TargetSchema: GenMessage<Target> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 2);
 
 /**
+ * Attachment is server-issued file metadata; upload bytes via HTTP.
+ *
  * @generated from message harness.v1.Attachment
  */
 export type Attachment = Message$1<"harness.v1.Attachment"> & {
   /**
+   * Required server-issued reference when sending.
+   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
+   * Remaining fields are output-only metadata.
+   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -130,6 +150,8 @@ export const AttachmentSchema: GenMessage<Attachment> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 3);
 
 /**
+ * Part is one text, attachment reference, or structured data item.
+ *
  * @generated from message harness.v1.Part
  */
 export type Part = Message$1<"harness.v1.Part"> & {
@@ -165,6 +187,8 @@ export const PartSchema: GenMessage<Part> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 4);
 
 /**
+ * Message is a persisted, server-authored projection of a chat message.
+ *
  * @generated from message harness.v1.Message
  */
 export type Message = Message$1<"harness.v1.Message"> & {
@@ -174,9 +198,9 @@ export type Message = Message$1<"harness.v1.Message"> & {
   id: string;
 
   /**
-   * @generated from field: string author = 2;
+   * @generated from field: harness.v1.MessageAuthor author = 2;
    */
-  author: string;
+  author: MessageAuthor;
 
   /**
    * @generated from field: repeated harness.v1.Part parts = 3;
@@ -184,6 +208,8 @@ export type Message = Message$1<"harness.v1.Message"> & {
   parts: Part[];
 
   /**
+   * Output-only A2A task identifier; never accepted as authorization.
+   *
    * @generated from field: string task_id = 4;
    */
   taskId: string;
@@ -192,6 +218,13 @@ export type Message = Message$1<"harness.v1.Message"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 5;
    */
   createdAt?: Timestamp;
+
+  /**
+   * Output-only catalog name of the author for agent and sub-agent messages.
+   *
+   * @generated from field: string agent_name = 6;
+   */
+  agentName: string;
 };
 
 /**
@@ -202,6 +235,8 @@ export const MessageSchema: GenMessage<Message> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 5);
 
 /**
+ * Approval is an output-only owner decision request from an A2A task.
+ *
  * @generated from message harness.v1.Approval
  */
 export type Approval = Message$1<"harness.v1.Approval"> & {
@@ -236,6 +271,8 @@ export type Approval = Message$1<"harness.v1.Approval"> & {
   description: string;
 
   /**
+   * Optional diff text for the View diff action.
+   *
    * @generated from field: string diff = 7;
    */
   diff: string;
@@ -261,9 +298,16 @@ export type Approval = Message$1<"harness.v1.Approval"> & {
   decidedAt?: Timestamp;
 
   /**
-   * @generated from field: string origin = 12;
+   * @generated from field: harness.v1.Origin origin = 12;
    */
-  origin: string;
+  origin: Origin;
+
+  /**
+   * Set only for automation-origin approvals.
+   *
+   * @generated from field: string automation_id = 13;
+   */
+  automationId: string;
 };
 
 /**
@@ -274,6 +318,8 @@ export const ApprovalSchema: GenMessage<Approval> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 6);
 
 /**
+ * Run is an output-only automation execution and its associated chat.
+ *
  * @generated from message harness.v1.Run
  */
 export type Run = Message$1<"harness.v1.Run"> & {
@@ -318,6 +364,8 @@ export type Run = Message$1<"harness.v1.Run"> & {
   startedAt?: Timestamp;
 
   /**
+   * Unset until the run finishes; elapsed time is finished_at - started_at.
+   *
    * @generated from field: google.protobuf.Timestamp finished_at = 9;
    */
   finishedAt?: Timestamp;
@@ -357,6 +405,42 @@ export const AgentKindSchema: GenEnum<AgentKind> = /*@__PURE__*/
   enumDesc(file_harness_v1_common, 0);
 
 /**
+ * MessageAuthor distinguishes the sender represented in the conversation.
+ *
+ * @generated from enum harness.v1.MessageAuthor
+ */
+export enum MessageAuthor {
+  /**
+   * @generated from enum value: MESSAGE_AUTHOR_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: MESSAGE_AUTHOR_USER = 1;
+   */
+  USER = 1,
+
+  /**
+   * @generated from enum value: MESSAGE_AUTHOR_AGENT = 2;
+   */
+  AGENT = 2,
+
+  /**
+   * @generated from enum value: MESSAGE_AUTHOR_MODEL = 3;
+   */
+  MODEL = 3,
+}
+
+/**
+ * Describes the enum harness.v1.MessageAuthor.
+ */
+export const MessageAuthorSchema: GenEnum<MessageAuthor> = /*@__PURE__*/
+  enumDesc(file_harness_v1_common, 1);
+
+/**
+ * TaskState matches A2A v1.0; runs use the same states, including SUBMITTED
+ * while queued, and WORKING while running.
+ *
  * @generated from enum harness.v1.TaskState
  */
 export enum TaskState {
@@ -366,9 +450,9 @@ export enum TaskState {
   UNSPECIFIED = 0,
 
   /**
-   * @generated from enum value: TASK_STATE_RUNNING = 1;
+   * @generated from enum value: TASK_STATE_WORKING = 1;
    */
-  RUNNING = 1,
+  WORKING = 1,
 
   /**
    * @generated from enum value: TASK_STATE_INPUT_REQUIRED = 2;
@@ -389,13 +473,28 @@ export enum TaskState {
    * @generated from enum value: TASK_STATE_CANCELED = 5;
    */
   CANCELED = 5,
+
+  /**
+   * @generated from enum value: TASK_STATE_SUBMITTED = 6;
+   */
+  SUBMITTED = 6,
+
+  /**
+   * @generated from enum value: TASK_STATE_AUTH_REQUIRED = 7;
+   */
+  AUTH_REQUIRED = 7,
+
+  /**
+   * @generated from enum value: TASK_STATE_REJECTED = 8;
+   */
+  REJECTED = 8,
 }
 
 /**
  * Describes the enum harness.v1.TaskState.
  */
 export const TaskStateSchema: GenEnum<TaskState> = /*@__PURE__*/
-  enumDesc(file_harness_v1_common, 1);
+  enumDesc(file_harness_v1_common, 2);
 
 /**
  * @generated from enum harness.v1.ApprovalState
@@ -436,5 +535,33 @@ export enum ApprovalState {
  * Describes the enum harness.v1.ApprovalState.
  */
 export const ApprovalStateSchema: GenEnum<ApprovalState> = /*@__PURE__*/
-  enumDesc(file_harness_v1_common, 2);
+  enumDesc(file_harness_v1_common, 3);
+
+/**
+ * Origin identifies how a chat or approval was initiated.
+ *
+ * @generated from enum harness.v1.Origin
+ */
+export enum Origin {
+  /**
+   * @generated from enum value: ORIGIN_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ORIGIN_CHAT = 1;
+   */
+  CHAT = 1,
+
+  /**
+   * @generated from enum value: ORIGIN_AUTOMATION_RUN = 2;
+   */
+  AUTOMATION_RUN = 2,
+}
+
+/**
+ * Describes the enum harness.v1.Origin.
+ */
+export const OriginSchema: GenEnum<Origin> = /*@__PURE__*/
+  enumDesc(file_harness_v1_common, 4);
 

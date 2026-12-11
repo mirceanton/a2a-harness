@@ -23,6 +23,8 @@ enum CredentialType {
   CREDENTIAL_TYPE_TOKEN = 1;
   CREDENTIAL_TYPE_OAUTH = 2;
 }
+
+// ConnectedApp is output-only metadata; credentials are never returned.
 message ConnectedApp {
   string id = 1;
   string name = 2;
@@ -36,10 +38,14 @@ message ConnectedApp {
   google.protobuf.Timestamp last_used_at = 10;
   google.protobuf.Timestamp rejected_at = 11;
 }
+
+// ListConnectedAppsRequest requests a page of configured apps.
 message ListConnectedAppsRequest {
   int32 page_size = 1;
   string page_token = 2;
 }
+
+// ListConnectedAppsResponse returns app metadata and statuses.
 message ListConnectedAppsResponse {
   repeated ConnectedApp apps = 1;
   string next_page_token = 2;
@@ -50,31 +56,49 @@ message AddTokenRequest {
   string app_id = 1;
   string token = 2;
 }
+
+// AddTokenResponse returns metadata only.
 message AddTokenResponse {
   ConnectedApp app = 1;
 }
+
+// ReplaceTokenRequest supplies a new write-only credential; never log it.
 message ReplaceTokenRequest {
   string app_id = 1;
   string token = 2;
 }
+
+// ReplaceTokenResponse returns metadata only.
 message ReplaceTokenResponse {
   ConnectedApp app = 1;
 }
+
+// StartOAuthRequest begins a connection for the signed-in user.
 message StartOAuthRequest {
   string app_id = 1;
 }
+
+// StartOAuthResponse provides the provider authorization URL.
 message StartOAuthResponse {
   string authorization_url = 1;
 }
+
+// TestConnectedAppRequest tests a connection for the signed-in user.
 message TestConnectedAppRequest {
   string app_id = 1;
 }
+
+// TestConnectedAppResponse contains the test result and updated metadata.
 message TestConnectedAppResponse {
   ConnectedApp app = 1;
   bool success = 2;
   string message = 3;
 }
+
+// RemoveConnectedAppRequest removes the caller's credential.
 message RemoveConnectedAppRequest {
   string app_id = 1;
 }
+
+// RemoveConnectedAppResponse acknowledges removal.
 message RemoveConnectedAppResponse {}

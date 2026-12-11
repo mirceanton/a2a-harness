@@ -123,6 +123,7 @@ func (CredentialType) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_connected_app_proto_rawDescGZIP(), []int{1}
 }
 
+// ConnectedApp is output-only metadata; credentials are never returned.
 type ConnectedApp struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -247,6 +248,7 @@ func (x *ConnectedApp) GetRejectedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// ListConnectedAppsRequest requests a page of configured apps.
 type ListConnectedAppsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -299,6 +301,7 @@ func (x *ListConnectedAppsRequest) GetPageToken() string {
 	return ""
 }
 
+// ListConnectedAppsResponse returns app metadata and statuses.
 type ListConnectedAppsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Apps          []*ConnectedApp        `protobuf:"bytes,1,rep,name=apps,proto3" json:"apps,omitempty"`
@@ -404,6 +407,7 @@ func (x *AddTokenRequest) GetToken() string {
 	return ""
 }
 
+// AddTokenResponse returns metadata only.
 type AddTokenResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	App           *ConnectedApp          `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
@@ -448,6 +452,7 @@ func (x *AddTokenResponse) GetApp() *ConnectedApp {
 	return nil
 }
 
+// ReplaceTokenRequest supplies a new write-only credential; never log it.
 type ReplaceTokenRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -500,6 +505,7 @@ func (x *ReplaceTokenRequest) GetToken() string {
 	return ""
 }
 
+// ReplaceTokenResponse returns metadata only.
 type ReplaceTokenResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	App           *ConnectedApp          `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
@@ -544,6 +550,7 @@ func (x *ReplaceTokenResponse) GetApp() *ConnectedApp {
 	return nil
 }
 
+// StartOAuthRequest begins a connection for the signed-in user.
 type StartOAuthRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -588,6 +595,7 @@ func (x *StartOAuthRequest) GetAppId() string {
 	return ""
 }
 
+// StartOAuthResponse provides the provider authorization URL.
 type StartOAuthResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	AuthorizationUrl string                 `protobuf:"bytes,1,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
@@ -632,6 +640,7 @@ func (x *StartOAuthResponse) GetAuthorizationUrl() string {
 	return ""
 }
 
+// TestConnectedAppRequest tests a connection for the signed-in user.
 type TestConnectedAppRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -676,6 +685,7 @@ func (x *TestConnectedAppRequest) GetAppId() string {
 	return ""
 }
 
+// TestConnectedAppResponse contains the test result and updated metadata.
 type TestConnectedAppResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	App           *ConnectedApp          `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
@@ -736,6 +746,7 @@ func (x *TestConnectedAppResponse) GetMessage() string {
 	return ""
 }
 
+// RemoveConnectedAppRequest removes the caller's credential.
 type RemoveConnectedAppRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -780,6 +791,7 @@ func (x *RemoveConnectedAppRequest) GetAppId() string {
 	return ""
 }
 
+// RemoveConnectedAppResponse acknowledges removal.
 type RemoveConnectedAppResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

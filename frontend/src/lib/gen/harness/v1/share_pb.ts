@@ -19,6 +19,8 @@ export const file_harness_v1_share: GenFile = /*@__PURE__*/
   fileDesc("ChZoYXJuZXNzL3YxL3NoYXJlLnByb3RvEgpoYXJuZXNzLnYxImwKDFNoYXJlT3B0aW9ucxIhChlpbmNsdWRlX3BlbmRpbmdfYXBwcm92YWxzGAEgASgIEhwKFGluY2x1ZGVfdG9vbF9kZXRhaWxzGAIgASgIEhsKE2luY2x1ZGVfYXR0YWNobWVudHMYAyABKAgivAEKBVNoYXJlEgoKAmlkGAEgASgJEg8KB2NoYXRfaWQYAiABKAkSCwoDdXJsGAMgASgJEikKB29wdGlvbnMYBCABKAsyGC5oYXJuZXNzLnYxLlNoYXJlT3B0aW9ucxIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpyZXZva2VkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJQChJDcmVhdGVTaGFyZVJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCRIpCgdvcHRpb25zGAIgASgLMhguaGFybmVzcy52MS5TaGFyZU9wdGlvbnMiNwoTQ3JlYXRlU2hhcmVSZXNwb25zZRIgCgVzaGFyZRgBIAEoCzIRLmhhcm5lc3MudjEuU2hhcmUiSwoRTGlzdFNoYXJlc1JlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCRIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJQChJMaXN0U2hhcmVzUmVzcG9uc2USIQoGc2hhcmVzGAEgAygLMhEuaGFybmVzcy52MS5TaGFyZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiJgoSUmV2b2tlU2hhcmVSZXF1ZXN0EhAKCHNoYXJlX2lkGAEgASgJIhUKE1Jldm9rZVNoYXJlUmVzcG9uc2UiKAoUR2V0U2hhcmVkVmlld1JlcXVlc3QSEAoIc2hhcmVfaWQYASABKAkihQEKFUdldFNoYXJlZFZpZXdSZXNwb25zZRIeCgRjaGF0GAEgASgLMhAuaGFybmVzcy52MS5DaGF0EiUKCG1lc3NhZ2VzGAIgAygLMhMuaGFybmVzcy52MS5NZXNzYWdlEiUKBmV2ZW50cxgDIAMoCzIVLmhhcm5lc3MudjEuQ2hhdEV2ZW50MtECCgxTaGFyZVNlcnZpY2USTgoLQ3JlYXRlU2hhcmUSHi5oYXJuZXNzLnYxLkNyZWF0ZVNoYXJlUmVxdWVzdBofLmhhcm5lc3MudjEuQ3JlYXRlU2hhcmVSZXNwb25zZRJLCgpMaXN0U2hhcmVzEh0uaGFybmVzcy52MS5MaXN0U2hhcmVzUmVxdWVzdBoeLmhhcm5lc3MudjEuTGlzdFNoYXJlc1Jlc3BvbnNlEk4KC1Jldm9rZVNoYXJlEh4uaGFybmVzcy52MS5SZXZva2VTaGFyZVJlcXVlc3QaHy5oYXJuZXNzLnYxLlJldm9rZVNoYXJlUmVzcG9uc2USVAoNR2V0U2hhcmVkVmlldxIgLmhhcm5lc3MudjEuR2V0U2hhcmVkVmlld1JlcXVlc3QaIS5oYXJuZXNzLnYxLkdldFNoYXJlZFZpZXdSZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_harness_v1_chat, file_harness_v1_common]);
 
 /**
+ * ShareOptions opts sensitive content into the immutable snapshot.
+ *
  * @generated from message harness.v1.ShareOptions
  */
 export type ShareOptions = Message<"harness.v1.ShareOptions"> & {
@@ -46,6 +48,8 @@ export const ShareOptionsSchema: GenMessage<ShareOptions> = /*@__PURE__*/
   messageDesc(file_harness_v1_share, 0);
 
 /**
+ * Share is output-only metadata for an owner-created snapshot link.
+ *
  * @generated from message harness.v1.Share
  */
 export type Share = Message<"harness.v1.Share"> & {
@@ -88,6 +92,8 @@ export const ShareSchema: GenMessage<Share> = /*@__PURE__*/
   messageDesc(file_harness_v1_share, 1);
 
 /**
+ * CreateShareRequest snapshots an owned chat with optional inclusions.
+ *
  * @generated from message harness.v1.CreateShareRequest
  */
 export type CreateShareRequest = Message<"harness.v1.CreateShareRequest"> & {
@@ -110,6 +116,8 @@ export const CreateShareRequestSchema: GenMessage<CreateShareRequest> = /*@__PUR
   messageDesc(file_harness_v1_share, 2);
 
 /**
+ * CreateShareResponse returns the created share link.
+ *
  * @generated from message harness.v1.CreateShareResponse
  */
 export type CreateShareResponse = Message<"harness.v1.CreateShareResponse"> & {
@@ -127,6 +135,8 @@ export const CreateShareResponseSchema: GenMessage<CreateShareResponse> = /*@__P
   messageDesc(file_harness_v1_share, 3);
 
 /**
+ * ListSharesRequest requests a page of an owned chat's shares.
+ *
  * @generated from message harness.v1.ListSharesRequest
  */
 export type ListSharesRequest = Message<"harness.v1.ListSharesRequest"> & {
@@ -154,6 +164,8 @@ export const ListSharesRequestSchema: GenMessage<ListSharesRequest> = /*@__PURE_
   messageDesc(file_harness_v1_share, 4);
 
 /**
+ * ListSharesResponse returns a page of share metadata.
+ *
  * @generated from message harness.v1.ListSharesResponse
  */
 export type ListSharesResponse = Message<"harness.v1.ListSharesResponse"> & {
@@ -176,6 +188,8 @@ export const ListSharesResponseSchema: GenMessage<ListSharesResponse> = /*@__PUR
   messageDesc(file_harness_v1_share, 5);
 
 /**
+ * RevokeShareRequest identifies an owner-created share to revoke.
+ *
  * @generated from message harness.v1.RevokeShareRequest
  */
 export type RevokeShareRequest = Message<"harness.v1.RevokeShareRequest"> & {
@@ -193,6 +207,8 @@ export const RevokeShareRequestSchema: GenMessage<RevokeShareRequest> = /*@__PUR
   messageDesc(file_harness_v1_share, 6);
 
 /**
+ * RevokeShareResponse acknowledges revocation.
+ *
  * @generated from message harness.v1.RevokeShareResponse
  */
 export type RevokeShareResponse = Message<"harness.v1.RevokeShareResponse"> & {
@@ -225,6 +241,8 @@ export const GetSharedViewRequestSchema: GenMessage<GetSharedViewRequest> = /*@_
   messageDesc(file_harness_v1_share, 8);
 
 /**
+ * GetSharedViewResponse contains the read-only, filtered snapshot.
+ *
  * @generated from message harness.v1.GetSharedViewResponse
  */
 export type GetSharedViewResponse = Message<"harness.v1.GetSharedViewResponse"> & {

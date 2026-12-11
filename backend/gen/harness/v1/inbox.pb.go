@@ -21,10 +21,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ListApprovalsRequest lists pending approvals owned by the caller.
 type ListApprovalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional; zero selects the server default.
+	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Optional opaque pagination token.
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -73,6 +76,7 @@ func (x *ListApprovalsRequest) GetPageToken() string {
 	return ""
 }
 
+// ListApprovalsResponse contains pending approvals and their total count.
 type ListApprovalsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Approvals     []*Approval            `protobuf:"bytes,1,rep,name=approvals,proto3" json:"approvals,omitempty"`
@@ -133,11 +137,15 @@ func (x *ListApprovalsResponse) GetTotalPending() int32 {
 	return 0
 }
 
+// ListRunsRequest lists the caller's recent automation runs.
 type ListRunsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	State         TaskState              `protobuf:"varint,3,opt,name=state,proto3,enum=harness.v1.TaskState" json:"state,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional; zero selects the server default.
+	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Optional opaque pagination token.
+	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Optional state filter; unspecified returns all runs.
+	State         TaskState `protobuf:"varint,3,opt,name=state,proto3,enum=harness.v1.TaskState" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -193,6 +201,7 @@ func (x *ListRunsRequest) GetState() TaskState {
 	return TaskState_TASK_STATE_UNSPECIFIED
 }
 
+// ListRunsResponse contains a page; an empty next token means end.
 type ListRunsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Runs          []*Run                 `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
@@ -245,10 +254,11 @@ func (x *ListRunsResponse) GetNextPageToken() string {
 	return ""
 }
 
-// Only the owner may approve or reject. Administrators may cancel, never decide.
+// ApproveRequest identifies a pending approval; only its owner may decide.
 type ApproveRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ApprovalId    string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required server-issued approval ID.
+	ApprovalId    string `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -290,6 +300,7 @@ func (x *ApproveRequest) GetApprovalId() string {
 	return ""
 }
 
+// ApproveResponse contains the resulting approval state.
 type ApproveResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Approval      *Approval              `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
@@ -334,10 +345,12 @@ func (x *ApproveResponse) GetApproval() *Approval {
 	return nil
 }
 
+// RejectRequest identifies a pending approval; only its owner may decide.
 type RejectRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ApprovalId    string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ApprovalId string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	// Optional owner-provided explanation.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -386,6 +399,7 @@ func (x *RejectRequest) GetReason() string {
 	return ""
 }
 
+// RejectResponse contains the resulting approval state.
 type RejectResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Approval      *Approval              `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
@@ -430,9 +444,11 @@ func (x *RejectResponse) GetApproval() *Approval {
 	return nil
 }
 
+// CancelRunRequest identifies a run; its owner or an administrator may cancel.
 type CancelRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required server-issued run ID.
+	RunId         string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -474,6 +490,7 @@ func (x *CancelRunRequest) GetRunId() string {
 	return ""
 }
 
+// CancelRunResponse contains the current run state.
 type CancelRunResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Run           *Run                   `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`

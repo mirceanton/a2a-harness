@@ -16,6 +16,8 @@ export const file_harness_v1_automation: GenFile = /*@__PURE__*/
   fileDesc("ChtoYXJuZXNzL3YxL2F1dG9tYXRpb24ucHJvdG8SCmhhcm5lc3MudjEiMgoPU2NoZWR1bGVUcmlnZ2VyEgwKBGNyb24YASABKAkSEQoJdGltZV96b25lGAIgASgJIh0KDldlYmhvb2tUcmlnZ2VyEgsKA3VybBgBIAEoCSLxAgoKQXV0b21hdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEi8KCHNjaGVkdWxlGAMgASgLMhsuaGFybmVzcy52MS5TY2hlZHVsZVRyaWdnZXJIABItCgd3ZWJob29rGAQgASgLMhouaGFybmVzcy52MS5XZWJob29rVHJpZ2dlckgAEicKBnRhcmdldBgFIAEoCzIXLmhhcm5lc3MudjEuQWdlbnRUYXJnZXQSFwoPcHJvbXB0X3RlbXBsYXRlGAYgASgJEiwKBnBvbGljeRgHIAEoDjIcLmhhcm5lc3MudjEuQXV0b21hdGlvblBvbGljeRInCh9ub3RpZnlfb25seV9hcHByb3ZhbF9vcl9mYWlsdXJlGAggASgIEhIKCmNvbnRpbnVpdHkYCSABKAgSDgoGcGF1c2VkGAogASgIEiEKCGxhc3RfcnVuGAsgASgLMg8uaGFybmVzcy52MS5SdW5CCQoHdHJpZ2dlciJFChdDcmVhdGVBdXRvbWF0aW9uUmVxdWVzdBIqCgphdXRvbWF0aW9uGAEgASgLMhYuaGFybmVzcy52MS5BdXRvbWF0aW9uIkYKGENyZWF0ZUF1dG9tYXRpb25SZXNwb25zZRIqCgphdXRvbWF0aW9uGAEgASgLMhYuaGFybmVzcy52MS5BdXRvbWF0aW9uIj8KFkxpc3RBdXRvbWF0aW9uc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiXwoXTGlzdEF1dG9tYXRpb25zUmVzcG9uc2USKwoLYXV0b21hdGlvbnMYASADKAsyFi5oYXJuZXNzLnYxLkF1dG9tYXRpb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIi0KFEdldEF1dG9tYXRpb25SZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkiQwoVR2V0QXV0b21hdGlvblJlc3BvbnNlEioKCmF1dG9tYXRpb24YASABKAsyFi5oYXJuZXNzLnYxLkF1dG9tYXRpb24iRQoXVXBkYXRlQXV0b21hdGlvblJlcXVlc3QSKgoKYXV0b21hdGlvbhgBIAEoCzIWLmhhcm5lc3MudjEuQXV0b21hdGlvbiJGChhVcGRhdGVBdXRvbWF0aW9uUmVzcG9uc2USKgoKYXV0b21hdGlvbhgBIAEoCzIWLmhhcm5lc3MudjEuQXV0b21hdGlvbiIwChdEZWxldGVBdXRvbWF0aW9uUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIhoKGERlbGV0ZUF1dG9tYXRpb25SZXNwb25zZSI/ChZQYXVzZUF1dG9tYXRpb25SZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGcGF1c2VkGAIgASgIIkUKF1BhdXNlQXV0b21hdGlvblJlc3BvbnNlEioKCmF1dG9tYXRpb24YASABKAsyFi5oYXJuZXNzLnYxLkF1dG9tYXRpb24iMwoaUm90YXRlV2ViaG9va1NlY3JldFJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSItChtSb3RhdGVXZWJob29rU2VjcmV0UmVzcG9uc2USDgoGc2VjcmV0GAEgASgJIl8KFVRlc3RBdXRvbWF0aW9uUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEi8KDnNhbXBsZV9wYXlsb2FkGAIgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCI2ChZUZXN0QXV0b21hdGlvblJlc3BvbnNlEhwKA3J1bhgBIAEoCzIPLmhhcm5lc3MudjEuUnVuIlkKGUxpc3RBdXRvbWF0aW9uUnVuc1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJUChpMaXN0QXV0b21hdGlvblJ1bnNSZXNwb25zZRIdCgRydW5zGAEgAygLMg8uaGFybmVzcy52MS5SdW4SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKn8KEEF1dG9tYXRpb25Qb2xpY3kSIQodQVVUT01BVElPTl9QT0xJQ1lfVU5TUEVDSUZJRUQQABIfChtBVVRPTUFUSU9OX1BPTElDWV9SRUFEX09OTFkQARInCiNBVVRPTUFUSU9OX1BPTElDWV9BUFBST1ZBTF9SRVFVSVJFRBACMuQGChFBdXRvbWF0aW9uU2VydmljZRJdChBDcmVhdGVBdXRvbWF0aW9uEiMuaGFybmVzcy52MS5DcmVhdGVBdXRvbWF0aW9uUmVxdWVzdBokLmhhcm5lc3MudjEuQ3JlYXRlQXV0b21hdGlvblJlc3BvbnNlEloKD0xpc3RBdXRvbWF0aW9ucxIiLmhhcm5lc3MudjEuTGlzdEF1dG9tYXRpb25zUmVxdWVzdBojLmhhcm5lc3MudjEuTGlzdEF1dG9tYXRpb25zUmVzcG9uc2USVAoNR2V0QXV0b21hdGlvbhIgLmhhcm5lc3MudjEuR2V0QXV0b21hdGlvblJlcXVlc3QaIS5oYXJuZXNzLnYxLkdldEF1dG9tYXRpb25SZXNwb25zZRJdChBVcGRhdGVBdXRvbWF0aW9uEiMuaGFybmVzcy52MS5VcGRhdGVBdXRvbWF0aW9uUmVxdWVzdBokLmhhcm5lc3MudjEuVXBkYXRlQXV0b21hdGlvblJlc3BvbnNlEl0KEERlbGV0ZUF1dG9tYXRpb24SIy5oYXJuZXNzLnYxLkRlbGV0ZUF1dG9tYXRpb25SZXF1ZXN0GiQuaGFybmVzcy52MS5EZWxldGVBdXRvbWF0aW9uUmVzcG9uc2USWgoPUGF1c2VBdXRvbWF0aW9uEiIuaGFybmVzcy52MS5QYXVzZUF1dG9tYXRpb25SZXF1ZXN0GiMuaGFybmVzcy52MS5QYXVzZUF1dG9tYXRpb25SZXNwb25zZRJmChNSb3RhdGVXZWJob29rU2VjcmV0EiYuaGFybmVzcy52MS5Sb3RhdGVXZWJob29rU2VjcmV0UmVxdWVzdBonLmhhcm5lc3MudjEuUm90YXRlV2ViaG9va1NlY3JldFJlc3BvbnNlElcKDlRlc3RBdXRvbWF0aW9uEiEuaGFybmVzcy52MS5UZXN0QXV0b21hdGlvblJlcXVlc3QaIi5oYXJuZXNzLnYxLlRlc3RBdXRvbWF0aW9uUmVzcG9uc2USYwoSTGlzdEF1dG9tYXRpb25SdW5zEiUuaGFybmVzcy52MS5MaXN0QXV0b21hdGlvblJ1bnNSZXF1ZXN0GiYuaGFybmVzcy52MS5MaXN0QXV0b21hdGlvblJ1bnNSZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_google_protobuf_struct, file_harness_v1_common]);
 
 /**
+ * ScheduleTrigger specifies a cron schedule in an IANA time zone.
+ *
  * @generated from message harness.v1.ScheduleTrigger
  */
 export type ScheduleTrigger = Message<"harness.v1.ScheduleTrigger"> & {
@@ -38,6 +40,8 @@ export const ScheduleTriggerSchema: GenMessage<ScheduleTrigger> = /*@__PURE__*/
   messageDesc(file_harness_v1_automation, 0);
 
 /**
+ * WebhookTrigger describes the server-issued signed webhook URL.
+ *
  * @generated from message harness.v1.WebhookTrigger
  */
 export type WebhookTrigger = Message<"harness.v1.WebhookTrigger"> & {
@@ -55,6 +59,8 @@ export const WebhookTriggerSchema: GenMessage<WebhookTrigger> = /*@__PURE__*/
   messageDesc(file_harness_v1_automation, 1);
 
 /**
+ * Automation is an owner-managed definition; id and last_run are output-only.
+ *
  * @generated from message harness.v1.Automation
  */
 export type Automation = Message<"harness.v1.Automation"> & {
@@ -106,6 +112,8 @@ export type Automation = Message<"harness.v1.Automation"> & {
   notifyOnlyApprovalOrFailure: boolean;
 
   /**
+   * If enabled, include the previous run's summary in a fresh context.
+   *
    * @generated from field: bool continuity = 9;
    */
   continuity: boolean;
@@ -129,6 +137,8 @@ export const AutomationSchema: GenMessage<Automation> = /*@__PURE__*/
   messageDesc(file_harness_v1_automation, 2);
 
 /**
+ * CreateAutomationRequest supplies a new automation definition.
+ *
  * @generated from message harness.v1.CreateAutomationRequest
  */
 export type CreateAutomationRequest = Message<"harness.v1.CreateAutomationRequest"> & {
@@ -146,6 +156,8 @@ export const CreateAutomationRequestSchema: GenMessage<CreateAutomationRequest> 
   messageDesc(file_harness_v1_automation, 3);
 
 /**
+ * CreateAutomationResponse returns the created automation.
+ *
  * @generated from message harness.v1.CreateAutomationResponse
  */
 export type CreateAutomationResponse = Message<"harness.v1.CreateAutomationResponse"> & {
@@ -163,6 +175,8 @@ export const CreateAutomationResponseSchema: GenMessage<CreateAutomationResponse
   messageDesc(file_harness_v1_automation, 4);
 
 /**
+ * ListAutomationsRequest requests a page of the caller's automations.
+ *
  * @generated from message harness.v1.ListAutomationsRequest
  */
 export type ListAutomationsRequest = Message<"harness.v1.ListAutomationsRequest"> & {
@@ -185,6 +199,8 @@ export const ListAutomationsRequestSchema: GenMessage<ListAutomationsRequest> = 
   messageDesc(file_harness_v1_automation, 5);
 
 /**
+ * ListAutomationsResponse returns a page of automations.
+ *
  * @generated from message harness.v1.ListAutomationsResponse
  */
 export type ListAutomationsResponse = Message<"harness.v1.ListAutomationsResponse"> & {
@@ -207,6 +223,8 @@ export const ListAutomationsResponseSchema: GenMessage<ListAutomationsResponse> 
   messageDesc(file_harness_v1_automation, 6);
 
 /**
+ * GetAutomationRequest identifies an owned automation.
+ *
  * @generated from message harness.v1.GetAutomationRequest
  */
 export type GetAutomationRequest = Message<"harness.v1.GetAutomationRequest"> & {
@@ -224,6 +242,8 @@ export const GetAutomationRequestSchema: GenMessage<GetAutomationRequest> = /*@_
   messageDesc(file_harness_v1_automation, 7);
 
 /**
+ * GetAutomationResponse returns the automation.
+ *
  * @generated from message harness.v1.GetAutomationResponse
  */
 export type GetAutomationResponse = Message<"harness.v1.GetAutomationResponse"> & {
@@ -241,6 +261,8 @@ export const GetAutomationResponseSchema: GenMessage<GetAutomationResponse> = /*
   messageDesc(file_harness_v1_automation, 8);
 
 /**
+ * UpdateAutomationRequest replaces the owned automation definition.
+ *
  * @generated from message harness.v1.UpdateAutomationRequest
  */
 export type UpdateAutomationRequest = Message<"harness.v1.UpdateAutomationRequest"> & {
@@ -258,6 +280,8 @@ export const UpdateAutomationRequestSchema: GenMessage<UpdateAutomationRequest> 
   messageDesc(file_harness_v1_automation, 9);
 
 /**
+ * UpdateAutomationResponse returns the updated automation.
+ *
  * @generated from message harness.v1.UpdateAutomationResponse
  */
 export type UpdateAutomationResponse = Message<"harness.v1.UpdateAutomationResponse"> & {
@@ -275,6 +299,8 @@ export const UpdateAutomationResponseSchema: GenMessage<UpdateAutomationResponse
   messageDesc(file_harness_v1_automation, 10);
 
 /**
+ * DeleteAutomationRequest identifies an owned automation to delete.
+ *
  * @generated from message harness.v1.DeleteAutomationRequest
  */
 export type DeleteAutomationRequest = Message<"harness.v1.DeleteAutomationRequest"> & {
@@ -292,6 +318,8 @@ export const DeleteAutomationRequestSchema: GenMessage<DeleteAutomationRequest> 
   messageDesc(file_harness_v1_automation, 11);
 
 /**
+ * DeleteAutomationResponse acknowledges deletion.
+ *
  * @generated from message harness.v1.DeleteAutomationResponse
  */
 export type DeleteAutomationResponse = Message<"harness.v1.DeleteAutomationResponse"> & {
@@ -305,6 +333,8 @@ export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse
   messageDesc(file_harness_v1_automation, 12);
 
 /**
+ * PauseAutomationRequest sets the paused state of an owned automation.
+ *
  * @generated from message harness.v1.PauseAutomationRequest
  */
 export type PauseAutomationRequest = Message<"harness.v1.PauseAutomationRequest"> & {
@@ -327,6 +357,8 @@ export const PauseAutomationRequestSchema: GenMessage<PauseAutomationRequest> = 
   messageDesc(file_harness_v1_automation, 13);
 
 /**
+ * PauseAutomationResponse returns the updated automation.
+ *
  * @generated from message harness.v1.PauseAutomationResponse
  */
 export type PauseAutomationResponse = Message<"harness.v1.PauseAutomationResponse"> & {
@@ -344,6 +376,8 @@ export const PauseAutomationResponseSchema: GenMessage<PauseAutomationResponse> 
   messageDesc(file_harness_v1_automation, 14);
 
 /**
+ * RotateWebhookSecretRequest rotates an owned webhook's signing secret.
+ *
  * @generated from message harness.v1.RotateWebhookSecretRequest
  */
 export type RotateWebhookSecretRequest = Message<"harness.v1.RotateWebhookSecretRequest"> & {
@@ -380,6 +414,8 @@ export const RotateWebhookSecretResponseSchema: GenMessage<RotateWebhookSecretRe
   messageDesc(file_harness_v1_automation, 16);
 
 /**
+ * TestAutomationRequest starts an owned automation with an optional sample payload.
+ *
  * @generated from message harness.v1.TestAutomationRequest
  */
 export type TestAutomationRequest = Message<"harness.v1.TestAutomationRequest"> & {
@@ -402,6 +438,8 @@ export const TestAutomationRequestSchema: GenMessage<TestAutomationRequest> = /*
   messageDesc(file_harness_v1_automation, 17);
 
 /**
+ * TestAutomationResponse identifies the newly started run.
+ *
  * @generated from message harness.v1.TestAutomationResponse
  */
 export type TestAutomationResponse = Message<"harness.v1.TestAutomationResponse"> & {
@@ -419,6 +457,8 @@ export const TestAutomationResponseSchema: GenMessage<TestAutomationResponse> = 
   messageDesc(file_harness_v1_automation, 18);
 
 /**
+ * ListAutomationRunsRequest requests a page of an owned automation's runs.
+ *
  * @generated from message harness.v1.ListAutomationRunsRequest
  */
 export type ListAutomationRunsRequest = Message<"harness.v1.ListAutomationRunsRequest"> & {
@@ -446,6 +486,8 @@ export const ListAutomationRunsRequestSchema: GenMessage<ListAutomationRunsReque
   messageDesc(file_harness_v1_automation, 19);
 
 /**
+ * ListAutomationRunsResponse returns a page of runs.
+ *
  * @generated from message harness.v1.ListAutomationRunsResponse
  */
 export type ListAutomationRunsResponse = Message<"harness.v1.ListAutomationRunsResponse"> & {

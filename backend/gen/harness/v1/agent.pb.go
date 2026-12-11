@@ -122,6 +122,7 @@ func (ChangeOperation) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_agent_proto_rawDescGZIP(), []int{1}
 }
 
+// Model describes an allowlisted model in the picker.
 type Model struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -190,6 +191,7 @@ func (x *Model) GetRoute() string {
 	return ""
 }
 
+// Tool describes an available MCP tool.
 type Tool struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -250,6 +252,7 @@ func (x *Tool) GetRequiresApproval() bool {
 	return false
 }
 
+// McpServer describes a catalog server and its tools.
 type McpServer struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -326,21 +329,29 @@ func (x *McpServer) GetCredentialMode() string {
 	return ""
 }
 
+// Agent is an output-only picker and Agents-page catalog entry.
 type Agent struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Name                  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Kind                  AgentKind              `protobuf:"varint,2,opt,name=kind,proto3,enum=harness.v1.AgentKind" json:"kind,omitempty"`
-	Description           string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	IconUrl               string                 `protobuf:"bytes,4,opt,name=icon_url,json=iconUrl,proto3" json:"icon_url,omitempty"`
-	Status                string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
-	McpServerIds          []string               `protobuf:"bytes,6,rep,name=mcp_server_ids,json=mcpServerIds,proto3" json:"mcp_server_ids,omitempty"`
-	MemberNames           []string               `protobuf:"bytes,7,rep,name=member_names,json=memberNames,proto3" json:"member_names,omitempty"`
-	TeamNames             []string               `protobuf:"bytes,8,rep,name=team_names,json=teamNames,proto3" json:"team_names,omitempty"`
-	CredentialDescription string                 `protobuf:"bytes,9,opt,name=credential_description,json=credentialDescription,proto3" json:"credential_description,omitempty"`
-	Change                *AgentChange           `protobuf:"bytes,10,opt,name=change,proto3" json:"change,omitempty"`
-	AcceptedInputTypes    []string               `protobuf:"bytes,11,rep,name=accepted_input_types,json=acceptedInputTypes,proto3" json:"accepted_input_types,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind        AgentKind              `protobuf:"varint,2,opt,name=kind,proto3,enum=harness.v1.AgentKind" json:"kind,omitempty"`
+	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// Backend-served icon URL, normally /api/agents/{name}/icon.
+	IconUrl               string   `protobuf:"bytes,4,opt,name=icon_url,json=iconUrl,proto3" json:"icon_url,omitempty"`
+	Status                string   `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	McpServerIds          []string `protobuf:"bytes,6,rep,name=mcp_server_ids,json=mcpServerIds,proto3" json:"mcp_server_ids,omitempty"`
+	MemberNames           []string `protobuf:"bytes,7,rep,name=member_names,json=memberNames,proto3" json:"member_names,omitempty"`
+	TeamNames             []string `protobuf:"bytes,8,rep,name=team_names,json=teamNames,proto3" json:"team_names,omitempty"`
+	CredentialDescription string   `protobuf:"bytes,9,opt,name=credential_description,json=credentialDescription,proto3" json:"credential_description,omitempty"`
+	// Optional pending or completed PR state.
+	Change *AgentChange `protobuf:"bytes,10,opt,name=change,proto3" json:"change,omitempty"`
+	// Agent-card accepted input modes; controls attachment availability.
+	AcceptedInputTypes []string `protobuf:"bytes,11,rep,name=accepted_input_types,json=acceptedInputTypes,proto3" json:"accepted_input_types,omitempty"`
+	// Output-only user-facing name; name remains the stable catalog identifier.
+	DisplayName string `protobuf:"bytes,12,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// Output-only per-server tools made available to this agent.
+	Tools         []*ToolSelection `protobuf:"bytes,13,rep,name=tools,proto3" json:"tools,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Agent) Reset() {
@@ -450,6 +461,21 @@ func (x *Agent) GetAcceptedInputTypes() []string {
 	return nil
 }
 
+func (x *Agent) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *Agent) GetTools() []*ToolSelection {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+// ListModelsRequest requests a page of allowlisted models.
 type ListModelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -502,6 +528,7 @@ func (x *ListModelsRequest) GetPageToken() string {
 	return ""
 }
 
+// ListModelsResponse returns a page of models.
 type ListModelsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Models        []*Model               `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
@@ -554,6 +581,7 @@ func (x *ListModelsResponse) GetNextPageToken() string {
 	return ""
 }
 
+// ListAgentsRequest requests a page of agents and teams.
 type ListAgentsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -606,6 +634,7 @@ func (x *ListAgentsRequest) GetPageToken() string {
 	return ""
 }
 
+// ListAgentsResponse returns teams and specialized agents, teams first.
 type ListAgentsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Agents        []*Agent               `protobuf:"bytes,1,rep,name=agents,proto3" json:"agents,omitempty"`
@@ -658,6 +687,7 @@ func (x *ListAgentsResponse) GetNextPageToken() string {
 	return ""
 }
 
+// ListMcpServersRequest requests a page of MCP servers.
 type ListMcpServersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -710,6 +740,7 @@ func (x *ListMcpServersRequest) GetPageToken() string {
 	return ""
 }
 
+// ListMcpServersResponse returns servers and their tools.
 type ListMcpServersResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Servers       []*McpServer           `protobuf:"bytes,1,rep,name=servers,proto3" json:"servers,omitempty"`
@@ -762,6 +793,7 @@ func (x *ListMcpServersResponse) GetNextPageToken() string {
 	return ""
 }
 
+// ListCredentialReferencesRequest requests existing Git credential references.
 type ListCredentialReferencesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -814,6 +846,7 @@ func (x *ListCredentialReferencesRequest) GetPageToken() string {
 	return ""
 }
 
+// ListCredentialReferencesResponse returns a page of references, not secrets.
 type ListCredentialReferencesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	References    []string               `protobuf:"bytes,1,rep,name=references,proto3" json:"references,omitempty"`
@@ -866,6 +899,7 @@ func (x *ListCredentialReferencesResponse) GetNextPageToken() string {
 	return ""
 }
 
+// ToolSelection identifies tools enabled on one server.
 type ToolSelection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ServerId      string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
@@ -918,6 +952,7 @@ func (x *ToolSelection) GetToolNames() []string {
 	return nil
 }
 
+// AgentDefinition is the caller-provided desired agent or team definition.
 type AgentDefinition struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Name                 string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1034,6 +1069,7 @@ func (x *AgentDefinition) GetTeamStrategy() TeamStrategy {
 	return TeamStrategy_TEAM_STRATEGY_UNSPECIFIED
 }
 
+// AgentChangeSpec describes a create, edit, or delete PR.
 type AgentChangeSpec struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Operation     ChangeOperation        `protobuf:"varint,1,opt,name=operation,proto3,enum=harness.v1.ChangeOperation" json:"operation,omitempty"`
@@ -1086,6 +1122,7 @@ func (x *AgentChangeSpec) GetDefinition() *AgentDefinition {
 	return nil
 }
 
+// PreviewFile contains one exact generated Git file.
 type PreviewFile struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -1138,6 +1175,7 @@ func (x *PreviewFile) GetYaml() string {
 	return ""
 }
 
+// PreviewAgentChangeRequest requests generated files without opening a PR.
 type PreviewAgentChangeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Change        *AgentChangeSpec       `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
@@ -1182,6 +1220,7 @@ func (x *PreviewAgentChangeRequest) GetChange() *AgentChangeSpec {
 	return nil
 }
 
+// PreviewAgentChangeResponse includes files and a token binding the preview.
 type PreviewAgentChangeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Files         []*PreviewFile         `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
@@ -1234,6 +1273,7 @@ func (x *PreviewAgentChangeResponse) GetPreviewToken() string {
 	return ""
 }
 
+// OpenAgentChangeRequest opens a PR for the previewed change.
 type OpenAgentChangeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Change        *AgentChangeSpec       `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
@@ -1286,6 +1326,7 @@ func (x *OpenAgentChangeRequest) GetPreviewToken() string {
 	return ""
 }
 
+// OpenAgentChangeResponse identifies the newly opened PR.
 type OpenAgentChangeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Change        *AgentChange           `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
@@ -1330,6 +1371,7 @@ func (x *OpenAgentChangeResponse) GetChange() *AgentChange {
 	return nil
 }
 
+// GetAgentChangeRequest identifies an agent change.
 type GetAgentChangeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChangeId      string                 `protobuf:"bytes,1,opt,name=change_id,json=changeId,proto3" json:"change_id,omitempty"`
@@ -1374,6 +1416,7 @@ func (x *GetAgentChangeRequest) GetChangeId() string {
 	return ""
 }
 
+// GetAgentChangeResponse returns tracked PR and readiness state.
 type GetAgentChangeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Change        *AgentChange           `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
@@ -1418,6 +1461,7 @@ func (x *GetAgentChangeResponse) GetChange() *AgentChange {
 	return nil
 }
 
+// AgentChange is output-only Git PR and rollout state.
 type AgentChange struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1522,7 +1566,7 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12&\n" +
 	"\x05tools\x18\x04 \x03(\v2\x10.harness.v1.ToolR\x05tools\x12'\n" +
-	"\x0fcredential_mode\x18\x05 \x01(\tR\x0ecredentialMode\"\x9d\x03\n" +
+	"\x0fcredential_mode\x18\x05 \x01(\tR\x0ecredentialMode\"\xf1\x03\n" +
 	"\x05Agent\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12)\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x15.harness.v1.AgentKindR\x04kind\x12 \n" +
@@ -1536,7 +1580,9 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x16credential_description\x18\t \x01(\tR\x15credentialDescription\x12/\n" +
 	"\x06change\x18\n" +
 	" \x01(\v2\x17.harness.v1.AgentChangeR\x06change\x120\n" +
-	"\x14accepted_input_types\x18\v \x03(\tR\x12acceptedInputTypes\"O\n" +
+	"\x14accepted_input_types\x18\v \x03(\tR\x12acceptedInputTypes\x12!\n" +
+	"\fdisplay_name\x18\f \x01(\tR\vdisplayName\x12/\n" +
+	"\x05tools\x18\r \x03(\v2\x19.harness.v1.ToolSelectionR\x05tools\"O\n" +
 	"\x11ListModelsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1679,39 +1725,40 @@ var file_harness_v1_agent_proto_depIdxs = []int32{
 	3,  // 0: harness.v1.McpServer.tools:type_name -> harness.v1.Tool
 	25, // 1: harness.v1.Agent.kind:type_name -> harness.v1.AgentKind
 	24, // 2: harness.v1.Agent.change:type_name -> harness.v1.AgentChange
-	2,  // 3: harness.v1.ListModelsResponse.models:type_name -> harness.v1.Model
-	5,  // 4: harness.v1.ListAgentsResponse.agents:type_name -> harness.v1.Agent
-	4,  // 5: harness.v1.ListMcpServersResponse.servers:type_name -> harness.v1.McpServer
-	25, // 6: harness.v1.AgentDefinition.kind:type_name -> harness.v1.AgentKind
-	14, // 7: harness.v1.AgentDefinition.tools:type_name -> harness.v1.ToolSelection
-	0,  // 8: harness.v1.AgentDefinition.team_strategy:type_name -> harness.v1.TeamStrategy
-	1,  // 9: harness.v1.AgentChangeSpec.operation:type_name -> harness.v1.ChangeOperation
-	15, // 10: harness.v1.AgentChangeSpec.definition:type_name -> harness.v1.AgentDefinition
-	16, // 11: harness.v1.PreviewAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
-	17, // 12: harness.v1.PreviewAgentChangeResponse.files:type_name -> harness.v1.PreviewFile
-	16, // 13: harness.v1.OpenAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
-	24, // 14: harness.v1.OpenAgentChangeResponse.change:type_name -> harness.v1.AgentChange
-	24, // 15: harness.v1.GetAgentChangeResponse.change:type_name -> harness.v1.AgentChange
-	25, // 16: harness.v1.AgentChange.kind:type_name -> harness.v1.AgentKind
-	6,  // 17: harness.v1.AgentService.ListModels:input_type -> harness.v1.ListModelsRequest
-	8,  // 18: harness.v1.AgentService.ListAgents:input_type -> harness.v1.ListAgentsRequest
-	10, // 19: harness.v1.AgentService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
-	12, // 20: harness.v1.AgentService.ListCredentialReferences:input_type -> harness.v1.ListCredentialReferencesRequest
-	18, // 21: harness.v1.AgentService.PreviewAgentChange:input_type -> harness.v1.PreviewAgentChangeRequest
-	20, // 22: harness.v1.AgentService.OpenAgentChange:input_type -> harness.v1.OpenAgentChangeRequest
-	22, // 23: harness.v1.AgentService.GetAgentChange:input_type -> harness.v1.GetAgentChangeRequest
-	7,  // 24: harness.v1.AgentService.ListModels:output_type -> harness.v1.ListModelsResponse
-	9,  // 25: harness.v1.AgentService.ListAgents:output_type -> harness.v1.ListAgentsResponse
-	11, // 26: harness.v1.AgentService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
-	13, // 27: harness.v1.AgentService.ListCredentialReferences:output_type -> harness.v1.ListCredentialReferencesResponse
-	19, // 28: harness.v1.AgentService.PreviewAgentChange:output_type -> harness.v1.PreviewAgentChangeResponse
-	21, // 29: harness.v1.AgentService.OpenAgentChange:output_type -> harness.v1.OpenAgentChangeResponse
-	23, // 30: harness.v1.AgentService.GetAgentChange:output_type -> harness.v1.GetAgentChangeResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	14, // 3: harness.v1.Agent.tools:type_name -> harness.v1.ToolSelection
+	2,  // 4: harness.v1.ListModelsResponse.models:type_name -> harness.v1.Model
+	5,  // 5: harness.v1.ListAgentsResponse.agents:type_name -> harness.v1.Agent
+	4,  // 6: harness.v1.ListMcpServersResponse.servers:type_name -> harness.v1.McpServer
+	25, // 7: harness.v1.AgentDefinition.kind:type_name -> harness.v1.AgentKind
+	14, // 8: harness.v1.AgentDefinition.tools:type_name -> harness.v1.ToolSelection
+	0,  // 9: harness.v1.AgentDefinition.team_strategy:type_name -> harness.v1.TeamStrategy
+	1,  // 10: harness.v1.AgentChangeSpec.operation:type_name -> harness.v1.ChangeOperation
+	15, // 11: harness.v1.AgentChangeSpec.definition:type_name -> harness.v1.AgentDefinition
+	16, // 12: harness.v1.PreviewAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
+	17, // 13: harness.v1.PreviewAgentChangeResponse.files:type_name -> harness.v1.PreviewFile
+	16, // 14: harness.v1.OpenAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
+	24, // 15: harness.v1.OpenAgentChangeResponse.change:type_name -> harness.v1.AgentChange
+	24, // 16: harness.v1.GetAgentChangeResponse.change:type_name -> harness.v1.AgentChange
+	25, // 17: harness.v1.AgentChange.kind:type_name -> harness.v1.AgentKind
+	6,  // 18: harness.v1.AgentService.ListModels:input_type -> harness.v1.ListModelsRequest
+	8,  // 19: harness.v1.AgentService.ListAgents:input_type -> harness.v1.ListAgentsRequest
+	10, // 20: harness.v1.AgentService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
+	12, // 21: harness.v1.AgentService.ListCredentialReferences:input_type -> harness.v1.ListCredentialReferencesRequest
+	18, // 22: harness.v1.AgentService.PreviewAgentChange:input_type -> harness.v1.PreviewAgentChangeRequest
+	20, // 23: harness.v1.AgentService.OpenAgentChange:input_type -> harness.v1.OpenAgentChangeRequest
+	22, // 24: harness.v1.AgentService.GetAgentChange:input_type -> harness.v1.GetAgentChangeRequest
+	7,  // 25: harness.v1.AgentService.ListModels:output_type -> harness.v1.ListModelsResponse
+	9,  // 26: harness.v1.AgentService.ListAgents:output_type -> harness.v1.ListAgentsResponse
+	11, // 27: harness.v1.AgentService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
+	13, // 28: harness.v1.AgentService.ListCredentialReferences:output_type -> harness.v1.ListCredentialReferencesResponse
+	19, // 29: harness.v1.AgentService.PreviewAgentChange:output_type -> harness.v1.PreviewAgentChangeResponse
+	21, // 30: harness.v1.AgentService.OpenAgentChange:output_type -> harness.v1.OpenAgentChangeResponse
+	23, // 31: harness.v1.AgentService.GetAgentChange:output_type -> harness.v1.GetAgentChangeResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_agent_proto_init() }

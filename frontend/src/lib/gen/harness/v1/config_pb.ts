@@ -13,6 +13,8 @@ export const file_harness_v1_config: GenFile = /*@__PURE__*/
   fileDesc("ChdoYXJuZXNzL3YxL2NvbmZpZy5wcm90bxIKaGFybmVzcy52MSISChBHZXRDb25maWdSZXF1ZXN0IqIBChFHZXRDb25maWdSZXNwb25zZRIQCghhcHBfbmFtZRgBIAEoCRJGCg1mZWF0dXJlX2ZsYWdzGAIgAygLMi8uaGFybmVzcy52MS5HZXRDb25maWdSZXNwb25zZS5GZWF0dXJlRmxhZ3NFbnRyeRozChFGZWF0dXJlRmxhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAg6AjgBMlkKDUNvbmZpZ1NlcnZpY2USSAoJR2V0Q29uZmlnEhwuaGFybmVzcy52MS5HZXRDb25maWdSZXF1ZXN0Gh0uaGFybmVzcy52MS5HZXRDb25maWdSZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw");
 
 /**
+ * GetConfigRequest requests runtime feature configuration.
+ *
  * @generated from message harness.v1.GetConfigRequest
  */
 export type GetConfigRequest = Message<"harness.v1.GetConfigRequest"> & {
@@ -26,6 +28,8 @@ export const GetConfigRequestSchema: GenMessage<GetConfigRequest> = /*@__PURE__*
   messageDesc(file_harness_v1_config, 0);
 
 /**
+ * GetConfigResponse contains deployment-provided, output-only values.
+ *
  * @generated from message harness.v1.GetConfigResponse
  */
 export type GetConfigResponse = Message<"harness.v1.GetConfigResponse"> & {

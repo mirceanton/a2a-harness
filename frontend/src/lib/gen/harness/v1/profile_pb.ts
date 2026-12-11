@@ -17,6 +17,8 @@ export const file_harness_v1_profile: GenFile = /*@__PURE__*/
   fileDesc("ChhoYXJuZXNzL3YxL3Byb2ZpbGUucHJvdG8SCmhhcm5lc3MudjEiEwoRR2V0UHJvZmlsZVJlcXVlc3QiaQoSR2V0UHJvZmlsZVJlc3BvbnNlEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCRINCgVyZWFsbRgEIAEoCRINCgVyb2xlcxgFIAMoCSJ0ChFOb3RpZmljYXRpb25Sb3V0ZRIsCgVldmVudBgBIAEoDjIdLmhhcm5lc3MudjEuTm90aWZpY2F0aW9uRXZlbnQSMQoIY2hhbm5lbHMYAiADKA4yHy5oYXJuZXNzLnYxLk5vdGlmaWNhdGlvbkNoYW5uZWwifAoPQ2hhbm5lbFNldHRpbmdzEjAKB2NoYW5uZWwYASABKA4yHy5oYXJuZXNzLnYxLk5vdGlmaWNhdGlvbkNoYW5uZWwSDwoHZW5hYmxlZBgCIAEoCBITCgtkZXN0aW5hdGlvbhgDIAEoCRIRCgljb25uZWN0ZWQYBCABKAgiTAoKUXVpZXRIb3VycxIPCgdlbmFibGVkGAEgASgIEg0KBXN0YXJ0GAIgASgJEgsKA2VuZBgDIAEoCRIRCgl0aW1lX3pvbmUYBCABKAkisQIKCFNldHRpbmdzEg0KBXRoZW1lGAEgASgJEhQKDGFjY2VudF9jb2xvchgCIAEoCRIPCgdkZW5zaXR5GAMgASgJEhgKEGRlZmF1bHRfbW9kZWxfaWQYBCABKAkSGgoSZGljdGF0aW9uX2xhbmd1YWdlGAUgASgJEg0KBXZvaWNlGAYgASgJEhIKCnJlYWRfYWxvdWQYByABKAgSLQoIY2hhbm5lbHMYCCADKAsyGy5oYXJuZXNzLnYxLkNoYW5uZWxTZXR0aW5ncxI6ChNub3RpZmljYXRpb25fcm91dGVzGAkgAygLMh0uaGFybmVzcy52MS5Ob3RpZmljYXRpb25Sb3V0ZRIrCgtxdWlldF9ob3VycxgKIAEoCzIWLmhhcm5lc3MudjEuUXVpZXRIb3VycyIUChJHZXRTZXR0aW5nc1JlcXVlc3QiPQoTR2V0U2V0dGluZ3NSZXNwb25zZRImCghzZXR0aW5ncxgBIAEoCzIULmhhcm5lc3MudjEuU2V0dGluZ3MiPwoVVXBkYXRlU2V0dGluZ3NSZXF1ZXN0EiYKCHNldHRpbmdzGAEgASgLMhQuaGFybmVzcy52MS5TZXR0aW5ncyJAChZVcGRhdGVTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQuaGFybmVzcy52MS5TZXR0aW5ncyJLChdUZXN0Tm90aWZpY2F0aW9uUmVxdWVzdBIwCgdjaGFubmVsGAEgASgOMh8uaGFybmVzcy52MS5Ob3RpZmljYXRpb25DaGFubmVsIjkKGFRlc3ROb3RpZmljYXRpb25SZXNwb25zZRIMCgRzZW50GAEgASgIEg8KB21lc3NhZ2UYAiABKAkiaQoLVXNhZ2VUb3RhbHMSFAoMaW5wdXRfdG9rZW5zGAEgASgDEhUKDW91dHB1dF90b2tlbnMYAiABKAMSDAoEY29zdBgDIAEoARIQCghyZXF1ZXN0cxgEIAEoAxINCgVjaGF0cxgFIAEoAyJBCghVc2FnZURheRIMCgRkYXRlGAEgASgJEicKBnRvdGFscxgCIAEoCzIXLmhhcm5lc3MudjEuVXNhZ2VUb3RhbHMiWwoOVXNhZ2VCcmVha2Rvd24SCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEicKBnRvdGFscxgDIAEoCzIXLmhhcm5lc3MudjEuVXNhZ2VUb3RhbHMihgEKD0dldFVzYWdlUmVxdWVzdBIuCgpzdGFydF90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNYWN0aXZpdHlfeWVhchgDIAEoBSL0AQoQR2V0VXNhZ2VSZXNwb25zZRInCgZ0b3RhbHMYASABKAsyFy5oYXJuZXNzLnYxLlVzYWdlVG90YWxzEiYKCGFjdGl2aXR5GAIgAygLMhQuaGFybmVzcy52MS5Vc2FnZURheRIsCghieV9tb2RlbBgDIAMoCzIaLmhhcm5lc3MudjEuVXNhZ2VCcmVha2Rvd24SLAoIYnlfYWdlbnQYBCADKAsyGi5oYXJuZXNzLnYxLlVzYWdlQnJlYWtkb3duEjMKD21vc3RfdXNlZF9hZ2VudBgFIAEoCzIaLmhhcm5lc3MudjEuVXNhZ2VCcmVha2Rvd24i3AEKC0FjY2Vzc0VudHJ5EiQKBGtpbmQYASABKA4yFi5oYXJuZXNzLnYxLkFjY2Vzc0tpbmQSCgoCaWQYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEhYKDmdyYW50aW5nX3JvbGVzGAQgAygJEiAKBW1vZGVsGAUgASgLMhEuaGFybmVzcy52MS5Nb2RlbBIpCgptY3Bfc2VydmVyGAYgASgLMhUuaGFybmVzcy52MS5NY3BTZXJ2ZXISIAoFYWdlbnQYByABKAsyES5oYXJuZXNzLnYxLkFnZW50ImAKEUxpc3RBY2Nlc3NSZXF1ZXN0EiQKBGtpbmQYASABKA4yFi5oYXJuZXNzLnYxLkFjY2Vzc0tpbmQSEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkiZgoSTGlzdEFjY2Vzc1Jlc3BvbnNlEigKB2VudHJpZXMYASADKAsyFy5oYXJuZXNzLnYxLkFjY2Vzc0VudHJ5EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRINCgVyb2xlcxgDIAMoCSrAAQoTTm90aWZpY2F0aW9uQ2hhbm5lbBIkCiBOT1RJRklDQVRJT05fQ0hBTk5FTF9VTlNQRUNJRklFRBAAEh0KGU5PVElGSUNBVElPTl9DSEFOTkVMX05URlkQARIhCh1OT1RJRklDQVRJT05fQ0hBTk5FTF9QVVNIT1ZFUhACEh4KGk5PVElGSUNBVElPTl9DSEFOTkVMX0VNQUlMEAMSIQodTk9USUZJQ0FUSU9OX0NIQU5ORUxfV0VCX1BVU0gQBCruAQoRTm90aWZpY2F0aW9uRXZlbnQSIgoeTk9USUZJQ0FUSU9OX0VWRU5UX1VOU1BFQ0lGSUVEEAASJgoiTk9USUZJQ0FUSU9OX0VWRU5UX0FQUFJPVkFMX05FRURFRBABEiEKHU5PVElGSUNBVElPTl9FVkVOVF9SVU5fRkFJTEVEEAISIwofTk9USUZJQ0FUSU9OX0VWRU5UX1JVTl9GSU5JU0hFRBADEiAKHE5PVElGSUNBVElPTl9FVkVOVF9QUl9NRVJHRUQQBBIjCh9OT1RJRklDQVRJT05fRVZFTlRfV0VFS0xZX1VTQUdFEAUqcwoKQWNjZXNzS2luZBIbChdBQ0NFU1NfS0lORF9VTlNQRUNJRklFRBAAEhUKEUFDQ0VTU19LSU5EX01PREVMEAESGgoWQUNDRVNTX0tJTkRfTUNQX1NFUlZFUhACEhUKEUFDQ0VTU19LSU5EX0FHRU5UEAMy+QMKDlByb2ZpbGVTZXJ2aWNlEksKCkdldFByb2ZpbGUSHS5oYXJuZXNzLnYxLkdldFByb2ZpbGVSZXF1ZXN0Gh4uaGFybmVzcy52MS5HZXRQcm9maWxlUmVzcG9uc2USTgoLR2V0U2V0dGluZ3MSHi5oYXJuZXNzLnYxLkdldFNldHRpbmdzUmVxdWVzdBofLmhhcm5lc3MudjEuR2V0U2V0dGluZ3NSZXNwb25zZRJXCg5VcGRhdGVTZXR0aW5ncxIhLmhhcm5lc3MudjEuVXBkYXRlU2V0dGluZ3NSZXF1ZXN0GiIuaGFybmVzcy52MS5VcGRhdGVTZXR0aW5nc1Jlc3BvbnNlEl0KEFRlc3ROb3RpZmljYXRpb24SIy5oYXJuZXNzLnYxLlRlc3ROb3RpZmljYXRpb25SZXF1ZXN0GiQuaGFybmVzcy52MS5UZXN0Tm90aWZpY2F0aW9uUmVzcG9uc2USRQoIR2V0VXNhZ2USGy5oYXJuZXNzLnYxLkdldFVzYWdlUmVxdWVzdBocLmhhcm5lc3MudjEuR2V0VXNhZ2VSZXNwb25zZRJLCgpMaXN0QWNjZXNzEh0uaGFybmVzcy52MS5MaXN0QWNjZXNzUmVxdWVzdBoeLmhhcm5lc3MudjEuTGlzdEFjY2Vzc1Jlc3BvbnNlQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_harness_v1_agent]);
 
 /**
+ * GetProfileRequest requests the signed-in user's identity.
+ *
  * @generated from message harness.v1.GetProfileRequest
  */
 export type GetProfileRequest = Message<"harness.v1.GetProfileRequest"> & {
@@ -30,6 +32,8 @@ export const GetProfileRequestSchema: GenMessage<GetProfileRequest> = /*@__PURE_
   messageDesc(file_harness_v1_profile, 0);
 
 /**
+ * GetProfileResponse contains output-only identity and roles.
+ *
  * @generated from message harness.v1.GetProfileResponse
  */
 export type GetProfileResponse = Message<"harness.v1.GetProfileResponse"> & {
@@ -67,6 +71,8 @@ export const GetProfileResponseSchema: GenMessage<GetProfileResponse> = /*@__PUR
   messageDesc(file_harness_v1_profile, 1);
 
 /**
+ * NotificationRoute selects channels for an event.
+ *
  * @generated from message harness.v1.NotificationRoute
  */
 export type NotificationRoute = Message<"harness.v1.NotificationRoute"> & {
@@ -89,6 +95,8 @@ export const NotificationRouteSchema: GenMessage<NotificationRoute> = /*@__PURE_
   messageDesc(file_harness_v1_profile, 2);
 
 /**
+ * ChannelSettings describes a notification destination and its status.
+ *
  * @generated from message harness.v1.ChannelSettings
  */
 export type ChannelSettings = Message<"harness.v1.ChannelSettings"> & {
@@ -108,6 +116,8 @@ export type ChannelSettings = Message<"harness.v1.ChannelSettings"> & {
   destination: string;
 
   /**
+   * Output-only connectivity state.
+   *
    * @generated from field: bool connected = 4;
    */
   connected: boolean;
@@ -121,6 +131,8 @@ export const ChannelSettingsSchema: GenMessage<ChannelSettings> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 3);
 
 /**
+ * QuietHours defines a local daily interval; approvals and failures bypass it.
+ *
  * @generated from message harness.v1.QuietHours
  */
 export type QuietHours = Message<"harness.v1.QuietHours"> & {
@@ -130,6 +142,8 @@ export type QuietHours = Message<"harness.v1.QuietHours"> & {
   enabled: boolean;
 
   /**
+   * Start and end are local HH:MM; time_zone is an IANA zone.
+   *
    * @generated from field: string start = 2;
    */
   start: string;
@@ -153,6 +167,8 @@ export const QuietHoursSchema: GenMessage<QuietHours> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 4);
 
 /**
+ * Settings is the caller's appearance, voice, and notification configuration.
+ *
  * @generated from message harness.v1.Settings
  */
 export type Settings = Message<"harness.v1.Settings"> & {
@@ -215,6 +231,8 @@ export const SettingsSchema: GenMessage<Settings> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 5);
 
 /**
+ * GetSettingsRequest requests the caller's settings.
+ *
  * @generated from message harness.v1.GetSettingsRequest
  */
 export type GetSettingsRequest = Message<"harness.v1.GetSettingsRequest"> & {
@@ -228,6 +246,8 @@ export const GetSettingsRequestSchema: GenMessage<GetSettingsRequest> = /*@__PUR
   messageDesc(file_harness_v1_profile, 6);
 
 /**
+ * GetSettingsResponse returns the settings.
+ *
  * @generated from message harness.v1.GetSettingsResponse
  */
 export type GetSettingsResponse = Message<"harness.v1.GetSettingsResponse"> & {
@@ -245,6 +265,8 @@ export const GetSettingsResponseSchema: GenMessage<GetSettingsResponse> = /*@__P
   messageDesc(file_harness_v1_profile, 7);
 
 /**
+ * UpdateSettingsRequest replaces the caller's settings.
+ *
  * @generated from message harness.v1.UpdateSettingsRequest
  */
 export type UpdateSettingsRequest = Message<"harness.v1.UpdateSettingsRequest"> & {
@@ -262,6 +284,8 @@ export const UpdateSettingsRequestSchema: GenMessage<UpdateSettingsRequest> = /*
   messageDesc(file_harness_v1_profile, 8);
 
 /**
+ * UpdateSettingsResponse returns saved settings.
+ *
  * @generated from message harness.v1.UpdateSettingsResponse
  */
 export type UpdateSettingsResponse = Message<"harness.v1.UpdateSettingsResponse"> & {
@@ -279,6 +303,8 @@ export const UpdateSettingsResponseSchema: GenMessage<UpdateSettingsResponse> = 
   messageDesc(file_harness_v1_profile, 9);
 
 /**
+ * TestNotificationRequest sends a test to the selected configured channel.
+ *
  * @generated from message harness.v1.TestNotificationRequest
  */
 export type TestNotificationRequest = Message<"harness.v1.TestNotificationRequest"> & {
@@ -296,6 +322,8 @@ export const TestNotificationRequestSchema: GenMessage<TestNotificationRequest> 
   messageDesc(file_harness_v1_profile, 10);
 
 /**
+ * TestNotificationResponse reports delivery attempt status.
+ *
  * @generated from message harness.v1.TestNotificationResponse
  */
 export type TestNotificationResponse = Message<"harness.v1.TestNotificationResponse"> & {
@@ -318,6 +346,8 @@ export const TestNotificationResponseSchema: GenMessage<TestNotificationResponse
   messageDesc(file_harness_v1_profile, 11);
 
 /**
+ * UsageTotals contains output-only aggregate token, request, chat, and cost data.
+ *
  * @generated from message harness.v1.UsageTotals
  */
 export type UsageTotals = Message<"harness.v1.UsageTotals"> & {
@@ -355,6 +385,8 @@ export const UsageTotalsSchema: GenMessage<UsageTotals> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 12);
 
 /**
+ * UsageDay aggregates usage for an ISO calendar date.
+ *
  * @generated from message harness.v1.UsageDay
  */
 export type UsageDay = Message<"harness.v1.UsageDay"> & {
@@ -377,6 +409,8 @@ export const UsageDaySchema: GenMessage<UsageDay> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 13);
 
 /**
+ * UsageBreakdown aggregates usage for a model or agent.
+ *
  * @generated from message harness.v1.UsageBreakdown
  */
 export type UsageBreakdown = Message<"harness.v1.UsageBreakdown"> & {
@@ -404,6 +438,8 @@ export const UsageBreakdownSchema: GenMessage<UsageBreakdown> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 14);
 
 /**
+ * GetUsageRequest selects a reporting interval and activity grid year.
+ *
  * @generated from message harness.v1.GetUsageRequest
  */
 export type GetUsageRequest = Message<"harness.v1.GetUsageRequest"> & {
@@ -431,6 +467,8 @@ export const GetUsageRequestSchema: GenMessage<GetUsageRequest> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 15);
 
 /**
+ * GetUsageResponse returns aggregates for the signed-in user.
+ *
  * @generated from message harness.v1.GetUsageResponse
  */
 export type GetUsageResponse = Message<"harness.v1.GetUsageResponse"> & {
@@ -468,6 +506,8 @@ export const GetUsageResponseSchema: GenMessage<GetUsageResponse> = /*@__PURE__*
   messageDesc(file_harness_v1_profile, 16);
 
 /**
+ * AccessEntry describes one output-only policy-derived grant.
+ *
  * @generated from message harness.v1.AccessEntry
  */
 export type AccessEntry = Message<"harness.v1.AccessEntry"> & {
@@ -515,6 +555,8 @@ export const AccessEntrySchema: GenMessage<AccessEntry> = /*@__PURE__*/
   messageDesc(file_harness_v1_profile, 17);
 
 /**
+ * ListAccessRequest selects a page and optional resource kind.
+ *
  * @generated from message harness.v1.ListAccessRequest
  */
 export type ListAccessRequest = Message<"harness.v1.ListAccessRequest"> & {
@@ -542,6 +584,8 @@ export const ListAccessRequestSchema: GenMessage<ListAccessRequest> = /*@__PURE_
   messageDesc(file_harness_v1_profile, 18);
 
 /**
+ * ListAccessResponse returns grants and the caller's roles.
+ *
  * @generated from message harness.v1.ListAccessResponse
  */
 export type ListAccessResponse = Message<"harness.v1.ListAccessResponse"> & {

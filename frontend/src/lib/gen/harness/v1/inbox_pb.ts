@@ -15,15 +15,21 @@ export const file_harness_v1_inbox: GenFile = /*@__PURE__*/
   fileDesc("ChZoYXJuZXNzL3YxL2luYm94LnByb3RvEgpoYXJuZXNzLnYxIj0KFExpc3RBcHByb3ZhbHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInAKFUxpc3RBcHByb3ZhbHNSZXNwb25zZRInCglhcHByb3ZhbHMYASADKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIVCg10b3RhbF9wZW5kaW5nGAMgASgFIl4KD0xpc3RSdW5zUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRIkCgVzdGF0ZRgDIAEoDjIVLmhhcm5lc3MudjEuVGFza1N0YXRlIkoKEExpc3RSdW5zUmVzcG9uc2USHQoEcnVucxgBIAMoCzIPLmhhcm5lc3MudjEuUnVuEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIlCg5BcHByb3ZlUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCSI5Cg9BcHByb3ZlUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsIjQKDVJlamVjdFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIjgKDlJlamVjdFJlc3BvbnNlEiYKCGFwcHJvdmFsGAEgASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbCIiChBDYW5jZWxSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSIxChFDYW5jZWxSdW5SZXNwb25zZRIcCgNydW4YASABKAsyDy5oYXJuZXNzLnYxLlJ1bjL6AgoMSW5ib3hTZXJ2aWNlElQKDUxpc3RBcHByb3ZhbHMSIC5oYXJuZXNzLnYxLkxpc3RBcHByb3ZhbHNSZXF1ZXN0GiEuaGFybmVzcy52MS5MaXN0QXBwcm92YWxzUmVzcG9uc2USRQoITGlzdFJ1bnMSGy5oYXJuZXNzLnYxLkxpc3RSdW5zUmVxdWVzdBocLmhhcm5lc3MudjEuTGlzdFJ1bnNSZXNwb25zZRJCCgdBcHByb3ZlEhouaGFybmVzcy52MS5BcHByb3ZlUmVxdWVzdBobLmhhcm5lc3MudjEuQXBwcm92ZVJlc3BvbnNlEj8KBlJlamVjdBIZLmhhcm5lc3MudjEuUmVqZWN0UmVxdWVzdBoaLmhhcm5lc3MudjEuUmVqZWN0UmVzcG9uc2USSAoJQ2FuY2VsUnVuEhwuaGFybmVzcy52MS5DYW5jZWxSdW5SZXF1ZXN0Gh0uaGFybmVzcy52MS5DYW5jZWxSdW5SZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_harness_v1_common]);
 
 /**
+ * ListApprovalsRequest lists pending approvals owned by the caller.
+ *
  * @generated from message harness.v1.ListApprovalsRequest
  */
 export type ListApprovalsRequest = Message<"harness.v1.ListApprovalsRequest"> & {
   /**
+   * Optional; zero selects the server default.
+   *
    * @generated from field: int32 page_size = 1;
    */
   pageSize: number;
 
   /**
+   * Optional opaque pagination token.
+   *
    * @generated from field: string page_token = 2;
    */
   pageToken: string;
@@ -37,6 +43,8 @@ export const ListApprovalsRequestSchema: GenMessage<ListApprovalsRequest> = /*@_
   messageDesc(file_harness_v1_inbox, 0);
 
 /**
+ * ListApprovalsResponse contains pending approvals and their total count.
+ *
  * @generated from message harness.v1.ListApprovalsResponse
  */
 export type ListApprovalsResponse = Message<"harness.v1.ListApprovalsResponse"> & {
@@ -64,20 +72,28 @@ export const ListApprovalsResponseSchema: GenMessage<ListApprovalsResponse> = /*
   messageDesc(file_harness_v1_inbox, 1);
 
 /**
+ * ListRunsRequest lists the caller's recent automation runs.
+ *
  * @generated from message harness.v1.ListRunsRequest
  */
 export type ListRunsRequest = Message<"harness.v1.ListRunsRequest"> & {
   /**
+   * Optional; zero selects the server default.
+   *
    * @generated from field: int32 page_size = 1;
    */
   pageSize: number;
 
   /**
+   * Optional opaque pagination token.
+   *
    * @generated from field: string page_token = 2;
    */
   pageToken: string;
 
   /**
+   * Optional state filter; unspecified returns all runs.
+   *
    * @generated from field: harness.v1.TaskState state = 3;
    */
   state: TaskState;
@@ -91,6 +107,8 @@ export const ListRunsRequestSchema: GenMessage<ListRunsRequest> = /*@__PURE__*/
   messageDesc(file_harness_v1_inbox, 2);
 
 /**
+ * ListRunsResponse contains a page; an empty next token means end.
+ *
  * @generated from message harness.v1.ListRunsResponse
  */
 export type ListRunsResponse = Message<"harness.v1.ListRunsResponse"> & {
@@ -113,12 +131,14 @@ export const ListRunsResponseSchema: GenMessage<ListRunsResponse> = /*@__PURE__*
   messageDesc(file_harness_v1_inbox, 3);
 
 /**
- * Only the owner may approve or reject. Administrators may cancel, never decide.
+ * ApproveRequest identifies a pending approval; only its owner may decide.
  *
  * @generated from message harness.v1.ApproveRequest
  */
 export type ApproveRequest = Message<"harness.v1.ApproveRequest"> & {
   /**
+   * Required server-issued approval ID.
+   *
    * @generated from field: string approval_id = 1;
    */
   approvalId: string;
@@ -132,6 +152,8 @@ export const ApproveRequestSchema: GenMessage<ApproveRequest> = /*@__PURE__*/
   messageDesc(file_harness_v1_inbox, 4);
 
 /**
+ * ApproveResponse contains the resulting approval state.
+ *
  * @generated from message harness.v1.ApproveResponse
  */
 export type ApproveResponse = Message<"harness.v1.ApproveResponse"> & {
@@ -149,6 +171,8 @@ export const ApproveResponseSchema: GenMessage<ApproveResponse> = /*@__PURE__*/
   messageDesc(file_harness_v1_inbox, 5);
 
 /**
+ * RejectRequest identifies a pending approval; only its owner may decide.
+ *
  * @generated from message harness.v1.RejectRequest
  */
 export type RejectRequest = Message<"harness.v1.RejectRequest"> & {
@@ -158,6 +182,8 @@ export type RejectRequest = Message<"harness.v1.RejectRequest"> & {
   approvalId: string;
 
   /**
+   * Optional owner-provided explanation.
+   *
    * @generated from field: string reason = 2;
    */
   reason: string;
@@ -171,6 +197,8 @@ export const RejectRequestSchema: GenMessage<RejectRequest> = /*@__PURE__*/
   messageDesc(file_harness_v1_inbox, 6);
 
 /**
+ * RejectResponse contains the resulting approval state.
+ *
  * @generated from message harness.v1.RejectResponse
  */
 export type RejectResponse = Message<"harness.v1.RejectResponse"> & {
@@ -188,10 +216,14 @@ export const RejectResponseSchema: GenMessage<RejectResponse> = /*@__PURE__*/
   messageDesc(file_harness_v1_inbox, 7);
 
 /**
+ * CancelRunRequest identifies a run; its owner or an administrator may cancel.
+ *
  * @generated from message harness.v1.CancelRunRequest
  */
 export type CancelRunRequest = Message<"harness.v1.CancelRunRequest"> & {
   /**
+   * Required server-issued run ID.
+   *
    * @generated from field: string run_id = 1;
    */
   runId: string;
@@ -205,6 +237,8 @@ export const CancelRunRequestSchema: GenMessage<CancelRunRequest> = /*@__PURE__*
   messageDesc(file_harness_v1_inbox, 8);
 
 /**
+ * CancelRunResponse contains the current run state.
+ *
  * @generated from message harness.v1.CancelRunResponse
  */
 export type CancelRunResponse = Message<"harness.v1.CancelRunResponse"> & {
