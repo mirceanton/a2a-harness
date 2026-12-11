@@ -55,14 +55,20 @@ async def env(request: pytest.FixtureRequest) -> AsyncIterator[Env]:
             yield Env(settings, keycloak, gateway, agent_url)
 
 
-async def send(env: Env, text: str, metadata: dict[str, Any] | None, token: str | None = "default") -> dict[str, Any]:
+async def send(
+    env: Env,
+    text: str,
+    metadata: dict[str, Any] | None,
+    token: str | None = "default",
+    files: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """One A2A `SendMessage` to the agent, as the backend would send it. Returns the JSON-RPC result's task."""
     headers = {"A2A-Version": "1.0", "Content-Type": "application/json"}
     if token == "default":
         token = user_token()
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    message: dict[str, Any] = {"messageId": "m-1", "role": "ROLE_USER", "parts": [{"text": text}]}
+    message: dict[str, Any] = {"messageId": "m-1", "role": "ROLE_USER", "parts": [{"text": text}, *(files or [])]}
     if metadata is not None:
         message["metadata"] = metadata
     body = {"jsonrpc": "2.0", "id": 1, "method": "SendMessage", "params": {"message": message}}

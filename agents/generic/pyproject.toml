@@ -9,6 +9,8 @@ dependencies = [
     "kagent-adk==1.0.1",
     "kagent-proto",
     "httpx>=0.28,<1",
+    # Text extraction from PDF attachments (pure Python).
+    "pypdf>=5,<7",
 ]
 
 [project.scripts]
@@ -26,7 +28,7 @@ packages = ["src/harness_generic_agent"]
 kagent-proto = { git = "https://github.com/kagent-dev/kagent", tag = "v1.0.1", subdirectory = "python/packages/kagent-proto" }
 
 [dependency-groups]
-dev = ["pytest>=8.4,<9", "pytest-asyncio>=1.0,<2", "ruff>=0.14,<1", "uvicorn>=0.34"]
+dev = ["pytest>=8.4,<9", "pytest-asyncio>=1.0,<2", "ruff>=0.14,<1", "uvicorn>=0.34", "respx>=0.22,<1"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

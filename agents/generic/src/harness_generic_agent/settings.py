@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 # What to send as the client credential on the Keycloak token endpoint.
 CLIENT_AUTH_SECRET = "secret"  # client_secret_post, GENERIC_AGENT_CLIENT_SECRET (local runs, tests)
@@ -37,6 +38,9 @@ class Settings:
     exchange_skew_seconds: int = 30  # re-exchange this long before the exchanged token expires
     exchange_timeout_seconds: float = 10.0
     exchange_cache_size: int = 1024
+    attachment_max_bytes: int = 32 << 20  # the harness upload limit; larger attachments are reported, not passed
+    attachment_text_chars: int = 100_000  # text taken from one attachment; the rest is cut, with a marker
+    attachment_fetch_timeout_seconds: float = 15.0
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -57,6 +61,16 @@ class Settings:
         allowed_models = _split(env.get("GENERIC_AGENT_ALLOWED_MODELS", ""))
         if not allowed_models:
             raise ValueError("GENERIC_AGENT_ALLOWED_MODELS must list at least one model")
+
+        def number(name: str, default: float, cast: type) -> Any:
+            try:
+                value = cast(env.get(name, default))
+            except ValueError:
+                raise ValueError(f"{name} must be a number") from None
+            if value <= 0:
+                raise ValueError(f"{name} must be positive")
+            return value
+
         return cls(
             llm_base_url=required("GENERIC_AGENT_LLM_BASE_URL").rstrip("/"),
             mcp_base_url=required("GENERIC_AGENT_MCP_BASE_URL").rstrip("/"),
@@ -68,4 +82,9 @@ class Settings:
             client_secret=client_secret,
             gateway_audience=env.get("GENERIC_AGENT_GATEWAY_AUDIENCE", "agentgateway"),
             default_system_prompt=env.get("GENERIC_AGENT_DEFAULT_SYSTEM_PROMPT", cls.default_system_prompt),
+            attachment_max_bytes=number("GENERIC_AGENT_ATTACHMENT_MAX_BYTES", cls.attachment_max_bytes, int),
+            attachment_text_chars=number("GENERIC_AGENT_ATTACHMENT_TEXT_CHARS", cls.attachment_text_chars, int),
+            attachment_fetch_timeout_seconds=number(
+                "GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS", cls.attachment_fetch_timeout_seconds, float
+            ),
         )

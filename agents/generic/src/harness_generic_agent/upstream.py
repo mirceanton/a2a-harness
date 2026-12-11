@@ -19,6 +19,7 @@ class ErrorSink:
 
     def __init__(self) -> None:
         self.errors: list[HarnessError] = []
+        self.warnings: list[HarnessError] = []  # non-fatal; never decide how the turn is reported, none are merged
 
     def record(self, error: HarnessError) -> None:
         if not any((e.code, e.server) == (error.code, error.server) for e in self.errors):
