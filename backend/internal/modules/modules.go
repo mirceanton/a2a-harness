@@ -26,8 +26,9 @@ import (
 // job workers and periodic jobs on Deps.Jobs before the River
 // client is built.
 func All() []app.Module {
+	notifications := notify.NewModule()
 	userTokens := auth.NewUserTokenProvider()
-	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens))
+	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat := generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -49,7 +50,7 @@ func All() []app.Module {
 		genericChat,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
-		notify.NewModule(),
+		notifications,
 		workermodule.Module{},
 	}
 }

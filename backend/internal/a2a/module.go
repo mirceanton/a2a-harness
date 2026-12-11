@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 )
@@ -23,10 +24,11 @@ import (
 //	A2A_LEASE               heartbeat lease for followed tasks (default 30s)
 //	A2A_RECONCILE_INTERVAL  safety-net re-read of push-tracked and paused tasks (default 5m)
 type Module struct {
-	tokens    UserTokens
-	observers []Observer
-	tracker   *Tracker
-	gateway   *Gateway
+	onRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
+	tokens      UserTokens
+	observers   []Observer
+	tracker     *Tracker
+	gateway     *Gateway
 }
 
 // Option customises the module.
@@ -34,6 +36,11 @@ type Option func(*Module)
 
 // WithUserTokens supplies per-user tokens for background work (T05's session store).
 func WithUserTokens(t UserTokens) Option { return func(m *Module) { m.tokens = t } }
+
+// WithRunFailed registers a callback for failed task transitions.
+func WithRunFailed(fn func(context.Context, uuid.UUID, uuid.UUID, string, string) error) Option {
+	return func(m *Module) { m.onRunFailed = fn }
+}
 
 // WithObserver registers an observer before the tracker starts.
 func WithObserver(o Observer) Option { return func(m *Module) { m.observers = append(m.observers, o) } }
@@ -83,7 +90,7 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 	if err != nil {
 		return err
 	}
-	o := Options{PushBaseURL: pushBase, Tokens: m.tokens, Logger: d.Logger}
+	o := Options{PushBaseURL: pushBase, Tokens: m.tokens, Logger: d.Logger, OnRunFailed: m.onRunFailed}
 	for _, s := range []struct {
 		name string
 		dst  *time.Duration
