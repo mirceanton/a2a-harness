@@ -1,0 +1,86 @@
+# Spike S2: Approvals inside teams
+# Manifests for test agents. Secrets redacted.
+---
+# === Keycloak clients ===
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  name: spike-s2-client
+  namespace: harness-spikes
+spec:
+  clientId: spike-s2-client
+  clientSecretRef:
+    create: true
+    name: spike-s2-client-oidc
+  clusterRealmRef:
+    name: homelab-utils
+  definition:
+    defaultClientScopes:
+    - roles
+    - agentgateway-audience
+    description: Throwaway client for spike S2 (client-credentials)
+    directAccessGrantsEnabled: false
+    name: Spike S2 client
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
+---
+# === Agent identities (Keycloak clients for Kagent to auth to gateways) ===
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  name: spike-s2-lead
+  namespace: ai-agents
+spec:
+  clientId: spike-s2-lead
+  clientSecretRef:
+    create: true
+    name: spike-s2-lead-oidc
+  clusterRealmRef:
+    name: homelab-utils
+  definition:
+    attributes:
+      access.token.lifespan: "86400"
+    defaultClientScopes:
+    - roles
+    - agentgateway-audience
+    description: Spike S2 lead agent gateway identity
+    directAccessGrantsEnabled: false
+    name: Spike S2 Lead
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  name: spike-s2-member
+  namespace: ai-agents
+spec:
+  clientId: spike-s2-member
+  clientSecretRef:
+    create: true
+    name: spike-s2-member-oidc
+  clusterRealmRef:
+    name: homelab-utils
+  definition:
+    attributes:
+      access.token.lifespan: "86400"
+    defaultClientScopes:
+    - roles
+    - agentgateway-audience
+    description: Spike S2 member agent gateway identity
+    directAccessGrantsEnabled: false
+    name: Spike S2 Member
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
