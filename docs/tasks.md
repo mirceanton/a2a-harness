@@ -198,36 +198,42 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 - **Depends on:** nothing
 - **Question:** Which A2A version does the deployed Kagent release speak, and does `a2a-go` (v2, A2A v1.0) talk to it through AgentGateway?
 - **Done when:** a small Go program in `docs/spikes/s1/` resolves an agent card and completes one streaming message round trip through AgentGateway; the note records the versions and any adapter needed.
+- **Status:** Done — [spike findings](spikes/s1.md).
 
 ### S2 · Approvals inside teams
 
 - **Depends on:** nothing
 - **Question:** When a member agent called as a tool enters `input-required`, does that state reach the client through the team lead?
 - **Done when:** the note shows the observed task states for a two-agent team, and picks either "propagates" or "lead asks itself" as the v1 approach.
+- **Status:** Done — [spike findings](spikes/s2.md).
 
 ### S3 · Approval for individual tools
 
 - **Depends on:** nothing
 - **Question:** Can an Agent CRD require approval for specific tools? If not, can AgentGateway enforce it per MCP tool?
 - **Done when:** the note names the mechanism v1 uses, with a working example.
+- **Status:** Done — [spike findings](spikes/s3.md).
 
 ### S4 · Agent CRD and agent card fields
 
 - **Depends on:** nothing
 - **Question:** Can the Agent CRD set the card's `iconUrl`? How do agent-as-tool members appear in a team's CRD? Which labels or annotations are free to use?
 - **Done when:** the note has an example agent CRD and team CRD with every field the app needs, ready for T27's templates.
+- **Status:** Done — [spike findings](spikes/s4.md).
 
 ### S5 · Token exchange
 
 - **Depends on:** nothing
 - **Question:** Does the Keycloak version support RFC 8693 delegation with an `act` claim, and how is AgentGateway configured to exchange tokens on A2A and MCP routes?
 - **Done when:** a user token is exchanged and a downstream MCP echo server sees the user as subject and the agent as actor.
+- **Status:** Done — [spike findings](spikes/s5.md).
 
 ### S6 · Per-user credential injection
 
 - **Depends on:** nothing
 - **Question:** Which AgentGateway hook can add a per-user upstream token to an MCP call: an external auth service that sets headers, or native token exchange for OAuth servers?
 - **Done when:** a stub service returns a header per user and an MCP echo server receives it; the note gives the config.
+- **Status:** Done — [spike findings](spikes/s6.md).
 
 ---
 
@@ -294,8 +300,8 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 - **Depends on:** S1
 - **Owns:** `examples/agentgateway/`
-- **Scope:** reference manifests for A2A routes to agents, model routes, speech routes (transcription and speech), MCP routes, and JWT validation against Keycloak. Token exchange and budgets are added by T16 and T31.
-- **Done when:** the examples, applied through home-ops, let a curl through each route type succeed.
+- **Scope:** No A2A route exists today. Add the `AgentgatewayBackend` (`a2a`), a route on the `a2a` listener for `/agents/`, NetworkPolicy access from gateway pods to the Kagent controller on 8083, an A2A authorization rule per agent, and `requestTimeout` for long streams. Add model, speech, and MCP routes and JWT validation against Keycloak. Every MCP/A2A backend the agents call uses `backend.auth.passthrough: {}` and authorization on `jwt.azp` / `jwt.act.sub`; user-mode MCP backends use the `extAuth` policy from these examples, agent-mode backends do not. Token exchange is agent-side (T16); budgets are added by T31.
+- **Done when:** a curl for an agent card and a streaming message through `a2a-gw` succeeds, as do curls through the other route types.
 
 ---
 
@@ -305,21 +311,21 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 - **Depends on:** S1, T05
 - **Owns:** `backend/internal/a2a/`, `backend/internal/agents/catalog`
-- **Scope:** list agents and teams by reading Agent resources and their cards through AgentGateway (the generic agent is hidden by its label); send messages and consume streams; push-notification webhook endpoint; persist task states; map each chat to a `contextId`; forward the user's token to the gateway.
+- **Scope:** list agents and teams from Agent resources and their cards through AgentGateway; build clients from the gateway URL, send `A2A-Version: 1.0`, map `TASK_STATE_*`, read replies from artifact updates, and hide the generic agent by label. Cards have no `iconUrl` and advertise fixed text-only input modes (S4); read icons from the `harness.mirceanton.com/icon-url` annotation. Send each user's token with the agent-client audience required by Keycloak. Add the push-notification webhook endpoint, persist task states, and map each chat to a `contextId`.
 - **Done when:** integration tests against a stub A2A server cover streaming, a long task finished by push notification, and reconnecting after a backend restart.
 
 ### T11 · Chats API
 
 - **Depends on:** T10
 - **Owns:** `backend/internal/chats/`
-- **Scope:** create a chat with a target (model config or agent), list chats grouped by Today, Yesterday, This week and Earlier with a filter, get a chat, send a message, and stream updates to the frontend. The target locks after the first message, and a leading `@agent` in a new chat's first message sets the target. Users see only their own chats.
+- **Scope:** create a chat with a target (model config or agent), list chats grouped by Today, Yesterday, This week and Earlier with a filter, get a chat, send a message, and stream updates to the frontend. Keep `(user, contextId, taskId)` and reject IDs not issued to that user. Treat an `INPUT_REQUIRED` task snapshot as a pause event; it is not a final status update. The target locks after the first message, and a leading `@agent` in a new chat's first message sets the target. Users see only their own chats.
 - **Done when:** tests cover target locking, `@` parsing, ownership checks and streaming updates.
 
 ### T12 · Agent icons
 
 - **Depends on:** T10, S4
 - **Owns:** `backend/internal/agents/icons`
-- **Scope:** `/api/agents/{name}/icon`, using the card's `iconUrl`, else the CRD annotation from S4, else generated initials on a colour derived from the name; cached.
+- **Scope:** `/api/agents/{name}/icon`, using the `harness.mirceanton.com/icon-url` CRD annotation, else generated initials on a colour derived from the name; cached. Do not read the card for icons.
 - **Done when:** all three sources are tested, and an agent that is down still gets an icon.
 
 ### T13 · Attachments
@@ -353,14 +359,14 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 - **Depends on:** S1, S5, T09
 - **Owns:** `agents/generic/`, the token exchange part of `examples/agentgateway/`
-- **Scope:** a Python ADK agent registered as a custom Kagent agent; reads model, MCP servers and system prompt from A2A message metadata; builds the model client and MCP toolsets through AgentGateway per request; enforces the allowlist; calls MCP servers with the exchanged user token; an Agent CRD carrying the label that hides it from the catalog.
-- **Done when:** tests cover per-request config, allowlist rejection and token forwarding, and it chats end to end in the cluster.
+- **Scope:** a Python ADK agent registered as a custom Kagent agent; reads model, MCP servers and system prompt from A2A message metadata; builds the model client and MCP toolsets through AgentGateway per request; enforces the allowlist. Exchange the original user token at Keycloak as this agent's client and send the exchanged token (`sub` = user, `azp` = agent, `act.sub` = agent) to gateway backends; never exchange a token that already has `act`. Map MCP HTTP 403 with `x-harness-error: not_connected` to `{code: not_connected, server, connect_url}` and surface upstream 401s as `upstream_unauthorized`. Add an Agent CRD label that hides the generic agent from the catalog.
+- **Done when:** tests cover per-request config, allowlist rejection and token forwarding; an echo MCP behind the gateway sees `sub` = user and `act.sub` = the generic agent; it chats end to end in the cluster.
 
 ### T17 · Generic chat in the backend
 
 - **Depends on:** T11, T16, S5
 - **Owns:** `backend/internal/chats/generic`
-- **Scope:** list allowlisted models and MCP servers; send model chats to the generic agent with config in metadata; allow changing the model and MCP servers between turns; refuse the generic agent as an automation target.
+- **Scope:** list allowlisted models and MCP servers; send model chats to the generic agent with config in metadata and a user token whose `aud` contains the agent clients (login-client audience mapper); allow changing the model and MCP servers between turns; refuse the generic agent as an automation target.
 - **Done when:** tests cover the metadata sent, mid-chat model changes and the automation refusal.
 
 ---
@@ -371,7 +377,7 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 - **Depends on:** T11, T19, S2, S3
 - **Owns:** `backend/internal/approvals/`
-- **Scope:** create approvals from `input-required` tasks (and team members, per S2); approve or reject by the owner only (admins may cancel); resume the task with the decision; expire after a configurable time (default 24 hours) as a River job; write the audit log.
+- **Scope:** create approvals from `input-required` tasks carrying `tool_approval_request` or `ask_user_request`; request the HITL extension in `A2A-Extensions` on every A2A message. Team pauses arrive on the lead's task as ordinary `tool_approval_request` payloads: do not require a `nested` block, but keep optional parsing for forward compatibility. Name the member from the team model / `transfer_to_agent` artifact. Store the lead task and context IDs; send `tool_approval_response` on the lead task, echoing the request's `tools[].id`, or answer with `ask_user_response`. Approve or reject by the owner only (admins may cancel); handle `-32004` for an already-decided task; expire after a configurable time (default 24 hours) by sending `approved: false` as a River job; write the audit log.
 - **Done when:** tests cover owner-only decisions, admin cancel, expiry and resuming the task.
 
 ### T19 · Worker framework
@@ -430,8 +436,8 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 - **Depends on:** T24, S6
 - **Owns:** `backend/internal/credentials/inject`, the injection part of `examples/agentgateway/`
-- **Scope:** the service AgentGateway calls on MCP requests (per S6); looks up the token by user and MCP server; each MCP server's credential mode (agent or user) read from Git-managed config; a "not connected" error that the chat turns into a Connect prompt; marks tokens expired when upstream rejects them.
-- **Done when:** in the cluster, an MCP echo server receives the user's token, and a user without one gets the not-connected error.
+- **Scope:** implement `POST /check/{server}` for the service AgentGateway calls on MCP requests (per S6 and the T09 method correction); validate the shared secret, look up the token by user and MCP server, honor the response-driven cache TTL, and return the not-connected 403 body when needed. Read each MCP server's credential mode (agent or user) from Git-managed config. Mark tokens Expired from reported upstream 401s and Test calls; the hook cannot see upstream 401s itself.
+- **Done when:** in the cluster, an MCP echo server receives the user's token, and a user without one gets the not-connected error. A store outage returns 500 and never forwards a call without a credential.
 
 ### T26 · Connected apps UI
 
@@ -449,14 +455,14 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 - **Depends on:** S4
 - **Owns:** `gitops/`
-- **Scope:** templates for agent and team CRDs (and an agent's RBAC); a reusable GitHub workflow for homelab-gitops: kubeconform against the Kagent CRD schemas, members exist and are not teams, MCP servers, tools and credential references exist.
+- **Scope:** templates for the full agent bundle in `agents/<name>/` (teams in `teams/<name>/`): Agent, Harness, WorkerPool, ModelConfig, RemoteMCPServers, prompt ConfigMap, worker ServiceAccount, credential-provider RBAC, Keycloak client and role mappings, token generator and ExternalSecret. Stamp `kind`, `icon-url` (when given) and `team-members` annotations. Render team members as native `subAgent` bindings, one level deep, using a shared `AgentTemplate` per member role; split bindings by approval class and set `requireApproval: true` for approval-gated tools. Follow the Password-generator / ExternalSecret OIDC chain, stamp `external-secrets.io/type: webhook` on its secret, and mark identity/token objects `kustomize.toolkit.fluxcd.io/prune: disabled`. Re-sync tokens after Keycloak CRs are Ready; do not emit git/bucket skills. A reusable GitHub workflow validates against Kagent CRD schemas and checks member, MCP server, tool and credential references.
 - **Done when:** the workflow passes on valid examples and fails on each invalid case with a clear message.
 
 ### T28 · Agents and teams API
 
 - **Depends on:** T10, T27
 - **Owns:** `backend/internal/agents/` (except catalog and icons), `backend/internal/github/`
-- **Scope:** list teams and agents with identity, tools and membership; catalog of MCP servers and tools from the cluster; render the YAML preview; open, edit and delete PRs with the backend's own GitHub App (writes only under `agents/` and `teams/`); track PR state with a GitHub webhook until the Agent is Ready.
+- **Scope:** list teams and agents with identity, tools and membership from CRD annotations; read model from ModelConfig and description from the CRD, using the card only for capabilities and protocol version (not icons). Catalog MCP servers and tools from the cluster; render the YAML preview; open, edit and delete PRs with the backend's own GitHub App (writes only under `agents/` and `teams/`); track PR state until `Ready=True` and `observedGeneration` matches, surfacing `ResolvedRefs` messages in the PR-open card tooltip.
 - **Done when:** tests cover YAML rendering, PR creation against a mock GitHub API and the pending-to-ready transition.
 
 ### T29 · Agents, New agent and New team UI
