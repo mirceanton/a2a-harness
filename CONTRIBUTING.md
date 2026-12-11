@@ -15,7 +15,7 @@ make check-generated
 
 Individual targets are `backend-{lint,test,build}`, `frontend-{lint,test,build}`, `agent-{lint,test,build}`, and `proto-{lint,test,build}` (expand the braces in your shell). uv installs the locked agent dependencies automatically. The agent build produces a wheel and source distribution in `agents/generic/dist/`.
 
-Buf v1.61.0, protoc-gen-go v1.36.11, protoc-gen-connect-go v1.19.1 and golangci-lint v2.16.0 are run through pinned `go run` commands; protoc-gen-es v2.11.0 comes from the npm lockfile. No BSR credentials are needed. Generated Go and TypeScript are committed: run `make generate` after contract changes and commit the result; `make check-generated` checks for modified or untracked generated files and expects those files to be clean before it runs. The placeholder health service is for scaffolding, not a production health API.
+Buf v1.61.0, protoc-gen-go v1.36.11, protoc-gen-connect-go v1.19.1 and golangci-lint v2.16.0 are run through pinned `go run` commands; protoc-gen-es v2.11.0 comes from the npm lockfile. No BSR credentials are needed. Generation cleans `backend/gen/` and `frontend/src/lib/gen/` before writing; do not put handwritten files there. Generated Go and TypeScript are committed: run `make generate` after contract changes and commit the result; `make check-generated` checks for modified or untracked generated files and expects those files to be clean before it runs. The placeholder health service is for scaffolding, not a production health API.
 
 ## Layout
 
