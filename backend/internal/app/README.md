@@ -22,7 +22,7 @@ Modules register job workers and periodic jobs via `d.Jobs` (type `*worker.Regis
 ```go
 func (f feature) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
     // Register a typed job worker:
-    river.AddWorker(d.Jobs.Workers(), &MyWorker{db: d.DB.Queries})
+    worker.RegisterWorker(d.Jobs, &MyWorker{db: d.DB.Queries})
 
     // Register a periodic job:
     d.Jobs.RegisterPeriodic(river.NewPeriodicJob(

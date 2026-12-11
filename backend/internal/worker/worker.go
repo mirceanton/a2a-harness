@@ -1,13 +1,14 @@
 // Package worker provides a River-based job processing framework.
 // Modules register job workers and periodic jobs on the shared Registry
-// (accessible via app.Deps.Jobs). River migrations run at startup in both,
-// the River client starts only in worker mode, and insert-only in api mode.
+// (accessible via app.Deps.Jobs). River migrations run in both modes.
+// Job processing starts only in worker mode when jobs are registered.
 package worker
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -55,18 +56,21 @@ type Registry struct {
 	pool         *pgxpool.Pool
 	config       *Config
 	driver       *riverpgxv5.Driver
+	ready        atomic.Bool
 }
 
 // NewRegistry returns a Registry ready to collect registrations.
 func NewRegistry() *Registry {
-	return &Registry{workers: river.NewWorkers()}
+	return &Registry{}
 }
 
-// Workers returns the underlying River Workers bundle so that modules can
-// register typed workers via river.AddWorker.
-//
-//	river.AddWorker(d.Jobs.Workers(), &MyWorker{})
-func (r *Registry) Workers() *river.Workers { return r.workers }
+// RegisterWorker registers a typed job worker before Build.
+func RegisterWorker[T river.JobArgs](r *Registry, jobWorker river.Worker[T]) {
+	if r.workers == nil {
+		r.workers = river.NewWorkers()
+	}
+	river.AddWorker(r.workers, jobWorker)
+}
 
 // RegisterPeriodic registers a periodic job.
 func (r *Registry) RegisterPeriodic(job *river.PeriodicJob) {
@@ -89,9 +93,14 @@ func (r *Registry) Build(ctx context.Context, pool *pgxpool.Pool, cfg *Config) e
 		return fmt.Errorf("worker migrate: %w", err)
 	}
 
+	workers := r.workers
+	if workers == nil {
+		// Keep River's unregistered-job validation for inserts in API mode.
+		workers = river.NewWorkers()
+	}
 	client, err := river.NewClient(driver, &river.Config{
 		Queues:       cfg.Queues,
-		Workers:      r.workers,
+		Workers:      workers,
 		PeriodicJobs: r.periodicJobs,
 		Logger:       cfg.Logger,
 	})
@@ -102,21 +111,27 @@ func (r *Registry) Build(ctx context.Context, pool *pgxpool.Pool, cfg *Config) e
 	return nil
 }
 
-// Start begins job processing. In worker mode, this blocks until ctx is
-// cancelled, then performs a graceful shutdown.
+// Start runs until ctx is cancelled, starting River only when jobs are registered.
 func (r *Registry) Start(ctx context.Context) error {
 	if r.client == nil {
 		return fmt.Errorf("worker: Build must be called before Start")
 	}
-	r.config.Logger.Info("worker starting")
-	if err := r.client.Start(ctx); err != nil {
-		return fmt.Errorf("river: %w", err)
+	if r.workers == nil && len(r.periodicJobs) == 0 {
+		r.config.Logger.Info("no jobs registered; River not started")
+	} else {
+		r.config.Logger.Info("worker starting")
+		if err := r.client.Start(ctx); err != nil {
+			return fmt.Errorf("river: %w", err)
+		}
 	}
-	// River's Start launches background goroutines and returns immediately.
-	// Block until ctx is cancelled so this satisfies the Runner contract.
+	r.ready.Store(true)
+	defer r.ready.Store(false)
 	<-ctx.Done()
 	return nil
 }
+
+// Ready reports whether the runner is active, including when there are no jobs.
+func (r *Registry) Ready() bool { return r.ready.Load() }
 
 // Insert inserts a job. Safe to call from any goroutine after Build.
 func (r *Registry) Insert(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error) {
