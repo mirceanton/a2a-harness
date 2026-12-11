@@ -1,0 +1,676 @@
+// Package chats implements ChatService: creating and listing chats, reading a consistent snapshot, sending
+// messages and streaming a chat's durable events.
+//
+// Agent chats are served by the A2A tracker (T10); model chats are handed to a ModelChatSender that T17
+// implements. Every lookup is scoped by owner and a chat that is not yours is NotFound, never PermissionDenied,
+// so chat ids cannot be enumerated. Only CancelTurn lets an administrator act on someone else's chat.
+package chats
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
+	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
+	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
+	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
+	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	_ "time/tzdata" // IANA zones for ListChats even in images without /usr/share/zoneinfo
+)
+
+const (
+	defaultPageSize = 30
+	maxPageSize     = 100
+	eventBatch      = 200
+	maxRequestID    = 128
+	maxMessageBytes = 64 << 10
+)
+
+// Identity is the authenticated caller. T05 provides it from the session.
+type Identity struct {
+	UserID  uuid.UUID
+	IsAdmin bool
+	// Token returns the caller's access token for calls to the gateway (T05: auth.AccessToken).
+	Token func() (string, error)
+}
+
+// IdentityFunc resolves the caller from the request context; an error means unauthenticated.
+type IdentityFunc func(ctx context.Context) (Identity, error)
+
+// Agents resolves catalog names (catalog.Catalog implements it).
+type Agents interface {
+	Lookup(ctx context.Context, name string) (catalog.Entry, error)
+}
+
+// Runner starts and cancels agent turns (a2a.Tracker implements it).
+type Runner interface {
+	Send(ctx context.Context, turn a2a.Turn) (*a2a.Run, error)
+	Cancel(ctx context.Context, owner, thread uuid.UUID, token string) error
+}
+
+// ModelTurn is a message for a model chat.
+type ModelTurn struct {
+	Owner, Thread uuid.UUID
+	Model         string
+	MCPServers    []string
+	Text          string
+	Token         string
+}
+
+// ModelChatSender serves model chats through the generic chat agent. T17 implements it; it must return once the
+// turn is accepted and write its progress to chat_events, as the A2A tracker does for agents.
+type ModelChatSender interface {
+	SendModelTurn(ctx context.Context, turn ModelTurn) error
+}
+
+// Config wires a Service.
+type Config struct {
+	Pool     *pgxpool.Pool
+	Identity IdentityFunc
+	// Agents and Runner are resolved per call because the modules that provide them register earlier but may be disabled.
+	Agents func() Agents
+	Runner func() Runner
+	Models ModelChatSender
+	Now    func() time.Time
+	// Heartbeat is the idle interval of StreamChat keepalives (default 20s).
+	Heartbeat time.Duration
+}
+
+// Service implements harness.v1.ChatService.
+type Service struct {
+	harnessv1connect.UnimplementedChatServiceHandler
+	cfg Config
+	q   *db.Queries
+	hub *hub
+}
+
+// New creates the service around a shared event hub.
+func New(cfg Config, hub *hub) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Heartbeat <= 0 {
+		cfg.Heartbeat = 20 * time.Second
+	}
+	return &Service{cfg: cfg, q: db.New(cfg.Pool), hub: hub}
+}
+
+func (s *Service) who(ctx context.Context) (Identity, error) {
+	if s.cfg.Identity == nil {
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication is not configured"))
+	}
+	id, err := s.cfg.Identity(ctx)
+	if err != nil {
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+	}
+	return id, nil
+}
+
+var errNotFound = connect.NewError(connect.CodeNotFound, errors.New("chat not found"))
+
+func chatID(s string) (uuid.UUID, error) {
+	id, err := uuid.Parse(s)
+	if err != nil {
+		return uuid.Nil, errNotFound // a malformed id is as unknown as any other
+	}
+	return id, nil
+}
+
+func internal(err error) error {
+	return connect.NewError(connect.CodeInternal, fmt.Errorf("internal error: %w", err))
+}
+
+// owned loads the caller's chat, or NotFound.
+func (s *Service) owned(ctx context.Context, q *db.Queries, owner uuid.UUID, id string) (db.Thread, error) {
+	tid, err := chatID(id)
+	if err != nil {
+		return db.Thread{}, err
+	}
+	t, err := q.GetOwnedThread(ctx, db.GetOwnedThreadParams{ID: pg(tid), OwnerID: pg(owner)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, errNotFound
+	}
+	if err != nil {
+		return t, internal(err)
+	}
+	return t, nil
+}
+
+func (s *Service) agent(ctx context.Context, name string) (catalog.Entry, error) {
+	var agents Agents
+	if s.cfg.Agents != nil {
+		agents = s.cfg.Agents()
+	}
+	if agents == nil {
+		return catalog.Entry{}, connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
+	}
+	e, err := agents.Lookup(ctx, name)
+	switch {
+	case errors.Is(err, catalog.ErrNotFound):
+		return e, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown agent %q", name))
+	case err != nil:
+		return e, connect.NewError(connect.CodeUnavailable, errors.New("agents are temporarily unavailable"))
+	case !e.Ready:
+		return e, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("agent %q is not ready", name))
+	}
+	return e, nil
+}
+
+func agentTarget(e catalog.Entry) *harnessv1.Target {
+	return &harnessv1.Target{Target: &harnessv1.Target_Agent{Agent: &harnessv1.AgentTarget{Name: e.Name, Kind: e.Kind}}}
+}
+
+// checkTarget validates a requested target. Agent targets are normalised from the catalog (the kind is the catalog's);
+// model ids are checked against the allowlist by T17's sender when it exists.
+func (s *Service) checkTarget(ctx context.Context, t *harnessv1.Target) (*harnessv1.Target, error) {
+	switch v := t.GetTarget().(type) {
+	case nil:
+		return nil, nil
+	case *harnessv1.Target_Agent:
+		e, err := s.agent(ctx, v.Agent.GetName())
+		if err != nil {
+			return nil, err
+		}
+		return agentTarget(e), nil
+	case *harnessv1.Target_Model:
+		if strings.TrimSpace(v.Model.GetModelId()) == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("model_id is required"))
+		}
+		return &harnessv1.Target{Target: &harnessv1.Target_Model{Model: &harnessv1.ModelTarget{
+			ModelId: v.Model.GetModelId(), McpServerIds: v.Model.GetMcpServerIds()}}}, nil
+	}
+	return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported target"))
+}
+
+// CreateChat creates an empty chat, optionally with its target already chosen.
+func (s *Service) CreateChat(ctx context.Context, req *connect.Request[harnessv1.CreateChatRequest]) (*connect.Response[harnessv1.CreateChatResponse], error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	target, err := s.checkTarget(ctx, req.Msg.GetTarget())
+	if err != nil {
+		return nil, err
+	}
+	cols, err := targetColumns(target)
+	if err != nil {
+		return nil, internal(err)
+	}
+	t, err := s.q.CreateThread(ctx, db.CreateThreadParams{OwnerID: pg(id.UserID), TargetKind: cols.TargetKind, AgentName: cols.AgentName,
+		Target: cols.Target, ModelID: cols.ModelID, McpServerIds: cols.McpServerIds, Title: "", Origin: "CHAT"})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&harnessv1.CreateChatResponse{Chat: protoChat(chatRow{thread: t})}), nil
+}
+
+// ListChats returns the caller's started chats, newest first, in date groups of the caller's calendar.
+func (s *Service) ListChats(ctx context.Context, req *connect.Request[harnessv1.ListChatsRequest]) (*connect.Response[harnessv1.ListChatsResponse], error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	loc := time.UTC
+	if tz := req.Msg.GetTimeZone(); tz != "" {
+		if loc, err = time.LoadLocation(tz); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown time zone %q", tz))
+		}
+	}
+	size := int(req.Msg.GetPageSize())
+	if size <= 0 {
+		size = defaultPageSize
+	}
+	size = min(size, maxPageSize)
+	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.Msg.GetModelChats()}
+	if name := req.Msg.GetAgentName(); name != "" {
+		p.AgentName = pgtype.Text{String: name, Valid: true}
+	}
+	after, err := decodePageToken(req.Msg.GetPageToken())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page token"))
+	}
+	if after != nil {
+		p.AfterActivity = pgtype.Timestamptz{Time: after.at, Valid: true}
+		p.AfterID = pg(after.id)
+	}
+	rows, err := s.q.ListOwnedChats(ctx, p)
+	if err != nil {
+		return nil, internal(err)
+	}
+	resp := &harnessv1.ListChatsResponse{}
+	if len(rows) > size {
+		last := rows[size-1]
+		resp.NextPageToken = encodePageToken(last.LastActivity.Time, fromPG(last.ID))
+		rows = rows[:size]
+	}
+	now := s.cfg.Now()
+	var current *harnessv1.ChatGroupItems
+	for _, r := range rows {
+		g := chatGroup(now, r.LastActivity.Time, loc)
+		if current == nil || current.Group != g {
+			current = &harnessv1.ChatGroupItems{Group: g}
+			resp.Groups = append(resp.Groups, current)
+		}
+		current.Chats = append(current.Chats, protoChat(rowOfList(r)))
+	}
+	return connect.NewResponse(resp), nil
+}
+
+type pageToken struct {
+	at time.Time
+	id uuid.UUID
+}
+
+func encodePageToken(at time.Time, id uuid.UUID) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(at.UnixMicro(), 10) + ":" + id.String()))
+}
+
+func decodePageToken(tok string) (*pageToken, error) {
+	if tok == "" {
+		return nil, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(tok)
+	if err != nil {
+		return nil, err
+	}
+	micro, id, ok := strings.Cut(string(raw), ":")
+	if !ok {
+		return nil, errors.New("malformed")
+	}
+	n, err := strconv.ParseInt(micro, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return nil, err
+	}
+	return &pageToken{at: time.UnixMicro(n).UTC(), id: u}, nil
+}
+
+// GetChat returns the chat, its messages and its stored events from one consistent snapshot, with the cursor to resume streaming from.
+func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.GetChatRequest]) (*connect.Response[harnessv1.GetChatResponse], error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tid, err := chatID(req.Msg.GetChatId())
+	if err != nil {
+		return nil, err
+	}
+	tx, err := s.cfg.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, internal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	q := s.q.WithTx(tx)
+	row, err := q.GetOwnedChat(ctx, db.GetOwnedChatParams{ID: pg(tid), OwnerID: pg(id.UserID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	msgs, err := q.ListThreadMessages(ctx, pg(tid))
+	if err != nil {
+		return nil, internal(err)
+	}
+	events, err := q.ReplayChatEvents(ctx, db.ReplayChatEventsParams{ThreadID: pg(tid), ID: 0})
+	if err != nil {
+		return nil, internal(err)
+	}
+	resp := &harnessv1.GetChatResponse{Chat: protoChat(rowOfGet(row))}
+	for _, m := range msgs {
+		pm, err := protoMessage(m)
+		if err != nil {
+			return nil, internal(err)
+		}
+		resp.Messages = append(resp.Messages, pm)
+	}
+	var last int64
+	for _, e := range events {
+		pe, err := protoEvent(e)
+		if err != nil {
+			return nil, internal(err)
+		}
+		resp.Events = append(resp.Events, pe)
+		last = e.ID
+	}
+	if last > 0 {
+		resp.LastEventId = strconv.FormatInt(last, 10)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// SendMessage accepts a user turn. The reply is not awaited: it is written to the chat's events as it
+// happens, and StreamChat delivers it. A repeated request_id returns the first message without sending again.
+func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv1.SendMessageRequest]) (*connect.Response[harnessv1.SendMessageResponse], error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	thread, err := s.owned(ctx, s.q, id.UserID, req.Msg.GetChatId())
+	if err != nil {
+		return nil, err
+	}
+	text, err := textOf(req.Msg.GetParts())
+	if err != nil {
+		return nil, err
+	}
+	requestID := req.Msg.GetRequestId()
+	if len(requestID) > maxRequestID {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request_id is too long"))
+	}
+	if requestID != "" {
+		if m, err := s.q.GetMessageByRequestID(ctx, db.GetMessageByRequestIDParams{ThreadID: thread.ID, RequestID: pgtype.Text{String: requestID, Valid: true}}); err == nil {
+			return s.messageResponse(m)
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, internal(err)
+		}
+	}
+
+	target := threadTarget(thread)
+	changed := false
+	switch {
+	case !thread.TargetLocked:
+		if name, rest, ok := parseMention(text); ok {
+			e, err := s.agent(ctx, name)
+			if err != nil {
+				return nil, err
+			}
+			target, text, changed = agentTarget(e), rest, true
+		} else if req.Msg.GetTarget() != nil {
+			if target, err = s.checkTarget(ctx, req.Msg.GetTarget()); err != nil {
+				return nil, err
+			}
+			changed = true
+		}
+	case req.Msg.GetTarget() != nil:
+		if target, changed, err = s.relock(ctx, thread, req.Msg.GetTarget()); err != nil {
+			return nil, err
+		}
+	}
+	if text == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
+	}
+	if target == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("choose a model or an agent first"))
+	}
+	if _, model := target.GetTarget().(*harnessv1.Target_Model); model && s.cfg.Models == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("model chats are not available yet: they are served by the generic chat agent"))
+	}
+	if open, err := s.q.HasOpenTask(ctx, thread.ID); err != nil {
+		return nil, internal(err)
+	} else if open {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a turn is already running or waiting in this chat"))
+	}
+	token, err := id.Token()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+	}
+
+	msg, created, err := s.store(ctx, thread, target, changed, text, requestID)
+	if err != nil {
+		return nil, err
+	}
+	if !created {
+		return s.messageResponse(msg) // a concurrent twin of this request won
+	}
+	if err = s.dispatch(ctx, id.UserID, thread, target, text, token); err != nil {
+		_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
+		return nil, err
+	}
+	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(text)}); err != nil {
+		return nil, internal(err)
+	}
+	return s.messageResponse(msg)
+}
+
+// relock handles a target on a started chat: agent chats never change, model chats may change model and servers.
+func (s *Service) relock(ctx context.Context, thread db.Thread, requested *harnessv1.Target) (*harnessv1.Target, bool, error) {
+	current := threadTarget(thread)
+	switch cur := current.GetTarget().(type) {
+	case *harnessv1.Target_Agent:
+		if got := requested.GetAgent(); got == nil || got.GetName() != cur.Agent.GetName() {
+			return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("the target of a started chat cannot change"))
+		}
+		return current, false, nil
+	case *harnessv1.Target_Model:
+		if requested.GetModel() == nil {
+			return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("the target of a started chat cannot change kind"))
+		}
+		next, err := s.checkTarget(ctx, requested)
+		return next, err == nil, err
+	}
+	return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("the chat has no target"))
+}
+
+// store writes the target (when it changed) and the user message in one transaction. created is false when the
+// request id was already used, in which case the stored message is returned.
+func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1.Target, changed bool, text, requestID string) (db.Message, bool, error) {
+	tx, err := s.cfg.Pool.Begin(ctx)
+	if err != nil {
+		return db.Message{}, false, internal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	q := s.q.WithTx(tx)
+	if changed {
+		cols, err := targetColumns(target)
+		if err != nil {
+			return db.Message{}, false, internal(err)
+		}
+		cols.ID, cols.OwnerID = thread.ID, thread.OwnerID
+		if _, err = q.SetThreadTarget(ctx, cols); err != nil {
+			return db.Message{}, false, internal(err)
+		}
+	}
+	p := db.CreateUserMessageParams{ThreadID: thread.ID, ContentParts: textPart(text)}
+	if requestID != "" {
+		p.RequestID = pgtype.Text{String: requestID, Valid: true}
+	}
+	msg, err := q.CreateUserMessage(ctx, p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		existing, gerr := q.GetMessageByRequestID(ctx, db.GetMessageByRequestIDParams{ThreadID: thread.ID, RequestID: p.RequestID})
+		if gerr != nil {
+			return db.Message{}, false, internal(gerr)
+		}
+		return existing, false, nil
+	}
+	if err != nil {
+		return db.Message{}, false, internal(err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return db.Message{}, false, internal(err)
+	}
+	return msg, true, nil
+}
+
+// dispatch hands the turn to the tracker (agents) or the model sender, mapping refusals to API errors.
+func (s *Service) dispatch(ctx context.Context, owner uuid.UUID, thread db.Thread, target *harnessv1.Target, text, token string) error {
+	switch t := target.GetTarget().(type) {
+	case *harnessv1.Target_Model:
+		err := s.cfg.Models.SendModelTurn(ctx, ModelTurn{Owner: owner, Thread: fromPG(thread.ID), Model: t.Model.GetModelId(),
+			MCPServers: t.Model.GetMcpServerIds(), Text: text, Token: token})
+		if err != nil {
+			return connect.NewError(connect.CodeUnavailable, errors.New("the model could not take this message"))
+		}
+		return nil
+	case *harnessv1.Target_Agent:
+		e, err := s.agent(ctx, t.Agent.GetName())
+		if err != nil {
+			return err
+		}
+		var runner Runner
+		if s.cfg.Runner != nil {
+			runner = s.cfg.Runner()
+		}
+		if runner == nil {
+			return connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
+		}
+		_, err = runner.Send(ctx, a2a.Turn{Owner: owner, Thread: fromPG(thread.ID), Agent: e.Ref, AgentName: e.Name, Text: text, Token: token})
+		return sendError(err)
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, errors.New("the chat has no target"))
+}
+
+func sendError(err error) error {
+	var status *a2a.StatusError
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, a2a.ErrBusy):
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("a turn is already running in this chat"))
+	case errors.As(err, &status) && status.Status == 429:
+		return connect.NewError(connect.CodeResourceExhausted, errors.New("budget reached"))
+	case errors.Is(err, a2a.ErrNoToken):
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+	case errors.Is(err, a2a.ErrNotFound), errors.Is(err, a2a.ErrWrongTarget):
+		return errNotFound
+	}
+	if ce := a2a.ChatErrorFromError(err); ce != nil && ce.GetMessage() == "You don't have access to this agent" {
+		return connect.NewError(connect.CodePermissionDenied, errors.New(ce.GetMessage()))
+	}
+	return connect.NewError(connect.CodeUnavailable, errors.New("the agent could not take this message"))
+}
+
+func (s *Service) messageResponse(m db.Message) (*connect.Response[harnessv1.SendMessageResponse], error) {
+	pm, err := protoMessage(m)
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&harnessv1.SendMessageResponse{Message: pm}), nil
+}
+
+// textOf accepts text parts only (attachments are T13's) and joins them.
+func textOf(parts []*harnessv1.Part) (string, error) {
+	var b strings.Builder
+	for _, p := range parts {
+		if _, ok := p.GetContent().(*harnessv1.Part_Text); !ok {
+			return "", connect.NewError(connect.CodeInvalidArgument, errors.New("only text parts are supported"))
+		}
+		b.WriteString(p.GetText())
+	}
+	text := strings.TrimSpace(b.String())
+	if text == "" {
+		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
+	}
+	if len(text) > maxMessageBytes {
+		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("the message is too long"))
+	}
+	return text, nil
+}
+
+// StreamChat replays the chat's events after the cursor, then tails new ones until the client goes away.
+// It answers at once with an empty response (so the stream opens even when idle) and then, while idle, sends the
+// same keepalive every Heartbeat (20s by default), so proxies do not cut the stream. Delivery is driven by the shared listener plus a read after every wake-up and heartbeat, so
+// no event is skipped or repeated.
+func (s *Service) StreamChat(ctx context.Context, req *connect.Request[harnessv1.StreamChatRequest], stream *connect.ServerStream[harnessv1.StreamChatResponse]) error {
+	id, err := s.who(ctx)
+	if err != nil {
+		return err
+	}
+	thread, err := s.owned(ctx, s.q, id.UserID, req.Msg.GetChatId())
+	if err != nil {
+		return err
+	}
+	var cursor int64
+	if after := req.Msg.GetAfterEventId(); after != "" {
+		if cursor, err = strconv.ParseInt(after, 10, 64); err != nil || cursor < 0 {
+			return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid after_event_id"))
+		}
+	}
+	// Subscribe before the first read, so an event committed in between wakes the loop instead of being missed.
+	wake, cancel := s.hub.subscribe(fromPG(thread.ID))
+	defer cancel()
+	// An immediate empty response opens the stream for the client and any proxy even when nothing is pending.
+	if err = stream.Send(&harnessv1.StreamChatResponse{}); err != nil {
+		return err
+	}
+	beat := time.NewTicker(s.cfg.Heartbeat)
+	defer beat.Stop()
+	for {
+		for {
+			rows, err := s.q.ListChatEventsAfter(ctx, db.ListChatEventsAfterParams{ThreadID: thread.ID, ID: cursor, Limit: eventBatch})
+			if err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return internal(err)
+			}
+			for _, r := range rows {
+				ev, err := protoEvent(r)
+				if err != nil {
+					return internal(err)
+				}
+				if err = stream.Send(&harnessv1.StreamChatResponse{Event: ev}); err != nil {
+					return err
+				}
+				cursor = r.ID
+			}
+			if len(rows) < eventBatch {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-wake:
+		case <-beat.C:
+			if err = stream.Send(&harnessv1.StreamChatResponse{}); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// CancelTurn cancels the chat's running turn. The owner may; so may an administrator, who is the one caller
+// allowed to touch a chat that is not theirs (and never to approve in it).
+func (s *Service) CancelTurn(ctx context.Context, req *connect.Request[harnessv1.CancelTurnRequest]) (*connect.Response[harnessv1.CancelTurnResponse], error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tid, err := chatID(req.Msg.GetChatId())
+	if err != nil {
+		return nil, err
+	}
+	thread, err := s.q.GetThread(ctx, pg(tid))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	owner := fromPG(thread.OwnerID)
+	if owner != id.UserID && !id.IsAdmin {
+		return nil, errNotFound
+	}
+	token, err := id.Token()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+	}
+	var runner Runner
+	if s.cfg.Runner != nil {
+		runner = s.cfg.Runner()
+	}
+	if runner == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
+	}
+	switch err = runner.Cancel(ctx, owner, tid, token); {
+	case err == nil:
+		return connect.NewResponse(&harnessv1.CancelTurnResponse{}), nil
+	case errors.Is(err, a2a.ErrNotFound):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no turn is running in this chat"))
+	}
+	return nil, sendError(err)
+}

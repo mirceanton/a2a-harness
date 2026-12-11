@@ -116,7 +116,8 @@ message StreamChatRequest {
   string after_event_id = 2;
 }
 
-// StreamChatResponse contains a single durable event.
+// StreamChatResponse contains a single durable event. A response with no event is a keepalive sent while the
+// stream is idle (every 20 seconds) and once when the stream opens; clients ignore it.
 message StreamChatResponse {
   ChatEvent event = 1;
 }

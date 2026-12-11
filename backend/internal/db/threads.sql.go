@@ -72,6 +72,57 @@ func (q *Queries) DeleteOwnedThread(ctx context.Context, arg DeleteOwnedThreadPa
 	return result.RowsAffected(), nil
 }
 
+const getOwnedChat = `-- name: GetOwnedChat :one
+SELECT t.id, t.owner_id, t.target_kind, t.agent_name, t.target, t.model_id, t.mcp_server_ids, t.title, t.origin, t.target_locked, t.last_activity, t.created_at,
+  EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
+  COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
+FROM threads t WHERE t.id=$1 AND t.owner_id=$2
+`
+
+type GetOwnedChatParams struct {
+	ID      pgtype.UUID `json:"id"`
+	OwnerID pgtype.UUID `json:"owner_id"`
+}
+
+type GetOwnedChatRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	OwnerID            pgtype.UUID        `json:"owner_id"`
+	TargetKind         string             `json:"target_kind"`
+	AgentName          pgtype.Text        `json:"agent_name"`
+	Target             []byte             `json:"target"`
+	ModelID            pgtype.Text        `json:"model_id"`
+	McpServerIds       []byte             `json:"mcp_server_ids"`
+	Title              string             `json:"title"`
+	Origin             string             `json:"origin"`
+	TargetLocked       bool               `json:"target_locked"`
+	LastActivity       pgtype.Timestamptz `json:"last_activity"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	WaitingForApproval bool               `json:"waiting_for_approval"`
+	AutomationID       string             `json:"automation_id"`
+}
+
+func (q *Queries) GetOwnedChat(ctx context.Context, arg GetOwnedChatParams) (GetOwnedChatRow, error) {
+	row := q.db.QueryRow(ctx, getOwnedChat, arg.ID, arg.OwnerID)
+	var i GetOwnedChatRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.TargetKind,
+		&i.AgentName,
+		&i.Target,
+		&i.ModelID,
+		&i.McpServerIds,
+		&i.Title,
+		&i.Origin,
+		&i.TargetLocked,
+		&i.LastActivity,
+		&i.CreatedAt,
+		&i.WaitingForApproval,
+		&i.AutomationID,
+	)
+	return i, err
+}
+
 const getOwnedThread = `-- name: GetOwnedThread :one
 SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE id=$1 AND owner_id=$2
 `
@@ -99,6 +150,123 @@ func (q *Queries) GetOwnedThread(ctx context.Context, arg GetOwnedThreadParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getThread = `-- name: GetThread :one
+SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE id=$1
+`
+
+func (q *Queries) GetThread(ctx context.Context, id pgtype.UUID) (Thread, error) {
+	row := q.db.QueryRow(ctx, getThread, id)
+	var i Thread
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.TargetKind,
+		&i.AgentName,
+		&i.Target,
+		&i.ModelID,
+		&i.McpServerIds,
+		&i.Title,
+		&i.Origin,
+		&i.TargetLocked,
+		&i.LastActivity,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const hasOpenTask = `-- name: HasOpenTask :one
+SELECT EXISTS(SELECT 1 FROM tasks WHERE thread_id=$1 AND state IN ('SUBMITTED','WORKING','INPUT_REQUIRED','AUTH_REQUIRED'))
+`
+
+func (q *Queries) HasOpenTask(ctx context.Context, threadID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenTask, threadID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listOwnedChats = `-- name: ListOwnedChats :many
+SELECT t.id, t.owner_id, t.target_kind, t.agent_name, t.target, t.model_id, t.mcp_server_ids, t.title, t.origin, t.target_locked, t.last_activity, t.created_at,
+  EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
+  COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
+FROM threads t
+WHERE t.owner_id=$1 AND t.target_locked
+  AND (NOT $2::bool OR t.target_kind='MODEL')
+  AND ($3::text IS NULL OR t.agent_name=$3::text)
+  AND ($4::timestamptz IS NULL OR (t.last_activity,t.id) < ($4::timestamptz,$5::uuid))
+ORDER BY t.last_activity DESC,t.id DESC
+LIMIT $6
+`
+
+type ListOwnedChatsParams struct {
+	OwnerID       pgtype.UUID        `json:"owner_id"`
+	ModelOnly     bool               `json:"model_only"`
+	AgentName     pgtype.Text        `json:"agent_name"`
+	AfterActivity pgtype.Timestamptz `json:"after_activity"`
+	AfterID       pgtype.UUID        `json:"after_id"`
+	PageSize      int32              `json:"page_size"`
+}
+
+type ListOwnedChatsRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	OwnerID            pgtype.UUID        `json:"owner_id"`
+	TargetKind         string             `json:"target_kind"`
+	AgentName          pgtype.Text        `json:"agent_name"`
+	Target             []byte             `json:"target"`
+	ModelID            pgtype.Text        `json:"model_id"`
+	McpServerIds       []byte             `json:"mcp_server_ids"`
+	Title              string             `json:"title"`
+	Origin             string             `json:"origin"`
+	TargetLocked       bool               `json:"target_locked"`
+	LastActivity       pgtype.Timestamptz `json:"last_activity"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	WaitingForApproval bool               `json:"waiting_for_approval"`
+	AutomationID       string             `json:"automation_id"`
+}
+
+// Started chats only (target locked), newest first, keyset-paginated by (last_activity, id).
+func (q *Queries) ListOwnedChats(ctx context.Context, arg ListOwnedChatsParams) ([]ListOwnedChatsRow, error) {
+	rows, err := q.db.Query(ctx, listOwnedChats,
+		arg.OwnerID,
+		arg.ModelOnly,
+		arg.AgentName,
+		arg.AfterActivity,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnedChatsRow
+	for rows.Next() {
+		var i ListOwnedChatsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.TargetKind,
+			&i.AgentName,
+			&i.Target,
+			&i.ModelID,
+			&i.McpServerIds,
+			&i.Title,
+			&i.Origin,
+			&i.TargetLocked,
+			&i.LastActivity,
+			&i.CreatedAt,
+			&i.WaitingForApproval,
+			&i.AutomationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listOwnedThreads = `-- name: ListOwnedThreads :many
@@ -142,6 +310,64 @@ func (q *Queries) ListOwnedThreads(ctx context.Context, arg ListOwnedThreadsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockThreadTarget = `-- name: LockThreadTarget :exec
+UPDATE threads SET target_locked=true,title=CASE WHEN title='' THEN $2 ELSE title END,last_activity=now() WHERE id=$1
+`
+
+type LockThreadTargetParams struct {
+	ID    pgtype.UUID `json:"id"`
+	Title string      `json:"title"`
+}
+
+// Called once the first message was accepted: the target stops changing and the title is the first message.
+func (q *Queries) LockThreadTarget(ctx context.Context, arg LockThreadTargetParams) error {
+	_, err := q.db.Exec(ctx, lockThreadTarget, arg.ID, arg.Title)
+	return err
+}
+
+const setThreadTarget = `-- name: SetThreadTarget :one
+UPDATE threads SET target_kind=$3,agent_name=$4,target=$5,model_id=$6,mcp_server_ids=$7
+WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at
+`
+
+type SetThreadTargetParams struct {
+	ID           pgtype.UUID `json:"id"`
+	OwnerID      pgtype.UUID `json:"owner_id"`
+	TargetKind   string      `json:"target_kind"`
+	AgentName    pgtype.Text `json:"agent_name"`
+	Target       []byte      `json:"target"`
+	ModelID      pgtype.Text `json:"model_id"`
+	McpServerIds []byte      `json:"mcp_server_ids"`
+}
+
+func (q *Queries) SetThreadTarget(ctx context.Context, arg SetThreadTargetParams) (Thread, error) {
+	row := q.db.QueryRow(ctx, setThreadTarget,
+		arg.ID,
+		arg.OwnerID,
+		arg.TargetKind,
+		arg.AgentName,
+		arg.Target,
+		arg.ModelID,
+		arg.McpServerIds,
+	)
+	var i Thread
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.TargetKind,
+		&i.AgentName,
+		&i.Target,
+		&i.ModelID,
+		&i.McpServerIds,
+		&i.Title,
+		&i.Origin,
+		&i.TargetLocked,
+		&i.LastActivity,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const touchThread = `-- name: TouchThread :exec

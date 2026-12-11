@@ -12,3 +12,36 @@ DELETE FROM threads WHERE id=$1 AND owner_id=$2;
 
 -- name: TouchThread :exec
 UPDATE threads SET last_activity=now() WHERE id=$1;
+
+-- name: GetThread :one
+SELECT * FROM threads WHERE id=$1;
+
+-- name: SetThreadTarget :one
+UPDATE threads SET target_kind=$3,agent_name=$4,target=$5,model_id=$6,mcp_server_ids=$7
+WHERE id=$1 AND owner_id=$2 RETURNING *;
+
+-- name: LockThreadTarget :exec
+-- Called once the first message was accepted: the target stops changing and the title is the first message.
+UPDATE threads SET target_locked=true,title=CASE WHEN title='' THEN $2 ELSE title END,last_activity=now() WHERE id=$1;
+
+-- name: GetOwnedChat :one
+SELECT t.*,
+  EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
+  COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
+FROM threads t WHERE t.id=$1 AND t.owner_id=$2;
+
+-- name: ListOwnedChats :many
+-- Started chats only (target locked), newest first, keyset-paginated by (last_activity, id).
+SELECT t.*,
+  EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
+  COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
+FROM threads t
+WHERE t.owner_id=sqlc.arg(owner_id) AND t.target_locked
+  AND (NOT sqlc.arg(model_only)::bool OR t.target_kind='MODEL')
+  AND (sqlc.narg(agent_name)::text IS NULL OR t.agent_name=sqlc.narg(agent_name)::text)
+  AND (sqlc.narg(after_activity)::timestamptz IS NULL OR (t.last_activity,t.id) < (sqlc.narg(after_activity)::timestamptz,sqlc.narg(after_id)::uuid))
+ORDER BY t.last_activity DESC,t.id DESC
+LIMIT sqlc.arg(page_size);
+
+-- name: HasOpenTask :one
+SELECT EXISTS(SELECT 1 FROM tasks WHERE thread_id=$1 AND state IN ('SUBMITTED','WORKING','INPUT_REQUIRED','AUTH_REQUIRED'));

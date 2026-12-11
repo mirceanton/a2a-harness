@@ -7,13 +7,16 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
+	"github.com/mirceanton/a2a-harness/backend/internal/chats"
 )
 
 // All returns every feature module registered in the application.
 func All() []app.Module {
+	a2aModule, catalogModule := a2a.NewModule(), catalog.NewModule()
 	return []app.Module{
 		branding.Module{},
-		a2a.NewModule(),
-		catalog.NewModule(),
+		a2aModule,
+		catalogModule,
+		chats.NewModule(a2aModule, catalogModule),
 	}
 }
