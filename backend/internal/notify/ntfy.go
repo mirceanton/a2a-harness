@@ -66,7 +66,7 @@ func (n *Ntfy) Send(ctx context.Context, r Recipient, m Message) error {
 	if err != nil {
 		return errors.New("ntfy request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("ntfy returned HTTP %d", resp.StatusCode)
 	}
