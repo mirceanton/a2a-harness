@@ -1,0 +1,34 @@
+# What the generic agent's sandbox may reach (Kagent denies all egress it cannot infer; a BYO harness declares no
+# models or MCP servers, so nothing is inferred). Destinations are origins: add the hostnames you use.
+#  - auth.*: Keycloak's token endpoint. Requests that carry `Authorization: Basic kagent-credential-injected` (the
+#    agent sends that placeholder) get the real client credentials from the Secret, so no secret is in the pod.
+#  - llm-gw.* / mcp-gw.*: the gateway routes the agent calls with the user's exchanged token. No credential is
+#    injected there: the agent's own bearer token must reach the gateway untouched.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: harness-generic-agent
+  namespace: ai-agents
+spec:
+  destinations:
+  - origin: https://auth.home.mirceanton.com
+    authentication:
+      header: Authorization
+      prefix: "Basic "
+      secretKeyRef: {name: harness-generic-agent-oidc, key: basic}
+  - origin: https://llm-gw.home.mirceanton.com
+  - origin: https://mcp-gw.home.mirceanton.com
+---
+# Substrate's credential provider reads the Secret the policy references (same pattern as the agents' token secrets).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: substrate-credential-provider-generic-agent, namespace: ai-agents}
+rules:
+- {apiGroups: [""], resources: [secrets], resourceNames: [harness-generic-agent-oidc], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: substrate-credential-provider-generic-agent, namespace: ai-agents}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: substrate-credential-provider-generic-agent}
+subjects:
+- {kind: ServiceAccount, name: k8s-credential-provider, namespace: substrate-system}

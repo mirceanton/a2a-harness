@@ -1,0 +1,66 @@
+# The generic chat agent as a Kagent BYO agent (Kagent 1.0.1: a Harness with `byo` runs your image on a Substrate
+# WorkerPool; the Agent only selects it). Same bundle shape as the owner's other agents, without a ModelConfig,
+# a RemoteMCPServer or a token ExternalSecret: the model and MCP servers come per request, and the token is the
+# user's. Adapt: the image digest, the model / MCP server allowlists, the hostnames.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: harness-generic-agent-worker, namespace: ai-agents}
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: harness-generic-agent
+  namespace: ai-agents
+  labels:
+    kagent.dev/worker-pool-name: harness-generic-agent
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  sandboxClasses:
+  - {name: gvisor, configRef: {name: gvisor-default}}
+  template: {serviceAccountName: harness-generic-agent-worker}
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata: {name: harness-generic-agent, namespace: ai-agents}
+spec:
+  byo: {}
+  workload:
+    # Must be pinned by digest (the CRD rejects tags). Built and pushed by .github/workflows/images.yml as
+    # ghcr.io/mirceanton/a2a-harness/generic-agent; put the digest of the build you deploy here.
+    image: ghcr.io/mirceanton/a2a-harness/generic-agent@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    command: [harness-generic-agent, serve, --host, 0.0.0.0, --port, "8080"]
+  # Literal values only (Kagent rejects secretKeyRef here); nothing below is secret. See agents/generic/README.md.
+  env:
+  - {name: GENERIC_AGENT_LLM_BASE_URL, value: "https://llm-gw.home.mirceanton.com/v1"}
+  - {name: GENERIC_AGENT_MCP_BASE_URL, value: "https://mcp-gw.home.mirceanton.com/mcp"}
+  - {name: GENERIC_AGENT_ALLOWED_MODELS, value: "deepseek-v4.1-flash,qwen3.8-flash,deepseek-v4-pro,qwen3.8-max"}
+  - {name: GENERIC_AGENT_ALLOWED_MCP_SERVERS, value: "echo,utils,exa"}
+  - {name: GENERIC_AGENT_TOKEN_URL, value: "https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/token"}
+  - {name: GENERIC_AGENT_CLIENT_ID, value: harness-generic-agent}
+  - {name: GENERIC_AGENT_CLIENT_AUTH, value: egress}
+  - {name: GENERIC_AGENT_GATEWAY_AUDIENCE, value: agentgateway}
+  substrate:
+    workerPoolRef: {name: harness-generic-agent}
+    snapshotPolicy: {location: "s3://kagent-snapshots/kagent/"}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: generic-agent
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+    # Hides the agent from the harness catalog (backend/internal/agents/catalog reads the annotation or this label).
+    # Users reach it through model chats, never as an agent card.
+    harness.mirceanton.com/hidden-from-catalog: "true"
+  annotations:
+    harness.mirceanton.com/hidden-from-catalog: "true"
+    harness.mirceanton.com/kind: agent
+spec:
+  harnessRef: {name: harness-generic-agent}
+  egressPolicyRefs: [{name: harness-generic-agent}]
+  template:
+    inline:
+      description: Chats with a model and MCP servers chosen per message, acting as the signed-in user.

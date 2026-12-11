@@ -1,0 +1,76 @@
+# Optional fixture for verifying the whole chain: an MCP server whose tools return the claims of the token it
+# receives. Behind the gateway with `backend.auth.passthrough` it sees the generic agent's exchanged token:
+# sub = the user, azp = act.sub = harness-generic-agent. The server is the stub from ../../test/stub.py.
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone echo/ | kubectl apply -f -
+# Then chat with a model, select the MCP server `echo`, ask to call echo_whoami.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: echo-mcp, namespace: ai-system}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: echo-mcp}}
+  template:
+    metadata: {labels: {app: echo-mcp}}
+    spec:
+      containers:
+      - name: stub
+        image: python:3.13-alpine
+        command: [python, -u, /data/stub.py]
+        ports: [{containerPort: 8080}]
+        volumeMounts: [{name: data, mountPath: /data}]
+      volumes: [{name: data, configMap: {name: echo-mcp-script}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: echo-mcp, namespace: ai-system}
+spec:
+  selector: {app: echo-mcp}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: echo-mcp, namespace: ai-system}
+spec:
+  mcp:
+    failureMode: FailOpen
+    prefixMode: Always
+    targets:
+    - name: echo
+      static: {host: echo-mcp.ai-system.svc.cluster.local, port: 8080, path: /mcp, protocol: StreamableHTTP}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: echo-mcp, namespace: ai-system}
+spec:
+  parentRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, namespace: ai-system, sectionName: mcp}
+  rules:
+  - matches:
+    - path: {type: Exact, value: /mcp/echo}
+    backendRefs:
+    - {group: agentgateway.dev, kind: AgentgatewayBackend, name: echo-mcp}
+---
+# passthrough puts the validated token back on the call (S5); only agents acting for a user get in, and the user
+# needs the realm role mcp.echo.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata: {name: echo-mcp, namespace: ai-system}
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: echo-mcp}
+  backend:
+    auth: {passthrough: {}}
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+          - '"mcp.echo" in jwt.realm_access.roles && has(jwt.act) && jwt.azp == jwt.act.sub'
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: mcp-echo, namespace: ai-system}
+spec:
+  name: mcp.echo
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: All tools of the echo MCP server (test fixture)}

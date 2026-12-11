@@ -1,13 +1,40 @@
 [project]
 name = "harness-generic-agent"
 version = "0.1.0"
-description = "Generic chat agent scaffold"
-requires-python = ">=3.12"
-dependencies = []
+description = "Generic chat agent: a Google ADK agent served over A2A as a Kagent BYO harness"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # The BYO runtime contract (private A2A gRPC, TaskStore, config bootstrap) lives in kagent-adk; pin it to the
+    # Kagent release the cluster runs.
+    "kagent-adk==1.0.1",
+    "kagent-proto",
+    "httpx>=0.28,<1",
+]
+
+[project.scripts]
+harness-generic-agent = "harness_generic_agent.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/harness_generic_agent"]
+
+[tool.uv.sources]
+# kagent-adk depends on kagent-proto, which Kagent does not publish to PyPI; take it from the release tag.
+kagent-proto = { git = "https://github.com/kagent-dev/kagent", tag = "v1.0.1", subdirectory = "python/packages/kagent-proto" }
+
 [dependency-groups]
-dev = ["pytest>=8.4,<9", "ruff>=0.14,<1"]
+dev = ["pytest>=8.4,<9", "pytest-asyncio>=1.0,<2", "ruff>=0.14,<1", "uvicorn>=0.34"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
