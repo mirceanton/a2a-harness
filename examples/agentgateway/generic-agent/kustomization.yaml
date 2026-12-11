@@ -1,0 +1,9 @@
+# The generic chat agent (T16): Kagent BYO agent, its Keycloak identity and its egress. Apply order: keycloak.yaml,
+# wait for the client to be Ready, then the rest (the Agent needs the egress Secret; re-sync if it raced).
+# Not in ../kustomization.yaml: it needs your image digest. echo/ is an optional test fixture, not included.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- keycloak.yaml
+- egress-policy.yaml
+- kagent.yaml
