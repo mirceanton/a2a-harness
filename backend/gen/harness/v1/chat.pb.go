@@ -85,6 +85,10 @@ const (
 	ChatErrorCode_CHAT_ERROR_CODE_OTHER          ChatErrorCode = 1
 	ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED ChatErrorCode = 2
 	ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED  ChatErrorCode = 3
+	// The model or MCP server is outside the generic agent's allowlist.
+	ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED ChatErrorCode = 4
+	// The gateway or an MCP server rejected the user's token (an expired connected app is reported with app_id).
+	ChatErrorCode_CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED ChatErrorCode = 5
 )
 
 // Enum value maps for ChatErrorCode.
@@ -94,12 +98,16 @@ var (
 		1: "CHAT_ERROR_CODE_OTHER",
 		2: "CHAT_ERROR_CODE_BUDGET_REACHED",
 		3: "CHAT_ERROR_CODE_NOT_CONNECTED",
+		4: "CHAT_ERROR_CODE_NOT_ALLOWED",
+		5: "CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED",
 	}
 	ChatErrorCode_value = map[string]int32{
-		"CHAT_ERROR_CODE_UNSPECIFIED":    0,
-		"CHAT_ERROR_CODE_OTHER":          1,
-		"CHAT_ERROR_CODE_BUDGET_REACHED": 2,
-		"CHAT_ERROR_CODE_NOT_CONNECTED":  3,
+		"CHAT_ERROR_CODE_UNSPECIFIED":           0,
+		"CHAT_ERROR_CODE_OTHER":                 1,
+		"CHAT_ERROR_CODE_BUDGET_REACHED":        2,
+		"CHAT_ERROR_CODE_NOT_CONNECTED":         3,
+		"CHAT_ERROR_CODE_NOT_ALLOWED":           4,
+		"CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED": 5,
 	}
 )
 
@@ -1342,8 +1350,10 @@ type ChatError struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Code    ChatErrorCode          `protobuf:"varint,1,opt,name=code,proto3,enum=harness.v1.ChatErrorCode" json:"code,omitempty"`
 	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	// Set for NOT_CONNECTED to identify the app to connect.
-	AppId         string `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	// Set for NOT_CONNECTED and UPSTREAM_UNAUTHORIZED from an MCP server to identify the app.
+	AppId string `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	// Set for NOT_CONNECTED when the credential service gave a URL to connect the app.
+	ConnectUrl    string `protobuf:"bytes,4,opt,name=connect_url,json=connectUrl,proto3" json:"connect_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1395,6 +1405,13 @@ func (x *ChatError) GetMessage() string {
 func (x *ChatError) GetAppId() string {
 	if x != nil {
 		return x.AppId
+	}
+	return ""
+}
+
+func (x *ChatError) GetConnectUrl() string {
+	if x != nil {
+		return x.ConnectUrl
 	}
 	return ""
 }
@@ -1715,11 +1732,13 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x05error\x18\t \x01(\tR\x05error\"W\n" +
 	"\x0fTaskStateChange\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12+\n" +
-	"\x05state\x18\x02 \x01(\x0e2\x15.harness.v1.TaskStateR\x05state\"k\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x15.harness.v1.TaskStateR\x05state\"\x8c\x01\n" +
 	"\tChatError\x12-\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x19.harness.v1.ChatErrorCodeR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x15\n" +
-	"\x06app_id\x18\x03 \x01(\tR\x05appId\"\x8d\x06\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12\x1f\n" +
+	"\vconnect_url\x18\x04 \x01(\tR\n" +
+	"connectUrl\"\x8d\x06\n" +
 	"\tChatEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
 	"\n" +
@@ -1741,12 +1760,14 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x10CHAT_GROUP_TODAY\x10\x01\x12\x18\n" +
 	"\x14CHAT_GROUP_YESTERDAY\x10\x02\x12\x18\n" +
 	"\x14CHAT_GROUP_THIS_WEEK\x10\x03\x12\x16\n" +
-	"\x12CHAT_GROUP_EARLIER\x10\x04*\x92\x01\n" +
+	"\x12CHAT_GROUP_EARLIER\x10\x04*\xde\x01\n" +
 	"\rChatErrorCode\x12\x1f\n" +
 	"\x1bCHAT_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CHAT_ERROR_CODE_OTHER\x10\x01\x12\"\n" +
 	"\x1eCHAT_ERROR_CODE_BUDGET_REACHED\x10\x02\x12!\n" +
-	"\x1dCHAT_ERROR_CODE_NOT_CONNECTED\x10\x032\xd4\x03\n" +
+	"\x1dCHAT_ERROR_CODE_NOT_CONNECTED\x10\x03\x12\x1f\n" +
+	"\x1bCHAT_ERROR_CODE_NOT_ALLOWED\x10\x04\x12)\n" +
+	"%CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED\x10\x052\xd4\x03\n" +
 	"\vChatService\x12K\n" +
 	"\n" +
 	"CreateChat\x12\x1d.harness.v1.CreateChatRequest\x1a\x1e.harness.v1.CreateChatResponse\x12H\n" +
