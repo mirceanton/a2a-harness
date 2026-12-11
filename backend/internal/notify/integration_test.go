@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
@@ -52,6 +53,10 @@ func TestRiverDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = queries.UpsertNotificationSettings(ctx, db.UpsertNotificationSettingsParams{UserID: pgtype.UUID{Bytes: user.ID.Bytes, Valid: true}, Channels: []byte(`{"ntfy":{"enabled":true,"destination":"topic"}}`), EventMatrix: []byte(`{"approval_needed":["ntfy"],"run_failed":["ntfy"],"run_finished":["ntfy"]}`), QuietHours: []byte(`{"enabled":true,"start":"00:00","end":"23:59","time_zone":"UTC"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := make(chan string, 2)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r.Header.Get("Title") }))
 	defer srv.Close()
@@ -60,6 +65,23 @@ func TestRiverDelivery(t *testing.T) {
 	worker.RegisterWorker(jobs, &deliveryWorker{service: s})
 	if err = jobs.Build(ctx, pool, &worker.Config{}); err != nil {
 		t.Fatal(err)
+	}
+	// Use a quiet interval guaranteed to include the current UTC time.
+	now := time.Now().UTC()
+	start := now.Add(-time.Hour).Format("15:04")
+	end := now.Add(time.Hour).Format("15:04")
+	_, err = queries.UpsertNotificationSettings(ctx, db.UpsertNotificationSettingsParams{UserID: user.ID, Channels: []byte(`{"ntfy":{"enabled":true,"destination":"topic"}}`), EventMatrix: []byte(`{"approval_needed":["ntfy"],"run_failed":["ntfy"],"run_finished":["ntfy"]}`), QuietHours: []byte(fmt.Sprintf(`{"enabled":true,"start":%q,"end":%q,"time_zone":"UTC"}`, start, end))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.deliver(ctx, JobArgs{UserID: uuid.UUID(user.ID.Bytes), Event: RunFinishedEvent}); err == nil {
+		t.Fatal("non-urgent notification was not deferred")
+	}
+	if err := s.deliver(ctx, JobArgs{UserID: uuid.UUID(user.ID.Bytes), Event: ApprovalNeededEvent, Message: Message{Title: "approval"}}); err != nil {
+		t.Fatal(err)
+	}
+	if title := <-got; title != "approval" {
+		t.Fatal(title)
 	}
 	if err = s.Notify(ctx, uuid.UUID(user.ID.Bytes), RunFailedEvent, Message{Title: "failure"}); err != nil {
 		t.Fatal(err)

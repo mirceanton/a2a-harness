@@ -44,13 +44,13 @@ func All() []app.Module {
 	return []app.Module{
 		auth.NewModuleWithNotifications(userTokens, notifications.Service),
 		branding.Module{},
+		notifications,
 		a2aModule,
 		catalogModule,
 		attachmentModule,
 		genericChat,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
-		notifications,
 		workermodule.Module{},
 	}
 }
