@@ -11,8 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimStaleTask = `-- name: ClaimStaleTask :one
+UPDATE tasks SET updated_at=now()
+WHERE id=$1 AND updated_at < now() - make_interval(secs => $2::float8)
+RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline
+`
+
+type ClaimStaleTaskParams struct {
+	ID           pgtype.UUID `json:"id"`
+	StaleSeconds float64     `json:"stale_seconds"`
+}
+
+// Atomically takes over a task nobody has touched for stale_seconds: a lease, so replicas never follow the same task.
+func (q *Queries) ClaimStaleTask(ctx context.Context, arg ClaimStaleTaskParams) (Task, error) {
+	row := q.db.QueryRow(ctx, claimStaleTask, arg.ID, arg.StaleSeconds)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
+	)
+	return i, err
+}
+
 const createTask = `-- name: CreateTask :one
-INSERT INTO tasks (owner_id,thread_id,a2a_task_id,a2a_context_id,state) VALUES ($1,$2,$3,$4,$5) RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at
+INSERT INTO tasks (owner_id,thread_id,a2a_task_id,a2a_context_id,state) VALUES ($1,$2,$3,$4,$5) RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline
 `
 
 type CreateTaskParams struct {
@@ -41,12 +74,17 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		&i.State,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
 	)
 	return i, err
 }
 
 const getOwnedTask = `-- name: GetOwnedTask :one
-SELECT id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at FROM tasks WHERE owner_id=$1 AND thread_id=$2 AND a2a_task_id=$3
+SELECT id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline FROM tasks WHERE owner_id=$1 AND thread_id=$2 AND a2a_task_id=$3
 `
 
 type GetOwnedTaskParams struct {
@@ -67,12 +105,244 @@ func (q *Queries) GetOwnedTask(ctx context.Context, arg GetOwnedTaskParams) (Tas
 		&i.State,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
+	)
+	return i, err
+}
+
+const getTaskByID = `-- name: GetTaskByID :one
+SELECT id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline FROM tasks WHERE id=$1
+`
+
+func (q *Queries) GetTaskByID(ctx context.Context, id pgtype.UUID) (Task, error) {
+	row := q.db.QueryRow(ctx, getTaskByID, id)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
+	)
+	return i, err
+}
+
+const getTaskByPushTokenHash = `-- name: GetTaskByPushTokenHash :one
+SELECT id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline FROM tasks WHERE push_token_hash=$1
+`
+
+func (q *Queries) GetTaskByPushTokenHash(ctx context.Context, pushTokenHash []byte) (Task, error) {
+	row := q.db.QueryRow(ctx, getTaskByPushTokenHash, pushTokenHash)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
+	)
+	return i, err
+}
+
+const heartbeatTask = `-- name: HeartbeatTask :exec
+UPDATE tasks SET updated_at=now() WHERE id=$1
+`
+
+func (q *Queries) HeartbeatTask(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, heartbeatTask, id)
+	return err
+}
+
+const listOpenTasks = `-- name: ListOpenTasks :many
+SELECT id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline FROM tasks WHERE state IN ('SUBMITTED','WORKING','INPUT_REQUIRED','AUTH_REQUIRED') ORDER BY created_at,id
+`
+
+func (q *Queries) ListOpenTasks(ctx context.Context) ([]Task, error) {
+	rows, err := q.db.Query(ctx, listOpenTasks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Task
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.ThreadID,
+			&i.A2aTaskID,
+			&i.A2aContextID,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AgentNamespace,
+			&i.AgentName,
+			&i.PushTokenHash,
+			&i.NeedsUserAction,
+			&i.Deadline,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnedThreadTasks = `-- name: ListOwnedThreadTasks :many
+SELECT id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline FROM tasks WHERE owner_id=$1 AND thread_id=$2 ORDER BY created_at,id
+`
+
+type ListOwnedThreadTasksParams struct {
+	OwnerID  pgtype.UUID `json:"owner_id"`
+	ThreadID pgtype.UUID `json:"thread_id"`
+}
+
+func (q *Queries) ListOwnedThreadTasks(ctx context.Context, arg ListOwnedThreadTasksParams) ([]Task, error) {
+	rows, err := q.db.Query(ctx, listOwnedThreadTasks, arg.OwnerID, arg.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Task
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.ThreadID,
+			&i.A2aTaskID,
+			&i.A2aContextID,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AgentNamespace,
+			&i.AgentName,
+			&i.PushTokenHash,
+			&i.NeedsUserAction,
+			&i.Deadline,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setTaskTracking = `-- name: SetTaskTracking :one
+UPDATE tasks SET state=$2,needs_user_action=$3,updated_at=now() WHERE id=$1 RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline
+`
+
+type SetTaskTrackingParams struct {
+	ID              pgtype.UUID `json:"id"`
+	State           string      `json:"state"`
+	NeedsUserAction bool        `json:"needs_user_action"`
+}
+
+func (q *Queries) SetTaskTracking(ctx context.Context, arg SetTaskTrackingParams) (Task, error) {
+	row := q.db.QueryRow(ctx, setTaskTracking, arg.ID, arg.State, arg.NeedsUserAction)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
+	)
+	return i, err
+}
+
+const trackTask = `-- name: TrackTask :one
+INSERT INTO tasks (owner_id,thread_id,a2a_task_id,a2a_context_id,state,agent_namespace,agent_name,push_token_hash,deadline)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+ON CONFLICT (a2a_task_id) DO UPDATE SET state=EXCLUDED.state,
+    push_token_hash=COALESCE(EXCLUDED.push_token_hash,tasks.push_token_hash),
+    deadline=COALESCE(EXCLUDED.deadline,tasks.deadline),
+    updated_at=now()
+WHERE tasks.owner_id=EXCLUDED.owner_id AND tasks.thread_id=EXCLUDED.thread_id AND tasks.a2a_context_id=EXCLUDED.a2a_context_id
+RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline
+`
+
+type TrackTaskParams struct {
+	OwnerID        pgtype.UUID        `json:"owner_id"`
+	ThreadID       pgtype.UUID        `json:"thread_id"`
+	A2aTaskID      string             `json:"a2a_task_id"`
+	A2aContextID   string             `json:"a2a_context_id"`
+	State          string             `json:"state"`
+	AgentNamespace string             `json:"agent_namespace"`
+	AgentName      string             `json:"agent_name"`
+	PushTokenHash  []byte             `json:"push_token_hash"`
+	Deadline       pgtype.Timestamptz `json:"deadline"`
+}
+
+// Inserts a task or refreshes one this owner already has. A task id issued to another owner never matches,
+// so no row is returned and the caller must reject it.
+func (q *Queries) TrackTask(ctx context.Context, arg TrackTaskParams) (Task, error) {
+	row := q.db.QueryRow(ctx, trackTask,
+		arg.OwnerID,
+		arg.ThreadID,
+		arg.A2aTaskID,
+		arg.A2aContextID,
+		arg.State,
+		arg.AgentNamespace,
+		arg.AgentName,
+		arg.PushTokenHash,
+		arg.Deadline,
+	)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
 	)
 	return i, err
 }
 
 const updateTaskState = `-- name: UpdateTaskState :one
-UPDATE tasks SET state=$2,updated_at=now() WHERE id=$1 RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at
+UPDATE tasks SET state=$2,updated_at=now() WHERE id=$1 RETURNING id, owner_id, thread_id, a2a_task_id, a2a_context_id, state, created_at, updated_at, agent_namespace, agent_name, push_token_hash, needs_user_action, deadline
 `
 
 type UpdateTaskStateParams struct {
@@ -92,6 +362,11 @@ func (q *Queries) UpdateTaskState(ctx context.Context, arg UpdateTaskStateParams
 		&i.State,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AgentNamespace,
+		&i.AgentName,
+		&i.PushTokenHash,
+		&i.NeedsUserAction,
+		&i.Deadline,
 	)
 	return i, err
 }
