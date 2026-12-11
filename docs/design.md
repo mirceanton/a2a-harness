@@ -44,7 +44,7 @@ The app is a thin frontend, a Go backend and worker, and one custom agent. Every
 | AgentGateway | Existing | Routes A2A, MCP, model and speech traffic. Validates JWTs, authorizes on user and agent claims, forwards the caller's token, enforces budgets and emits traces. Agents exchange tokens; the gateway does not. ([S5](spikes/s5.md)) |
 | Credential store | Backend module or small service | Holds users' upstream app tokens, encrypted. Only AgentGateway reads them. |
 | Postgres | CloudNativePG | All app state: chats, runs, approvals, automations, audit log. |
-| S3 on the NAS | Existing | Attachments, with retention set by S3 lifecycle rules at deploy time. |
+| S3-compatible storage | Optional | Attachments, with retention set by storage lifecycle rules at deploy time. |
 | ClickHouse | Existing | Traces from every component; source for usage reporting. |
 | Keycloak | Existing | Users, roles, OIDC login, token exchange. |
 | GitHub and Flux | Existing | Source of truth for agents, teams, MCP servers and policies. |
@@ -175,7 +175,7 @@ Go for the backend and worker, a static SvelteKit frontend, and Python only for 
 | Backend and worker | Go: `a2a-go` SDK, `go-oidc`, `sqlc` and `goose`, River for jobs |
 | Generic chat agent | Python, Google ADK, registered as a custom Kagent agent |
 | Database | Postgres via CloudNativePG |
-| Object storage | S3 on the NAS |
+| Object storage | Backblaze B2 via its S3 API ([Checkpoint 2](deploy/checkpoint-2.md)) |
 | Telemetry | OpenTelemetry to ClickHouse |
 | Notifications | ntfy, Pushover, SMTP, Web Push (VAPID) |
 | Delivery | Container images only; deployed from home-ops with the `bjw-s-labs/app-template` chart |
