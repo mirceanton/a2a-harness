@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tablet · Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#5EEAD4}a:hover{color:#99F6E4}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;color:#AEB6C4;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#1A1F28;color:#E7E9EE}
+.on{background:#1C222C;color:#E7E9EE}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#AEB6C4;cursor:pointer}
+.ib:hover{background:#1C222C;color:#E7E9EE}
+.pk{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #2A3140;border-radius:8px;background:transparent;color:#C9CED7;font:500 12px Inter,sans-serif;cursor:pointer}
+.pk:hover{border-color:#3A4150;color:#E7E9EE}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px 16px;border-bottom:1px solid #242A35;text-align:left;font-weight:400;color:#C9CED7}
+.t thead th{font-size:12px;color:#9AA3B2;font-weight:500;background:#12151B}
+.t tbody th{color:#E7E9EE;font-weight:500}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="width: 820px; height: 1180px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #0E1116; color: #E7E9EE; font-family: Inter, sans-serif">
+<header style="display: flex; align-items: center; gap: 4px; padding: 8px 8px; border-bottom: 1px solid #1C222C; flex-shrink: 0"><a href="#" aria-label="Open menu" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #C9CED7; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a><div style="flex-grow: 1; min-width: 0"><div style="text-align: center; font-weight: 600; font-size: 17px">Inbox</div></div><a href="PhoneHome.dc.html" aria-label="New chat" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #C9CED7; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></a></header>
+
+<main style="flex: 1 1 auto; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Inbox</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #9AA3B2">Runs started by schedules, webhooks and approvals waiting on you</p>
+</div>
+<div role="group" aria-label="Filter runs" style="display: flex; gap: 6px; flex-wrap: wrap">
+<button type="button" style="background: #1C222C; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">All</button>
+<button type="button" style="background: transparent; color: #AEB6C4; border: 1px solid #242A35; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Waiting</button>
+<button type="button" style="background: transparent; color: #AEB6C4; border: 1px solid #242A35; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Running</button>
+<button type="button" style="background: transparent; color: #AEB6C4; border: 1px solid #242A35; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Failed</button>
+</div>
+</header>
+
+<section aria-label="Waiting for approval" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.06em">Waiting for approval · 2</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px">
+<div style="border: 1px solid #FBBF24; background: #1F1A0C; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #AEB6C4"><span>Chat · NFS mounts failing</span><span>12 min ago</span></div>
+<div style="font-size: 15px; font-weight: 600">gitops-fixer wants to open a PR</div>
+<div style="font-size: 13px; line-height: 1.5; color: #D5D9E0">Restore srcnat exclusion in <span class="mono" style="font-size: 12px">terraform/mikrotik/firewall.tf</span> (+4 −1)</div>
+<div style="display: flex; gap: 8px"><button type="button" style="background: #FBBF24; color: #1A1305; border: 0; border-radius: 8px; padding: 0 16px; min-height: 36px; font: 600 13px Inter, sans-serif">Approve</button><a href="Threads.dc.html" style="display: inline-flex; align-items: center; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 16px; min-height: 36px; font-size: 13px; text-decoration: none">Open chat</a></div>
+</div>
+<div style="border: 1px solid #FBBF24; background: #1F1A0C; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #AEB6C4"><span>Webhook · Alertmanager</span><span>41 min ago</span></div>
+<div style="font-size: 15px; font-weight: 600">gitops-fixer wants to resize a PVC</div>
+<div style="font-size: 13px; line-height: 1.5; color: #D5D9E0">KubePersistentVolumeFillingUp on <span class="mono" style="font-size: 12px">loki/storage-loki-0</span>: 10Gi → 20Gi</div>
+<div style="display: flex; gap: 8px"><button type="button" style="background: #FBBF24; color: #1A1305; border: 0; border-radius: 8px; padding: 0 16px; min-height: 36px; font: 600 13px Inter, sans-serif">Approve</button><a href="Threads.dc.html" style="display: inline-flex; align-items: center; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 16px; min-height: 36px; font-size: 13px; text-decoration: none">Open chat</a></div>
+</div>
+</div>
+</section>
+
+<section aria-label="Recent runs" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9AA3B2; text-transform: uppercase; letter-spacing: 0.06em">Recent runs</h2>
+<div style="overflow-x: auto; border: 1px solid #242A35; border-radius: 12px">
+<table class="t" style="width: 100%; min-width: 720px; font-size: 13px">
+<thead><tr>
+<th scope="col" style="width: 14%">Status</th>
+<th scope="col" style="width: 30%">Run</th>
+<th scope="col" style="width: 20%">Trigger</th>
+<th scope="col" style="width: 16%">Agent</th>
+<th scope="col" style="width: 12%">Started</th>
+<th scope="col" style="width: 8%; text-align: right">Took</th>
+</tr></thead>
+<tbody>
+<tr><td><span style="color: #93C5FD">● Running</span></td><th scope="row">Alert triage: node03 NotReady</th><td>Webhook · Alertmanager</td><td>homelab-team</td><td>2 min ago</td><td style="text-align: right" class="mono">—</td></tr>
+<tr><td><span style="color: #4ADE80">● Done</span></td><th scope="row">Nightly cluster health</th><td>Cron · 0 6 * * *</td><td>rca-agent</td><td>06:00</td><td style="text-align: right" class="mono">3m12s</td></tr>
+<tr><td><span style="color: #4ADE80">● Done</span></td><th scope="row">Flux reconcile failed: media</th><td>Webhook · Flux</td><td>rca-agent</td><td>Yesterday</td><td style="text-align: right" class="mono">1m48s</td></tr>
+<tr><td><span style="color: #F87171">● Failed</span></td><th scope="row">RouterOS config backup diff</th><td>Cron · 0 3 * * *</td><td>mikrotik-agent</td><td>Yesterday</td><td style="text-align: right" class="mono">0m22s</td></tr>
+<tr><td><span style="color: #4ADE80">● Done</span></td><th scope="row">Weekly ZFS scrub report</th><td>Cron · 0 9 * * 0</td><td>truenas-agent</td><td>Sun</td><td style="text-align: right" class="mono">0m57s</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

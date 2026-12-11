@@ -1,0 +1,212 @@
+# Homelab agent harness: design doc
+
+Dec 11, 2026 · @Mircea
+
+## Summary
+
+harness is a multi-user web app, installable as a PWA, for chatting with models and with specialized Kagent agents and teams through AgentGateway. It adds approvals, scheduled and webhook-triggered runs, per-user credentials and usage. Everything in this doc ships in v1, the working prototype. The UI is locked in the mockups in [`mockups/`](../mockups/).
+
+**Goals**
+
+- One chat app for both models (a generic chat with a model and MCP picker) and agents or teams (over A2A).
+- Agents do real homelab work safely: changes wait for the owner's approval, and agent definitions change only through Git pull requests.
+- Automations: cron schedules and webhooks start agent runs, and results land in an Inbox.
+- Multi-user with Keycloak: each user sees only their own chats, and access comes from Keycloak roles.
+- Works on desktop, tablet and phone.
+
+**Non-goals for v1**
+
+- Teams of teams: team members are always specialized agents.
+- Bringing an agent in partway through a chat: the target is chosen when a chat starts.
+- Automations that target the generic chat agent.
+- Orchestration inside the app: the app never runs a model itself.
+- Changing agents, teams or permissions anywhere but Git.
+
+## Architecture
+
+The app never calls a model or a tool directly. The backend and worker speak A2A and speech to AgentGateway, which authorizes each call, adds user credentials and records usage on the way to agents, models and MCP servers.
+
+![Architecture: app, AgentGateway and Kagent](architecture.png)
+
+Agents call models, MCP servers and member agents back through the same gateway, so identity, budgets and traces apply on every hop.
+
+## Components
+
+The app is a thin frontend, a Go backend and worker, and one custom agent. Everything else already exists in the cluster.
+
+| Component | Built with | Responsibility |
+| --- | --- | --- |
+| Frontend | SvelteKit static build on nginx | UI and PWA shell. Talks only to the backend, on the same origin. |
+| Backend API | Go | Keycloak login (backend-for-frontend), chats, A2A client, attachments, sharing, branding, connected apps, pull requests for agents and teams. |
+| Worker | Same Go binary, worker mode | Cron and webhook runs, consuming A2A streams and push notifications, approval expiry, notifications. |
+| Generic chat agent | Python, Google ADK, a custom (BYO) Kagent agent | Builds the model and MCP tools for each request from A2A metadata. Acts as the user. |
+| Specialized agents and teams | Kagent Agent CRDs in Git | Act with their own credentials. A team is a lead agent with member agents as A2A tools. |
+| AgentGateway | Existing | Routes A2A, MCP, model and speech traffic. Validates JWTs, exchanges tokens, enforces budgets, injects user credentials, emits traces. |
+| Credential store | Backend module or small service | Holds users' upstream app tokens, encrypted. Only AgentGateway reads them. |
+| Postgres | CloudNativePG | All app state: chats, runs, approvals, automations, audit log. |
+| S3 on the NAS | Existing | Attachments, with retention set by S3 lifecycle rules at deploy time. |
+| ClickHouse | Existing | Traces from every component; source for usage reporting. |
+| Keycloak | Existing | Users, roles, OIDC login, token exchange. |
+| GitHub and Flux | Existing | Source of truth for agents, teams, MCP servers and policies. |
+
+## Chats and targets
+
+Every chat has one target, fixed when the chat starts: a model (served by the generic chat agent) or a specialized agent or team.
+
+- **Choosing the target.** Use the picker in the composer (models first, then agents and teams), or type `@agent` at the start of the first message in a new chat. Once the first message is sent, the target is locked and `@` is no longer offered.
+- **Model chats.** The model and the set of MCP servers can be changed between turns, from the composer. Only allowlisted models and MCP servers appear.
+- **Agent chats.** No model or MCP picker; the agent brings its own. Agent findings, sub-agent calls and approval requests render inline from A2A task and status events.
+- **A2A mapping.** One chat maps to one A2A `contextId` with its target. The backend stores the messages it shows; Kagent keeps the agent's own memory and task state.
+- **Streaming.** The backend consumes the A2A stream (or push-notification webhooks for long tasks) and streams updates to the frontend, so closing the tab never loses a run.
+- **History.** The sidebar lists all of a user's chats grouped by Today, Yesterday, This week and Earlier, each with the target's icon. A filter narrows it to model chats or one agent. An amber dot marks a chat waiting for approval.
+- **Agent icons.** Taken from the agent card's `iconUrl`, else an annotation on the Agent CRD, else generated initials on a colour derived from the name. The backend serves and caches them at `/api/agents/{name}/icon`.
+
+## Agents, teams and the GitOps flow
+
+Agents and teams are Kagent Agent CRDs in the `homelab-gitops` repo, which stays the single source of truth for agents, their cards and their permissions. The app never changes the cluster directly.
+
+- **Teams.** A team is an Agent whose tools are member agents, called over A2A. Members must be specialized agents, so teams never contain teams.
+- **New agent form.** Name, icon (becomes the card's `iconUrl`), model, description (published in the agent card), instructions, MCP servers and individual tools, and a credential reference. Only credentials that already exist in Git can be chosen; new secrets go in with SOPS.
+- **New team form.** Name, description, lead model, members, how the lead works (parallel or one at a time) and extra instructions for the lead.
+- **Pull requests.** The backend renders the CRD (and any RBAC) from a template and opens a PR with its own GitHub App, which may only write under `agents/` and `teams/`. Preview YAML shows the exact file first. Editing and deleting are PRs too.
+- **CI checks on every PR.** Validate against the Kagent CRD schemas (kubeconform); check that members exist and are not teams; check that MCP servers, tools and credential references exist.
+- **Status.** The backend stores the PR number. A card shows "PR open" until the matching Agent is Ready in the cluster, then becomes a normal agent or team. A GitHub webhook on merge refreshes it sooner.
+- **Agents page.** Teams first, then specialized agents, each showing its identity, tools and team membership.
+
+## Identity, credentials and access
+
+The user's identity travels with every call, and no agent or model ever holds a user's upstream token.
+
+| Credential | Example | Held by | Acts as |
+| --- | --- | --- | --- |
+| User identity token | Keycloak JWT | Backend session, exchanged per hop | The user, for authorization |
+| Agent credential | TrueNAS read-only key, GitHub App for PRs | Kubernetes secret from Git (SOPS) | The agent |
+| User app credential | Personal GitHub (OAuth), Grafana token | Credential store, encrypted; injected by AgentGateway | The user |
+
+- **Login.** OIDC with Keycloak through the backend. Tokens never reach the browser; the session is an `HttpOnly`, `SameSite=Strict` cookie.
+- **Identity on every hop.** The backend calls AgentGateway with the user's token. The generic agent and team leads present an exchanged token (RFC 8693, delegation with an `act` claim) when they call MCP servers or member agents, so the gateway can authorize each call per user and logs read "agent on behalf of user".
+- **Credential mode per MCP server.** Each MCP server declares in Git whether it uses an agent credential or each user's own. For user mode, AgentGateway asks the credential store for that user's token and attaches it to the MCP call.
+- **Not connected yet.** The tool returns a "not connected" error and the chat shows a Connect prompt that opens Connected apps.
+- **Connected apps.** A profile tab per user: OAuth where the app supports it, a pasted token otherwise. Test, replace, remove, and an Expired state when the upstream rejects a token. Tokens can be replaced but never viewed again.
+- **Access.** Computed by checking the user's Keycloak roles against the same policies AgentGateway enforces, never a separate mapping. The profile shows it read-only, with sub-tabs for models, MCP servers, and agents and teams.
+
+## Ownership, approvals and sharing
+
+Whoever starts a chat or creates an automation owns it, and only the owner can approve what it wants to change.
+
+- **Privacy.** Users see only their own chats, runs and automations.
+- **Approvals.** An approval is an A2A task in `input-required` state. It shows inline in the chat and at the top of the Inbox, and as a notification with Approve and Reject actions where the platform supports them.
+- **Who can approve.** Only the chat's starter or the automation's owner. Admins can cancel a run but never approve one.
+- **Expiry.** A pending approval is rejected automatically after 24 hours (configurable), so stuck runs don't pile up.
+- **Sharing.** A read-only snapshot taken at share time, behind a link the owner can revoke. Viewers must sign in. Pending approvals, tool-call details and attachments stay out unless the owner includes them.
+- **Audit.** Approvals, rejections, shares, connected-app changes and agent or team PRs are written to an audit table.
+
+## Automations and Inbox
+
+An automation starts a run on a specialized agent or team, from a schedule or a webhook, and every run is a normal chat owned by the automation's owner.
+
+- **Definition.** Trigger (cron expression, or a webhook URL signed with an HMAC secret), target agent or team, prompt template filled from the webhook payload, policy (read-only, or changes need approval) and notification settings. The generic chat agent can't be a target.
+- **Running.** The worker creates a run and its chat, sends the prompt over A2A with a fresh `contextId`, and follows the task to the end. When continuity is on, the previous run's summary goes into the prompt instead of reusing an old context.
+- **Single execution.** River jobs in Postgres give each trigger exactly one run, with retries and catch-up after restarts, even with several worker replicas.
+- **Identity.** Runs use the owner's identity and the owner's connected-app tokens. The automation form says so.
+- **Testing.** "Test with sample payload" runs a webhook automation once without waiting for a real event.
+- **Inbox.** Approvals waiting on you first, then recent runs with filters (all, waiting, running, failed). A run moves into the chat history once its owner replies to it.
+
+## Usage, spend limits and observability
+
+AgentGateway enforces limits in real time and ClickHouse reports usage; the app counts nothing itself.
+
+- **Budgets.** Per-user token budgets in AgentGateway, held by a remote rate-limit service keyed on the user's ID from the JWT, with daily or monthly windows and optional per-model limits ([AgentGateway budget docs](https://agentgateway.dev/docs/standalone/latest/documentation/llm/cost-controls/budget-limits/rate-limit/)). Because identity travels on every hop, team and sub-agent calls count against the user who started the chat. When a budget runs out the gateway returns 429 and the chat shows "budget reached".
+- **Traces.** The backend, worker, agents and AgentGateway all send OpenTelemetry traces to ClickHouse. Each call carries user, chat, agent and model, passed along as request headers or W3C baggage.
+- **Reporting.** Materialized views roll usage up by day, user, model and agent. The profile's Usage tab (totals, yearly activity grid, by model, by agent, most used agent) queries them through the backend.
+- **Cost.** A price table per model lives in config; local models cost zero.
+- **Debugging.** One trace follows a request from the app through the gateway to the agent and its MCP calls.
+
+## Attachments, voice and notifications
+
+All three go through the backend, so the browser never talks to storage, speech models or notification services directly.
+
+- **Attachments.** Uploaded to the backend and stored in S3 on the NAS. Agents receive them as an A2A `FilePart`: a short-lived presigned URL, or inline bytes for small files. Each agent card's accepted input types decide whether attach is enabled for that agent. S3 lifecycle rules set retention at deploy time; the database keeps everything, and a file S3 has removed shows as expired.
+- **Voice.** Speech-to-text and text-to-speech run only through AgentGateway's model routes, called by the backend. The composer has dictate and voice mode; replies can be read aloud. Users choose the dictation language and voice in Settings.
+- **Notification channels.** ntfy, Pushover, email and Web Push, each with a test button.
+- **What notifies.** A per-user matrix of events by channel: approval needed, run failed, run finished, agent or team PR merged, weekly usage summary. Quiet hours let only approvals and failures through.
+
+## PWA, mobile and branding
+
+The frontend is one responsive PWA with three layouts, and its name, icon and styles come from deployment config.
+
+- **PWA.** A web app manifest and a service worker generated by `@vite-pwa/sveltekit`. Only the app shell (JS, CSS, fonts, icons) is cached; `/api` never is, so chats and approvals are always live. Offline shows a clear offline state.
+- **Web Push.** VAPID keys on the backend. Notifications open the right chat or Inbox item, with Approve and Reject actions where the platform allows. On iOS, Web Push works only once the app is on the Home Screen, so Settings shows that hint.
+- **Share target.** On Android, a screenshot or log can be shared from another app into a new chat.
+- **Layouts.** Desktop and tablet landscape keep the sidebar. Tablet portrait and phone move it into a slide-in menu, open the picker as a bottom sheet, and keep the composer pinned above the keyboard. Tap targets are at least 44 px.
+- **Branding.** App name, icon and a custom CSS stylesheet are set in deployment config (a ConfigMap), admin-only. The UI is built on CSS variables so overrides stay small. Because the frontend is static, the backend serves `/api/config`, the stylesheet, the manifest and the icons.
+
+## Data model
+
+Postgres holds the app's state; agent memory stays in Kagent and user app tokens stay in the credential store.
+
+| Table | Main fields | Notes |
+| --- | --- | --- |
+| users | Keycloak subject, display name, email, preferences | Created on first login |
+| threads | owner, target kind (model or agent), target, model, MCP set, title, origin (chat or automation run), last activity | One per chat |
+| messages | thread, author (user, agent or model), content parts, A2A task ID | What the UI shows |
+| agent\_contexts | thread, agent, A2A `contextId` | One per chat and its target |
+| tasks | A2A task ID, thread, state | Tracks running and waiting tasks |
+| approvals | task, owner, requesting agent, state, expires at, decided at | Only the owner can decide |
+| automations | owner, trigger (cron or webhook), webhook secret, target, prompt template, policy, notifications | Owned by the creator |
+| runs | automation, thread, status, started, finished | One per trigger firing |
+| attachments | thread, S3 key, type, size, expired | Bytes live in S3 |
+| shares | thread, snapshot, created by, revoked at | Read-only links |
+| connected\_apps | user, app, mode (OAuth or token), status, last used | The token itself is in the credential store |
+| agent\_requests | kind (agent or team), name, requested by, PR number, state | Tracks PRs until Ready |
+| notification\_settings | user, channels, event matrix, quiet hours | Per user |
+| audit\_log | actor, action, subject, time | Approvals, shares, credentials, PRs |
+
+## Tech stack and deployment
+
+Go for the backend and worker, a static SvelteKit frontend, and Python only for the generic chat agent.
+
+| Layer | Choice |
+| --- | --- |
+| Frontend | SvelteKit with `adapter-static` (SPA mode), TypeScript, served by `nginx-unprivileged` |
+| API contract | ConnectRPC (protobuf, typed server streaming); TypeScript client generated in CI |
+| Backend and worker | Go: `a2a-go` SDK, `go-oidc`, `sqlc` and `goose`, River for jobs |
+| Generic chat agent | Python, Google ADK, registered as a custom Kagent agent |
+| Database | Postgres via CloudNativePG |
+| Object storage | S3 on the NAS |
+| Telemetry | OpenTelemetry to ClickHouse |
+| Notifications | ntfy, Pushover, SMTP, Web Push (VAPID) |
+| Delivery | One Helm chart, reconciled by Flux |
+
+- **Deployments.** Three: frontend (nginx), api and worker (same image, different mode), each scaled on its own.
+- **Routing.** One HTTPRoute on one origin: `/api` to the backend, `/` to the frontend. No CORS, and the session cookie stays simple.
+- **Streams.** Nothing on the path may buffer streaming responses; the backend sends `X-Accel-Buffering: no`.
+
+## V1 milestones
+
+V1 ships everything in this doc, built in this order so each step stands on the one before it and the app is usable from milestone 2.
+
+1. **Foundations.** Keycloak login through the backend, Postgres schema, AgentGateway routes, frontend shell with branding and the PWA manifest.
+2. **Agent chat.** A2A client and streaming, chats and history sidebar, agent icons, attachments.
+3. **Generic chat.** The custom ADK agent, model and MCP pickers, `@agent` at the start of a chat, token exchange.
+4. **Approvals and Inbox.** `input-required` handling, approval cards, ownership rules, expiry, ntfy notifications.
+5. **Automations.** Worker, cron and webhook triggers, run history, test payloads.
+6. **User credentials.** Credential store, injection by AgentGateway, Connected apps tab.
+7. **Agents and teams by PR.** Both forms, YAML templates, the GitHub App, CI checks, status tracking.
+8. **Usage and limits.** Traces to ClickHouse, Usage tab, per-user budgets, Access tab.
+9. **Voice, sharing and the rest of notifications.** Dictation, voice mode, read aloud, share links, Pushover, email, Web Push, Settings.
+10. **Mobile polish.** Phone and tablet layouts, iOS install and login checks.
+
+## Open questions
+
+None of these block the design, but each should be checked before the milestone that depends on it.
+
+- [ ] **A2A version.** Which A2A version the Kagent release speaks, compared with `a2a-go`'s v1.0 support. Test one streaming round trip through AgentGateway. (Milestone 2)
+- [ ] **Approvals inside teams.** Whether a member agent's `input-required` passes up through the lead's tool call to the chat. If not, the lead stops and asks itself. (Milestone 4)
+- [ ] **Per-tool approval.** Whether the Agent CRD can require approval for single tools, or whether it needs an AgentGateway policy or a separate write-only MCP server. (Milestone 4)
+- [ ] **Agent card fields.** Whether the Agent CRD can set `iconUrl`, and how member agents appear in a team's CRD. (Milestone 2 and 7)
+- [ ] **Token exchange.** Keycloak version support for the exchange the generic agent needs, and the matching AgentGateway config. (Milestone 3)
+- [ ] **Credential injection.** Which AgentGateway hook adds a per-user token to MCP calls: an external auth service that can set headers, or native token exchange for OAuth servers. (Milestone 6)
+- [ ] **iOS login.** That Keycloak login works in the iOS home-screen app. (Milestone 10)
+- [ ] **App name.** "harness" is a placeholder; branding config makes the final name a deploy-time choice.
+- [ ] **Approval expiry.** Confirm 24 hours as the default.

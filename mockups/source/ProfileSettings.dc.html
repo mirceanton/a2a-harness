@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile · Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#5EEAD4}a:hover{color:#99F6E4}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;color:#AEB6C4;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#1A1F28;color:#E7E9EE}
+.on{background:#1C222C;color:#E7E9EE}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#AEB6C4;cursor:pointer}
+.ib:hover{background:#1C222C;color:#E7E9EE}
+.pk{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #2A3140;border-radius:8px;background:transparent;color:#C9CED7;font:500 12px Inter,sans-serif;cursor:pointer}
+.pk:hover{border-color:#3A4150;color:#E7E9EE}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px 16px;border-bottom:1px solid #242A35;text-align:left;font-weight:400;color:#C9CED7}
+.t thead th{font-size:12px;color:#9AA3B2;font-weight:500;background:#12151B}
+.t tbody th{color:#E7E9EE;font-weight:500}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.l0{background:#1A1F28}.l1{background:#134E4A}.l2{background:#1F7A70}.l3{background:#2DB3A3}.l4{background:#5EEAD4}
+.hm i{display:block;width:11px;height:11px;border-radius:2px}
+.tab{display:inline-flex;align-items:center;height:40px;padding:0 4px;margin-right:20px;color:#9AA3B2;text-decoration:none;font-size:14px;font-weight:500;border-bottom:2px solid transparent}
+.tab:hover{color:#E7E9EE}
+.tabon{color:#E7E9EE;border-bottom-color:#5EEAD4}
+.sec{margin:0;font-size:13px;font-weight:600;color:#9AA3B2;text-transform:uppercase;letter-spacing:0.06em}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="min-height: 1360px; position: relative; display: flex; flex-wrap: wrap; background: #0E1116; color: #E7E9EE; font-family: Inter, sans-serif">
+<nav aria-label="Primary" style="flex: 1 1 220px; max-width: 260px; background: #12151B; border-right: 1px solid #242A35; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+<div class="mono" style="width: 28px; height: 28px; border-radius: 8px; background: #5EEAD4; color: #0B0D11; display: flex; align-items: center; justify-content: center; font-weight: 600">h</div>
+<span style="font-weight: 600; font-size: 15px">harness</span>
+</div>
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; background: #5EEAD4; color: #0B0D11; border-radius: 8px; padding: 0 12px; min-height: 38px; font-size: 14px; font-weight: 600; text-decoration: none; margin-bottom: 10px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New chat</a>
+<a href="Inbox.dc.html" class="nav">Inbox <span style="background: #FBBF24; color: #1A1305; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px">2</span></a>
+<a href="Automations.dc.html" class="nav">Automations</a>
+<a href="Agents.dc.html" class="nav">Agents</a>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 4px 0 12px">
+<span style="font-size: 13px; font-weight: 600; color: #C9CED7">Chats</span>
+<label for="hf" style="position: absolute; left: -9999px">Filter chats</label>
+<select id="hf" style="background: #12151B; color: #AEB6C4; border: 1px solid #242A35; border-radius: 6px; height: 28px; padding: 0 6px; font: 12px Inter, sans-serif"><option>All</option><option>Model chats</option><option>homelab-team</option><option>rca-agent</option><option>gitops-fixer</option><option>mikrotik-agent</option><option>truenas-agent</option></select>
+</div>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Today</div>
+<a href="Chat.dc.html" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Pods restarting the most</span></a>
+<a href="Threads.dc.html" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #134E4A; color: #5EEAD4; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">HL</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">NFS mounts failing in media ns</span><span aria-label="Needs approval" style="width: 8px; height: 8px; border-radius: 50%; background: #FBBF24; flex-shrink: 0"></span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Yesterday</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #5A2E0E; color: #FDBA74; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">MK</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Why is sfp-plus3 flapping?</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Explain this Flux error</span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">This week</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #14532D; color: #86EFAC; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">GF</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Bump Jellyfin chart</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Draft VLAN plan for IoT</span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Earlier</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">ZFS recordsize for media</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #3B2A66; color: #C4B5FD; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">TN</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Replication to backup NAS</span></a>
+<div style="flex-grow: 1"></div>
+<a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #E7E9EE; background: #1C222C; text-decoration: none">
+<span style="width: 26px; height: 26px; border-radius: 50%; background: #2A3140; display: flex; align-items: center; justify-content: center; color: #E7E9EE; font-size: 12px">M</span>mircea
+</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 48px 32px; box-sizing: border-box">
+<h1 style="margin: 0; font-size: 30px; font-weight: 600; color: #E7E9EE">How can I help, Mircea?</h1>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(5, 7, 10, 0.72); display: flex; align-items: flex-start; justify-content: center; padding: 40px 24px; box-sizing: border-box; overflow-y: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="ph" style="width: 100%; max-width: 920px; background: #171C25; border: 1px solid #2A3140; border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 16px; padding: 22px 24px 0">
+<div style="width: 48px; height: 48px; border-radius: 50%; background: #2A3140; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600">M</div>
+<div style="flex-grow: 1; min-width: 0">
+<h2 id="ph" style="margin: 0; font-size: 18px; font-weight: 600">Mircea Anton</h2>
+<div style="font-size: 13px; color: #9AA3B2; margin-top: 3px">mircea · signed in with Keycloak, realm <span class="mono" style="font-size: 12px">homelab</span></div>
+</div>
+<button type="button" style="background: transparent; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Sign out</button>
+<a href="Main.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #AEB6C4; text-decoration: none; font-size: 20px">×</a>
+</div>
+<nav aria-label="Profile sections" style="padding: 12px 24px 0; border-bottom: 1px solid #242A35"><a href="Profile.dc.html" class="tab">Usage</a><a href="ProfileSettings.dc.html" class="tab tabon" aria-current="page">Settings</a><a href="ProfileApps.dc.html" class="tab">Connected apps</a><a href="ProfileAccess.dc.html" class="tab">Access</a></nav>
+<div style="padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 22px">
+<section style="display: flex; flex-direction: column">
+<h3 class="sec" style="margin-bottom: 4px">Appearance</h3>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; flex-wrap: wrap"><div><div style="font-size: 14px">Theme</div></div><div role="group" aria-label="Theme" style="display: inline-flex; gap: 2px; padding: 3px; background: #0E1116; border: 1px solid #2A3140; border-radius: 9px"><button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; font: 500 13px Inter, sans-serif; background: transparent; color: #9AA3B2">System</button><button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; font: 500 13px Inter, sans-serif; background: #2A3140; color: #E7E9EE">Dark</button><button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; font: 500 13px Inter, sans-serif; background: transparent; color: #9AA3B2">Light</button></div></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; flex-wrap: wrap"><div><div style="font-size: 14px">Accent color</div></div><div style="display: flex; gap: 10px"><button type="button" aria-label="Teal accent" aria-pressed="true" style="width: 28px; height: 28px; border-radius: 50%; background: #5EEAD4; border: 0; box-shadow: 0 0 0 2px #171C25, 0 0 0 4px #5EEAD4; cursor: pointer"></button><button type="button" aria-label="Blue accent" aria-pressed="false" style="width: 28px; height: 28px; border-radius: 50%; background: #93C5FD; border: 0; box-shadow: none; cursor: pointer"></button><button type="button" aria-label="Amber accent" aria-pressed="false" style="width: 28px; height: 28px; border-radius: 50%; background: #FBBF24; border: 0; box-shadow: none; cursor: pointer"></button><button type="button" aria-label="Pink accent" aria-pressed="false" style="width: 28px; height: 28px; border-radius: 50%; background: #F9A8D4; border: 0; box-shadow: none; cursor: pointer"></button><button type="button" aria-label="Violet accent" aria-pressed="false" style="width: 28px; height: 28px; border-radius: 50%; background: #C4B5FD; border: 0; box-shadow: none; cursor: pointer"></button></div></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; flex-wrap: wrap"><div><div style="font-size: 14px">Density</div></div><div role="group" aria-label="Density" style="display: inline-flex; gap: 2px; padding: 3px; background: #0E1116; border: 1px solid #2A3140; border-radius: 9px"><button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; font: 500 13px Inter, sans-serif; background: #2A3140; color: #E7E9EE">Comfortable</button><button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; font: 500 13px Inter, sans-serif; background: transparent; color: #9AA3B2">Compact</button></div></div>
+
+</section>
+<section style="display: flex; flex-direction: column">
+<h3 class="sec" style="margin-bottom: 4px">Chat and voice</h3>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; flex-wrap: wrap"><div><div style="font-size: 14px">Default model</div></div><select aria-label="Default model" style="background: #0E1116; color: #E7E9EE; border: 1px solid #2A3140; border-radius: 8px; height: 36px; padding: 0 10px; font: 13px Inter, sans-serif"><option>Sonnet 5.5</option><option>Opus 5.5</option><option>Qwen3 32B</option></select></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; flex-wrap: wrap"><div><div style="font-size: 14px">Dictation language</div><div style="font-size: 12px; color: #8A93A3; margin-top: 2px">Speech to text runs through AgentGateway</div></div><select aria-label="Dictation language" style="background: #0E1116; color: #E7E9EE; border: 1px solid #2A3140; border-radius: 8px; height: 36px; padding: 0 10px; font: 13px Inter, sans-serif"><option>Auto-detect</option><option>English</option><option>Română</option></select></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; flex-wrap: wrap"><div><div style="font-size: 14px">Voice</div></div><select aria-label="Voice" style="background: #0E1116; color: #E7E9EE; border: 1px solid #2A3140; border-radius: 8px; height: 36px; padding: 0 10px; font: 13px Inter, sans-serif"><option>Calm (local Kokoro)</option><option>Bright</option></select></div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; cursor: pointer"><span><span style="display: block; font-size: 14px">Read replies aloud in voice mode</span></span><input type="checkbox" role="switch" checked style="position: absolute; opacity: 0; width: 1px; height: 1px"><span aria-hidden="true" style="width: 36px; height: 20px; border-radius: 10px; background: #5EEAD4; position: relative; flex-shrink: 0; display: inline-block"><span style="position: absolute; top: 2px; left: 18px; width: 16px; height: 16px; border-radius: 50%; background: #0B0D11"></span></span></label>
+
+</section>
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h3 class="sec">Notifications</h3>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600; font-size: 14px">ntfy</span><span style="font-size: 12px; color: #4ADE80">● Connected</span></div>
+<label for="ntfy" style="font-size: 12px; color: #9AA3B2">Topic URL</label>
+<input id="ntfy" value="https://ntfy.lab/harness-mircea" class="mono" style="background: #0E1116; color: #E7E9EE; border: 1px solid #2A3140; border-radius: 8px; height: 34px; padding: 0 10px; font-size: 12px; min-width: 0">
+<button type="button" style="align-self: flex-start; background: transparent; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 12px; min-height: 32px; font: 500 12px Inter, sans-serif">Send test</button>
+</div>
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600; font-size: 14px">Pushover</span><span style="font-size: 12px; color: #4ADE80">● Connected</span></div>
+<label for="po" style="font-size: 12px; color: #9AA3B2">User key</label>
+<input id="po" value="u••••••••••••••••7k2" class="mono" style="background: #0E1116; color: #E7E9EE; border: 1px solid #2A3140; border-radius: 8px; height: 34px; padding: 0 10px; font-size: 12px; min-width: 0">
+<button type="button" style="align-self: flex-start; background: transparent; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 12px; min-height: 32px; font: 500 12px Inter, sans-serif">Send test</button>
+</div>
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600; font-size: 14px">Email</span><span style="font-size: 12px; color: #9AA3B2">From Keycloak</span></div>
+<label for="em" style="font-size: 12px; color: #9AA3B2">Address</label>
+<input id="em" value="[YOUR EMAIL]" readonly style="background: #0E1116; color: #9AA3B2; border: 1px solid #2A3140; border-radius: 8px; height: 34px; padding: 0 10px; font: 12px Inter, sans-serif; min-width: 0">
+<button type="button" style="align-self: flex-start; background: transparent; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 12px; min-height: 32px; font: 500 12px Inter, sans-serif">Send test</button>
+</div>
+</div>
+<div style="overflow-x: auto; border: 1px solid #242A35; border-radius: 12px">
+<table class="t" style="width: 100%; min-width: 480px; font-size: 13px">
+<thead><tr><th scope="col" style="width: 46%">Notify me when</th><th scope="col" style="width: 18%; text-align: center">ntfy</th><th scope="col" style="width: 18%; text-align: center">Pushover</th><th scope="col" style="width: 18%; text-align: center">Email</th></tr></thead>
+<tbody><tr><th scope="row">Approval needed</th><td style="text-align: center"><input type="checkbox" aria-label="Approval needed via ntfy" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Approval needed via Pushover" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Approval needed via Email"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td></tr><tr><th scope="row">Run failed</th><td style="text-align: center"><input type="checkbox" aria-label="Run failed via ntfy" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Run failed via Pushover"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Run failed via Email" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td></tr><tr><th scope="row">Run finished</th><td style="text-align: center"><input type="checkbox" aria-label="Run finished via ntfy"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Run finished via Pushover"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Run finished via Email"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td></tr><tr><th scope="row">Team or agent PR merged</th><td style="text-align: center"><input type="checkbox" aria-label="Team or agent PR merged via ntfy" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Team or agent PR merged via Pushover"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Team or agent PR merged via Email" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td></tr><tr><th scope="row">Weekly usage summary</th><td style="text-align: center"><input type="checkbox" aria-label="Weekly usage summary via ntfy"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Weekly usage summary via Pushover"  style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td><td style="text-align: center"><input type="checkbox" aria-label="Weekly usage summary via Email" checked style="accent-color: #5EEAD4; width: 16px; height: 16px; margin: 0"></td></tr></tbody>
+</table>
+</div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #1C222C; cursor: pointer"><span><span style="display: block; font-size: 14px">Quiet hours, 23:00 to 07:00</span><span style="display: block; font-size: 12px; color: #8A93A3; margin-top: 2px">Only approvals and failures get through</span></span><input type="checkbox" role="switch" checked style="position: absolute; opacity: 0; width: 1px; height: 1px"><span aria-hidden="true" style="width: 36px; height: 20px; border-radius: 10px; background: #5EEAD4; position: relative; flex-shrink: 0; display: inline-block"><span style="position: absolute; top: 2px; left: 18px; width: 16px; height: 16px; border-radius: 50%; background: #0B0D11"></span></span></label>
+
+</section>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1360}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

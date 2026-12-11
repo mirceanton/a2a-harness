@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#5EEAD4}a:hover{color:#99F6E4}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;color:#AEB6C4;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#1A1F28;color:#E7E9EE}
+.on{background:#1C222C;color:#E7E9EE}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#AEB6C4;cursor:pointer}
+.ib:hover{background:#1C222C;color:#E7E9EE}
+.pk{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #2A3140;border-radius:8px;background:transparent;color:#C9CED7;font:500 12px Inter,sans-serif;cursor:pointer}
+.pk:hover{border-color:#3A4150;color:#E7E9EE}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px 16px;border-bottom:1px solid #242A35;text-align:left;font-weight:400;color:#C9CED7}
+.t thead th{font-size:12px;color:#9AA3B2;font-weight:500;background:#12151B}
+.t tbody th{color:#E7E9EE;font-weight:500}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; flex-wrap: wrap; background: #0E1116; color: #E7E9EE; font-family: Inter, sans-serif">
+<nav aria-label="Primary" style="flex: 1 1 220px; max-width: 260px; background: #12151B; border-right: 1px solid #242A35; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+<div class="mono" style="width: 28px; height: 28px; border-radius: 8px; background: #5EEAD4; color: #0B0D11; display: flex; align-items: center; justify-content: center; font-weight: 600">h</div>
+<span style="font-weight: 600; font-size: 15px">harness</span>
+</div>
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; background: #5EEAD4; color: #0B0D11; border-radius: 8px; padding: 0 12px; min-height: 38px; font-size: 14px; font-weight: 600; text-decoration: none; margin-bottom: 10px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New chat</a>
+<a href="Inbox.dc.html" class="nav on">Inbox <span style="background: #FBBF24; color: #1A1305; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px">2</span></a>
+<a href="Automations.dc.html" class="nav">Automations</a>
+<a href="Agents.dc.html" class="nav">Agents</a>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 4px 0 12px">
+<span style="font-size: 13px; font-weight: 600; color: #C9CED7">Chats</span>
+<label for="hf" style="position: absolute; left: -9999px">Filter chats</label>
+<select id="hf" style="background: #12151B; color: #AEB6C4; border: 1px solid #242A35; border-radius: 6px; height: 28px; padding: 0 6px; font: 12px Inter, sans-serif"><option>All</option><option>Model chats</option><option>homelab-team</option><option>rca-agent</option><option>gitops-fixer</option><option>mikrotik-agent</option><option>truenas-agent</option></select>
+</div>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Today</div>
+<a href="Chat.dc.html" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Pods restarting the most</span></a>
+<a href="Threads.dc.html" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #134E4A; color: #5EEAD4; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">HL</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">NFS mounts failing in media ns</span><span aria-label="Needs approval" style="width: 8px; height: 8px; border-radius: 50%; background: #FBBF24; flex-shrink: 0"></span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Yesterday</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #5A2E0E; color: #FDBA74; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">MK</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Why is sfp-plus3 flapping?</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Explain this Flux error</span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">This week</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #14532D; color: #86EFAC; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">GF</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Bump Jellyfin chart</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Draft VLAN plan for IoT</span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Earlier</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">ZFS recordsize for media</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #3B2A66; color: #C4B5FD; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">TN</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Replication to backup NAS</span></a>
+<div style="flex-grow: 1"></div>
+<a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #AEB6C4; text-decoration: none">
+<span style="width: 26px; height: 26px; border-radius: 50%; background: #2A3140; display: flex; align-items: center; justify-content: center; color: #E7E9EE; font-size: 12px">M</span>mircea
+</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Inbox</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #9AA3B2">Runs started by schedules, webhooks and approvals waiting on you</p>
+</div>
+<div role="group" aria-label="Filter runs" style="display: flex; gap: 6px; flex-wrap: wrap">
+<button type="button" style="background: #1C222C; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">All</button>
+<button type="button" style="background: transparent; color: #AEB6C4; border: 1px solid #242A35; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Waiting</button>
+<button type="button" style="background: transparent; color: #AEB6C4; border: 1px solid #242A35; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Running</button>
+<button type="button" style="background: transparent; color: #AEB6C4; border: 1px solid #242A35; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Failed</button>
+</div>
+</header>
+
+<section aria-label="Waiting for approval" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.06em">Waiting for approval · 2</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px">
+<div style="border: 1px solid #FBBF24; background: #1F1A0C; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #AEB6C4"><span>Chat · NFS mounts failing</span><span>12 min ago</span></div>
+<div style="font-size: 15px; font-weight: 600">gitops-fixer wants to open a PR</div>
+<div style="font-size: 13px; line-height: 1.5; color: #D5D9E0">Restore srcnat exclusion in <span class="mono" style="font-size: 12px">terraform/mikrotik/firewall.tf</span> (+4 −1)</div>
+<div style="display: flex; gap: 8px"><button type="button" style="background: #FBBF24; color: #1A1305; border: 0; border-radius: 8px; padding: 0 16px; min-height: 36px; font: 600 13px Inter, sans-serif">Approve</button><a href="Threads.dc.html" style="display: inline-flex; align-items: center; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 16px; min-height: 36px; font-size: 13px; text-decoration: none">Open chat</a></div>
+</div>
+<div style="border: 1px solid #FBBF24; background: #1F1A0C; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #AEB6C4"><span>Webhook · Alertmanager</span><span>41 min ago</span></div>
+<div style="font-size: 15px; font-weight: 600">gitops-fixer wants to resize a PVC</div>
+<div style="font-size: 13px; line-height: 1.5; color: #D5D9E0">KubePersistentVolumeFillingUp on <span class="mono" style="font-size: 12px">loki/storage-loki-0</span>: 10Gi → 20Gi</div>
+<div style="display: flex; gap: 8px"><button type="button" style="background: #FBBF24; color: #1A1305; border: 0; border-radius: 8px; padding: 0 16px; min-height: 36px; font: 600 13px Inter, sans-serif">Approve</button><a href="Threads.dc.html" style="display: inline-flex; align-items: center; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 16px; min-height: 36px; font-size: 13px; text-decoration: none">Open chat</a></div>
+</div>
+</div>
+</section>
+
+<section aria-label="Recent runs" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9AA3B2; text-transform: uppercase; letter-spacing: 0.06em">Recent runs</h2>
+<div style="overflow-x: auto; border: 1px solid #242A35; border-radius: 12px">
+<table class="t" style="width: 100%; min-width: 720px; font-size: 13px">
+<thead><tr>
+<th scope="col" style="width: 14%">Status</th>
+<th scope="col" style="width: 30%">Run</th>
+<th scope="col" style="width: 20%">Trigger</th>
+<th scope="col" style="width: 16%">Agent</th>
+<th scope="col" style="width: 12%">Started</th>
+<th scope="col" style="width: 8%; text-align: right">Took</th>
+</tr></thead>
+<tbody>
+<tr><td><span style="color: #93C5FD">● Running</span></td><th scope="row">Alert triage: node03 NotReady</th><td>Webhook · Alertmanager</td><td>homelab-team</td><td>2 min ago</td><td style="text-align: right" class="mono">—</td></tr>
+<tr><td><span style="color: #4ADE80">● Done</span></td><th scope="row">Nightly cluster health</th><td>Cron · 0 6 * * *</td><td>rca-agent</td><td>06:00</td><td style="text-align: right" class="mono">3m12s</td></tr>
+<tr><td><span style="color: #4ADE80">● Done</span></td><th scope="row">Flux reconcile failed: media</th><td>Webhook · Flux</td><td>rca-agent</td><td>Yesterday</td><td style="text-align: right" class="mono">1m48s</td></tr>
+<tr><td><span style="color: #F87171">● Failed</span></td><th scope="row">RouterOS config backup diff</th><td>Cron · 0 3 * * *</td><td>mikrotik-agent</td><td>Yesterday</td><td style="text-align: right" class="mono">0m22s</td></tr>
+<tr><td><span style="color: #4ADE80">● Done</span></td><th scope="row">Weekly ZFS scrub report</th><td>Cron · 0 9 * * 0</td><td>truenas-agent</td><td>Sun</td><td style="text-align: right" class="mono">0m57s</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

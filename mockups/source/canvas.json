@@ -1,0 +1,237 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Agents.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Agents",
+      "w": 1280,
+      "x": 1360,
+      "y": 1960
+    },
+    "Automations.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Automations",
+      "w": 1280,
+      "x": 0,
+      "y": 1960
+    },
+    "Chat.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Chat with a model",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "Inbox.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Inbox",
+      "w": 1280,
+      "x": 1360,
+      "y": 980
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Home (new chat)",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "NewTeam.dc.html": {
+      "expand": "fill",
+      "h": 920,
+      "is_interactive": true,
+      "title": "New team",
+      "w": 1280,
+      "x": 0,
+      "y": 2940
+    },
+    "Threads.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Chat with an agent",
+      "w": 1280,
+      "x": 0,
+      "y": 980
+    },
+    "NewAgent.dc.html": {
+      "expand": "fill",
+      "h": 1160,
+      "is_interactive": true,
+      "title": "New agent",
+      "w": 1280,
+      "x": 1360,
+      "y": 2940
+    },
+    "Profile.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Profile \u00b7 Usage",
+      "w": 1280,
+      "x": 0,
+      "y": 4220
+    },
+    "ProfileSettings.dc.html": {
+      "expand": "fill",
+      "h": 1360,
+      "is_interactive": true,
+      "title": "Profile \u00b7 Settings",
+      "w": 1280,
+      "x": 1360,
+      "y": 4220
+    },
+    "ProfileAccess.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Profile \u00b7 Access \u00b7 Models",
+      "w": 1280,
+      "x": 2720,
+      "y": 4220
+    },
+    "ProfileAccessMcp.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Profile \u00b7 Access \u00b7 MCP servers",
+      "w": 1280,
+      "x": 2720,
+      "y": 5200
+    },
+    "ProfileAccessAgents.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Profile \u00b7 Access \u00b7 Agents and teams",
+      "w": 1280,
+      "x": 2720,
+      "y": 6180
+    },
+    "PhoneHome.dc.html": {
+      "x": 0,
+      "y": 7340,
+      "w": 390,
+      "h": 844,
+      "title": "Phone \u00b7 Home",
+      "is_interactive": true
+    },
+    "PhoneChat.dc.html": {
+      "x": 470,
+      "y": 7340,
+      "w": 390,
+      "h": 844,
+      "title": "Phone \u00b7 Chat with approval",
+      "is_interactive": true
+    },
+    "PhoneInbox.dc.html": {
+      "x": 940,
+      "y": 7340,
+      "w": 390,
+      "h": 844,
+      "title": "Phone \u00b7 Inbox",
+      "is_interactive": true
+    },
+    "PhonePicker.dc.html": {
+      "x": 1410,
+      "y": 7340,
+      "w": 390,
+      "h": 844,
+      "title": "Phone \u00b7 Model and agent sheet",
+      "is_interactive": true
+    },
+    "PhoneDrawer.dc.html": {
+      "x": 1880,
+      "y": 7340,
+      "w": 390,
+      "h": 844,
+      "title": "Phone \u00b7 Menu",
+      "is_interactive": true
+    },
+    "TabletChat.dc.html": {
+      "x": 2430,
+      "y": 7340,
+      "w": 1180,
+      "h": 820,
+      "title": "Tablet \u00b7 Landscape chat",
+      "is_interactive": true
+    },
+    "TabletInbox.dc.html": {
+      "x": 3690,
+      "y": 7340,
+      "w": 820,
+      "h": 1180,
+      "title": "Tablet \u00b7 Portrait inbox",
+      "is_interactive": true
+    },
+    "ProfileApps.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "title": "Profile \u00b7 Connected apps",
+      "w": 1280,
+      "x": 4080,
+      "y": 4220
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-11T11:12:51Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "phone": {
+      "x": 0,
+      "y": 7080,
+      "text": "Phone",
+      "kind": "title1",
+      "maxW": 2270
+    },
+    "tablet": {
+      "x": 2430,
+      "y": 7080,
+      "text": "Tablet",
+      "kind": "title1",
+      "maxW": 2080
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Chat.dc.html",
+    "Threads.dc.html",
+    "Inbox.dc.html",
+    "Automations.dc.html",
+    "Agents.dc.html",
+    "NewTeam.dc.html",
+    "NewAgent.dc.html",
+    "Profile.dc.html",
+    "ProfileSettings.dc.html",
+    "ProfileApps.dc.html",
+    "ProfileAccess.dc.html",
+    "ProfileAccessMcp.dc.html",
+    "ProfileAccessAgents.dc.html",
+    "PhoneHome.dc.html",
+    "PhoneChat.dc.html",
+    "PhoneInbox.dc.html",
+    "PhonePicker.dc.html",
+    "PhoneDrawer.dc.html",
+    "TabletChat.dc.html",
+    "TabletInbox.dc.html"
+  ],
+  "pages": [],
+  "title": "Homelab agent harness mockups"
+}

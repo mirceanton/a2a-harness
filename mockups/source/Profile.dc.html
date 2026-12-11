@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile · Usage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0E1116}
+a{color:#5EEAD4}a:hover{color:#99F6E4}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;color:#AEB6C4;text-decoration:none;font-size:14px;font-weight:500}
+.nav:hover{background:#1A1F28;color:#E7E9EE}
+.on{background:#1C222C;color:#E7E9EE}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#AEB6C4;cursor:pointer}
+.ib:hover{background:#1C222C;color:#E7E9EE}
+.pk{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #2A3140;border-radius:8px;background:transparent;color:#C9CED7;font:500 12px Inter,sans-serif;cursor:pointer}
+.pk:hover{border-color:#3A4150;color:#E7E9EE}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:12px 16px;border-bottom:1px solid #242A35;text-align:left;font-weight:400;color:#C9CED7}
+.t thead th{font-size:12px;color:#9AA3B2;font-weight:500;background:#12151B}
+.t tbody th{color:#E7E9EE;font-weight:500}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.l0{background:#1A1F28}.l1{background:#134E4A}.l2{background:#1F7A70}.l3{background:#2DB3A3}.l4{background:#5EEAD4}
+.hm i{display:block;width:11px;height:11px;border-radius:2px}
+.tab{display:inline-flex;align-items:center;height:40px;padding:0 4px;margin-right:20px;color:#9AA3B2;text-decoration:none;font-size:14px;font-weight:500;border-bottom:2px solid transparent}
+.tab:hover{color:#E7E9EE}
+.tabon{color:#E7E9EE;border-bottom-color:#5EEAD4}
+.sec{margin:0;font-size:13px;font-weight:600;color:#9AA3B2;text-transform:uppercase;letter-spacing:0.06em}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="min-height: 860px; position: relative; display: flex; flex-wrap: wrap; background: #0E1116; color: #E7E9EE; font-family: Inter, sans-serif">
+<nav aria-label="Primary" style="flex: 1 1 220px; max-width: 260px; background: #12151B; border-right: 1px solid #242A35; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px">
+<div class="mono" style="width: 28px; height: 28px; border-radius: 8px; background: #5EEAD4; color: #0B0D11; display: flex; align-items: center; justify-content: center; font-weight: 600">h</div>
+<span style="font-weight: 600; font-size: 15px">harness</span>
+</div>
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; background: #5EEAD4; color: #0B0D11; border-radius: 8px; padding: 0 12px; min-height: 38px; font-size: 14px; font-weight: 600; text-decoration: none; margin-bottom: 10px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New chat</a>
+<a href="Inbox.dc.html" class="nav">Inbox <span style="background: #FBBF24; color: #1A1305; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px">2</span></a>
+<a href="Automations.dc.html" class="nav">Automations</a>
+<a href="Agents.dc.html" class="nav">Agents</a>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 4px 0 12px">
+<span style="font-size: 13px; font-weight: 600; color: #C9CED7">Chats</span>
+<label for="hf" style="position: absolute; left: -9999px">Filter chats</label>
+<select id="hf" style="background: #12151B; color: #AEB6C4; border: 1px solid #242A35; border-radius: 6px; height: 28px; padding: 0 6px; font: 12px Inter, sans-serif"><option>All</option><option>Model chats</option><option>homelab-team</option><option>rca-agent</option><option>gitops-fixer</option><option>mikrotik-agent</option><option>truenas-agent</option></select>
+</div>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Today</div>
+<a href="Chat.dc.html" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Pods restarting the most</span></a>
+<a href="Threads.dc.html" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #134E4A; color: #5EEAD4; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">HL</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">NFS mounts failing in media ns</span><span aria-label="Needs approval" style="width: 8px; height: 8px; border-radius: 50%; background: #FBBF24; flex-shrink: 0"></span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Yesterday</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #5A2E0E; color: #FDBA74; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">MK</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Why is sfp-plus3 flapping?</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Explain this Flux error</span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">This week</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #14532D; color: #86EFAC; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">GF</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Bump Jellyfin chart</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Draft VLAN plan for IoT</span></a>
+<div style="font-size: 12px; font-weight: 500; color: #8A93A3; padding: 14px 12px 4px">Earlier</div>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #1C222C; color: #8A93A3; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">ZFS recordsize for media</span></a>
+<a href="#" class="nav" style="justify-content: flex-start; gap: 10px; font-weight: 400; font-size: 13px; padding: 7px 12px"><span aria-hidden="true" style="width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: #3B2A66; color: #C4B5FD; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">TN</span><span style="flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Replication to backup NAS</span></a>
+<div style="flex-grow: 1"></div>
+<a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #E7E9EE; background: #1C222C; text-decoration: none">
+<span style="width: 26px; height: 26px; border-radius: 50%; background: #2A3140; display: flex; align-items: center; justify-content: center; color: #E7E9EE; font-size: 12px">M</span>mircea
+</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 48px 32px; box-sizing: border-box">
+<h1 style="margin: 0; font-size: 30px; font-weight: 600; color: #E7E9EE">How can I help, Mircea?</h1>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(5, 7, 10, 0.72); display: flex; align-items: flex-start; justify-content: center; padding: 40px 24px; box-sizing: border-box; overflow-y: auto">
+<div role="dialog" aria-modal="true" aria-labelledby="ph" style="width: 100%; max-width: 920px; background: #171C25; border: 1px solid #2A3140; border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 16px; padding: 22px 24px 0">
+<div style="width: 48px; height: 48px; border-radius: 50%; background: #2A3140; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600">M</div>
+<div style="flex-grow: 1; min-width: 0">
+<h2 id="ph" style="margin: 0; font-size: 18px; font-weight: 600">Mircea Anton</h2>
+<div style="font-size: 13px; color: #9AA3B2; margin-top: 3px">mircea · signed in with Keycloak, realm <span class="mono" style="font-size: 12px">homelab</span></div>
+</div>
+<button type="button" style="background: transparent; color: #E7E9EE; border: 1px solid #3A4150; border-radius: 8px; padding: 0 14px; min-height: 36px; font: 500 13px Inter, sans-serif">Sign out</button>
+<a href="Main.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #AEB6C4; text-decoration: none; font-size: 20px">×</a>
+</div>
+<nav aria-label="Profile sections" style="padding: 12px 24px 0; border-bottom: 1px solid #242A35"><a href="Profile.dc.html" class="tab tabon" aria-current="page">Usage</a><a href="ProfileSettings.dc.html" class="tab">Settings</a><a href="ProfileApps.dc.html" class="tab">Connected apps</a><a href="ProfileAccess.dc.html" class="tab">Access</a></nav>
+<div style="padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+<h3 class="sec">Last 30 days</h3>
+<label for="rng" style="position: absolute; left: -9999px">Range</label>
+<select id="rng" style="background: #0E1116; color: #E7E9EE; border: 1px solid #2A3140; border-radius: 8px; height: 34px; padding: 0 10px; font: 13px Inter, sans-serif"><option>Last 30 days</option><option>Last 7 days</option><option>This year</option></select>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px">
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #9AA3B2">Tokens</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px">4.2M</div></div>
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #9AA3B2">API spend</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px">$38.40</div></div>
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #9AA3B2">Chats</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px">126</div></div>
+<div style="border: 1px solid #242A35; border-radius: 12px; padding: 14px 16px"><div style="font-size: 12px; color: #9AA3B2">Agent runs</div><div style="font-size: 24px; font-weight: 600; margin-top: 4px">312</div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span style="font-weight: 500">Activity</span><span style="color: #9AA3B2">1,284 requests in the last year · longest streak 23 days</span></div>
+<div class="hm" role="img" aria-label="Daily activity over the last year, busier towards recent months" style="display: grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; grid-auto-columns: 11px; gap: 3px; overflow-x: auto; padding-bottom: 4px"><i class="l1"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l2"></i><i class="l1"></i><i class="l1"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l1"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l2"></i><i class="l1"></i><i class="l2"></i><i class="l1"></i><i class="l3"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l3"></i><i class="l0"></i><i class="l1"></i><i class="l1"></i><i class="l3"></i><i class="l1"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l3"></i><i class="l1"></i><i class="l1"></i><i class="l1"></i><i class="l1"></i><i class="l1"></i><i class="l3"></i><i class="l0"></i><i class="l1"></i><i class="l1"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l1"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l1"></i><i class="l1"></i><i class="l2"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l1"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l4"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l4"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l1"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l1"></i><i class="l1"></i><i class="l2"></i><i class="l1"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l3"></i><i class="l1"></i><i class="l1"></i><i class="l3"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l4"></i><i class="l2"></i><i class="l1"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l3"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l4"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l1"></i><i class="l1"></i><i class="l4"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l3"></i><i class="l0"></i><i class="l4"></i><i class="l3"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l2"></i><i class="l0"></i><i class="l3"></i><i class="l1"></i><i class="l3"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l3"></i><i class="l1"></i><i class="l4"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l4"></i><i class="l1"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l0"></i><i class="l4"></i><i class="l4"></i><i class="l2"></i><i class="l4"></i><i class="l1"></i><i class="l1"></i><i class="l1"></i><i class="l1"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l1"></i><i class="l4"></i><i class="l1"></i><i class="l4"></i><i class="l4"></i><i class="l2"></i><i class="l0"></i><i class="l2"></i><i class="l4"></i><i class="l4"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l1"></i><i class="l3"></i><i class="l1"></i><i class="l4"></i><i class="l0"></i><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l2"></i><i class="l4"></i><i class="l0"></i><i class="l1"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l2"></i><i class="l3"></i><i class="l2"></i><i class="l2"></i><i class="l1"></i><i class="l1"></i><i class="l3"></i><i class="l0"></i><i class="l4"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l3"></i><i class="l1"></i><i class="l0"></i><i class="l0"></i><i class="l4"></i><i class="l0"></i><i class="l3"></i><i class="l4"></i><i class="l0"></i><i class="l0"></i><i class="l4"></i><i class="l4"></i><i class="l1"></i><i class="l2"></i><i class="l4"></i><i class="l3"></i><i class="l3"></i><i class="l1"></i><i class="l4"></i><i class="l3"></i><i class="l1"></i><i class="l0"></i><i class="l1"></i><i class="l3"></i><i class="l4"></i><i class="l0"></i><i class="l2"></i><i class="l3"></i><i class="l0"></i><i class="l3"></i><i class="l1"></i><i class="l4"></i><i class="l3"></i><i class="l1"></i><i class="l3"></i><i class="l0"></i><i class="l2"></i><i class="l2"></i><i class="l1"></i><i class="l0"></i><i class="l4"></i><i class="l0"></i><i class="l2"></i><i class="l0"></i><i class="l0"></i><i class="l2"></i><i class="l4"></i><i class="l3"></i><i class="l3"></i><i class="l0"></i><i class="l4"></i><i class="l4"></i><i class="l2"></i><i class="l0"></i><i class="l1"></i><i class="l3"></i><i class="l2"></i><i class="l2"></i><i class="l4"></i><i class="l4"></i><i class="l1"></i><i class="l0"></i><i class="l4"></i><i class="l2"></i><i class="l4"></i><i class="l2"></i><i class="l2"></i><i class="l1"></i><i class="l0"></i><i class="l4"></i><i class="l2"></i><i class="l1"></i><i class="l4"></i><i class="l0"></i><i class="l4"></i><i class="l0"></i><i class="l0"></i><i class="l4"></i><i class="l4"></i><i class="l4"></i><i class="l2"></i><i class="l4"></i><i class="l3"></i><i class="l2"></i><i class="l4"></i><i class="l3"></i><i class="l3"></i><i></i><i></i></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h3 class="sec">By model</h3>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px">Sonnet 5.5</span><span style="color: #9AA3B2">2.6M tokens · $24.10</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 62%; height: 6px; border-radius: 3px; background: #5EEAD4"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px">Opus 5.5</span><span style="color: #9AA3B2">0.9M tokens · $14.30</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 21%; height: 6px; border-radius: 3px; background: #5EEAD4"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px">Qwen3 32B <span style="color: #8A93A3">(local)</span></span><span style="color: #9AA3B2">0.7M tokens · $0</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 17%; height: 6px; border-radius: 3px; background: #5EEAD4"></div></div>
+</div>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h3 class="sec">By agent</h3>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; background: #1E3A5F; color: #93C5FD; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">RC</span>rca-agent</span><span style="color: #9AA3B2">128 runs</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 100%; height: 6px; border-radius: 3px; background: #93C5FD"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; background: #134E4A; color: #5EEAD4; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">HL</span>homelab-team</span><span style="color: #9AA3B2">74 runs</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 58%; height: 6px; border-radius: 3px; background: #5EEAD4"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; background: #3B2A66; color: #C4B5FD; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">TN</span>truenas-agent</span><span style="color: #9AA3B2">52 runs</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 41%; height: 6px; border-radius: 3px; background: #C4B5FD"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; background: #5A2E0E; color: #FDBA74; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">MK</span>mikrotik-agent</span><span style="color: #9AA3B2">35 runs</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 27%; height: 6px; border-radius: 3px; background: #FDBA74"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; background: #14532D; color: #86EFAC; display: inline-flex; align-items: center; justify-content: center; font: 600 10px Inter, sans-serif">GF</span>gitops-fixer</span><span style="color: #9AA3B2">23 runs</span></div>
+<div style="height: 6px; border-radius: 3px; background: #1C222C"><div style="width: 18%; height: 6px; border-radius: 3px; background: #86EFAC"></div></div>
+</div>
+
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; border: 1px solid #1E3A5F; background: #0F1722; border-radius: 12px; padding: 14px 16px">
+<span aria-hidden="true" style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; background: #1E3A5F; color: #93C5FD; display: inline-flex; align-items: center; justify-content: center; font: 600 13px Inter, sans-serif">RC</span>
+<div><div style="font-size: 12px; color: #9AA3B2">Most used agent</div><div style="font-size: 15px; font-weight: 600; margin-top: 2px">rca-agent · 128 runs</div><div style="font-size: 13px; color: #C9CED7; margin-top: 2px">Mostly the nightly health check and Flux failure triage</div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
