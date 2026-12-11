@@ -12,7 +12,7 @@ import type { JsonObject, Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file harness/v1/common.proto.
  */
 export const file_harness_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChdoYXJuZXNzL3YxL2NvbW1vbi5wcm90bxIKaGFybmVzcy52MSI3CgtNb2RlbFRhcmdldBIQCghtb2RlbF9pZBgBIAEoCRIWCg5tY3Bfc2VydmVyX2lkcxgCIAMoCSJACgtBZ2VudFRhcmdldBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZCJmCgZUYXJnZXQSKAoFbW9kZWwYASABKAsyFy5oYXJuZXNzLnYxLk1vZGVsVGFyZ2V0SAASKAoFYWdlbnQYAiABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0SABCCAoGdGFyZ2V0IncKCkF0dGFjaG1lbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIPCgdleHBpcmVkGAUgASgIEhQKDGRvd25sb2FkX3VybBgGIAEoCSJyCgRQYXJ0Eg4KBHRleHQYASABKAlIABImCgRmaWxlGAIgASgLMhYuaGFybmVzcy52MS5BdHRhY2htZW50SAASJwoEZGF0YRgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RIAEIJCgdjb250ZW50IrYBCgdNZXNzYWdlEgoKAmlkGAEgASgJEikKBmF1dGhvchgCIAEoDjIZLmhhcm5lc3MudjEuTWVzc2FnZUF1dGhvchIfCgVwYXJ0cxgDIAMoCzIQLmhhcm5lc3MudjEuUGFydBIPCgd0YXNrX2lkGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmFnZW50X25hbWUYBiABKAki8wIKCEFwcHJvdmFsEgoKAmlkGAEgASgJEg8KB2NoYXRfaWQYAiABKAkSDwoHdGFza19pZBgDIAEoCRISCgphZ2VudF9uYW1lGAQgASgJEg0KBXRpdGxlGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEgwKBGRpZmYYByABKAkSKAoFc3RhdGUYCCABKA4yGS5oYXJuZXNzLnYxLkFwcHJvdmFsU3RhdGUSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZGVjaWRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoGb3JpZ2luGAwgASgOMhIuaGFybmVzcy52MS5PcmlnaW4SFQoNYXV0b21hdGlvbl9pZBgNIAEoCSKVAgoDUnVuEgoKAmlkGAEgASgJEhUKDWF1dG9tYXRpb25faWQYAiABKAkSDwoHY2hhdF9pZBgDIAEoCRINCgV0aXRsZRgEIAEoCRInCgZ0YXJnZXQYBSABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0EiQKBXN0YXRlGAYgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUSGwoTdHJpZ2dlcl9kZXNjcmlwdGlvbhgHIAEoCRIuCgpzdGFydGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAqUgoJQWdlbnRLaW5kEhoKFkFHRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIUChBBR0VOVF9LSU5EX0FHRU5UEAESEwoPQUdFTlRfS0lORF9URUFNEAIqfAoNTWVzc2FnZUF1dGhvchIeChpNRVNTQUdFX0FVVEhPUl9VTlNQRUNJRklFRBAAEhcKE01FU1NBR0VfQVVUSE9SX1VTRVIQARIYChRNRVNTQUdFX0FVVEhPUl9BR0VOVBACEhgKFE1FU1NBR0VfQVVUSE9SX01PREVMEAMq+QEKCVRhc2tTdGF0ZRIaChZUQVNLX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSVEFTS19TVEFURV9XT1JLSU5HEAESHQoZVEFTS19TVEFURV9JTlBVVF9SRVFVSVJFRBACEhgKFFRBU0tfU1RBVEVfQ09NUExFVEVEEAMSFQoRVEFTS19TVEFURV9GQUlMRUQQBBIXChNUQVNLX1NUQVRFX0NBTkNFTEVEEAUSGAoUVEFTS19TVEFURV9TVUJNSVRURUQQBhIcChhUQVNLX1NUQVRFX0FVVEhfUkVRVUlSRUQQBxIXChNUQVNLX1NUQVRFX1JFSkVDVEVEEAgqvgEKDUFwcHJvdmFsU3RhdGUSHgoaQVBQUk9WQUxfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZBUFBST1ZBTF9TVEFURV9QRU5ESU5HEAESGwoXQVBQUk9WQUxfU1RBVEVfQVBQUk9WRUQQAhIbChdBUFBST1ZBTF9TVEFURV9SRUpFQ1RFRBADEhoKFkFQUFJPVkFMX1NUQVRFX0VYUElSRUQQBBIbChdBUFBST1ZBTF9TVEFURV9DQU5DRUxFRBAFKkwKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIPCgtPUklHSU5fQ0hBVBABEhkKFU9SSUdJTl9BVVRPTUFUSU9OX1JVThACQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("ChdoYXJuZXNzL3YxL2NvbW1vbi5wcm90bxIKaGFybmVzcy52MSI3CgtNb2RlbFRhcmdldBIQCghtb2RlbF9pZBgBIAEoCRIWCg5tY3Bfc2VydmVyX2lkcxgCIAMoCSJACgtBZ2VudFRhcmdldBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZCJmCgZUYXJnZXQSKAoFbW9kZWwYASABKAsyFy5oYXJuZXNzLnYxLk1vZGVsVGFyZ2V0SAASKAoFYWdlbnQYAiABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0SABCCAoGdGFyZ2V0IncKCkF0dGFjaG1lbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIPCgdleHBpcmVkGAUgASgIEhQKDGRvd25sb2FkX3VybBgGIAEoCSJyCgRQYXJ0Eg4KBHRleHQYASABKAlIABImCgRmaWxlGAIgASgLMhYuaGFybmVzcy52MS5BdHRhY2htZW50SAASJwoEZGF0YRgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RIAEIJCgdjb250ZW50IrYBCgdNZXNzYWdlEgoKAmlkGAEgASgJEikKBmF1dGhvchgCIAEoDjIZLmhhcm5lc3MudjEuTWVzc2FnZUF1dGhvchIfCgVwYXJ0cxgDIAMoCzIQLmhhcm5lc3MudjEuUGFydBIPCgd0YXNrX2lkGAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmFnZW50X25hbWUYBiABKAkiiQQKCEFwcHJvdmFsEgoKAmlkGAEgASgJEg8KB2NoYXRfaWQYAiABKAkSDwoHdGFza19pZBgDIAEoCRISCgphZ2VudF9uYW1lGAQgASgJEg0KBXRpdGxlGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEgwKBGRpZmYYByABKAkSKAoFc3RhdGUYCCABKA4yGS5oYXJuZXNzLnYxLkFwcHJvdmFsU3RhdGUSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZGVjaWRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoGb3JpZ2luGAwgASgOMhIuaGFybmVzcy52MS5PcmlnaW4SFQoNYXV0b21hdGlvbl9pZBgNIAEoCRImCgRraW5kGA4gASgOMhguaGFybmVzcy52MS5BcHByb3ZhbEtpbmQSJwoFdG9vbHMYDyADKAsyGC5oYXJuZXNzLnYxLkFwcHJvdmFsVG9vbBIvCglxdWVzdGlvbnMYECADKAsyHC5oYXJuZXNzLnYxLkFwcHJvdmFsUXVlc3Rpb24SEgoKcmVxdWVzdF9pZBgRIAEoCSJgCgxBcHByb3ZhbFRvb2wSCgoCaWQYASABKAkSDwoHY2FsbF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEiUKBGFyZ3MYBCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IkcKEEFwcHJvdmFsUXVlc3Rpb24SEAoIcXVlc3Rpb24YASABKAkSDwoHY2hvaWNlcxgCIAMoCRIQCghtdWx0aXBsZRgDIAEoCCKVAgoDUnVuEgoKAmlkGAEgASgJEhUKDWF1dG9tYXRpb25faWQYAiABKAkSDwoHY2hhdF9pZBgDIAEoCRINCgV0aXRsZRgEIAEoCRInCgZ0YXJnZXQYBSABKAsyFy5oYXJuZXNzLnYxLkFnZW50VGFyZ2V0EiQKBXN0YXRlGAYgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUSGwoTdHJpZ2dlcl9kZXNjcmlwdGlvbhgHIAEoCRIuCgpzdGFydGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAqUgoJQWdlbnRLaW5kEhoKFkFHRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIUChBBR0VOVF9LSU5EX0FHRU5UEAESEwoPQUdFTlRfS0lORF9URUFNEAIqfAoNTWVzc2FnZUF1dGhvchIeChpNRVNTQUdFX0FVVEhPUl9VTlNQRUNJRklFRBAAEhcKE01FU1NBR0VfQVVUSE9SX1VTRVIQARIYChRNRVNTQUdFX0FVVEhPUl9BR0VOVBACEhgKFE1FU1NBR0VfQVVUSE9SX01PREVMEAMq+QEKCVRhc2tTdGF0ZRIaChZUQVNLX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSVEFTS19TVEFURV9XT1JLSU5HEAESHQoZVEFTS19TVEFURV9JTlBVVF9SRVFVSVJFRBACEhgKFFRBU0tfU1RBVEVfQ09NUExFVEVEEAMSFQoRVEFTS19TVEFURV9GQUlMRUQQBBIXChNUQVNLX1NUQVRFX0NBTkNFTEVEEAUSGAoUVEFTS19TVEFURV9TVUJNSVRURUQQBhIcChhUQVNLX1NUQVRFX0FVVEhfUkVRVUlSRUQQBxIXChNUQVNLX1NUQVRFX1JFSkVDVEVEEAgqvgEKDUFwcHJvdmFsU3RhdGUSHgoaQVBQUk9WQUxfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZBUFBST1ZBTF9TVEFURV9QRU5ESU5HEAESGwoXQVBQUk9WQUxfU1RBVEVfQVBQUk9WRUQQAhIbChdBUFBST1ZBTF9TVEFURV9SRUpFQ1RFRBADEhoKFkFQUFJPVkFMX1NUQVRFX0VYUElSRUQQBBIbChdBUFBST1ZBTF9TVEFURV9DQU5DRUxFRBAFKkwKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIPCgtPUklHSU5fQ0hBVBABEhkKFU9SSUdJTl9BVVRPTUFUSU9OX1JVThACKmoKDEFwcHJvdmFsS2luZBIdChlBUFBST1ZBTF9LSU5EX1VOU1BFQ0lGSUVEEAASHwobQVBQUk9WQUxfS0lORF9UT09MX0FQUFJPVkFMEAESGgoWQVBQUk9WQUxfS0lORF9BU0tfVVNFUhACQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
  * ModelTarget is the model and tool set selected by the caller for a turn.
@@ -308,6 +308,34 @@ export type Approval = Message$1<"harness.v1.Approval"> & {
    * @generated from field: string automation_id = 13;
    */
   automationId: string;
+
+  /**
+   * Output-only: what kind of pause the agent raised.
+   *
+   * @generated from field: harness.v1.ApprovalKind kind = 14;
+   */
+  kind: ApprovalKind;
+
+  /**
+   * Output-only: pending tool calls of a TOOL_APPROVAL request (one decision answers all).
+   *
+   * @generated from field: repeated harness.v1.ApprovalTool tools = 15;
+   */
+  tools: ApprovalTool[];
+
+  /**
+   * Output-only: questions of an ASK_USER request, in answer order.
+   *
+   * @generated from field: repeated harness.v1.ApprovalQuestion questions = 16;
+   */
+  questions: ApprovalQuestion[];
+
+  /**
+   * Output-only: the agent's correlation id of an ASK_USER request.
+   *
+   * @generated from field: string request_id = 17;
+   */
+  requestId: string;
 };
 
 /**
@@ -316,6 +344,73 @@ export type Approval = Message$1<"harness.v1.Approval"> & {
  */
 export const ApprovalSchema: GenMessage<Approval> = /*@__PURE__*/
   messageDesc(file_harness_v1_common, 6);
+
+/**
+ * ApprovalTool is one tool call waiting for an owner decision.
+ *
+ * @generated from message harness.v1.ApprovalTool
+ */
+export type ApprovalTool = Message$1<"harness.v1.ApprovalTool"> & {
+  /**
+   * Correlation id to echo in the decision (never call_id).
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The model's function-call id, matching the tool call in the transcript.
+   *
+   * @generated from field: string call_id = 2;
+   */
+  callId: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct args = 4;
+   */
+  args?: JsonObject;
+};
+
+/**
+ * Describes the message harness.v1.ApprovalTool.
+ * Use `create(ApprovalToolSchema)` to create a new message.
+ */
+export const ApprovalToolSchema: GenMessage<ApprovalTool> = /*@__PURE__*/
+  messageDesc(file_harness_v1_common, 7);
+
+/**
+ * ApprovalQuestion is one question of an ask_user request.
+ *
+ * @generated from message harness.v1.ApprovalQuestion
+ */
+export type ApprovalQuestion = Message$1<"harness.v1.ApprovalQuestion"> & {
+  /**
+   * @generated from field: string question = 1;
+   */
+  question: string;
+
+  /**
+   * @generated from field: repeated string choices = 2;
+   */
+  choices: string[];
+
+  /**
+   * @generated from field: bool multiple = 3;
+   */
+  multiple: boolean;
+};
+
+/**
+ * Describes the message harness.v1.ApprovalQuestion.
+ * Use `create(ApprovalQuestionSchema)` to create a new message.
+ */
+export const ApprovalQuestionSchema: GenMessage<ApprovalQuestion> = /*@__PURE__*/
+  messageDesc(file_harness_v1_common, 8);
 
 /**
  * Run is an output-only automation execution and its associated chat.
@@ -376,7 +471,7 @@ export type Run = Message$1<"harness.v1.Run"> & {
  * Use `create(RunSchema)` to create a new message.
  */
 export const RunSchema: GenMessage<Run> = /*@__PURE__*/
-  messageDesc(file_harness_v1_common, 7);
+  messageDesc(file_harness_v1_common, 9);
 
 /**
  * @generated from enum harness.v1.AgentKind
@@ -564,4 +659,32 @@ export enum Origin {
  */
 export const OriginSchema: GenEnum<Origin> = /*@__PURE__*/
   enumDesc(file_harness_v1_common, 4);
+
+/**
+ * ApprovalKind distinguishes the two input-required payloads Kagent emits.
+ *
+ * @generated from enum harness.v1.ApprovalKind
+ */
+export enum ApprovalKind {
+  /**
+   * @generated from enum value: APPROVAL_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: APPROVAL_KIND_TOOL_APPROVAL = 1;
+   */
+  TOOL_APPROVAL = 1,
+
+  /**
+   * @generated from enum value: APPROVAL_KIND_ASK_USER = 2;
+   */
+  ASK_USER = 2,
+}
+
+/**
+ * Describes the enum harness.v1.ApprovalKind.
+ */
+export const ApprovalKindSchema: GenEnum<ApprovalKind> = /*@__PURE__*/
+  enumDesc(file_harness_v1_common, 5);
 

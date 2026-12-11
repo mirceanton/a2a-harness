@@ -32,6 +32,16 @@ func (q *Queries) AppendChatEvent(ctx context.Context, arg AppendChatEventParams
 	return i, err
 }
 
+const notifyChatEvent = `-- name: NotifyChatEvent :exec
+SELECT pg_notify('harness_chat_events', $1::text)
+`
+
+// Wakes listeners (other replicas included) on channel harness_chat_events; the payload is the thread id.
+func (q *Queries) NotifyChatEvent(ctx context.Context, threadID string) error {
+	_, err := q.db.Exec(ctx, notifyChatEvent, threadID)
+	return err
+}
+
 const replayChatEvents = `-- name: ReplayChatEvents :many
 SELECT id, thread_id, payload, created_at FROM chat_events WHERE thread_id=$1 AND id>$2 ORDER BY id
 `
