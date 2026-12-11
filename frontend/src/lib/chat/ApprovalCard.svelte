@@ -24,7 +24,7 @@
     now = $state(Date.now());
   let answers = $state<string[][]>([]);
   const pending = $derived(approval.state === ApprovalState.PENDING);
-  const state = $derived(
+  const stateLabel = $derived(
     (
       {
         [ApprovalState.PENDING]: "input-required",
@@ -97,7 +97,7 @@
       {pending ? "Approval needed" : "Approval"}{approval.agentName
         ? ` · ${approval.agentName}`
         : ""}</span
-    ><span class="state">{state}</span>
+    ><span class="state">{stateLabel}</span>
   </div>
   {#if approval.description}<p>{approval.description}</p>{/if}
   {#if approval.kind === ApprovalKind.ASK_USER}
@@ -175,7 +175,7 @@
         >{/if}
     </div>{/if}
   {#if showArgs}<div class="overlay" role="presentation">
-      <section
+      <div
         class="sheet"
         role="dialog"
         aria-modal="true"
@@ -188,7 +188,7 @@
           class="diff"
           onclick={() => (showArgs = false)}>Close</button
         >
-      </section>
+      </div>
     </div>{/if}
 </section>
 

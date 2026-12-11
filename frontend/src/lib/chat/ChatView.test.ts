@@ -319,7 +319,7 @@ describe("ChatView", () => {
     expect(screen.getAllByText("14 pods stuck")).toHaveLength(1);
   });
 
-  it("renders the approval card as a non-interactive placeholder and blocks the composer", async () => {
+  it("renders an unresolved approval and blocks the composer", async () => {
     const feed = new Feed();
     const { client } = fakeClient(snapshot(), [feed]);
     view(client);
@@ -347,7 +347,7 @@ describe("ChatView", () => {
     expect(card.textContent).toContain(
       "Open a PR restoring the srcnat exclusion",
     );
-    for (const name of ["Approve", "View diff", "Reject"]) {
+    for (const name of ["Approve", "Reject"]) {
       expect(
         (within(card).getByRole("button", { name }) as HTMLButtonElement)
           .disabled,
