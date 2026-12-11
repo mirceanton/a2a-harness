@@ -41,6 +41,15 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 	return i, err
 }
 
+const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
+DELETE FROM sessions WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	return err
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM sessions WHERE id_hash=$1
 `
@@ -48,6 +57,25 @@ DELETE FROM sessions WHERE id_hash=$1
 func (q *Queries) DeleteSession(ctx context.Context, idHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSession, idHash)
 	return err
+}
+
+const getLatestSessionForUser = `-- name: GetLatestSessionForUser :one
+SELECT id_hash, user_id, encrypted_tokens, expires_at, created_at, updated_at FROM sessions WHERE user_id=$1 AND expires_at>now()
+ORDER BY updated_at DESC LIMIT 1
+`
+
+func (q *Queries) GetLatestSessionForUser(ctx context.Context, userID pgtype.UUID) (Session, error) {
+	row := q.db.QueryRow(ctx, getLatestSessionForUser, userID)
+	var i Session
+	err := row.Scan(
+		&i.IDHash,
+		&i.UserID,
+		&i.EncryptedTokens,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getSession = `-- name: GetSession :one
@@ -66,4 +94,35 @@ func (q *Queries) GetSession(ctx context.Context, idHash []byte) (Session, error
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const touchSession = `-- name: TouchSession :exec
+UPDATE sessions SET expires_at=$2, updated_at=now()
+WHERE id_hash=$1 AND updated_at < $3
+`
+
+type TouchSessionParams struct {
+	IDHash    []byte             `json:"id_hash"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
+	_, err := q.db.Exec(ctx, touchSession, arg.IDHash, arg.ExpiresAt, arg.UpdatedAt)
+	return err
+}
+
+const updateSessionTokens = `-- name: UpdateSessionTokens :exec
+UPDATE sessions SET encrypted_tokens=$2, updated_at=now()
+WHERE id_hash=$1
+`
+
+type UpdateSessionTokensParams struct {
+	IDHash          []byte `json:"id_hash"`
+	EncryptedTokens []byte `json:"encrypted_tokens"`
+}
+
+func (q *Queries) UpdateSessionTokens(ctx context.Context, arg UpdateSessionTokensParams) error {
+	_, err := q.db.Exec(ctx, updateSessionTokens, arg.IDHash, arg.EncryptedTokens)
+	return err
 }

@@ -1,22 +1,55 @@
 // Package modules is the composition root for feature modules.
-// Each feature task appends its module here.
+// Auth is deliberately first so its middleware is outermost and identity is available to later modules.
 package modules
 
 import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
 )
 
 // All returns every feature module registered in the application.
 func All() []app.Module {
-	a2aModule, catalogModule := a2a.NewModule(), catalog.NewModule()
+	userTokens := auth.NewUserTokenProvider()
+	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens))
+	catalogModule := catalog.NewModule(
+		catalog.WithTokenSource(auth.AccessToken),
+		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+	)
 	return []app.Module{
+		auth.NewModule(userTokens),
 		branding.Module{},
 		a2aModule,
 		catalogModule,
-		chats.NewModule(a2aModule, catalogModule),
+		chats.NewModule(a2aModule, catalogModule, chatAuth()...),
 	}
+}
+
+// chatAuth connects chats to the session: the identity comes from the authenticated user and the
+// token is fetched lazily (and fresh) for the request that needs it; anonymous calls stop at the interceptor.
+func chatAuth() []chats.Option {
+	return []chats.Option{
+		chats.WithIdentity(chatIdentity),
+		chats.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+	}
+}
+
+func chatIdentity(ctx context.Context) (chats.Identity, error) {
+	user, ok := auth.FromContext(ctx)
+	if !ok {
+		return chats.Identity{}, errors.New("no authenticated user")
+	}
+	id, err := uuid.Parse(user.ID)
+	if err != nil {
+		return chats.Identity{}, err
+	}
+	return chats.Identity{UserID: id, IsAdmin: user.IsAdmin, Token: func() (string, error) { return auth.AccessToken(ctx) }}, nil
 }
