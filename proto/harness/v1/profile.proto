@@ -163,6 +163,9 @@ message AccessEntry {
   Model model = 5;
   McpServer mcp_server = 6;
   Agent agent = 7;
+  // Set when the guarding policy could not be parsed or evaluated: the item
+  // is shown as unknown instead of silently granted or dropped.
+  string unknown_reason = 8;
 }
 
 // ListAccessRequest selects a page and optional resource kind.

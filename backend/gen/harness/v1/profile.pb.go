@@ -1236,6 +1236,9 @@ type AccessEntry struct {
 	Model         *Model                 `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
 	McpServer     *McpServer             `protobuf:"bytes,6,opt,name=mcp_server,json=mcpServer,proto3" json:"mcp_server,omitempty"`
 	Agent         *Agent                 `protobuf:"bytes,7,opt,name=agent,proto3" json:"agent,omitempty"`
+	// Set when the guarding policy could not be parsed or evaluated: the item
+	// is shown as unknown instead of silently granted or dropped.
+	UnknownReason string `protobuf:"bytes,8,opt,name=unknown_reason,json=unknownReason,proto3" json:"unknown_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1317,6 +1320,13 @@ func (x *AccessEntry) GetAgent() *Agent {
 		return x.Agent
 	}
 	return nil
+}
+
+func (x *AccessEntry) GetUnknownReason() string {
+	if x != nil {
+		return x.UnknownReason
+	}
+	return ""
 }
 
 // ListAccessRequest selects a page and optional resource kind.
@@ -1519,7 +1529,7 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\bactivity\x18\x02 \x03(\v2\x14.harness.v1.UsageDayR\bactivity\x125\n" +
 	"\bby_model\x18\x03 \x03(\v2\x1a.harness.v1.UsageBreakdownR\abyModel\x125\n" +
 	"\bby_agent\x18\x04 \x03(\v2\x1a.harness.v1.UsageBreakdownR\abyAgent\x12B\n" +
-	"\x0fmost_used_agent\x18\x05 \x01(\v2\x1a.harness.v1.UsageBreakdownR\rmostUsedAgent\"\x9b\x02\n" +
+	"\x0fmost_used_agent\x18\x05 \x01(\v2\x1a.harness.v1.UsageBreakdownR\rmostUsedAgent\"\xc2\x02\n" +
 	"\vAccessEntry\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.harness.v1.AccessKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -1528,7 +1538,8 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\x05model\x18\x05 \x01(\v2\x11.harness.v1.ModelR\x05model\x124\n" +
 	"\n" +
 	"mcp_server\x18\x06 \x01(\v2\x15.harness.v1.McpServerR\tmcpServer\x12'\n" +
-	"\x05agent\x18\a \x01(\v2\x11.harness.v1.AgentR\x05agent\"{\n" +
+	"\x05agent\x18\a \x01(\v2\x11.harness.v1.AgentR\x05agent\x12%\n" +
+	"\x0eunknown_reason\x18\b \x01(\tR\runknownReason\"{\n" +
 	"\x11ListAccessRequest\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.harness.v1.AccessKindR\x04kind\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
