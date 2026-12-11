@@ -1,0 +1,5 @@
+# Aggregator maintained by the app (T28): one entry per team directory.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./media-team

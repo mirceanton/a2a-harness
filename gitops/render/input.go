@@ -1,0 +1,245 @@
+// Package render turns New agent / New team form input into the full Kagent
+// bundle (Agent, Harness, WorkerPool, ModelConfig, RemoteMCPServers, prompt
+// ConfigMap, worker ServiceAccount, credential-provider RBAC, Keycloak client
+// + role mappings + act mapper, oidc/token generators and ExternalSecrets),
+// following the owner's home-ops layout and the proven S2/S3/S4/S5 bundles.
+package render
+
+import (
+	"fmt"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Config carries the cluster-specific constants of the homelab deployment.
+// DefaultConfig returns the values proven by spikes S2–S5; the backend (T28)
+// may override them if the deployment moves.
+type Config struct {
+	Namespace        string // controller watch namespace (ai-agents)
+	RealmRef         string // ClusterKeycloakRealm backing the agent clients
+	TokenURL         string // Keycloak token endpoint for the Webhook generator
+	ModelBaseURL     string // AgentGateway OpenAI-compatible model endpoint
+	MCPBaseURL       string // AgentGateway MCP endpoint prefix (…/mcp)
+	WorkerImage      string // Substrate ateworker image
+	SnapshotLocation string // Substrate snapshot policy location
+	DefaultModel     string // cheapest gateway model
+	PartOf           string // app.kubernetes.io/part-of label value
+}
+
+// DefaultConfig returns the homelab values proven live by the spikes.
+func DefaultConfig() Config {
+	return Config{
+		Namespace:        "ai-agents",
+		RealmRef:         "homelab-utils",
+		TokenURL:         "https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/token",
+		ModelBaseURL:     "https://llm-gw.home.mirceanton.com/v1",
+		MCPBaseURL:       "https://mcp-gw.home.mirceanton.com/mcp",
+		WorkerImage:      "ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1",
+		SnapshotLocation: "s3://kagent-snapshots/kagent/",
+		DefaultModel:     "deepseek-v4.1-flash",
+		PartOf:           "harness",
+	}
+}
+
+// Tool is one selected MCP tool. RequireApproval gates the tool behind a
+// human approval (S3: binding-level requireApproval, one binding per group).
+// Role optionally names a per-tool Keycloak role (tool.<server>.<tool>)
+// defined elsewhere in Git; when set it is mapped in addition to the
+// server-level role.
+type Tool struct {
+	Name            string `json:"name"`
+	RequireApproval bool   `json:"requireApproval,omitempty"`
+	Role            string `json:"role,omitempty"`
+}
+
+// MCPServer selects one catalog MCP server and the individual tools to bind.
+// Role is the shared Keycloak role granting the server: nil means the default
+// mcp.<name>, an explicit empty string means no server-level mapping (use
+// per-tool roles instead), any other value is mapped as given.
+type MCPServer struct {
+	Name        string  `json:"name"`
+	Description string  `json:"description,omitempty"`
+	Role        *string `json:"role,omitempty"`
+	Tools       []Tool  `json:"tools"`
+}
+
+// AgentInput is the New agent form payload (gitops/templates/README.md).
+type AgentInput struct {
+	Kind          string      `json:"kind,omitempty"` // "agent" (default)
+	Name          string      `json:"name"`
+	Description   string      `json:"description"`
+	IconURL       string      `json:"iconUrl,omitempty"`
+	Model         string      `json:"model,omitempty"` // defaults to Config.DefaultModel
+	Instructions  string      `json:"instructions"`
+	CredentialRef string      `json:"credentialRef,omitempty"` // existing SOPS Secret name in Git
+	MCPServers    []MCPServer `json:"mcpServers,omitempty"`
+}
+
+// Member is one team member. The behaviour fields mirror the member's own
+// agent (T28 fills them from the catalog at render time): compiled subagents
+// run inside the lead's Actor under the lead's identity and model (S2), so
+// only the lead model is configurable and member credentials do not apply
+// inside the team.
+type Member struct {
+	Name         string      `json:"name"` // must exist in Git as a specialized agent
+	Description  string      `json:"description"`
+	Instructions string      `json:"instructions"`
+	MCPServers   []MCPServer `json:"mcpServers,omitempty"`
+}
+
+// TeamInput is the New team form payload (gitops/templates/README.md).
+type TeamInput struct {
+	Kind         string   `json:"kind,omitempty"` // "team" (default)
+	Name         string   `json:"name"`
+	Description  string   `json:"description"`
+	IconURL      string   `json:"iconUrl,omitempty"`
+	Model        string   `json:"model,omitempty"` // lead model
+	Style        string   `json:"style,omitempty"` // "parallel" (default) or "sequential"
+	Instructions string   `json:"instructions,omitempty"`
+	Members      []Member `json:"members"`
+}
+
+var dnsName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+
+func validName(name string) error {
+	if len(name) == 0 || len(name) > 63 || !dnsName.MatchString(name) {
+		return fmt.Errorf("name %q must be a DNS label: lowercase letters, digits and '-', 1–63 characters, starting and ending alphanumeric", name)
+	}
+	return nil
+}
+
+func validIconURL(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("iconUrl %q must be an absolute http(s) URL", raw)
+	}
+	return nil
+}
+
+func validateServers(servers []MCPServer, owner string) error {
+	seen := map[string]bool{}
+	for _, s := range servers {
+		if err := validName(s.Name); err != nil {
+			return fmt.Errorf("%s: mcpServers: %w", owner, err)
+		}
+		if seen[s.Name] {
+			return fmt.Errorf("%s: duplicate MCP server %q", owner, s.Name)
+		}
+		seen[s.Name] = true
+		if len(s.Tools) == 0 {
+			return fmt.Errorf("%s: MCP server %q selects no tools; remove the server or pick at least one tool", owner, s.Name)
+		}
+		tools := map[string]bool{}
+		for _, t := range s.Tools {
+			if t.Name == "" {
+				return fmt.Errorf("%s: MCP server %q has a tool with an empty name", owner, s.Name)
+			}
+			if tools[t.Name] {
+				return fmt.Errorf("%s: duplicate tool %q on MCP server %q", owner, t.Name, s.Name)
+			}
+			tools[t.Name] = true
+		}
+	}
+	return nil
+}
+
+// Normalize fills defaults and validates an agent input.
+func (in *AgentInput) Normalize() error {
+	if in.Kind == "" {
+		in.Kind = "agent"
+	}
+	if in.Kind != "agent" {
+		return fmt.Errorf("kind %q is not agent; use the team renderer for teams", in.Kind)
+	}
+	if err := validName(in.Name); err != nil {
+		return err
+	}
+	if strings.TrimSpace(in.Description) == "" {
+		return fmt.Errorf("description is required (it is published in the agent card)")
+	}
+	if strings.TrimSpace(in.Instructions) == "" {
+		return fmt.Errorf("instructions are required (they become the system prompt)")
+	}
+	if err := validIconURL(in.IconURL); err != nil {
+		return err
+	}
+	if in.Model == "" {
+		in.Model = DefaultConfig().DefaultModel
+	}
+	if in.CredentialRef != "" {
+		if err := validName(in.CredentialRef); err != nil {
+			return fmt.Errorf("credentialRef: %w", err)
+		}
+	}
+	return validateServers(in.MCPServers, "agent "+in.Name)
+}
+
+// Normalize fills defaults and validates a team input.
+func (in *TeamInput) Normalize() error {
+	if in.Kind == "" {
+		in.Kind = "team"
+	}
+	if in.Kind != "team" {
+		return fmt.Errorf("kind %q is not team; use the agent renderer for agents", in.Kind)
+	}
+	if err := validName(in.Name); err != nil {
+		return err
+	}
+	if strings.TrimSpace(in.Description) == "" {
+		return fmt.Errorf("description is required (it is published in the agent card)")
+	}
+	if err := validIconURL(in.IconURL); err != nil {
+		return err
+	}
+	if in.Model == "" {
+		in.Model = DefaultConfig().DefaultModel
+	}
+	switch in.Style {
+	case "":
+		in.Style = "parallel"
+	case "parallel", "sequential":
+	default:
+		return fmt.Errorf("style %q must be parallel or sequential", in.Style)
+	}
+	if len(in.Members) == 0 {
+		return fmt.Errorf("a team needs at least one member")
+	}
+	seen := map[string]bool{}
+	for _, m := range in.Members {
+		if err := validName(m.Name); err != nil {
+			return fmt.Errorf("members: %w", err)
+		}
+		if m.Name == in.Name {
+			return fmt.Errorf("member %q is the team itself; teams never contain teams", m.Name)
+		}
+		if seen[m.Name] {
+			return fmt.Errorf("duplicate member %q", m.Name)
+		}
+		seen[m.Name] = true
+		if strings.TrimSpace(m.Description) == "" {
+			return fmt.Errorf("member %q needs a description (it becomes the subAgent tool description the lead routes on)", m.Name)
+		}
+		if strings.TrimSpace(m.Instructions) == "" {
+			return fmt.Errorf("member %q needs instructions (they become the compiled member's system prompt)", m.Name)
+		}
+		if err := validateServers(m.MCPServers, "member "+m.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sortedKeys keeps file output deterministic for golden tests and PR diffs.
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}

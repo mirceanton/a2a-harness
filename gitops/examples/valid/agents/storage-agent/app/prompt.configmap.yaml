@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kagent-storage-agent-prompt
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+data:
+  prompt.md: |
+    You investigate storage. You are read-only: produce change plans, never reconfigure anything.
+    Use the utils tools for date arithmetic and the storage tools for inventory. Report the tool results verbatim.

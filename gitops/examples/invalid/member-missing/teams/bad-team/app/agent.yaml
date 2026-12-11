@@ -1,0 +1,42 @@
+# Invalid: team member does not exist in the repo.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: bad-team
+  namespace: ai-agents
+  annotations:
+    harness.mirceanton.com/kind: team
+    harness.mirceanton.com/team-members: '[{"namespace":"ai-agents","name":"ghost"}]'
+spec:
+  harnessRef: { name: kagent-bad-team }
+  template:
+    inline:
+      description: Fixture team with a missing member
+      modelConfig: { name: bad-team }
+      tools:
+        - subAgent:
+            name: ghost
+            description: Member that is not in the repo
+            templateRef: { name: bad-team-ghost }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata: { name: bad-team-ghost, namespace: ai-agents }
+spec:
+  description: Compiled twin of the missing member
+  modelConfig: { name: bad-team }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata: { name: bad-team, namespace: ai-agents }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: kagent-bad-team-token
+  apiKeySecretKey: token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata: { name: kagent-bad-team, namespace: ai-agents }
+spec:
+  kagent: {}
