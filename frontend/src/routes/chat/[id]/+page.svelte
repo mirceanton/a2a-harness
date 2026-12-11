@@ -7,6 +7,7 @@
 {#key page.params.id}
   <ChatView
     chatId={page.params.id ?? ""}
+    attachmentsAvailable={page.data.config?.features?.attachments ?? false}
     onactivity={() => history.refreshSoon()}
   />
 {/key}

@@ -23,7 +23,13 @@ export type Item =
       id: string;
       text: string;
       /** Attachment chips shown above the text. */
-      files?: { name: string; sizeBytes: number }[];
+      files?: {
+        id: string;
+        name: string;
+        sizeBytes: number;
+        expired: boolean;
+        downloadUrl: string;
+      }[];
       /** Shown immediately, not yet confirmed by the server. */
       pending?: boolean;
       failed?: boolean;
@@ -347,8 +353,11 @@ function userItem(m: Message): Item {
     p.content.case === "file"
       ? [
           {
+            id: p.content.value.id,
             name: p.content.value.name,
             sizeBytes: Number(p.content.value.sizeBytes),
+            expired: p.content.value.expired,
+            downloadUrl: p.content.value.downloadUrl,
           },
         ]
       : [],

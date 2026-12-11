@@ -5,8 +5,10 @@
   import { onMount } from "svelte";
   import type { Target } from "$lib/gen/harness/v1/common_pb";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { ConnectError } from "@connectrpc/connect";
   import { history } from "$lib/chat/history.svelte";
+  import { messageParts } from "$lib/chat/attachments";
 
   let firstName = $state("");
   onMount(async () => {
@@ -15,24 +17,34 @@
   });
 
   let error = $state("");
+  let draftChatId: string | undefined;
 
   /** Creates the chat, sends the first message (a leading @agent picks the agent) and opens the chat. */
-  async function onsubmit(msg: { text: string; target: Target }) {
+  async function onsubmit(msg: {
+    text: string;
+    target: Target;
+    attachments: File[];
+  }) {
     error = "";
     try {
-      const { chat } = await clients.chat.createChat({ target: msg.target });
-      if (!chat) throw new Error("no chat returned");
-      // T13 uploads attachments; until then only the text is sent.
+      if (!draftChatId) {
+        const { chat } = await clients.chat.createChat({ target: msg.target });
+        if (!chat) throw new Error("no chat returned");
+        draftChatId = chat.id;
+      }
+      const parts = await messageParts(draftChatId, msg.text, msg.attachments);
       await clients.chat.sendMessage({
-        chatId: chat.id,
+        chatId: draftChatId,
         requestId: crypto.randomUUID(),
-        parts: [{ content: { case: "text", value: msg.text } }],
+        parts,
         target: msg.target,
       });
       history.refreshSoon(0);
-      await goto(`/chat/${chat.id}`);
+      await goto(`/chat/${draftChatId}`);
+      draftChatId = undefined;
     } catch (err) {
       error = `Couldn't send your message: ${ConnectError.from(err).rawMessage}. It was: ${msg.text}`;
+      return false;
     }
   }
 </script>
@@ -42,7 +54,11 @@
   <div class="home-content">
     <h1>How can I help{firstName ? `, ${firstName}` : ""}?</h1>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <Composer mode="new" {onsubmit} />
+    <Composer
+      mode="new"
+      attachmentsAvailable={page.data.config?.features?.attachments ?? false}
+      {onsubmit}
+    />
   </div>
 </div>
 

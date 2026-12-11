@@ -12,7 +12,7 @@ mode: 'new' | 'chat';
 target?: Target;                 // proto Target; undefined → no selection yet
 locked?: boolean;                // target locked after first message
 disabled?: boolean;              // turn running or waiting for approval
-acceptsAttachments?: boolean;   // from agent input modes; models → true
+attachmentsAvailable?: boolean; // deployment config; defaults to catalog response
 onsubmit: (msg: { text: string; target: Target; attachments: File[] }) =>
   void | Promise<void>;
 ontargetchange?: (t: Target) => void; // model chats may change model/MCP mid-chat
@@ -41,8 +41,8 @@ onvoice?: () => void;           // presence enables the Voice mode button
   agents/teams; choosing one sets the target and inserts `@name `. Never
   offered in `mode='chat'` or mid-text.
 
-- **Attach**: disabled with a "Models accept attachments" tooltip when
-  `acceptsAttachments` is false. Selected files show as chips below the input
+- **Attach**: disabled when storage is unavailable or the selected target is
+  text-only. Selected files show as chips below the input
   (upload itself is T13's).
 
 - **Dictate / Voice**: rendered per the mockup, disabled with a "coming soon"

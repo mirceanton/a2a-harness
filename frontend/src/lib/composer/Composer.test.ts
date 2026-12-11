@@ -169,18 +169,20 @@ describe("Composer", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("attach is disabled when acceptsAttachments is false", async () => {
+  it("attach is disabled when the deployment has no attachment storage", () => {
     render(Composer, {
       props: {
         mode: "new",
         onsubmit,
         ontargetchange,
-        acceptsAttachments: false,
+        attachmentsAvailable: false,
       },
     });
     const btn = screen.getByRole("button", { name: /^attach/i });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
-    expect(btn.getAttribute("title")).toBe("Models accept attachments");
+    expect(btn.getAttribute("title")).toBe(
+      "Attachments are unavailable on this deployment",
+    );
   });
 
   it("send is disabled when text is empty", async () => {

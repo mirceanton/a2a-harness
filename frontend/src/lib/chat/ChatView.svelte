@@ -13,6 +13,7 @@
   import Markdown from "./Markdown.svelte";
   import Notice from "./Notice.svelte";
   import ToolCallRow from "./ToolCallRow.svelte";
+  import { messageParts } from "./attachments";
   import { formatSize } from "./format";
   import { followChat, type ChatClient } from "./stream";
   import { ChatStore, type Item } from "./store.svelte";
@@ -21,6 +22,7 @@
     chatId: string;
     chatClient?: ChatClient;
     agentClient?: Pick<typeof clients.agent, "listAgents">;
+    attachmentsAvailable?: boolean;
     /** Called when the chat had activity, so the history list can refresh. */
     onactivity?: () => void;
     /** T26 fills this with the Connect prompt shown for a not-connected app. */
@@ -32,6 +34,7 @@
     chatId,
     chatClient = clients.chat,
     agentClient = clients.agent,
+    attachmentsAvailable,
     onactivity,
     connect,
     backoff,
@@ -44,8 +47,6 @@
   let lost = $state(false);
   let sending = $state(false);
   let timeline = $state<HTMLElement>();
-  /** The target as the composer has it: model chats may change model and MCP servers between turns. */
-  let pickedTarget = $state<Target>();
   let pinned = true;
 
   const agentTarget = $derived(
@@ -73,13 +74,6 @@
           .join(" · ")
       : "",
   );
-  /** Attachments: models accept them; an agent only when its card lists a non-text input mode. */
-  const acceptsAttachments = $derived(
-    !agentTarget ||
-      (agent?.acceptedInputTypes ?? []).some(
-        (t) => t !== "text" && !t.startsWith("text/"),
-      ),
-  );
   const blocked = $derived(sending || store.running || store.pendingApproval);
 
   $effect(() => {
@@ -92,7 +86,6 @@
     try {
       const snapshot = await chatClient.getChat({ chatId }, { signal });
       chat = snapshot.chat;
-      pickedTarget = snapshot.chat?.target;
       store.load(snapshot);
       void loadAgent(signal);
       await followChat({
@@ -130,27 +123,23 @@
     attachments: File[];
   }) {
     const requestId = crypto.randomUUID();
-    store.addPendingUser(requestId, msg.text);
     sending = true;
     try {
+      const parts = await messageParts(chatId, msg.text, msg.attachments);
+      store.addPendingUser(requestId, msg.text);
       const res = await chatClient.sendMessage({
         chatId,
         requestId,
-        parts: [{ content: { case: "text", value: msg.text } }],
+        parts,
         // Only model chats can change target after the first message.
-        target: modelTarget ? (pickedTarget ?? msg.target) : undefined,
+        target: modelTarget || !chat?.targetLocked ? msg.target : undefined,
       });
       store.confirmUser(requestId, res.message);
-      if (msg.attachments.length > 0)
-        store.notify(
-          ChatErrorCode.OTHER,
-          "Attachments can't be sent yet; the message went without them.",
-        );
       store.markSubmitted();
       onactivity?.();
       if (!chat?.title) void refreshChat();
     } catch (err) {
-      if (redirectIfUnauthenticated(err)) return;
+      if (redirectIfUnauthenticated(err)) return false;
       store.failUser(requestId);
       const e = ConnectError.from(err);
       store.notify(
@@ -159,6 +148,7 @@
           : ChatErrorCode.OTHER,
         e.rawMessage,
       );
+      return false;
     } finally {
       sending = false;
     }
@@ -268,7 +258,7 @@
         {#each turns as turn (turn.kind === "user" ? turn.item.id : turn.id)}
           {#if turn.kind === "user"}
             <div class="user" class:pending={turn.item.pending}>
-              {#each turn.item.files ?? [] as file (file.name)}
+              {#each turn.item.files ?? [] as file, i (`${file.id}-${i}`)}
                 <div class="file">
                   <svg
                     aria-hidden="true"
@@ -284,11 +274,23 @@
                       d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
                     /><path d="M14 3v5h5" /></svg
                   >
-                  <span class="mono">{file.name}</span>
-                  <span class="size">{formatSize(file.sizeBytes)}</span>
+                  {#if !file.expired && file.downloadUrl}
+                    <a class="mono" href={file.downloadUrl} download={file.name}
+                      >{file.name}</a
+                    >
+                  {:else}
+                    <span class="mono">{file.name}</span>
+                  {/if}
+                  <span class="size"
+                    >{file.expired
+                      ? "Expired"
+                      : formatSize(file.sizeBytes)}</span
+                  >
                 </div>
               {/each}
-              <div class="bubble">{turn.item.text}</div>
+              {#if turn.item.text}<div class="bubble">
+                  {turn.item.text}
+                </div>{/if}
               {#if turn.item.failed}<span class="failed">Not sent</span>{/if}
             </div>
           {:else}
@@ -370,11 +372,10 @@
         <Composer
           mode="chat"
           target={chat.target}
-          locked
+          locked={chat.targetLocked}
           disabled={blocked}
-          {acceptsAttachments}
+          {attachmentsAvailable}
           onsubmit={send}
-          ontargetchange={(t) => (pickedTarget = t)}
         />
       </div>
     </div>

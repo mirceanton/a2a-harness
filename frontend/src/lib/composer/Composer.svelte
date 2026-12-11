@@ -18,7 +18,7 @@
     target = undefined as Target | undefined,
     locked = false,
     disabled = false,
-    acceptsAttachments = true,
+    attachmentsAvailable,
     onsubmit,
     ontargetchange,
     ondictate,
@@ -28,12 +28,12 @@
     target?: Target;
     locked?: boolean;
     disabled?: boolean;
-    acceptsAttachments?: boolean;
+    attachmentsAvailable?: boolean;
     onsubmit: (msg: {
       text: string;
       target: Target;
       attachments: File[];
-    }) => void | Promise<void>;
+    }) => void | boolean | Promise<void | boolean>;
     ontargetchange?: (t: Target) => void;
     ondictate?: () => void;
     onvoice?: () => void;
@@ -45,9 +45,11 @@
   let open = $state<"target" | "mcp" | null>(null);
   let models = $state<Model[]>([]);
   let agents = $state<Agent[]>([]);
+  let catalogAttachments = $state(false);
   let mcps = $state<McpServer[]>([]);
   let selectedMcpIds = $state<string[]>([]);
   let composing = $state(false); // true during IME composition
+  let submitting = $state(false);
   let isPhone = $state(false);
   let textarea = $state<HTMLTextAreaElement>();
   let container = $state<HTMLDivElement>();
@@ -76,14 +78,17 @@
     // Load data in an async IIFE (avoid returning a promise with cleanup)
     void (async () => {
       try {
-        const [m, a, s] = await Promise.all([
+        const [m, a, s] = await Promise.allSettled([
           clients.agent.listModels({}),
-          clients.agent.listAgents({}),
+          clients.agent.listAgents({ pageSize: 200 }),
           clients.agent.listMcpServers({}),
         ]);
-        models = m.models;
-        agents = a.agents;
-        mcps = s.servers;
+        if (m.status === "fulfilled") models = m.value.models;
+        if (a.status === "fulfilled") {
+          agents = a.value.agents;
+          catalogAttachments = a.value.attachmentsAvailable;
+        }
+        if (s.status === "fulfilled") mcps = s.value.servers;
         // Default target: first model if none provided
         if (!target && models.length > 0) {
           const d = models[0];
@@ -224,6 +229,27 @@
     isAgent ? agents.find((a) => a.name === selectedAgentName) : undefined,
   );
 
+  // The backend gives a leading @agent precedence over the picker on the first turn.
+  let mentionedName = $derived(
+    !locked
+      ? /^@([A-Za-z0-9][A-Za-z0-9._-]*)(?:[ \t\n\f\r]|$)/.exec(text.trim())?.[1]
+      : undefined,
+  );
+  let fileTarget = $derived(mentionedName || selectedAgentName);
+  let fileModes = $derived(
+    agents.find((agent) => agent.name === fileTarget)?.acceptedInputTypes ?? [],
+  );
+  let attachReason = $derived(
+    !(attachmentsAvailable ?? catalogAttachments)
+      ? "Attachments are unavailable on this deployment"
+      : fileTarget &&
+          !fileModes.some((mode) => {
+            const type = mode.trim().toLowerCase();
+            return type !== "" && type !== "text" && type !== "text/plain";
+          })
+        ? "This target does not accept file attachments"
+        : "",
+  );
   // ── Show/hide pickers ─────────────────────────────────────────
   let showMcp = $derived(target?.target.case === "model");
   let showTargetPicker = $derived(!locked || (locked && isModel));
@@ -232,7 +258,11 @@
   let visibleAgents = $derived(locked && isModel ? [] : agents);
 
   let canSend = $derived(
-    (text.trim().length > 0 || files.length > 0) && !disabled,
+    !!target &&
+      (text.trim().length > 0 || files.length > 0) &&
+      !(files.length && attachReason) &&
+      !disabled &&
+      !submitting,
   );
 
   // ── Autosize textarea ────────────────────────────────────────
@@ -256,11 +286,22 @@
     // Arrow key navigation in popovers is handled by the browser on real <menu>.
   }
 
-  function doSubmit() {
-    const t = target!;
-    onsubmit({ text: text.trim(), target: t, attachments: files });
-    text = "";
-    files = [];
+  async function doSubmit() {
+    if (!canSend || !target) return;
+    const originalText = text;
+    const originalFiles = files;
+    submitting = true;
+    try {
+      if (
+        (await onsubmit({ text: text.trim(), target, attachments: files })) !==
+        false
+      ) {
+        if (text === originalText) text = "";
+        if (files === originalFiles) files = [];
+      }
+    } finally {
+      submitting = false;
+    }
   }
 
   function focusTrigger() {
@@ -280,7 +321,8 @@
     input.type = "file";
     input.multiple = true;
     input.onchange = () => {
-      if (input.files) files = [...files, ...Array.from(input.files)];
+      if (input.files && !attachReason)
+        files = [...files, ...Array.from(input.files)];
     };
     input.click();
   }
@@ -300,7 +342,7 @@
   );
 
   // ── Guard against no data yet ─────────────────────────────────
-  let ready = $derived(models.length > 0);
+  let ready = $derived(models.length > 0 || agents.length > 0);
 </script>
 
 <div bind:this={container} class="composer-outer">
@@ -452,6 +494,9 @@
 
   <!-- File chips -->
   {#if files.length > 0}
+    {#if attachReason}<p class="attachment-hint" role="status">
+        {attachReason}. Remove the selected files to send.
+      </p>{/if}
     <div class="file-chips">
       {#each files as f, i (i)}
         <span class="chip">
@@ -528,9 +573,11 @@
       <button
         type="button"
         class="icon-btn"
-        aria-label={acceptsAttachments ? "Attach files" : "Attach unavailable"}
-        title={acceptsAttachments ? undefined : "Models accept attachments"}
-        disabled={!acceptsAttachments}
+        aria-label={attachReason
+          ? `Attach unavailable: ${attachReason}`
+          : "Attach files"}
+        title={attachReason || undefined}
+        disabled={!!attachReason || disabled || submitting}
         onclick={onAttachClick}
       >
         <svg

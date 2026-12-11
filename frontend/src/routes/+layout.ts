@@ -20,7 +20,12 @@ export const prerender = false;
  */
 export const load: LayoutLoad = async ({ fetch, url }) => {
   const config = MOCK_API
-    ? { ...DEFAULT_CONFIG, customCssUrl: "", iconUrl: MOCK_ICON }
+    ? {
+        ...DEFAULT_CONFIG,
+        customCssUrl: "",
+        iconUrl: MOCK_ICON,
+        features: { attachments: true },
+      }
     : await loadConfig(fetch);
   try {
     const profile = await clients.profile.getProfile({});
