@@ -42,7 +42,7 @@ func All() []app.Module {
 	)
 	attachmentModule := attachments.NewModule()
 	return []app.Module{
-		auth.NewModule(userTokens),
+		auth.NewModuleWithNotifications(userTokens, notifications.Service),
 		branding.Module{},
 		a2aModule,
 		catalogModule,
