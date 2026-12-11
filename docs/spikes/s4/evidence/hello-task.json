@@ -1,0 +1,43 @@
+{
+  "jsonrpc": "2.0",
+  "id": "s4-hello-1",
+  "result": {
+    "task": {
+      "id": "01a26554-29f2-787f-9868-4687d04936b0",
+      "artifacts": [
+        {
+          "artifactId": "01a26554-2ea3-7e0c-9cfb-14f07b325e6f",
+          "metadata": {
+            "kagent.dev/a2a/timeline-position": "2026-12-11T13:39:05.508801Z",
+            "kagent.dev/a2a/usage": {
+              "candidatesTokenCount": 10,
+              "promptTokenCount": 1510,
+              "totalTokenCount": 1520
+            }
+          },
+          "parts": [
+            {
+              "text": "Hello from spike-s4-hello."
+            }
+          ]
+        }
+      ],
+      "contextId": "01a26554-27f1-76b7-af3a-fae739498351",
+      "metadata": {
+        "https://google.github.io/adk-docs/a2a/a2a-extension/": true,
+        "https://kagent.dev/extensions/usage/v1": {
+          "cachedInputTokens": 0,
+          "inputTokens": 1510,
+          "outputTokens": 10,
+          "reasoningTokens": 0,
+          "totalTokens": 1520
+        },
+        "kagent.dev/a2a/task-created-at": "2026-12-11T13:39:04.33255Z"
+      },
+      "status": {
+        "state": "TASK_STATE_COMPLETED",
+        "timestamp": "2026-12-11T13:39:05.516Z"
+      }
+    }
+  }
+}

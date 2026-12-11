@@ -1,0 +1,40 @@
+{
+    "supportedInterfaces": [
+        {
+            "url": "http://kagent-controller.ai-system.svc.cluster.local:8083/agents/ai-agents/spike-s4-hello",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0"
+        },
+        {
+            "url": "http://kagent-controller.ai-system.svc.cluster.local:8083",
+            "protocolBinding": "GRPC",
+            "tenant": "ai-agents/spike-s4-hello",
+            "protocolVersion": "1.0"
+        }
+    ],
+    "capabilities": {
+        "extensions": [
+            {
+                "description": "Human approval and user input",
+                "uri": "https://kagent.dev/extensions/hitl/v1"
+            },
+            {
+                "description": "Task-lifetime token usage",
+                "uri": "https://kagent.dev/extensions/usage/v1"
+            }
+        ],
+        "pushNotifications": true,
+        "streaming": true,
+        "extendedAgentCard": true
+    },
+    "defaultInputModes": [
+        "text"
+    ],
+    "defaultOutputModes": [
+        "text"
+    ],
+    "description": "Minimal S4 spike test agent. Greets on request; no tools.",
+    "name": "spike_s4_hello",
+    "skills": [],
+    "version": "v1"
+}

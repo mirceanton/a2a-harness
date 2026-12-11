@@ -1,0 +1,183 @@
+# Spike S4 minimal test agent. Applied in ai-agents because the kagent controller
+# provably only reconciles ai-agents + ai-system (controller.yaml watchNamespaces).
+# Every object: name prefixed spike-s4-, label app.kubernetes.io/part-of=harness-spikes.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s4-hello-worker
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spike-s4-hello-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [spike-s4-hello-token]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spike-s4-hello-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spike-s4-hello-credential-provider
+subjects:
+  - kind: ServiceAccount
+    name: k8s-credential-provider
+    namespace: substrate-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spike-s4-hello-prompt
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+data:
+  prompt.md: |
+    You are a minimal test agent for spike S4. Reply briefly.
+    When asked to greet, reply with exactly: Hello from spike-s4-hello.
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s4-hello
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  clusterRealmRef: { name: homelab-utils }
+  clientId: spike-s4-hello
+  clientSecretRef: { create: true, name: spike-s4-hello-oidc }
+  definition:
+    name: Spike S4 hello
+    description: S4 spike test agent identity (temporary)
+    protocol: openid-connect
+    publicClient: false
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    defaultClientScopes: ["roles", "agentgateway-audience"]
+    attributes:
+      access.token.lifespan: "86400"
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+  name: spike-s4-hello-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  url: https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/token
+  method: POST
+  headers: { Content-Type: application/x-www-form-urlencoded }
+  body: 'grant_type=client_credentials&client_id={{ index .oidc "client-id" | urlquery }}&client_secret={{ index .oidc "client-secret" | urlquery }}&scope=openid'
+  result: { jsonPath: "$" }
+  secrets:
+    - name: oidc
+      secretRef: { name: spike-s4-hello-oidc }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s4-hello-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: 12h
+  target:
+    name: spike-s4-hello-token
+    creationPolicy: Owner
+    template:
+      data:
+        token: "{{ .access_token }}"
+        authorization: "Bearer {{ .access_token }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Webhook
+          name: spike-s4-hello-token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s4-hello
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: spike-s4-hello-token
+  apiKeySecretKey: token
+  openAI:
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+    apiFormat: chatCompletions
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: spike-s4-hello-model
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  subject:
+    serviceAccountRef: { name: spike-s4-hello }
+  role: { name: model.deepseek-v4.1-flash, clientId: agentgateway }
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s4-hello
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+    kagent.dev/worker-pool-name: spike-s4-hello
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef: { name: gvisor-default }
+  template:
+    serviceAccountName: spike-s4-hello-worker
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s4-hello
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef: { name: spike-s4-hello }
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s4-hello
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  annotations:
+    harness.mirceanton.com/icon-url: https://example.com/icons/spike-s4-hello.png
+    harness.mirceanton.com/kind: agent
+spec:
+  harnessRef: { name: spike-s4-hello }
+  template:
+    inline:
+      description: Minimal S4 spike test agent. Greets on request; no tools.
+      modelConfig: { name: spike-s4-hello }
+      systemPromptFrom: { name: spike-s4-hello-prompt, key: prompt.md }

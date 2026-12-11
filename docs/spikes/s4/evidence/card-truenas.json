@@ -1,0 +1,40 @@
+{
+    "supportedInterfaces": [
+        {
+            "url": "http://kagent-controller.ai-system.svc.cluster.local:8083/agents/ai-agents/truenas",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0"
+        },
+        {
+            "url": "http://kagent-controller.ai-system.svc.cluster.local:8083",
+            "protocolBinding": "GRPC",
+            "tenant": "ai-agents/truenas",
+            "protocolVersion": "1.0"
+        }
+    ],
+    "capabilities": {
+        "extensions": [
+            {
+                "description": "Human approval and user input",
+                "uri": "https://kagent.dev/extensions/hitl/v1"
+            },
+            {
+                "description": "Task-lifetime token usage",
+                "uri": "https://kagent.dev/extensions/usage/v1"
+            }
+        ],
+        "pushNotifications": true,
+        "streaming": true,
+        "extendedAgentCard": true
+    },
+    "defaultInputModes": [
+        "text"
+    ],
+    "defaultOutputModes": [
+        "text"
+    ],
+    "description": "Read-only storage investigator for TrueNAS: pools, datasets, snapshots, apps, shares, filesystem, jobs and alerts. Fully autonomous with no approval gates; the server itself is read-only. Produces change plans, never reconfigures.",
+    "name": "truenas",
+    "skills": [],
+    "version": "v1"
+}

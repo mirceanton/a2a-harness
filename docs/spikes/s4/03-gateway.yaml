@@ -1,0 +1,63 @@
+# Spike S4 own A2A route + backend (targets only this spike's objects).
+# Pattern copied from the live a2a setup: HTTPRoute on Gateway agentgateway
+# listener a2a -> AgentgatewayBackend with spec.a2a pointing at the kagent controller.
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: spike-s4-kagent-a2a
+  namespace: harness-spikes
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  a2a:
+    host: kagent-controller.ai-system.svc.cluster.local
+    port: 8083
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: spike-s4-a2a
+  namespace: harness-spikes
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: agentgateway
+      namespace: ai-system
+      sectionName: a2a
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /spike-s4/ }
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path: { type: ReplacePrefixMatch, replacePrefixMatch: / }
+      backendRefs:
+        - group: agentgateway.dev
+          kind: AgentgatewayBackend
+          name: spike-s4-kagent-a2a
+---
+# Temporary client to obtain a user-style JWT for gateway tests (Strict JWT on
+# the whole gateway). Service-account client_credentials; no roles needed for cards.
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s4-gw
+  namespace: harness-spikes
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  clusterRealmRef: { name: homelab-utils }
+  clientId: spike-s4-gw
+  clientSecretRef: { create: true, name: spike-s4-gw-oidc }
+  definition:
+    name: Spike S4 gateway test
+    description: S4 spike temporary client for gateway card fetch (temporary)
+    protocol: openid-connect
+    publicClient: false
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    defaultClientScopes: ["roles", "agentgateway-audience"]
+    attributes:
+      access.token.lifespan: "3600"
