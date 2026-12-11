@@ -31,7 +31,8 @@ Token exchange itself is done by the agents (T16); budgets belong to T31.
 | `mcp/optional/tool-deny.yaml` | Gateway-level deny of named tools (S3 defense in depth). Not in the kustomization. |
 | `auth/on-behalf-of.yaml` | Only listed agents acting for a user (`act.sub` = `azp`) may call the user-mode MCP route. |
 | `auth/jwt-reference.yaml` | The Gateway-wide `jwt` policy that already exists. Reference only, **do not apply**. |
-| `keycloak/` (own kustomization) | hostzero operator objects: roles, an agent client with token exchange enabled + `act` mapper, audience mapper on the login client. |
+| `keycloak/` (own kustomization) | hostzero operator objects: roles, a template agent client with token exchange enabled + `act` mapper, audience mapper on the login client (generic agent). |
+| `generic-agent/` (own kustomization) | The generic chat agent (T16): its Keycloak client (token exchange, `act` mapper, role `agent.ai-agents.generic-agent`), egress policy (Keycloak, `llm-gw`, `mcp-gw`; injects the client credential), and the Kagent BYO `Harness` / `WorkerPool` / `Agent` with the hide-from-catalog label. `echo/` is an optional MCP fixture that returns the token claims it sees. See `agents/generic/README.md` for the agent itself. |
 | `test/` | How this was verified: `validate.sh`, a stub upstream and test identities. See [Verified](#verified). |
 
 ## What to adapt
