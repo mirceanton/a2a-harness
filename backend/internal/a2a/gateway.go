@@ -163,6 +163,15 @@ type TaskRef struct {
 	ContextID string
 }
 
+// FileRef describes one attachment sent along with (or instead of) text in an A2A message.
+// It mirrors attachments.DeliveredFile but stays in this package to avoid an import cycle.
+type FileRef struct {
+	Name        string
+	ContentType string
+	Bytes       []byte // inline bytes (for small files)
+	URL         string // presigned URL (for large files)
+}
+
 // SendParams describes one message. Leave ContextID empty on a chat's first turn; Kagent assigns it.
 type SendParams struct {
 	ContextID string
@@ -175,10 +184,23 @@ type SendParams struct {
 	// PushURL, with ReturnImmediately, registers a push-notification callback for the new task.
 	PushURL           string
 	ReturnImmediately bool
+	// Files carries optional attachment file parts.
+	Files []FileRef
 }
 
 func (p SendParams) request() *a2a.SendMessageRequest {
-	msg := a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(p.Text))
+	var parts []*a2a.Part
+	if p.Text != "" {
+		parts = append(parts, a2a.NewTextPart(p.Text))
+	}
+	for _, f := range p.Files {
+		if f.Bytes != nil {
+			parts = append(parts, a2a.NewRawPart(f.Bytes))
+		} else if f.URL != "" {
+			parts = append(parts, a2a.NewFileURLPart(a2a.URL(f.URL), f.ContentType))
+		}
+	}
+	msg := a2a.NewMessage(a2a.MessageRoleUser, parts...)
 	if p.MessageID != "" {
 		msg.ID = p.MessageID
 	}

@@ -48,6 +48,92 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 	return i, err
 }
 
+const getAttachment = `-- name: GetAttachment :one
+SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE id=$1 AND owner_id=$2
+`
+
+type GetAttachmentParams struct {
+	ID      pgtype.UUID `json:"id"`
+	OwnerID pgtype.UUID `json:"owner_id"`
+}
+
+func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (Attachment, error) {
+	row := q.db.QueryRow(ctx, getAttachment, arg.ID, arg.OwnerID)
+	var i Attachment
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.S3Key,
+		&i.Name,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Expired,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getAttachmentByID = `-- name: GetAttachmentByID :one
+SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE id=$1
+`
+
+func (q *Queries) GetAttachmentByID(ctx context.Context, id pgtype.UUID) (Attachment, error) {
+	row := q.db.QueryRow(ctx, getAttachmentByID, id)
+	var i Attachment
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.S3Key,
+		&i.Name,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Expired,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getAttachmentsByIDs = `-- name: GetAttachmentsByIDs :many
+SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE thread_id=$1 AND id = ANY($2::uuid[]) ORDER BY created_at,id
+`
+
+type GetAttachmentsByIDsParams struct {
+	ThreadID pgtype.UUID   `json:"thread_id"`
+	Column2  []pgtype.UUID `json:"column_2"`
+}
+
+func (q *Queries) GetAttachmentsByIDs(ctx context.Context, arg GetAttachmentsByIDsParams) ([]Attachment, error) {
+	rows, err := q.db.Query(ctx, getAttachmentsByIDs, arg.ThreadID, arg.Column2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Attachment
+	for rows.Next() {
+		var i Attachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.ThreadID,
+			&i.S3Key,
+			&i.Name,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Expired,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listThreadAttachments = `-- name: ListThreadAttachments :many
 SELECT id, owner_id, thread_id, s3_key, name, content_type, size_bytes, expired, created_at FROM attachments WHERE thread_id=$1 ORDER BY created_at,id
 `
@@ -80,4 +166,13 @@ func (q *Queries) ListThreadAttachments(ctx context.Context, threadID pgtype.UUI
 		return nil, err
 	}
 	return items, nil
+}
+
+const markAttachmentExpired = `-- name: MarkAttachmentExpired :exec
+UPDATE attachments SET expired=true WHERE id=$1
+`
+
+func (q *Queries) MarkAttachmentExpired(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markAttachmentExpired, id)
+	return err
 }

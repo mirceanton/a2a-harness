@@ -157,6 +157,8 @@ type Turn struct {
 	Token string
 	// MessageID makes a retried first send idempotent; generated when empty.
 	MessageID string
+	// Files carries optional attachment file parts.
+	Files []FileRef
 }
 
 type runState struct {
@@ -246,7 +248,7 @@ func (t *Tracker) Send(ctx context.Context, turn Turn) (*Run, error) {
 	}
 	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.Agent, turn.Token)
 	return t.start(ctx, rs, func(ctx context.Context) iter.Seq2[a2a.Event, error] {
-		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID})
+		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files})
 	})
 }
 
