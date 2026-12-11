@@ -1,0 +1,26 @@
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: spike-s5-passthrough-backends
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: spike-s5-mcp}
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: spike-s5-a2a}
+  backend:
+    auth:
+      passthrough: {}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: spike-s5-passthrough-http
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: spike-s5-http}
+  backend:
+    auth:
+      passthrough: {}

@@ -1,0 +1,16 @@
+# Allow only calls made by agent spike-s5-agent on behalf of a user (token carries act.sub).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: spike-s5-authz-http
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: spike-s5-http}
+  traffic:
+    authorization:
+      action: Allow
+      policy:
+        matchExpressions:
+        - 'has(jwt.act) && jwt.act.sub == "spike-s5-agent" && jwt.azp == "spike-s5-agent"'
