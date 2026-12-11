@@ -1,0 +1,37 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { describe, expect, it, vi } from "vitest";
+import {
+  isUnauthenticated,
+  loginUrl,
+  redirectIfUnauthenticated,
+} from "./guard";
+
+const loc = { pathname: "/chat/abc", search: "?q=1 2", hash: "#m3" };
+
+describe("auth guard", () => {
+  it("builds an encoded login url", () => {
+    expect(loginUrl("/chat/abc?x=1&y=2")).toBe(
+      "/api/auth/login?return_to=%2Fchat%2Fabc%3Fx%3D1%26y%3D2",
+    );
+  });
+
+  it("redirects to login with the current path on unauthenticated", () => {
+    const navigate = vi.fn();
+    const err = new ConnectError("no session", Code.Unauthenticated);
+    expect(redirectIfUnauthenticated(err, loc, navigate)).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(
+      "/api/auth/login?return_to=" + encodeURIComponent("/chat/abc?q=1 2#m3"),
+    );
+  });
+
+  it.each([
+    new ConnectError("denied", Code.PermissionDenied),
+    new ConnectError("down", Code.Unavailable),
+    new Error("network"),
+  ])("does not redirect on other errors (%s)", (err) => {
+    const navigate = vi.fn();
+    expect(redirectIfUnauthenticated(err, loc, navigate)).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(isUnauthenticated(err)).toBe(false);
+  });
+});
