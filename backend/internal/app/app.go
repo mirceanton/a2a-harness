@@ -11,6 +11,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/server"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -19,6 +20,12 @@ type Deps struct {
 	Logger *slog.Logger
 	DB     *database.Database
 	Mode   string
+	// Jobs is the shared worker/job registry. Populated with a
+	// *worker.Registry before module registration; modules
+	// register job workers and periodic jobs on it during their
+	// Register phase. The worker module (last in modules.All())
+	// builds the River client from all registrations.
+	Jobs *worker.Registry
 }
 type Module interface {
 	Name() string
