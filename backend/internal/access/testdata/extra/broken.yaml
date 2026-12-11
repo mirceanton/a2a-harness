@@ -1,0 +1,44 @@
+# Unparseable policies: Access must report the guarded items as unknown with
+# a reason, never crash and never silently grant or drop them.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: broken-mcp
+  namespace: ai-system
+spec:
+  mcp:
+    targets:
+    - name: broken
+      static: {host: broken.example.svc.cluster.local, port: 8080, path: /mcp, protocol: StreamableHTTP}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: broken-mcp
+  namespace: ai-system
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: broken-mcp}
+  backend:
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+          - '("mcp." + ) in jwt.realm_access.roles'   # syntax error: will not compile
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: broken-model
+  namespace: ai-system
+spec:
+  provider: Custom
+  baseURL: https://api.example.com/v1
+  parentRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, sectionName: llm}
+  policies:
+    authorization:
+      action: Allow
+      policy:
+        matchExpressions: "not-a-list"   # malformed shape

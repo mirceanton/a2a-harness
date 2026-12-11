@@ -1,0 +1,46 @@
+# Deny wins over Allow (the reference tool-deny pattern, here denying the
+# whole server): even a user holding mcp.locked must not see this server.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: locked-mcp
+  namespace: ai-system
+spec:
+  mcp:
+    targets:
+    - name: locked
+      static: {host: locked.example.svc.cluster.local, port: 8080, path: /mcp, protocol: StreamableHTTP}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: locked-mcp-allow
+  namespace: ai-system
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: locked-mcp}
+  backend:
+    auth:
+      secretRef: {name: locked-mcp-secret, key: api_key}
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+          - '("mcp." + mcp.tool.target) in jwt.realm_access.roles'
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: locked-mcp-deny
+  namespace: ai-system
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: locked-mcp}
+  backend:
+    mcp:
+      authorization:
+        action: Deny
+        policy:
+          matchExpressions:
+          - 'true'

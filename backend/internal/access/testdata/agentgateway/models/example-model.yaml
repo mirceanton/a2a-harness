@@ -1,0 +1,31 @@
+# Reference shape of a model on llm-gw (copied from the models already deployed in ai-system).
+# AgentgatewayModel objects must live in the Gateway's namespace: the `llm` listener only accepts routes from
+# `Same` and only the AgentgatewayModel kind. Clients call https://llm-gw.home.mirceanton.com/v1/chat/completions
+# with {"model": "<metadata.name>"}; the existing HTTPRoute llm-gw sends the whole host to Service agentgateway:4000.
+#
+# Authorization is per model, on the model itself: the user's Keycloak client role `model.<name>` on the
+# `agentgateway` client (resource_access.agentgateway.roles). /v1/models stays open so pickers can list models;
+# the harness backend lists only the models the user's roles allow (Access tab).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: example-model
+  namespace: ai-system
+spec:
+  provider: Custom
+  baseURL: https://api.example.com/v1                 # any OpenAI-compatible upstream
+  custom:
+    providerOverride: example
+    formats:
+    - type: Completions                               # add Embeddings / Responses / Messages / Rerank as the upstream supports
+  parentRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, sectionName: llm}
+  policies:
+    auth:
+      secretRef: {name: example-token, key: EXAMPLE_API_KEY}   # the provider key, never reaches clients
+    authorization:
+      action: Allow
+      policy:
+        matchExpressions:
+        - request.path == "/v1/models"
+        - '("model." + llmRequest.model) in jwt.resource_access["agentgateway"].roles'
