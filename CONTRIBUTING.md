@@ -54,7 +54,7 @@ All images run as non-root, carry OCI annotations, and are configured through en
 | `frontend/` | Static SvelteKit SPA |
 | `agents/generic/` | Python generic chat agent |
 | `backend/clickhouse/` | Planned ClickHouse schema and usage views |
-| `examples/agentgateway/` | Planned reference gateway routes and policies |
+| `examples/agentgateway/` | Reference AgentGateway routes and policies (copy into home-ops) |
 | `gitops/` | Planned agent/team templates and checks |
 | `.github/workflows/` | CI |
 

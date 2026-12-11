@@ -1,0 +1,19 @@
+# On the harness LOGIN client (the one the backend logs users in with): one audience mapper per agent client that
+# exchanges user tokens. An agent can only exchange a token whose `aud` contains the agent's own client id
+# ("Client is not within the token audience" otherwise). Repeat per agent, or put the mappers in one client scope
+# `harness-agents-audience` and add that scope to the login client.
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata:
+  name: harness-aud-generic-agent
+  namespace: ai-system
+spec:
+  name: aud-harness-generic-agent
+  clientRef: {name: harness}                             # the login client's KeycloakClient
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-audience-mapper
+    config:
+      included.client.audience: harness-generic-agent
+      access.token.claim: "true"
+      id.token.claim: "false"
