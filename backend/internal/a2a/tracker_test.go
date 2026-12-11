@@ -1,6 +1,7 @@
 package a2a
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -271,7 +272,7 @@ func TestLongTaskFinishedByPushNotification(t *testing.T) {
 		t.Fatalf("push url = %q", url)
 	}
 	row := d.task(t, owner, thread, "task-p")
-	if row.PushToken.String != token || row.State != "SUBMITTED" {
+	if !bytes.Equal(row.PushTokenHash, hashToken(token)) || bytes.Contains(row.PushTokenHash, []byte(token)) || row.State != "SUBMITTED" {
 		t.Fatalf("row = %+v", row)
 	}
 	if len(k.callsOf("SubscribeToTask")) != 0 {

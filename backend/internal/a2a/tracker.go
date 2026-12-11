@@ -664,7 +664,7 @@ func (t *Tracker) Resume(ctx context.Context) error {
 	}
 	for _, row := range rows {
 		stale := t.o.Lease
-		if row.PushToken.Valid || row.NeedsUserAction || Paused(StateFromDB(row.State)) {
+		if row.PushTokenHash != nil || row.NeedsUserAction || Paused(StateFromDB(row.State)) {
 			stale = t.o.ReconcileInterval
 		}
 		claimed, ok, err := t.o.Store.Claim(ctx, row.ID, stale)
@@ -699,7 +699,7 @@ func (t *Tracker) resumeTask(row db.Task) error {
 	rs := t.newState(owner, thread, th.AgentName.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
-	rs.pushOnly = row.PushToken.Valid || Paused(rs.state)
+	rs.pushOnly = row.PushTokenHash != nil || Paused(rs.state)
 	if err := t.seed(ctx, rs); err != nil {
 		return err
 	}

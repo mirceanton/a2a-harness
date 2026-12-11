@@ -2,6 +2,7 @@ package a2a
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -87,7 +88,7 @@ func (s *Store) Track(ctx context.Context, in TaskInput) (db.Task, error) {
 	p := db.TrackTaskParams{OwnerID: pg(in.Owner), ThreadID: pg(in.Thread), A2aTaskID: in.TaskID, A2aContextID: in.ContextID,
 		State: in.State, AgentNamespace: in.Agent.Namespace, AgentName: in.Agent.Name}
 	if in.PushToken != "" {
-		p.PushToken = pgtype.Text{String: in.PushToken, Valid: true}
+		p.PushTokenHash = hashToken(in.PushToken) // only the hash is stored; the raw token lives in the callback URL
 	}
 	if !in.Deadline.IsZero() {
 		p.Deadline = pgtype.Timestamptz{Time: in.Deadline, Valid: true}
@@ -108,9 +109,14 @@ func (s *Store) OwnedTask(ctx context.Context, owner, thread uuid.UUID, taskID s
 	return t, err
 }
 
+func hashToken(token string) []byte {
+	h := sha256.Sum256([]byte(token))
+	return h[:]
+}
+
 // TaskByPushToken resolves a push callback to its task.
 func (s *Store) TaskByPushToken(ctx context.Context, token string) (db.Task, error) {
-	t, err := s.q.GetTaskByPushToken(ctx, pgtype.Text{String: token, Valid: true})
+	t, err := s.q.GetTaskByPushTokenHash(ctx, hashToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, ErrNotFound
 	}
