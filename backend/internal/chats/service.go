@@ -50,6 +50,7 @@ type IdentityFunc func(ctx context.Context) (Identity, error)
 // Agents resolves catalog names (catalog.Catalog implements it).
 type Agents interface {
 	Lookup(ctx context.Context, name string) (catalog.Entry, error)
+	LookupWithCard(ctx context.Context, name string, token a2a.TokenSource) (catalog.Entry, error)
 }
 
 // Runner starts and cancels agent turns (a2a.Tracker implements it).
@@ -65,12 +66,20 @@ type ModelTurn struct {
 	MCPServers    []string
 	Text          string
 	Token         string
+	// Files carries optional attachment file parts.
+	Files []a2a.FileRef
 }
 
 // ModelChatSender serves model chats through the generic chat agent. T17 implements it; it must return once the
 // turn is accepted and write its progress to chat_events, as the A2A tracker does for agents.
 type ModelChatSender interface {
 	SendModelTurn(ctx context.Context, turn ModelTurn) error
+}
+
+// AttachmentResolver validates and resolves attachment IDs for delivery to agents.
+type AttachmentResolver interface {
+	Resolve(ctx context.Context, ownerID, threadID uuid.UUID, ids []uuid.UUID) ([]db.Attachment, []a2a.FileRef, error)
+	Expired(ctx context.Context, ownerID, threadID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 // Config wires a Service.
@@ -81,7 +90,9 @@ type Config struct {
 	Agents func() Agents
 	Runner func() Runner
 	Models ModelChatSender
-	Now    func() time.Time
+	// Attachments resolves and delivers uploaded files (T13).
+	Attachments AttachmentResolver
+	Now         func() time.Time
 	// Heartbeat is the idle interval of StreamChat keepalives (default 20s).
 	Heartbeat time.Duration
 }
@@ -147,6 +158,10 @@ func (s *Service) owned(ctx context.Context, q *db.Queries, owner uuid.UUID, id 
 }
 
 func (s *Service) agent(ctx context.Context, name string) (catalog.Entry, error) {
+	return s.lookupAgent(ctx, name, nil)
+}
+
+func (s *Service) lookupAgent(ctx context.Context, name string, token a2a.TokenSource) (catalog.Entry, error) {
 	var agents Agents
 	if s.cfg.Agents != nil {
 		agents = s.cfg.Agents()
@@ -154,7 +169,13 @@ func (s *Service) agent(ctx context.Context, name string) (catalog.Entry, error)
 	if agents == nil {
 		return catalog.Entry{}, connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
 	}
-	e, err := agents.Lookup(ctx, name)
+	var e catalog.Entry
+	var err error
+	if token == nil {
+		e, err = agents.Lookup(ctx, name)
+	} else {
+		e, err = agents.LookupWithCard(ctx, name, token)
+	}
 	switch {
 	case errors.Is(err, catalog.ErrNotFound):
 		return e, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown agent %q", name))
@@ -329,6 +350,9 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 	if err != nil {
 		return nil, internal(err)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, internal(err)
+	}
 	resp := &harnessv1.GetChatResponse{Chat: protoChat(rowOfGet(row))}
 	for _, m := range msgs {
 		pm, err := protoMessage(m)
@@ -336,6 +360,9 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 			return nil, internal(err)
 		}
 		resp.Messages = append(resp.Messages, pm)
+	}
+	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
+		return nil, internal(err)
 	}
 	var last int64
 	for _, e := range events {
@@ -352,6 +379,45 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 	return connect.NewResponse(resp), nil
 }
 
+func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUID, messages []*harnessv1.Message) error {
+	if s.cfg.Attachments == nil {
+		return nil
+	}
+	refs := make(map[uuid.UUID][]*harnessv1.Attachment)
+	var ids []uuid.UUID
+	for _, msg := range messages {
+		for _, part := range msg.GetParts() {
+			file := part.GetFile()
+			if file == nil {
+				continue
+			}
+			id, err := uuid.Parse(file.GetId())
+			if err != nil {
+				continue
+			}
+			if len(refs[id]) == 0 {
+				ids = append(ids, id)
+			}
+			refs[id] = append(refs[id], file)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	expired, err := s.cfg.Attachments.Expired(ctx, owner, thread, ids)
+	if err != nil {
+		return err
+	}
+	for id, gone := range expired {
+		if gone {
+			for _, file := range refs[id] {
+				file.Expired, file.DownloadUrl = true, ""
+			}
+		}
+	}
+	return nil
+}
+
 // SendMessage accepts a user turn. The reply is not awaited: it is written to the chat's events as it
 // happens, and StreamChat delivers it. A repeated request_id returns the first message without sending again.
 func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv1.SendMessageRequest]) (*connect.Response[harnessv1.SendMessageResponse], error) {
@@ -363,7 +429,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 	if err != nil {
 		return nil, err
 	}
-	text, err := textOf(req.Msg.GetParts())
+	text, attIDs, err := textOf(req.Msg.GetParts())
 	if err != nil {
 		return nil, err
 	}
@@ -400,7 +466,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 			return nil, err
 		}
 	}
-	if text == "" {
+	if text == "" && len(attIDs) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
 	}
 	if target == nil {
@@ -419,18 +485,44 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
 	}
 
-	msg, created, err := s.store(ctx, thread, target, changed, text, requestID)
+	// Resolve attachments for delivery to the agent.
+	var files []a2a.FileRef
+	var attInfos []db.Attachment
+	if len(attIDs) > 0 {
+		if targetAgent := target.GetAgent(); targetAgent != nil {
+			e, err := s.lookupAgent(ctx, targetAgent.GetName(), func(context.Context) (string, error) { return token, nil })
+			if err != nil {
+				return nil, err
+			}
+			if !e.AcceptsFiles() {
+				return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("agent %q does not accept file attachments", e.Name))
+			}
+		}
+		if s.cfg.Attachments == nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("attachments are unavailable"))
+		}
+		attInfos, files, err = s.cfg.Attachments.Resolve(ctx, id.UserID, fromPG(thread.ID), attIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	msg, created, err := s.store(ctx, thread, target, changed, partsJSON(text, attInfos), requestID)
 	if err != nil {
 		return nil, err
 	}
 	if !created {
 		return s.messageResponse(msg) // a concurrent twin of this request won
 	}
-	if err = s.dispatch(ctx, id.UserID, thread, target, text, token); err != nil {
+	if err = s.dispatch(ctx, id.UserID, thread, target, text, token, files); err != nil {
 		_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
 		return nil, err
 	}
-	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(text)}); err != nil {
+	titleText := text
+	if titleText == "" && len(attInfos) > 0 {
+		titleText = attInfos[0].Name
+	}
+	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(titleText)}); err != nil {
 		return nil, internal(err)
 	}
 	return s.messageResponse(msg)
@@ -457,7 +549,7 @@ func (s *Service) relock(ctx context.Context, thread db.Thread, requested *harne
 
 // store writes the target (when it changed) and the user message in one transaction. created is false when the
 // request id was already used, in which case the stored message is returned.
-func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1.Target, changed bool, text, requestID string) (db.Message, bool, error) {
+func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1.Target, changed bool, parts []byte, requestID string) (db.Message, bool, error) {
 	tx, err := s.cfg.Pool.Begin(ctx)
 	if err != nil {
 		return db.Message{}, false, internal(err)
@@ -474,7 +566,7 @@ func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1
 			return db.Message{}, false, internal(err)
 		}
 	}
-	p := db.CreateUserMessageParams{ThreadID: thread.ID, ContentParts: textPart(text)}
+	p := db.CreateUserMessageParams{ThreadID: thread.ID, ContentParts: parts}
 	if requestID != "" {
 		p.RequestID = pgtype.Text{String: requestID, Valid: true}
 	}
@@ -496,11 +588,11 @@ func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1
 }
 
 // dispatch hands the turn to the tracker (agents) or the model sender, mapping refusals to API errors.
-func (s *Service) dispatch(ctx context.Context, owner uuid.UUID, thread db.Thread, target *harnessv1.Target, text, token string) error {
+func (s *Service) dispatch(ctx context.Context, owner uuid.UUID, thread db.Thread, target *harnessv1.Target, text, token string, files []a2a.FileRef) error {
 	switch t := target.GetTarget().(type) {
 	case *harnessv1.Target_Model:
 		err := s.cfg.Models.SendModelTurn(ctx, ModelTurn{Owner: owner, Thread: fromPG(thread.ID), Model: t.Model.GetModelId(),
-			MCPServers: t.Model.GetMcpServerIds(), Text: text, Token: token})
+			MCPServers: t.Model.GetMcpServerIds(), Text: text, Token: token, Files: files})
 		if err != nil {
 			return connect.NewError(connect.CodeUnavailable, errors.New("the model could not take this message"))
 		}
@@ -517,7 +609,7 @@ func (s *Service) dispatch(ctx context.Context, owner uuid.UUID, thread db.Threa
 		if runner == nil {
 			return connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
 		}
-		_, err = runner.Send(ctx, a2a.Turn{Owner: owner, Thread: fromPG(thread.ID), Agent: e.Ref, AgentName: e.Name, Text: text, Token: token})
+		_, err = runner.Send(ctx, a2a.Turn{Owner: owner, Thread: fromPG(thread.ID), Agent: e.Ref, AgentName: e.Name, Text: text, Token: token, Files: files})
 		return sendError(err)
 	}
 	return connect.NewError(connect.CodeFailedPrecondition, errors.New("the chat has no target"))
@@ -551,23 +643,37 @@ func (s *Service) messageResponse(m db.Message) (*connect.Response[harnessv1.Sen
 	return connect.NewResponse(&harnessv1.SendMessageResponse{Message: pm}), nil
 }
 
-// textOf accepts text parts only (attachments are T13's) and joins them.
-func textOf(parts []*harnessv1.Part) (string, error) {
+// textOf accepts text and attachment parts; it extracts the text and returns attachment IDs.
+func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 	var b strings.Builder
+	var attIDs []uuid.UUID
+	seen := make(map[uuid.UUID]bool)
 	for _, p := range parts {
-		if _, ok := p.GetContent().(*harnessv1.Part_Text); !ok {
-			return "", connect.NewError(connect.CodeInvalidArgument, errors.New("only text parts are supported"))
+		switch content := p.GetContent().(type) {
+		case *harnessv1.Part_Text:
+			b.WriteString(content.Text)
+		case *harnessv1.Part_File:
+			id, err := uuid.Parse(content.File.GetId())
+			if err != nil {
+				return "", nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid attachment id %q", content.File.GetId()))
+			}
+			if seen[id] {
+				return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("duplicate attachment ID"))
+			}
+			seen[id] = true
+			attIDs = append(attIDs, id)
+		default:
+			return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported part type"))
 		}
-		b.WriteString(p.GetText())
 	}
 	text := strings.TrimSpace(b.String())
-	if text == "" {
-		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
+	if text == "" && len(attIDs) == 0 {
+		return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
 	}
 	if len(text) > maxMessageBytes {
-		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("the message is too long"))
+		return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is too long"))
 	}
-	return text, nil
+	return text, attIDs, nil
 }
 
 // StreamChat replays the chat's events after the cursor, then tails new ones until the client goes away.

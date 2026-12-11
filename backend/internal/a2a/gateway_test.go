@@ -2,6 +2,7 @@ package a2a
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,27 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
+
+func TestSendParamsEncodesRawAndURLFileParts(t *testing.T) {
+	const signedURL = "https://objects.example/file?X-Amz-Signature=test"
+	req := SendParams{Files: []FileRef{
+		{Name: "inline.txt", ContentType: "text/plain", Bytes: []byte("hello")},
+		{Name: "big.pdf", ContentType: "application/pdf", URL: signedURL},
+	}}.request()
+	data, err := json.Marshal(req.Message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msg a2a.Message
+	if err := json.Unmarshal(data, &msg); err != nil {
+		t.Fatal(err)
+	}
+	if len(msg.Parts) != 2 || msg.Parts[0].Filename != "inline.txt" || msg.Parts[0].MediaType != "text/plain" ||
+		string(msg.Parts[0].Raw()) != "hello" || msg.Parts[1].Filename != "big.pdf" ||
+		msg.Parts[1].MediaType != "application/pdf" || msg.Parts[1].URL() != a2a.URL(signedURL) {
+		t.Fatalf("unexpected wire message: %s", data)
+	}
+}
 
 func TestNewGatewayValidatesTheURL(t *testing.T) {
 	for _, bad := range []string{"", "a2a-gw.local", "ftp://x", "https://"} {

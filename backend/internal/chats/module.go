@@ -15,11 +15,12 @@ import (
 // Module registers ChatService. It takes the a2a and catalog modules, which must be registered before it,
 // and reads their tracker and catalog when a request arrives.
 type Module struct {
-	a2a      *a2a.Module
-	catalog  *catalog.Module
-	identity IdentityFunc
-	models   ModelChatSender
-	handlers []connect.HandlerOption
+	a2a         *a2a.Module
+	catalog     *catalog.Module
+	identity    IdentityFunc
+	models      ModelChatSender
+	attachments AttachmentResolver
+	handlers    []connect.HandlerOption
 }
 
 // Option customises the module.
@@ -36,6 +37,11 @@ func WithHandlerOptions(o ...connect.HandlerOption) Option {
 
 // WithModelChatSender plugs in model chats (T17).
 func WithModelChatSender(s ModelChatSender) Option { return func(m *Module) { m.models = s } }
+
+// WithAttachmentResolver plugs in attachment resolution (T13).
+func WithAttachmentResolver(r AttachmentResolver) Option {
+	return func(m *Module) { m.attachments = r }
+}
 
 // NewModule creates the module.
 func NewModule(a *a2a.Module, c *catalog.Module, opts ...Option) *Module {
@@ -58,7 +64,7 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 	h := newHub(d.Config.DatabaseURL, d.Logger)
 	go h.run(ctx)
 	svc := New(Config{
-		Pool: d.DB.Pool, Identity: m.identity, Models: m.models,
+		Pool: d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments,
 		Agents: func() Agents {
 			if c := m.catalog.Catalog(); c != nil {
 				return c

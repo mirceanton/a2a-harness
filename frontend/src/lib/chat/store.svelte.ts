@@ -23,7 +23,13 @@ export type Item =
       id: string;
       text: string;
       /** Attachment chips shown above the text. */
-      files?: { name: string; sizeBytes: number }[];
+      files?: {
+        id: string;
+        name: string;
+        sizeBytes: number;
+        expired: boolean;
+        downloadUrl: string;
+      }[];
       /** Shown immediately, not yet confirmed by the server. */
       pending?: boolean;
       failed?: boolean;
@@ -312,7 +318,10 @@ export class ChatStore {
       return;
     }
     item.pending = false;
-    if (message) item.id = message.id;
+    if (message) {
+      item.id = message.id;
+      item.files = messageFiles(message);
+    }
   }
 
   failUser(requestId: string): void {
@@ -343,15 +352,26 @@ export class ChatStore {
 }
 
 function userItem(m: Message): Item {
-  const files = m.parts.flatMap((p) =>
+  return {
+    kind: "user",
+    id: m.id,
+    text: partsText(m.parts),
+    files: messageFiles(m),
+  };
+}
+
+function messageFiles(m: Message) {
+  return (m.parts ?? []).flatMap((p) =>
     p.content.case === "file"
       ? [
           {
+            id: p.content.value.id,
             name: p.content.value.name,
             sizeBytes: Number(p.content.value.sizeBytes),
+            expired: p.content.value.expired,
+            downloadUrl: p.content.value.downloadUrl,
           },
         ]
       : [],
   );
-  return { kind: "user", id: m.id, text: partsText(m.parts), files };
 }

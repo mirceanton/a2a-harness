@@ -37,6 +37,8 @@ type Runner func(context.Context) error
 type Registry struct {
 	options server.Options
 	workers []Runner
+	// AttachmentsAvailable is set by the attachments module during registration.
+	AttachmentsAvailable bool
 }
 
 func NewRegistry(d Deps) *Registry {

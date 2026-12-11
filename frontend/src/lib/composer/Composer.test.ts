@@ -169,18 +169,43 @@ describe("Composer", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("attach is disabled when acceptsAttachments is false", async () => {
+  it("attach is disabled when the deployment has no attachment storage", () => {
     render(Composer, {
       props: {
         mode: "new",
         onsubmit,
         ontargetchange,
-        acceptsAttachments: false,
+        attachmentsAvailable: false,
       },
     });
     const btn = screen.getByRole("button", { name: /^attach/i });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
-    expect(btn.getAttribute("title")).toBe("Models accept attachments");
+    expect(btn.getAttribute("title")).toBe(
+      "Attachments are unavailable on this deployment",
+    );
+  });
+
+  it("disables attachment for a text-only picker target and a leading @agent", async () => {
+    render(Composer, { props: { mode: "new", onsubmit, ontargetchange } });
+    await screen.findByText("Sonnet 5.5");
+    const attach = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Attach files",
+    });
+    expect(attach.disabled).toBe(false);
+    const input = screen.getByLabelText("Message");
+    await fireEvent.input(input, {
+      target: { value: "@homelab-team check this" },
+    });
+    expect(attach.disabled).toBe(true);
+    await fireEvent.input(input, { target: { value: "" } });
+    expect(attach.disabled).toBe(false);
+
+    await fireEvent.click(screen.getByRole("button", { name: /sonnet 5.5/i }));
+    await fireEvent.click(
+      screen.getByRole("menuitemradio", { name: /homelab-team/i }),
+    );
+    expect(attach.disabled).toBe(true);
+    expect(attach.title).toBe("This target does not accept file attachments");
   });
 
   it("send is disabled when text is empty", async () => {

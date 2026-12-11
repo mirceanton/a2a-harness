@@ -119,6 +119,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	}
 	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
 	svc := NewService(m.catalog, m.tokens, d.Config.Environment == "development")
+	svc.attachmentsAvailable = func() bool { return r.AttachmentsAvailable }
 	path, h := harnessv1connect.NewAgentServiceHandler(svc, opts...)
 	return r.Service(path, h)
 }

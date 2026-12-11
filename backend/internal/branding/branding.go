@@ -17,7 +17,8 @@ func (Module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Mode != "api" {
 		return nil // branding is api-only, no worker concerns
 	}
-	handler := NewHandler("", d.Logger) // dir read from HARNESS_BRANDING_DIR env
+	handler := newHandler("", d.Logger) // dir read from HARNESS_BRANDING_DIR env
+	handler.attachmentsAvailable = func() bool { return r.AttachmentsAvailable }
 	r.Route("/api/config", handler, false)
 	r.Route("/api/branding/", handler, false)
 	return nil

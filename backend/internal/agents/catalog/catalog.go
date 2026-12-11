@@ -158,6 +158,29 @@ func (c *Catalog) Lookup(ctx context.Context, name string) (Entry, error) {
 	return Entry{}, ErrNotFound
 }
 
+// LookupWithCard resolves one target and fills its advertised input modes as the caller.
+func (c *Catalog) LookupWithCard(ctx context.Context, name string, token a2a.TokenSource) (Entry, error) {
+	entry, err := c.Lookup(ctx, name)
+	if err != nil || c.cards == nil || token == nil {
+		return entry, err
+	}
+	entries := []Entry{entry}
+	c.attachCards(ctx, entries, token)
+	return entries[0], nil
+}
+
+// AcceptsFiles reports whether the card advertises an input mode other than text or text/plain.
+func (e Entry) AcceptsFiles() bool {
+	for _, mode := range e.AcceptedInput {
+		switch strings.ToLower(strings.TrimSpace(mode)) {
+		case "", "text", "text/plain":
+		default:
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Catalog) agents(ctx context.Context) ([]*unstructured.Unstructured, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

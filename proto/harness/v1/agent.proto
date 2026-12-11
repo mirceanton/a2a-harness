@@ -82,6 +82,8 @@ message ListAgentsRequest {
 message ListAgentsResponse {
   repeated Agent agents = 1;
   string next_page_token = 2;
+  // Whether the deployment supports file uploads. Individual targets may still be text-only.
+  bool attachments_available = 3;
 }
 
 // ListMcpServersRequest requests a page of MCP servers.

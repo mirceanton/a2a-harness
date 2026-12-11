@@ -6,11 +6,17 @@ import {
 } from "@connectrpc/connect";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
-import { AgentKind, MessageAuthor } from "../gen/harness/v1/common_pb";
+import {
+  AgentKind,
+  MessageAuthor,
+  PartSchema,
+} from "../gen/harness/v1/common_pb";
+import { create } from "@bufbuild/protobuf";
 import { ConfigService } from "../gen/harness/v1/config_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
 import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+import { mockAttachment } from "./attachments";
 
 let created = 0;
 
@@ -37,7 +43,10 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export function createMockTransport(): Transport {
   return createRouterTransport(({ service }) => {
     service(ConfigService, {
-      getConfig: () => ({ appName: "harness", featureFlags: {} }),
+      getConfig: () => ({
+        appName: "harness",
+        featureFlags: { attachments: true },
+      }),
     });
     service(ProfileService, {
       getProfile: () => ({
@@ -121,10 +130,20 @@ export function createMockTransport(): Transport {
         return { chat: FIXTURES[id].chat };
       },
       sendMessage: (req) => {
+        const parts = req.parts.map((part) => {
+          if (part.content.case !== "file") return part;
+          const file = mockAttachment(req.chatId, part.content.value.id);
+          if (!file)
+            throw new ConnectError(
+              "attachment not found",
+              Code.InvalidArgument,
+            );
+          return create(PartSchema, { content: { case: "file", value: file } });
+        });
         const message = {
           id: `m-${req.requestId}`,
           author: MessageAuthor.USER,
-          parts: req.parts,
+          parts,
         };
         const f = FIXTURES[req.chatId];
         if (f && req.chatId.startsWith("n")) {
@@ -132,9 +151,15 @@ export function createMockTransport(): Transport {
           const text = req.parts
             .map((p) => (p.content.case === "text" ? p.content.value : ""))
             .join("");
-          const title = text.replace(/^@\S+\s*/, "").slice(0, 60);
+          const firstFile = parts.find(
+            (p) => p.content.case === "file",
+          )?.content;
+          const title = (
+            text.replace(/^@\S+\s*/, "") ||
+            (firstFile?.case === "file" ? firstFile.value.name : "Chat")
+          ).slice(0, 60);
           f.chat = { ...f.chat, title, targetLocked: true };
-          f.messages = [message];
+          f.messages.push(message);
           f.liveDelayMs = 250;
           f.events = replyEvents(title);
           HISTORY[0].rows.unshift({ id: req.chatId, title });
@@ -167,6 +192,7 @@ export function createMockTransport(): Transport {
         ],
       }),
       listAgents: () => ({
+        attachmentsAvailable: true,
         agents: [
           {
             name: "homelab-team",

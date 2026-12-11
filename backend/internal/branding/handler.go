@@ -12,12 +12,17 @@ import (
 
 // Handler serves runtime config and branding assets.
 type Handler struct {
-	store  *Store
-	logger *slog.Logger
+	store                *Store
+	logger               *slog.Logger
+	attachmentsAvailable func() bool
 }
 
 // NewHandler returns an http.Handler for the branding endpoints.
 func NewHandler(dir string, logger *slog.Logger) http.Handler {
+	return newHandler(dir, logger)
+}
+
+func newHandler(dir string, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -73,6 +78,7 @@ func (h *Handler) handleConfig(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	cfg.Features["attachments"] = h.attachmentsAvailable != nil && h.attachmentsAvailable()
 	body, err := json.Marshal(cfg)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)

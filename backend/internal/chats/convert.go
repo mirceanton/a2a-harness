@@ -79,8 +79,22 @@ func protoEvent(e db.ChatEvent) (*harnessv1.ChatEvent, error) {
 	return ev, nil
 }
 
-func textPart(text string) []byte {
-	b, _ := json.Marshal([]json.RawMessage{mustJSON(&harnessv1.Part{Content: &harnessv1.Part_Text{Text: text}})})
+// partsJSON serialises the message parts including text and attachment references.
+func partsJSON(text string, attachments []db.Attachment) []byte {
+	var raws []json.RawMessage
+	if text != "" {
+		raws = append(raws, mustJSON(&harnessv1.Part{Content: &harnessv1.Part_Text{Text: text}}))
+	}
+	for _, info := range attachments {
+		id := fromPG(info.ID).String()
+		p := &harnessv1.Part{Content: &harnessv1.Part_File{File: &harnessv1.Attachment{
+			Id: id, Name: info.Name, ContentType: info.ContentType,
+			SizeBytes: info.SizeBytes, Expired: info.Expired,
+			DownloadUrl: "/api/attachments/" + id,
+		}}}
+		raws = append(raws, mustJSON(p))
+	}
+	b, _ := json.Marshal(raws)
 	return b
 }
 

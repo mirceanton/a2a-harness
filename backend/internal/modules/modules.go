@@ -12,6 +12,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/icons"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/attachments"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
@@ -29,12 +30,14 @@ func All() []app.Module {
 		catalog.WithTokenSource(auth.AccessToken),
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
+	attachmentModule := attachments.NewModule()
 	return []app.Module{
 		auth.NewModule(userTokens),
 		branding.Module{},
 		a2aModule,
 		catalogModule,
-		chats.NewModule(a2aModule, catalogModule, chatAuth()...),
+		attachmentModule,
+		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		workermodule.Module{},
 	}

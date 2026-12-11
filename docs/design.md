@@ -44,7 +44,7 @@ The app is a thin frontend, a Go backend and worker, and one custom agent. Every
 | AgentGateway | Existing | Routes A2A, MCP, model and speech traffic. Validates JWTs, authorizes on user and agent claims, forwards the caller's token, enforces budgets and emits traces. Agents exchange tokens; the gateway does not. ([S5](spikes/s5.md)) |
 | Credential store | Backend module or small service | Holds users' upstream app tokens, encrypted. Only AgentGateway reads them. |
 | Postgres | CloudNativePG | All app state: chats, runs, approvals, automations, audit log. |
-| S3 on the NAS | Existing | Attachments, with retention set by S3 lifecycle rules at deploy time. |
+| S3-compatible storage | Optional | Attachments, with retention set by storage lifecycle rules at deploy time. |
 | ClickHouse | Existing | Traces from every component; source for usage reporting. |
 | Keycloak | Existing | Users, roles, OIDC login, token exchange. |
 | GitHub and Flux | Existing | Source of truth for agents, teams, MCP servers and policies. |
@@ -128,7 +128,7 @@ AgentGateway enforces limits in real time and ClickHouse reports usage; the app 
 
 All three go through the backend, so the browser never talks to storage, speech models or notification services directly.
 
-- **Attachments.** Uploaded to the backend and stored in S3 on the NAS. Agents receive them as an A2A `FilePart`: a short-lived presigned URL, or inline bytes for small files. Each agent card's accepted input types decide whether attach is enabled for that agent; Kagent v1alpha3 cards always advertise `text` only, so attachments are enabled for model chats, not Kagent agents. S3 lifecycle rules set retention at deploy time; the database keeps everything, and a file S3 has removed shows as expired. ([S4](spikes/s4.md))
+- **Attachments.** Uploaded to the backend and stored in optional S3-compatible storage. Agents receive them as an A2A `FilePart`: a short-lived presigned URL, or inline bytes for small files. Model targets accept files; agent targets accept files only when their card advertises a nonempty input mode other than `text` or `text/plain`. Kagent v1alpha3 cards advertise only `text`. S3 lifecycle rules set retention at deploy time; the database keeps the metadata, and a file S3 has removed shows as expired. ([S4](spikes/s4.md))
 - **Voice.** Speech-to-text and text-to-speech run only through AgentGateway's model routes, called by the backend. The composer has dictate and voice mode; replies can be read aloud. Users choose the dictation language and voice in Settings.
 - **Notification channels.** ntfy, Pushover, email and Web Push, each with a test button.
 - **What notifies.** A per-user matrix of events by channel: approval needed, run failed, run finished, agent or team PR merged, weekly usage summary. Quiet hours let only approvals and failures through.
@@ -175,7 +175,7 @@ Go for the backend and worker, a static SvelteKit frontend, and Python only for 
 | Backend and worker | Go: `a2a-go` SDK, `go-oidc`, `sqlc` and `goose`, River for jobs |
 | Generic chat agent | Python, Google ADK, registered as a custom Kagent agent |
 | Database | Postgres via CloudNativePG |
-| Object storage | S3 on the NAS |
+| Object storage | Backblaze B2 via its S3 API ([Checkpoint 2](deploy/checkpoint-2.md)) |
 | Telemetry | OpenTelemetry to ClickHouse |
 | Notifications | ntfy, Pushover, SMTP, Web Push (VAPID) |
 | Delivery | Container images only; deployed from home-ops with the `bjw-s-labs/app-template` chart |
