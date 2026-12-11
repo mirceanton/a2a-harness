@@ -50,6 +50,7 @@ type IdentityFunc func(ctx context.Context) (Identity, error)
 // Agents resolves catalog names (catalog.Catalog implements it).
 type Agents interface {
 	Lookup(ctx context.Context, name string) (catalog.Entry, error)
+	LookupWithCard(ctx context.Context, name string, token a2a.TokenSource) (catalog.Entry, error)
 }
 
 // Runner starts and cancels agent turns (a2a.Tracker implements it).
@@ -157,6 +158,10 @@ func (s *Service) owned(ctx context.Context, q *db.Queries, owner uuid.UUID, id 
 }
 
 func (s *Service) agent(ctx context.Context, name string) (catalog.Entry, error) {
+	return s.lookupAgent(ctx, name, nil)
+}
+
+func (s *Service) lookupAgent(ctx context.Context, name string, token a2a.TokenSource) (catalog.Entry, error) {
 	var agents Agents
 	if s.cfg.Agents != nil {
 		agents = s.cfg.Agents()
@@ -164,7 +169,13 @@ func (s *Service) agent(ctx context.Context, name string) (catalog.Entry, error)
 	if agents == nil {
 		return catalog.Entry{}, connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
 	}
-	e, err := agents.Lookup(ctx, name)
+	var e catalog.Entry
+	var err error
+	if token == nil {
+		e, err = agents.Lookup(ctx, name)
+	} else {
+		e, err = agents.LookupWithCard(ctx, name, token)
+	}
 	switch {
 	case errors.Is(err, catalog.ErrNotFound):
 		return e, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown agent %q", name))
@@ -478,6 +489,15 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 	var files []a2a.FileRef
 	var attInfos []db.Attachment
 	if len(attIDs) > 0 {
+		if targetAgent := target.GetAgent(); targetAgent != nil {
+			e, err := s.lookupAgent(ctx, targetAgent.GetName(), func(context.Context) (string, error) { return token, nil })
+			if err != nil {
+				return nil, err
+			}
+			if !e.AcceptsFiles() {
+				return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("agent %q does not accept file attachments", e.Name))
+			}
+		}
 		if s.cfg.Attachments == nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("attachments are unavailable"))
 		}
@@ -498,7 +518,11 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 		_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
 		return nil, err
 	}
-	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(text)}); err != nil {
+	titleText := text
+	if titleText == "" && len(attInfos) > 0 {
+		titleText = attInfos[0].Name
+	}
+	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(titleText)}); err != nil {
 		return nil, internal(err)
 	}
 	return s.messageResponse(msg)
@@ -623,6 +647,7 @@ func (s *Service) messageResponse(m db.Message) (*connect.Response[harnessv1.Sen
 func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 	var b strings.Builder
 	var attIDs []uuid.UUID
+	seen := make(map[uuid.UUID]bool)
 	for _, p := range parts {
 		switch content := p.GetContent().(type) {
 		case *harnessv1.Part_Text:
@@ -632,6 +657,10 @@ func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 			if err != nil {
 				return "", nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid attachment id %q", content.File.GetId()))
 			}
+			if seen[id] {
+				return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("duplicate attachment ID"))
+			}
+			seen[id] = true
 			attIDs = append(attIDs, id)
 		default:
 			return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported part type"))
