@@ -10,3 +10,4 @@ __pycache__/
 backend/harness
 tests/.output
 tests/screenshots
+frontend/tests/screenshots/
