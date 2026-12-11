@@ -1,6 +1,6 @@
 # Implementation tasks
 
-Each task is sized for one subagent. Before starting, every agent reads [design.md](design.md) and the screens in [mockups/](../mockups/README.md) that its task names. Tasks list what they depend on; a task can start once all of its dependencies are merged.
+Each task is sized for one subagent. Before starting, every agent reads [design.md](design.md) and the screens in [mockups/](../mockups/README.md) that its task names. Tasks list what they depend on; a task can start once all of its dependencies are merged. Work is grouped into checkpoints, each a deployable proof of concept that is validated live before the next one starts.
 
 ## Rules for every task
 
@@ -24,6 +24,104 @@ Each task is sized for one subagent. Before starting, every agent reads [design.
 | `examples/agentgateway/` | Reference AgentGateway routes and policies, to copy into home-ops |
 | `gitops/` | Agent and team CRD templates, CI checks for homelab-gitops |
 | `.github/workflows/` | CI |
+
+## Checkpoints
+
+Development stops at each checkpoint. The tasks listed are merged, the images are deployed from home-ops, and the checks below are run live. The next checkpoint starts only once every check passes. Each checkpoint only needs tasks from itself or earlier ones, so stopping never leaves half a feature.
+
+### Checkpoint 0 · Answers
+
+- **Tasks:** S1, S2, S3, S4, S5, S6
+- **Deploy:** nothing from this repo; spike setups in the cluster only.
+- **Check:**
+    - [ ] Every spike note has a decision.
+    - [ ] design.md is updated where a decision changed it.
+
+### Checkpoint 1 · Talk to an agent
+
+- **Tasks:** T01–T12, T14, T15
+- **Deploy:** frontend, api and worker images; Postgres; a Keycloak client; the AgentGateway routes from T09.
+- **Check:**
+    - [ ] Log in with Keycloak; another user sees none of your chats.
+    - [ ] The picker lists the Kagent agents and teams, with icons; the generic agent is hidden.
+    - [ ] A chat with homelab-team streams sub-agent findings live.
+    - [ ] Closing the tab mid-run: the run still finishes and shows on return.
+    - [ ] History survives a reload and shows on a second device.
+    - [ ] Branding config changes the app name, icon and CSS without a rebuild.
+
+### Checkpoint 2 · Chat with models
+
+- **Tasks:** T13, T16, T17
+- **Deploy:** the generic agent; token exchange on AgentGateway.
+- **Check:**
+    - [ ] A model chat with chosen MCP servers runs tools, and the MCP server sees you as the user.
+    - [ ] A model or MCP server outside the allowlist is refused.
+    - [ ] Changing the model between turns works.
+    - [ ] `@agent` at the start of a new chat targets that agent; `@` is not offered later.
+    - [ ] An attachment reaches an agent, and attach is disabled for an agent that doesn't accept files.
+
+### Checkpoint 3 · Approvals
+
+- **Tasks:** T18, T19, T20, T21
+- **Deploy:** an ntfy topic.
+- **Check:**
+    - [ ] gitops-fixer asks for approval in a chat, and the Inbox lists it.
+    - [ ] Only the chat's owner can approve; an admin can cancel but not approve.
+    - [ ] Approving resumes the run; rejecting stops it.
+    - [ ] An approval expires after the configured time.
+    - [ ] ntfy notifies on approval needed and run failed, and quiet hours hold back the rest.
+    - [ ] An approval inside a team run reaches the chat (per S2).
+
+### Checkpoint 4 · Automations
+
+- **Tasks:** T22, T23
+- **Deploy:** an Alertmanager webhook receiver pointing at the app.
+- **Check:**
+    - [ ] A cron automation runs exactly once per schedule, even with two worker replicas.
+    - [ ] A real Alertmanager alert starts a run; a request with a bad signature is refused.
+    - [ ] Runs land in the Inbox, and their approvals go to the automation's owner.
+    - [ ] Test with sample payload works.
+
+### Checkpoint 5 · Your own accounts
+
+- **Tasks:** T24, T25, T26
+- **Deploy:** credential injection on AgentGateway; one MCP server set to user credentials.
+- **Check:**
+    - [ ] Connect GitHub with OAuth, and its tools act as you.
+    - [ ] A user without a token gets the Connect prompt in the chat.
+    - [ ] A revoked token shows as Expired.
+    - [ ] No API response, log or trace contains a token.
+
+### Checkpoint 6 · Agents and teams from the app
+
+- **Tasks:** T27, T28, T29
+- **Deploy:** the backend's GitHub App; the CI workflow in homelab-gitops.
+- **Check:**
+    - [ ] New agent opens a PR whose YAML matches the preview, and CI validates it.
+    - [ ] After merge and Flux, the agent turns from "PR open" to ready and can be chatted with.
+    - [ ] New team works the same way; a team as a member is rejected by CI.
+    - [ ] Editing and deleting open PRs.
+
+### Checkpoint 7 · Usage, limits and access
+
+- **Tasks:** T30, T31, T32, T33, T34
+- **Deploy:** ClickHouse schema; the rate-limit service and budget policy on AgentGateway.
+- **Check:**
+    - [ ] A chat's tokens show in Usage by model and agent, including team member calls.
+    - [ ] A user over budget gets "budget reached".
+    - [ ] The Access tab matches what the gateway actually allows for two users with different roles.
+    - [ ] Settings save and apply.
+
+### Checkpoint 8 · Voice, sharing and mobile
+
+- **Tasks:** T35–T41
+- **Deploy:** speech routes on AgentGateway; VAPID keys; Pushover and SMTP settings.
+- **Check:**
+    - [ ] Dictation, voice mode and read aloud work through AgentGateway.
+    - [ ] A share link shows the snapshot to a signed-in user and stops working when revoked.
+    - [ ] Installed as a PWA on Android and iOS, with Web Push approvals working.
+    - [ ] Phone and tablet layouts match the mockups.
+    - [ ] Someone else deploys a fresh environment from the operator guide alone.
 
 ## Dependency graph
 

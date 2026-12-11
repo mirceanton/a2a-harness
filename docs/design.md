@@ -184,18 +184,19 @@ Go for the backend and worker, a static SvelteKit frontend, and Python only for 
 
 ## V1 milestones
 
-V1 ships everything in this doc, built in this order so each step stands on the one before it and the app is usable from milestone 2.
+V1 ships everything in this doc, in nine checkpoints. At each one, development stops: the work so far is deployed and checked live before the next starts. Each checkpoint is a working proof of concept on its own. The tasks and live checks for each are in [tasks.md](tasks.md#checkpoints).
 
-1. **Foundations.** Keycloak login through the backend, Postgres schema, AgentGateway routes, frontend shell with branding and the PWA manifest.
-2. **Agent chat.** A2A client and streaming, chats and history sidebar, agent icons, attachments.
-3. **Generic chat.** The custom ADK agent, model and MCP pickers, `@agent` at the start of a chat, token exchange.
-4. **Approvals and Inbox.** `input-required` handling, approval cards, ownership rules, expiry, ntfy notifications.
-5. **Automations.** Worker, cron and webhook triggers, run history, test payloads.
-6. **User credentials.** Credential store, injection by AgentGateway, Connected apps tab.
-7. **Agents and teams by PR.** Both forms, YAML templates, the GitHub App, CI checks, status tracking.
-8. **Usage and limits.** Traces to ClickHouse, Usage tab, per-user budgets, Access tab.
-9. **Voice, sharing and the rest of notifications.** Dictation, voice mode, read aloud, share links, Pushover, email, Web Push, Settings.
-10. **Mobile polish.** Phone and tablet layouts, iOS install and login checks.
+| Checkpoint | What works live |
+| --- | --- |
+| 0 · Answers | The open questions below are answered by spikes on the cluster. |
+| 1 · Talk to an agent | Keycloak login, chatting with Kagent agents and teams, streaming, history, branding. |
+| 2 · Chat with models | Generic chat with model and MCP pickers acting as the user, `@agent` at the start, attachments. |
+| 3 · Approvals | Approval cards in chats and the Inbox, owner-only decisions, expiry, ntfy. |
+| 4 · Automations | Cron and webhook runs, results in the Inbox. |
+| 5 · Your own accounts | Connected apps and per-user credential injection. |
+| 6 · Agents and teams from the app | New agent and New team forms opening PRs, with CI checks. |
+| 7 · Usage, limits and access | Usage from ClickHouse, per-user budgets, Access tab, settings. |
+| 8 · Voice, sharing and mobile | Voice, share links, remaining notification channels, PWA, phone and tablet, operator guide. |
 
 ## Open questions
 
