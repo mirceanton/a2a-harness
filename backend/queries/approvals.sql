@@ -10,10 +10,10 @@ SELECT a.*, k.thread_id, k.a2a_task_id, k.a2a_context_id FROM approvals a JOIN t
 
 -- name: ListApprovalsForOwner :many
 -- Pending first (soonest expiry first), then decided newest first. chat_id and include_decided narrow or widen it.
-SELECT a.*, k.thread_id, k.a2a_task_id, k.a2a_context_id FROM approvals a JOIN tasks k ON k.id=a.task_id
-WHERE a.owner_id=sqlc.arg(owner_id)
+SELECT a.*, k.thread_id, k.a2a_task_id, k.a2a_context_id, u.display_name AS owner_display_name, u.username AS owner_username FROM approvals a JOIN tasks k ON k.id=a.task_id JOIN users u ON u.id=a.owner_id
+WHERE (sqlc.arg(all_users)::bool OR a.owner_id=sqlc.arg(owner_id))
   AND (sqlc.narg(chat_id)::uuid IS NULL OR k.thread_id=sqlc.narg(chat_id)::uuid)
-  AND (sqlc.arg(include_decided)::bool OR a.state='PENDING')
+  AND ((NOT sqlc.arg(all_users)::bool AND sqlc.arg(include_decided)::bool) OR a.state='PENDING')
 ORDER BY (a.state='PENDING') DESC,
   CASE WHEN a.state='PENDING' THEN a.expires_at END ASC,
   a.created_at DESC, a.id
@@ -21,6 +21,9 @@ LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 
 -- name: CountPendingApprovals :one
 SELECT count(*) FROM approvals WHERE owner_id=$1 AND state='PENDING';
+
+-- name: CountAllPendingApprovals :one
+SELECT count(*) FROM approvals WHERE state='PENDING';
 
 -- name: TransitionApproval :one
 -- The single guard against two deciders (owner, admin cancel, expiry job, task update): only a row still in from_state moves.

@@ -28,6 +28,8 @@ message ListApprovalsRequest {
   string chat_id = 3;
   // Also return decided and expired approvals, after the pending ones.
   bool include_decided = 4;
+  // Administrator-only: list pending approvals across all owners.
+  bool all_users = 5;
 }
 
 // ListApprovalsResponse contains pending approvals and their total count.

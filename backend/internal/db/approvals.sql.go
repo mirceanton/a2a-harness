@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAllPendingApprovals = `-- name: CountAllPendingApprovals :one
+SELECT count(*) FROM approvals WHERE state='PENDING'
+`
+
+func (q *Queries) CountAllPendingApprovals(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countAllPendingApprovals)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPendingApprovals = `-- name: CountPendingApprovals :one
 SELECT count(*) FROM approvals WHERE owner_id=$1 AND state='PENDING'
 `
@@ -142,17 +153,18 @@ func (q *Queries) GetApproval(ctx context.Context, id pgtype.UUID) (GetApprovalR
 }
 
 const listApprovalsForOwner = `-- name: ListApprovalsForOwner :many
-SELECT a.id, a.task_id, a.owner_id, a.requesting_agent, a.title, a.description, a.diff, a.state, a.expires_at, a.created_at, a.decided_at, a.kind, a.fingerprint, a.request_id, a.tools, a.questions, a.member_agent, a.decision_reason, k.thread_id, k.a2a_task_id, k.a2a_context_id FROM approvals a JOIN tasks k ON k.id=a.task_id
-WHERE a.owner_id=$1
-  AND ($2::uuid IS NULL OR k.thread_id=$2::uuid)
-  AND ($3::bool OR a.state='PENDING')
+SELECT a.id, a.task_id, a.owner_id, a.requesting_agent, a.title, a.description, a.diff, a.state, a.expires_at, a.created_at, a.decided_at, a.kind, a.fingerprint, a.request_id, a.tools, a.questions, a.member_agent, a.decision_reason, k.thread_id, k.a2a_task_id, k.a2a_context_id, u.display_name AS owner_display_name, u.username AS owner_username FROM approvals a JOIN tasks k ON k.id=a.task_id JOIN users u ON u.id=a.owner_id
+WHERE ($1::bool OR a.owner_id=$2)
+  AND ($3::uuid IS NULL OR k.thread_id=$3::uuid)
+  AND ((NOT $1::bool AND $4::bool) OR a.state='PENDING')
 ORDER BY (a.state='PENDING') DESC,
   CASE WHEN a.state='PENDING' THEN a.expires_at END ASC,
   a.created_at DESC, a.id
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListApprovalsForOwnerParams struct {
+	AllUsers       bool        `json:"all_users"`
 	OwnerID        pgtype.UUID `json:"owner_id"`
 	ChatID         pgtype.UUID `json:"chat_id"`
 	IncludeDecided bool        `json:"include_decided"`
@@ -161,32 +173,35 @@ type ListApprovalsForOwnerParams struct {
 }
 
 type ListApprovalsForOwnerRow struct {
-	ID              pgtype.UUID        `json:"id"`
-	TaskID          pgtype.UUID        `json:"task_id"`
-	OwnerID         pgtype.UUID        `json:"owner_id"`
-	RequestingAgent string             `json:"requesting_agent"`
-	Title           string             `json:"title"`
-	Description     string             `json:"description"`
-	Diff            pgtype.Text        `json:"diff"`
-	State           string             `json:"state"`
-	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
-	Kind            string             `json:"kind"`
-	Fingerprint     string             `json:"fingerprint"`
-	RequestID       string             `json:"request_id"`
-	Tools           []byte             `json:"tools"`
-	Questions       []byte             `json:"questions"`
-	MemberAgent     string             `json:"member_agent"`
-	DecisionReason  string             `json:"decision_reason"`
-	ThreadID        pgtype.UUID        `json:"thread_id"`
-	A2aTaskID       string             `json:"a2a_task_id"`
-	A2aContextID    string             `json:"a2a_context_id"`
+	ID               pgtype.UUID        `json:"id"`
+	TaskID           pgtype.UUID        `json:"task_id"`
+	OwnerID          pgtype.UUID        `json:"owner_id"`
+	RequestingAgent  string             `json:"requesting_agent"`
+	Title            string             `json:"title"`
+	Description      string             `json:"description"`
+	Diff             pgtype.Text        `json:"diff"`
+	State            string             `json:"state"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	DecidedAt        pgtype.Timestamptz `json:"decided_at"`
+	Kind             string             `json:"kind"`
+	Fingerprint      string             `json:"fingerprint"`
+	RequestID        string             `json:"request_id"`
+	Tools            []byte             `json:"tools"`
+	Questions        []byte             `json:"questions"`
+	MemberAgent      string             `json:"member_agent"`
+	DecisionReason   string             `json:"decision_reason"`
+	ThreadID         pgtype.UUID        `json:"thread_id"`
+	A2aTaskID        string             `json:"a2a_task_id"`
+	A2aContextID     string             `json:"a2a_context_id"`
+	OwnerDisplayName string             `json:"owner_display_name"`
+	OwnerUsername    string             `json:"owner_username"`
 }
 
 // Pending first (soonest expiry first), then decided newest first. chat_id and include_decided narrow or widen it.
 func (q *Queries) ListApprovalsForOwner(ctx context.Context, arg ListApprovalsForOwnerParams) ([]ListApprovalsForOwnerRow, error) {
 	rows, err := q.db.Query(ctx, listApprovalsForOwner,
+		arg.AllUsers,
 		arg.OwnerID,
 		arg.ChatID,
 		arg.IncludeDecided,
@@ -222,6 +237,8 @@ func (q *Queries) ListApprovalsForOwner(ctx context.Context, arg ListApprovalsFo
 			&i.ThreadID,
 			&i.A2aTaskID,
 			&i.A2aContextID,
+			&i.OwnerDisplayName,
+			&i.OwnerUsername,
 		); err != nil {
 			return nil, err
 		}

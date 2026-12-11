@@ -100,3 +100,32 @@ func TestRPCsEnforceOwnershipAndMapErrors(t *testing.T) {
 		t.Fatalf("get: %v %v", g, err)
 	}
 }
+
+func TestAdminListsAndCancelsOtherOwnersApproval(t *testing.T) {
+	e := newEnv(t, nil)
+	toolPause(e)
+	owner, boss := e.user("alice"), e.user("root")
+	thread := e.thread(owner, "gitops-fixer")
+	ap := e.pause(owner, thread, "gitops-fixer")
+	id := fromPG(ap.ID).String()
+	client := rpcEnv(t, e)
+	ctx := context.Background()
+	if _, err := client.ListApprovals(ctx, as(owner, false, &harnessv1.ListApprovalsRequest{AllUsers: true})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("non-admin list all: %v", err)
+	}
+	list, err := client.ListApprovals(ctx, as(boss, true, &harnessv1.ListApprovalsRequest{AllUsers: true}))
+	if err != nil || len(list.Msg.Approvals) != 1 || list.Msg.TotalPending != 1 {
+		t.Fatalf("admin list: %v %v", list, err)
+	}
+	a := list.Msg.Approvals[0]
+	if a.GetId() != id || a.GetIsOwn() || a.GetOwnerDisplayName() == "" {
+		t.Fatalf("owner metadata: %v", a)
+	}
+	if _, err := client.Approve(ctx, as(boss, true, &harnessv1.ApproveRequest{ApprovalId: id})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("admin approve: %v", err)
+	}
+	cancelled, err := client.CancelApproval(ctx, as(boss, true, &harnessv1.CancelApprovalRequest{ApprovalId: id}))
+	if err != nil || cancelled.Msg.Approval.GetState() != harnessv1.ApprovalState_APPROVAL_STATE_CANCELED || cancelled.Msg.Approval.GetIsOwn() {
+		t.Fatalf("admin cancel: %v %v", cancelled, err)
+	}
+}

@@ -150,7 +150,24 @@ func (s *Service) Get(ctx context.Context, who Identity, id uuid.UUID) (*harness
 	if fromPG(rec.OwnerID) != who.UserID {
 		return nil, ErrNotFound // other people's approvals do not exist, admins included
 	}
-	return toProto(rec)
+	return s.toCallerProto(ctx, rec, who.UserID)
+}
+
+func (s *Service) toCallerProto(ctx context.Context, rec record, caller uuid.UUID) (*harnessv1.Approval, error) {
+	a, err := toProto(rec)
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.q.GetUser(ctx, rec.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	a.IsOwn = fromPG(rec.OwnerID) == caller
+	a.OwnerDisplayName = user.DisplayName
+	if a.OwnerDisplayName == "" {
+		a.OwnerDisplayName = user.Username
+	}
+	return a, nil
 }
 
 // ListOptions narrow a listing.
@@ -158,12 +175,16 @@ type ListOptions struct {
 	// Chat limits the list to one chat when set.
 	Chat           *uuid.UUID
 	IncludeDecided bool
+	AllUsers       bool
 	Limit, Offset  int32
 }
 
 // List returns the caller's approvals, pending ones first (soonest expiry first), and the pending total.
 func (s *Service) List(ctx context.Context, who Identity, o ListOptions) ([]*harnessv1.Approval, int64, error) {
-	p := db.ListApprovalsForOwnerParams{OwnerID: pg(who.UserID), IncludeDecided: o.IncludeDecided, PageSize: o.Limit, PageOffset: o.Offset}
+	if o.AllUsers && !who.IsAdmin {
+		return nil, 0, ErrForbidden
+	}
+	p := db.ListApprovalsForOwnerParams{AllUsers: o.AllUsers, OwnerID: pg(who.UserID), IncludeDecided: o.IncludeDecided, PageSize: o.Limit, PageOffset: o.Offset}
 	if o.Chat != nil {
 		p.ChatID = pg(*o.Chat)
 	}
@@ -177,14 +198,24 @@ func (s *Service) List(ctx context.Context, who Identity, o ListOptions) ([]*har
 		if err != nil {
 			return nil, 0, err
 		}
+		a.IsOwn = fromPG(r.OwnerID) == who.UserID
+		a.OwnerDisplayName = r.OwnerDisplayName
+		if a.OwnerDisplayName == "" {
+			a.OwnerDisplayName = r.OwnerUsername
+		}
 		out = append(out, a)
 	}
-	total, err := s.q.CountPendingApprovals(ctx, pg(who.UserID))
+	var total int64
+	if o.AllUsers {
+		total, err = s.q.CountAllPendingApprovals(ctx)
+	} else {
+		total, err = s.q.CountPendingApprovals(ctx, pg(who.UserID))
+	}
 	return out, total, err
 }
 
 func approvalOfList(r db.ListApprovalsForOwnerRow) db.Approval {
-	return approvalOf(db.GetApprovalRow(r))
+	return db.Approval{ID: r.ID, TaskID: r.TaskID, OwnerID: r.OwnerID, RequestingAgent: r.RequestingAgent, Title: r.Title, Description: r.Description, Diff: r.Diff, State: r.State, ExpiresAt: r.ExpiresAt, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt, Kind: r.Kind, Fingerprint: r.Fingerprint, RequestID: r.RequestID, Tools: r.Tools, Questions: r.Questions, MemberAgent: r.MemberAgent, DecisionReason: r.DecisionReason}
 }
 
 // owned loads an approval the caller owns that still waits for a decision of this kind.
@@ -341,7 +372,7 @@ func (s *Service) settle(ctx context.Context, rec record, o outcome) (*harnessv1
 	}
 	rec.Approval = row
 	s.record(ctx, rec, o.action, o.actor, o.reason)
-	return toProto(rec)
+	return s.toCallerProto(ctx, rec, o.actor)
 }
 
 func isFinished(err error) bool {

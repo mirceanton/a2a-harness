@@ -131,6 +131,9 @@ message Approval {
   repeated ApprovalQuestion questions = 16;
   // Output-only: the agent's correlation id of an ASK_USER request.
   string request_id = 17;
+  // Owner information for the authenticated caller.
+  string owner_display_name = 18;
+  bool is_own = 19;
 }
 
 // ApprovalKind distinguishes the two input-required payloads Kagent emits.
