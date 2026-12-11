@@ -1,6 +1,4 @@
 -- +goose Up
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     keycloak_subject text NOT NULL UNIQUE,
@@ -14,6 +12,8 @@ CREATE TABLE threads (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     target_kind text NOT NULL CHECK (target_kind IN ('MODEL','AGENT')),
+    agent_name text,
+    CHECK ((target_kind = 'AGENT') = (agent_name IS NOT NULL)),
     target jsonb NOT NULL,
     model_id text,
     mcp_server_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
@@ -24,6 +24,7 @@ CREATE TABLE threads (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX threads_owner_activity_idx ON threads(owner_id,last_activity DESC,id);
+CREATE INDEX threads_owner_agent_activity_idx ON threads(owner_id,agent_name,last_activity DESC);
 CREATE TABLE messages (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     thread_id uuid NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
@@ -49,7 +50,7 @@ CREATE TABLE tasks (
     thread_id uuid NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
     a2a_task_id text NOT NULL UNIQUE,
     a2a_context_id text NOT NULL,
-    state text NOT NULL CHECK (state IN ('TASK_STATE_WORKING','TASK_STATE_INPUT_REQUIRED','TASK_STATE_COMPLETED','TASK_STATE_FAILED','TASK_STATE_CANCELED','TASK_STATE_SUBMITTED','TASK_STATE_AUTH_REQUIRED','TASK_STATE_REJECTED')),
+    state text NOT NULL CHECK (state IN ('WORKING','INPUT_REQUIRED','COMPLETED','FAILED','CANCELED','SUBMITTED','AUTH_REQUIRED','REJECTED')),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(owner_id,a2a_context_id,a2a_task_id)
@@ -63,7 +64,8 @@ CREATE TABLE automations (
     trigger_kind text NOT NULL CHECK (trigger_kind IN ('CRON','WEBHOOK')),
     cron_expression text,
     time_zone text,
-    webhook_secret_hash text,
+    -- Envelope-encrypted HMAC secret; never returned by the API after creation or rotation.
+    webhook_secret_encrypted bytea,
     target jsonb NOT NULL,
     prompt_template text NOT NULL,
     policy text NOT NULL CHECK (policy IN ('READ_ONLY','APPROVAL_REQUIRED')),
@@ -77,12 +79,14 @@ CREATE INDEX automations_owner_idx ON automations(owner_id,created_at DESC);
 CREATE TABLE runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     automation_id uuid NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
+    trigger_key text NOT NULL,
     owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     thread_id uuid UNIQUE REFERENCES threads(id) ON DELETE SET NULL,
-    state text NOT NULL CHECK (state IN ('TASK_STATE_WORKING','TASK_STATE_INPUT_REQUIRED','TASK_STATE_COMPLETED','TASK_STATE_FAILED','TASK_STATE_CANCELED','TASK_STATE_SUBMITTED','TASK_STATE_AUTH_REQUIRED','TASK_STATE_REJECTED')),
+    state text NOT NULL CHECK (state IN ('QUEUED','RUNNING','WAITING','SUCCEEDED','FAILED','CANCELED')),
     trigger_description text NOT NULL DEFAULT '',
     started_at timestamptz NOT NULL DEFAULT now(),
-    finished_at timestamptz
+    finished_at timestamptz,
+    UNIQUE (automation_id,trigger_key)
 );
 CREATE INDEX runs_automation_started_idx ON runs(automation_id,started_at DESC);
 CREATE INDEX runs_owner_started_idx ON runs(owner_id,started_at DESC);
@@ -125,12 +129,17 @@ CREATE TABLE agent_requests (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     requested_by uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     kind text NOT NULL CHECK (kind IN ('AGENT','TEAM')),
+    action text NOT NULL CHECK (action IN ('CREATE','UPDATE','DELETE')),
     name text NOT NULL,
+    branch text,
     pr_number bigint,
+    pr_url text,
     state text NOT NULL CHECK (state IN ('OPEN','MERGED','READY','FAILED','CLOSED')),
     created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (pr_number)
 );
+CREATE INDEX agent_requests_poll_idx ON agent_requests(state) WHERE state IN ('OPEN','MERGED');
 CREATE TABLE notification_settings (
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     channels jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -156,12 +165,12 @@ CREATE TABLE approvals (
     title text NOT NULL DEFAULT '',
     description text NOT NULL DEFAULT '',
     diff text,
-    state text NOT NULL DEFAULT 'APPROVAL_STATE_PENDING' CHECK (state IN ('APPROVAL_STATE_PENDING','APPROVAL_STATE_APPROVED','APPROVAL_STATE_REJECTED','APPROVAL_STATE_EXPIRED','APPROVAL_STATE_CANCELED')),
+    state text NOT NULL DEFAULT 'PENDING' CHECK (state IN ('PENDING','APPROVED','REJECTED','EXPIRED','CANCELED')),
     expires_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     decided_at timestamptz
 );
-CREATE INDEX approvals_pending_owner_expiry_idx ON approvals(owner_id,expires_at) WHERE state='APPROVAL_STATE_PENDING';
+CREATE INDEX approvals_pending_owner_expiry_idx ON approvals(owner_id,expires_at) WHERE state='PENDING';
 -- Durable events are independent of browser connections; bigserial provides the per-thread resume cursor.
 CREATE TABLE chat_events (
     id bigserial PRIMARY KEY,

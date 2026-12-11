@@ -21,8 +21,11 @@ type AgentRequest struct {
 	ID          pgtype.UUID        `json:"id"`
 	RequestedBy pgtype.UUID        `json:"requested_by"`
 	Kind        string             `json:"kind"`
+	Action      string             `json:"action"`
 	Name        string             `json:"name"`
+	Branch      pgtype.Text        `json:"branch"`
 	PrNumber    pgtype.Int8        `json:"pr_number"`
+	PrUrl       pgtype.Text        `json:"pr_url"`
 	State       string             `json:"state"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
@@ -65,21 +68,21 @@ type AuditLog struct {
 }
 
 type Automation struct {
-	ID                   pgtype.UUID        `json:"id"`
-	OwnerID              pgtype.UUID        `json:"owner_id"`
-	Name                 string             `json:"name"`
-	TriggerKind          string             `json:"trigger_kind"`
-	CronExpression       pgtype.Text        `json:"cron_expression"`
-	TimeZone             pgtype.Text        `json:"time_zone"`
-	WebhookSecretHash    pgtype.Text        `json:"webhook_secret_hash"`
-	Target               []byte             `json:"target"`
-	PromptTemplate       string             `json:"prompt_template"`
-	Policy               string             `json:"policy"`
-	NotificationSettings []byte             `json:"notification_settings"`
-	Continuity           bool               `json:"continuity"`
-	Paused               bool               `json:"paused"`
-	CreatedAt            pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+	ID                     pgtype.UUID        `json:"id"`
+	OwnerID                pgtype.UUID        `json:"owner_id"`
+	Name                   string             `json:"name"`
+	TriggerKind            string             `json:"trigger_kind"`
+	CronExpression         pgtype.Text        `json:"cron_expression"`
+	TimeZone               pgtype.Text        `json:"time_zone"`
+	WebhookSecretEncrypted []byte             `json:"webhook_secret_encrypted"`
+	Target                 []byte             `json:"target"`
+	PromptTemplate         string             `json:"prompt_template"`
+	Policy                 string             `json:"policy"`
+	NotificationSettings   []byte             `json:"notification_settings"`
+	Continuity             bool               `json:"continuity"`
+	Paused                 bool               `json:"paused"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
 }
 
 type ChatEvent struct {
@@ -123,6 +126,7 @@ type NotificationSetting struct {
 type Run struct {
 	ID                 pgtype.UUID        `json:"id"`
 	AutomationID       pgtype.UUID        `json:"automation_id"`
+	TriggerKey         string             `json:"trigger_key"`
 	OwnerID            pgtype.UUID        `json:"owner_id"`
 	ThreadID           pgtype.UUID        `json:"thread_id"`
 	State              string             `json:"state"`
@@ -165,6 +169,7 @@ type Thread struct {
 	ID           pgtype.UUID        `json:"id"`
 	OwnerID      pgtype.UUID        `json:"owner_id"`
 	TargetKind   string             `json:"target_kind"`
+	AgentName    pgtype.Text        `json:"agent_name"`
 	Target       []byte             `json:"target"`
 	ModelID      pgtype.Text        `json:"model_id"`
 	McpServerIds []byte             `json:"mcp_server_ids"`

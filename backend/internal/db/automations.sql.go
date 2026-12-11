@@ -12,21 +12,21 @@ import (
 )
 
 const createAutomation = `-- name: CreateAutomation :one
-INSERT INTO automations (owner_id,name,trigger_kind,cron_expression,time_zone,webhook_secret_hash,target,prompt_template,policy,notification_settings,continuity) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_hash, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at
+INSERT INTO automations (owner_id,name,trigger_kind,cron_expression,time_zone,webhook_secret_encrypted,target,prompt_template,policy,notification_settings,continuity) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at
 `
 
 type CreateAutomationParams struct {
-	OwnerID              pgtype.UUID `json:"owner_id"`
-	Name                 string      `json:"name"`
-	TriggerKind          string      `json:"trigger_kind"`
-	CronExpression       pgtype.Text `json:"cron_expression"`
-	TimeZone             pgtype.Text `json:"time_zone"`
-	WebhookSecretHash    pgtype.Text `json:"webhook_secret_hash"`
-	Target               []byte      `json:"target"`
-	PromptTemplate       string      `json:"prompt_template"`
-	Policy               string      `json:"policy"`
-	NotificationSettings []byte      `json:"notification_settings"`
-	Continuity           bool        `json:"continuity"`
+	OwnerID                pgtype.UUID `json:"owner_id"`
+	Name                   string      `json:"name"`
+	TriggerKind            string      `json:"trigger_kind"`
+	CronExpression         pgtype.Text `json:"cron_expression"`
+	TimeZone               pgtype.Text `json:"time_zone"`
+	WebhookSecretEncrypted []byte      `json:"webhook_secret_encrypted"`
+	Target                 []byte      `json:"target"`
+	PromptTemplate         string      `json:"prompt_template"`
+	Policy                 string      `json:"policy"`
+	NotificationSettings   []byte      `json:"notification_settings"`
+	Continuity             bool        `json:"continuity"`
 }
 
 func (q *Queries) CreateAutomation(ctx context.Context, arg CreateAutomationParams) (Automation, error) {
@@ -36,7 +36,7 @@ func (q *Queries) CreateAutomation(ctx context.Context, arg CreateAutomationPara
 		arg.TriggerKind,
 		arg.CronExpression,
 		arg.TimeZone,
-		arg.WebhookSecretHash,
+		arg.WebhookSecretEncrypted,
 		arg.Target,
 		arg.PromptTemplate,
 		arg.Policy,
@@ -51,7 +51,7 @@ func (q *Queries) CreateAutomation(ctx context.Context, arg CreateAutomationPara
 		&i.TriggerKind,
 		&i.CronExpression,
 		&i.TimeZone,
-		&i.WebhookSecretHash,
+		&i.WebhookSecretEncrypted,
 		&i.Target,
 		&i.PromptTemplate,
 		&i.Policy,
@@ -82,7 +82,7 @@ func (q *Queries) DeleteOwnedAutomation(ctx context.Context, arg DeleteOwnedAuto
 }
 
 const getOwnedAutomation = `-- name: GetOwnedAutomation :one
-SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_hash, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE id=$1 AND owner_id=$2
+SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE id=$1 AND owner_id=$2
 `
 
 type GetOwnedAutomationParams struct {
@@ -100,7 +100,7 @@ func (q *Queries) GetOwnedAutomation(ctx context.Context, arg GetOwnedAutomation
 		&i.TriggerKind,
 		&i.CronExpression,
 		&i.TimeZone,
-		&i.WebhookSecretHash,
+		&i.WebhookSecretEncrypted,
 		&i.Target,
 		&i.PromptTemplate,
 		&i.Policy,
@@ -114,7 +114,7 @@ func (q *Queries) GetOwnedAutomation(ctx context.Context, arg GetOwnedAutomation
 }
 
 const listOwnedAutomations = `-- name: ListOwnedAutomations :many
-SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_hash, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE owner_id=$1 ORDER BY created_at DESC,id LIMIT $2 OFFSET $3
+SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE owner_id=$1 ORDER BY created_at DESC,id LIMIT $2 OFFSET $3
 `
 
 type ListOwnedAutomationsParams struct {
@@ -139,7 +139,7 @@ func (q *Queries) ListOwnedAutomations(ctx context.Context, arg ListOwnedAutomat
 			&i.TriggerKind,
 			&i.CronExpression,
 			&i.TimeZone,
-			&i.WebhookSecretHash,
+			&i.WebhookSecretEncrypted,
 			&i.Target,
 			&i.PromptTemplate,
 			&i.Policy,

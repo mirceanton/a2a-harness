@@ -12,7 +12,7 @@ import (
 )
 
 const createAgentRequest = `-- name: CreateAgentRequest :one
-INSERT INTO agent_requests (requested_by,kind,name,state) VALUES ($1,$2,$3,$4) RETURNING id, requested_by, kind, name, pr_number, state, created_at, updated_at
+INSERT INTO agent_requests (requested_by,kind,name,state) VALUES ($1,$2,$3,$4) RETURNING id, requested_by, kind, action, name, branch, pr_number, pr_url, state, created_at, updated_at
 `
 
 type CreateAgentRequestParams struct {
@@ -34,8 +34,11 @@ func (q *Queries) CreateAgentRequest(ctx context.Context, arg CreateAgentRequest
 		&i.ID,
 		&i.RequestedBy,
 		&i.Kind,
+		&i.Action,
 		&i.Name,
+		&i.Branch,
 		&i.PrNumber,
+		&i.PrUrl,
 		&i.State,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -44,7 +47,7 @@ func (q *Queries) CreateAgentRequest(ctx context.Context, arg CreateAgentRequest
 }
 
 const getAgentRequest = `-- name: GetAgentRequest :one
-SELECT id, requested_by, kind, name, pr_number, state, created_at, updated_at FROM agent_requests WHERE id=$1
+SELECT id, requested_by, kind, action, name, branch, pr_number, pr_url, state, created_at, updated_at FROM agent_requests WHERE id=$1
 `
 
 func (q *Queries) GetAgentRequest(ctx context.Context, id pgtype.UUID) (AgentRequest, error) {
@@ -54,8 +57,11 @@ func (q *Queries) GetAgentRequest(ctx context.Context, id pgtype.UUID) (AgentReq
 		&i.ID,
 		&i.RequestedBy,
 		&i.Kind,
+		&i.Action,
 		&i.Name,
+		&i.Branch,
 		&i.PrNumber,
+		&i.PrUrl,
 		&i.State,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -64,7 +70,7 @@ func (q *Queries) GetAgentRequest(ctx context.Context, id pgtype.UUID) (AgentReq
 }
 
 const updateAgentRequestState = `-- name: UpdateAgentRequestState :one
-UPDATE agent_requests SET state=$2,updated_at=now() WHERE id=$1 RETURNING id, requested_by, kind, name, pr_number, state, created_at, updated_at
+UPDATE agent_requests SET state=$2,updated_at=now() WHERE id=$1 RETURNING id, requested_by, kind, action, name, branch, pr_number, pr_url, state, created_at, updated_at
 `
 
 type UpdateAgentRequestStateParams struct {
@@ -79,8 +85,11 @@ func (q *Queries) UpdateAgentRequestState(ctx context.Context, arg UpdateAgentRe
 		&i.ID,
 		&i.RequestedBy,
 		&i.Kind,
+		&i.Action,
 		&i.Name,
+		&i.Branch,
 		&i.PrNumber,
+		&i.PrUrl,
 		&i.State,
 		&i.CreatedAt,
 		&i.UpdatedAt,

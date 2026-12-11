@@ -12,11 +12,12 @@ import (
 )
 
 const createRun = `-- name: CreateRun :one
-INSERT INTO runs (automation_id,owner_id,state,trigger_description) VALUES ($1,$2,$3,$4) RETURNING id, automation_id, owner_id, thread_id, state, trigger_description, started_at, finished_at
+INSERT INTO runs (automation_id,trigger_key,owner_id,state,trigger_description) VALUES ($1,$2,$3,$4,$5) RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at
 `
 
 type CreateRunParams struct {
 	AutomationID       pgtype.UUID `json:"automation_id"`
+	TriggerKey         string      `json:"trigger_key"`
 	OwnerID            pgtype.UUID `json:"owner_id"`
 	State              string      `json:"state"`
 	TriggerDescription string      `json:"trigger_description"`
@@ -25,6 +26,7 @@ type CreateRunParams struct {
 func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, error) {
 	row := q.db.QueryRow(ctx, createRun,
 		arg.AutomationID,
+		arg.TriggerKey,
 		arg.OwnerID,
 		arg.State,
 		arg.TriggerDescription,
@@ -33,6 +35,45 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 	err := row.Scan(
 		&i.ID,
 		&i.AutomationID,
+		&i.TriggerKey,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.State,
+		&i.TriggerDescription,
+		&i.StartedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const createRunIfAbsent = `-- name: CreateRunIfAbsent :one
+INSERT INTO runs (automation_id,trigger_key,owner_id,state,trigger_description)
+VALUES ($1,$2,$3,$4,$5)
+ON CONFLICT (automation_id,trigger_key) DO NOTHING
+RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at
+`
+
+type CreateRunIfAbsentParams struct {
+	AutomationID       pgtype.UUID `json:"automation_id"`
+	TriggerKey         string      `json:"trigger_key"`
+	OwnerID            pgtype.UUID `json:"owner_id"`
+	State              string      `json:"state"`
+	TriggerDescription string      `json:"trigger_description"`
+}
+
+func (q *Queries) CreateRunIfAbsent(ctx context.Context, arg CreateRunIfAbsentParams) (Run, error) {
+	row := q.db.QueryRow(ctx, createRunIfAbsent,
+		arg.AutomationID,
+		arg.TriggerKey,
+		arg.OwnerID,
+		arg.State,
+		arg.TriggerDescription,
+	)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AutomationID,
+		&i.TriggerKey,
 		&i.OwnerID,
 		&i.ThreadID,
 		&i.State,
@@ -44,7 +85,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 }
 
 const listAutomationRuns = `-- name: ListAutomationRuns :many
-SELECT id, automation_id, owner_id, thread_id, state, trigger_description, started_at, finished_at FROM runs WHERE automation_id=$1 ORDER BY started_at DESC,id LIMIT $2 OFFSET $3
+SELECT id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at FROM runs WHERE automation_id=$1 ORDER BY started_at DESC,id LIMIT $2 OFFSET $3
 `
 
 type ListAutomationRunsParams struct {
@@ -65,6 +106,7 @@ func (q *Queries) ListAutomationRuns(ctx context.Context, arg ListAutomationRuns
 		if err := rows.Scan(
 			&i.ID,
 			&i.AutomationID,
+			&i.TriggerKey,
 			&i.OwnerID,
 			&i.ThreadID,
 			&i.State,

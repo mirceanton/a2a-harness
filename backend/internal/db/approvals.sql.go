@@ -53,7 +53,7 @@ func (q *Queries) CreateApproval(ctx context.Context, arg CreateApprovalParams) 
 }
 
 const decideApproval = `-- name: DecideApproval :one
-UPDATE approvals SET state=$3,decided_at=now() WHERE id=$1 AND owner_id=$2 AND state='APPROVAL_STATE_PENDING' RETURNING id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at
+UPDATE approvals SET state=$3,decided_at=now() WHERE id=$1 AND owner_id=$2 AND state='PENDING' RETURNING id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at
 `
 
 type DecideApprovalParams struct {
@@ -82,7 +82,7 @@ func (q *Queries) DecideApproval(ctx context.Context, arg DecideApprovalParams) 
 }
 
 const listPendingApprovals = `-- name: ListPendingApprovals :many
-SELECT id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at FROM approvals WHERE owner_id=$1 AND state='APPROVAL_STATE_PENDING' ORDER BY expires_at,id LIMIT $2 OFFSET $3
+SELECT id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at FROM approvals WHERE owner_id=$1 AND state='PENDING' ORDER BY expires_at,id LIMIT $2 OFFSET $3
 `
 
 type ListPendingApprovalsParams struct {

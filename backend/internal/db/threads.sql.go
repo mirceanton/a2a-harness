@@ -12,12 +12,13 @@ import (
 )
 
 const createThread = `-- name: CreateThread :one
-INSERT INTO threads (owner_id,target_kind,target,model_id,mcp_server_ids,title,origin) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, owner_id, target_kind, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at
+INSERT INTO threads (owner_id,target_kind,agent_name,target,model_id,mcp_server_ids,title,origin) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at
 `
 
 type CreateThreadParams struct {
 	OwnerID      pgtype.UUID `json:"owner_id"`
 	TargetKind   string      `json:"target_kind"`
+	AgentName    pgtype.Text `json:"agent_name"`
 	Target       []byte      `json:"target"`
 	ModelID      pgtype.Text `json:"model_id"`
 	McpServerIds []byte      `json:"mcp_server_ids"`
@@ -29,6 +30,7 @@ func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thr
 	row := q.db.QueryRow(ctx, createThread,
 		arg.OwnerID,
 		arg.TargetKind,
+		arg.AgentName,
 		arg.Target,
 		arg.ModelID,
 		arg.McpServerIds,
@@ -40,6 +42,7 @@ func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thr
 		&i.ID,
 		&i.OwnerID,
 		&i.TargetKind,
+		&i.AgentName,
 		&i.Target,
 		&i.ModelID,
 		&i.McpServerIds,
@@ -70,7 +73,7 @@ func (q *Queries) DeleteOwnedThread(ctx context.Context, arg DeleteOwnedThreadPa
 }
 
 const getOwnedThread = `-- name: GetOwnedThread :one
-SELECT id, owner_id, target_kind, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE id=$1 AND owner_id=$2
+SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE id=$1 AND owner_id=$2
 `
 
 type GetOwnedThreadParams struct {
@@ -85,6 +88,7 @@ func (q *Queries) GetOwnedThread(ctx context.Context, arg GetOwnedThreadParams) 
 		&i.ID,
 		&i.OwnerID,
 		&i.TargetKind,
+		&i.AgentName,
 		&i.Target,
 		&i.ModelID,
 		&i.McpServerIds,
@@ -98,7 +102,7 @@ func (q *Queries) GetOwnedThread(ctx context.Context, arg GetOwnedThreadParams) 
 }
 
 const listOwnedThreads = `-- name: ListOwnedThreads :many
-SELECT id, owner_id, target_kind, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE owner_id=$1 ORDER BY last_activity DESC,id LIMIT $2 OFFSET $3
+SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE owner_id=$1 ORDER BY last_activity DESC,id LIMIT $2 OFFSET $3
 `
 
 type ListOwnedThreadsParams struct {
@@ -120,6 +124,7 @@ func (q *Queries) ListOwnedThreads(ctx context.Context, arg ListOwnedThreadsPara
 			&i.ID,
 			&i.OwnerID,
 			&i.TargetKind,
+			&i.AgentName,
 			&i.Target,
 			&i.ModelID,
 			&i.McpServerIds,
