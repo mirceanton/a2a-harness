@@ -1,0 +1,2 @@
+llm-gw with first token (issued before Keycloak scope/role propagation): 401 {"error":"invalid_token"}
+llm-gw after force-sync of token ExternalSecret: 200, model deepseek-v4.1-flash
