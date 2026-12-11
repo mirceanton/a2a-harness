@@ -1,0 +1,71 @@
+"""Deployment configuration, read from environment variables.
+
+A Kagent Harness only accepts literal environment values, so nothing here is a secret: the Keycloak client
+secret is added to token requests by the sandbox's egress gateway (see examples/agentgateway/generic-agent/).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+# What to send as the client credential on the Keycloak token endpoint.
+CLIENT_AUTH_SECRET = "secret"  # client_secret_post, GENERIC_AGENT_CLIENT_SECRET (local runs, tests)
+CLIENT_AUTH_EGRESS = "egress"  # a placeholder `Authorization: Basic` header that the egress gateway fills in
+
+# Value the egress gateway replaces; Kagent documents this exact placeholder.
+EGRESS_PLACEHOLDER = "kagent-credential-injected"
+
+
+def _split(value: str) -> frozenset[str]:
+    return frozenset(item.strip() for item in value.split(",") if item.strip())
+
+
+@dataclass(frozen=True)
+class Settings:
+    llm_base_url: str  # OpenAI-compatible base URL, e.g. https://llm-gw.example/v1
+    mcp_base_url: str  # MCP server `x` is served at <mcp_base_url>/x
+    allowed_models: frozenset[str]
+    allowed_mcp_servers: frozenset[str]
+    token_url: str  # Keycloak token endpoint
+    client_id: str  # this agent's confidential Keycloak client
+    client_auth: str = CLIENT_AUTH_EGRESS
+    client_secret: str = ""
+    gateway_audience: str = "agentgateway"
+    default_system_prompt: str = "You are a helpful assistant."
+    exchange_skew_seconds: int = 30  # re-exchange this long before the exchanged token expires
+    exchange_timeout_seconds: float = 10.0
+    exchange_cache_size: int = 1024
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
+        env = os.environ if env is None else env
+
+        def required(name: str) -> str:
+            value = env.get(name, "").strip()
+            if not value:
+                raise ValueError(f"{name} is required")
+            return value
+
+        client_auth = env.get("GENERIC_AGENT_CLIENT_AUTH", CLIENT_AUTH_EGRESS)
+        if client_auth not in (CLIENT_AUTH_SECRET, CLIENT_AUTH_EGRESS):
+            raise ValueError(f"GENERIC_AGENT_CLIENT_AUTH must be {CLIENT_AUTH_SECRET!r} or {CLIENT_AUTH_EGRESS!r}")
+        client_secret = env.get("GENERIC_AGENT_CLIENT_SECRET", "")
+        if client_auth == CLIENT_AUTH_SECRET and not client_secret:
+            raise ValueError("GENERIC_AGENT_CLIENT_SECRET is required when GENERIC_AGENT_CLIENT_AUTH=secret")
+        allowed_models = _split(env.get("GENERIC_AGENT_ALLOWED_MODELS", ""))
+        if not allowed_models:
+            raise ValueError("GENERIC_AGENT_ALLOWED_MODELS must list at least one model")
+        return cls(
+            llm_base_url=required("GENERIC_AGENT_LLM_BASE_URL").rstrip("/"),
+            mcp_base_url=required("GENERIC_AGENT_MCP_BASE_URL").rstrip("/"),
+            allowed_models=allowed_models,
+            allowed_mcp_servers=_split(env.get("GENERIC_AGENT_ALLOWED_MCP_SERVERS", "")),
+            token_url=required("GENERIC_AGENT_TOKEN_URL"),
+            client_id=required("GENERIC_AGENT_CLIENT_ID"),
+            client_auth=client_auth,
+            client_secret=client_secret,
+            gateway_audience=env.get("GENERIC_AGENT_GATEWAY_AUDIENCE", "agentgateway"),
+            default_system_prompt=env.get("GENERIC_AGENT_DEFAULT_SYSTEM_PROMPT", cls.default_system_prompt),
+        )
