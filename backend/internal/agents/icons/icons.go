@@ -5,8 +5,9 @@
 // initials, so an agent that is down still gets an icon.
 //
 // The route lives under /api/, so the server wraps it with the registry
-// middleware automatically — T05's auth middleware applies with no extra
-// wiring here (see module.go).
+// middleware (T05's anonymous-safe session middleware) automatically; the
+// composition root additionally wraps it with auth.Require so only signed-in
+// users fetch icons (see module.go).
 package icons
 
 import (

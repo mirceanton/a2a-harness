@@ -27,16 +27,16 @@ import (
 //	ICON_CACHE_TTL     how long fetched icon bytes are reused (default 1h)
 //
 // Auth: the route lives under /api/, so the server wraps it with the registry
-// middleware automatically — once T05 registers its auth middleware, icons
-// require sign-in with no change here. WithMiddleware additionally wraps the
-// handler at registration time (the plain-HTTP counterpart of the catalog's
-// WithHandlerOptions), for tests or an explicit auth wrapper. T05 wiring:
+// middleware automatically; T05's session middleware is anonymous-safe, so the
+// route is additionally wrapped with auth.Require (the plain-HTTP counterpart
+// of the catalog's WithHandlerOptions + auth.Interceptor). WithTokenSource
+// enables the card-iconUrl source: cards are fetched through the gateway as
+// the caller. The composition root wires both:
 //
-//	icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Middleware))
+//	icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require))
 //
-// WithTokenSource also enables the card-iconUrl source: cards are fetched
-// through the gateway as the caller. Without it the chain starts at the CRD
-// annotation (Kagent cards carry no iconUrl today, S4).
+// Without a token source the chain starts at the CRD annotation (Kagent cards
+// carry no iconUrl today, S4).
 type Module struct {
 	lookup     Lookup
 	cards      catalog.CardFetcher

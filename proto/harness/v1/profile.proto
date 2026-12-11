@@ -24,6 +24,8 @@ message GetProfileResponse {
   string email = 3;
   string realm = 4;
   repeated string roles = 5;
+  string initials = 6;
+  bool is_admin = 7;
 }
 enum NotificationChannel {
   NOTIFICATION_CHANNEL_UNSPECIFIED = 0;
@@ -161,6 +163,9 @@ message AccessEntry {
   Model model = 5;
   McpServer mcp_server = 6;
   Agent agent = 7;
+  // Set when the guarding policy could not be parsed or evaluated: the item
+  // is shown as unknown instead of silently granted or dropped.
+  string unknown_reason = 8;
 }
 
 // ListAccessRequest selects a page and optional resource kind.

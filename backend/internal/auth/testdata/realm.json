@@ -1,0 +1,59 @@
+{
+  "realm": "harness-test",
+  "enabled": true,
+  "sslRequired": "none",
+  "displayName": "Harness Integration Test",
+  "accessTokenLifespan": 60,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "harness-admin",
+        "description": "Harness test administrator"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "harness",
+      "name": "harness integration test",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "publicClient": false,
+      "secret": "harness-test-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "attributes": {
+        "post.logout.redirect.uris": "*",
+        "client.secret.creation.time": "0"
+      },
+      "defaultClientScopes": ["profile", "email", "roles", "web-origins", "acr"]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Harness",
+      "email": "alice@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice-test-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["harness-admin"]
+    }
+  ]
+}

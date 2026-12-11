@@ -1,0 +1,129 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+	"unicode"
+
+	"connectrpc.com/connect"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
+	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
+	"github.com/mirceanton/a2a-harness/backend/internal/config"
+)
+
+// profileHandler is the single ProfileService implementation. T33/T34 should
+// extend this type for their profile RPCs, not register a second service.
+type profileHandler struct {
+	harnessv1connect.UnimplementedProfileServiceHandler
+	realm string
+}
+
+func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harnessv1.GetProfileRequest]) (*connect.Response[harnessv1.GetProfileResponse], error) {
+	user, ok := FromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+	}
+	return connect.NewResponse(&harnessv1.GetProfileResponse{
+		DisplayName: user.Name,
+		Username:    user.Subject,
+		Email:       user.Email,
+		Realm:       h.realm,
+		Roles:       append([]string(nil), user.Roles...),
+		Initials:    profileInitials(user.Name),
+		IsAdmin:     user.IsAdmin,
+	}), nil
+}
+
+func profileInitials(name string) string {
+	var initials []rune
+	for _, word := range strings.Fields(name) {
+		for _, r := range word {
+			initials = append(initials, unicode.ToUpper(r))
+			break
+		}
+		if len(initials) == 2 {
+			break
+		}
+	}
+	return string(initials)
+}
+
+func realmFromIssuer(issuer string) string {
+	u, err := url.Parse(issuer)
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) >= 2 && parts[len(parts)-2] == "realms" {
+		return parts[len(parts)-1]
+	}
+	return ""
+}
+
+func (s *serverState) logout(w http.ResponseWriter, r *http.Request) {
+	dest := "/"
+	cookie, err := r.Cookie(SessionCookieName)
+	if err == nil {
+		hash, hashErr := HashSessionID(cookie.Value)
+		if hashErr == nil {
+			session, loadErr := s.store.Load(r.Context(), hash)
+			_ = s.store.Delete(r.Context(), hash[:])
+			if loadErr == nil && session.Tokens.IDToken != "" && s.endSessionEndpoint != "" {
+				if endpoint, parseErr := url.Parse(s.endSessionEndpoint); parseErr == nil {
+					query := endpoint.Query()
+					query.Set("id_token_hint", session.Tokens.IDToken)
+					query.Set("post_logout_redirect_uri", s.publicOrigin+"/")
+					endpoint.RawQuery = query.Encode()
+					dest = endpoint.String()
+				}
+			}
+		}
+	}
+	http.SetCookie(w, &http.Cookie{Name: SessionCookieName, Path: "/", Secure: !s.insecureCookies, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	http.Redirect(w, r, dest, http.StatusFound)
+}
+
+// CleanupRunner returns a worker that periodically removes expired sessions.
+func CleanupRunner(store *Store, interval time.Duration) func(context.Context) error {
+	if interval <= 0 {
+		interval = 15 * time.Minute
+	}
+	return func(ctx context.Context) error {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-ticker.C:
+				if err := store.DeleteExpired(ctx); err != nil {
+					return err
+				}
+			}
+		}
+	}
+}
+
+func configuredKeyring() (*Keyring, error) {
+	key, err := config.String("SESSION_KEY")
+	if err != nil {
+		return nil, err
+	}
+	old, err := config.String("SESSION_KEYS_OLD")
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]string{"active": key}
+	for _, entry := range strings.Fields(old) {
+		id, value, ok := strings.Cut(entry, ":")
+		if !ok {
+			return nil, errors.New("SESSION_KEYS_OLD entries must be id:base64")
+		}
+		keys[id] = value
+	}
+	return NewKeyring("active", keys)
+}

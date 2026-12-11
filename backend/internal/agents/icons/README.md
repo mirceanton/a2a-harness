@@ -44,15 +44,16 @@ host is not hammered but a recovered one is retried. Icon-source resolution
 (card fetches) is cached 60 s and single-flighted per agent. Responses:
 `Cache-Control: public, max-age=3600` + SHA-256 ETag, `If-None-Match` → 304.
 
-## Auth wiring (T05)
+## Auth wiring (T05, merged)
 
-The route lives under `/api/`, so the server wraps it with the registry
-middleware automatically — T05's auth applies with **no change here**.
-`WithMiddleware` is the explicit, pluggable counterpart of the catalog's
-`WithHandlerOptions`; `WithTokenSource` enables the card source. One line:
+The `/api/` route picks up the registry middleware automatically, but T05's
+session middleware is anonymous-safe — it attaches identity without rejecting.
+The composition root therefore wraps the handler with `auth.Require` (the
+plain-HTTP counterpart of the catalog's `WithHandlerOptions` +
+`auth.Interceptor`) and enables the card source with `auth.AccessToken`:
 
 ```go
-icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Middleware))
+icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require))
 ```
 
 `WithLookup` can share T10's catalog instance (`catalogModule.Catalog()`);
