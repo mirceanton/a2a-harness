@@ -1,0 +1,82 @@
+# Test overlay: the shipped manifests, renamed into harness-spikes (names spike-t09-*, paths /spike-t09...) and
+# pointed at the stub. Build with:  kubectl kustomize --load-restrictor LoadRestrictionsNone test/
+# Not part of the reference config.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: harness-spikes
+namePrefix: spike-t09-
+labels:
+- pairs: {app.kubernetes.io/part-of: harness-spikes}
+  includeSelectors: false
+resources:
+- ../a2a/backend.yaml
+- ../a2a/route.yaml
+- ../a2a/policy-backend.yaml
+- ../a2a/policy-route.yaml
+- ../a2a/policy-authz.yaml
+- ../speech/backend.yaml
+- ../speech/route.yaml
+- ../speech/policy.yaml
+- ../mcp/agent-credential.yaml
+- ../mcp/user-credential.yaml
+- ../mcp/optional/tool-deny.yaml
+- ../auth/on-behalf-of.yaml
+- stub.yaml
+configMapGenerator:
+- name: stub-script
+  files: [stub.py]
+generatorOptions: {disableNameSuffixHash: true}
+configurations: [nameref.yaml]
+patches:
+# --- a2a: prefix the path, strip it again before the stub, point the backend at the stub
+- target: {kind: HTTPRoute, name: kagent-a2a}
+  patch: |-
+    - {op: replace, path: /spec/rules/0/matches/0/path/value, value: /spike-t09-a2a/agents/}
+    - op: add
+      path: /spec/rules/0/filters
+      value: [{type: URLRewrite, urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /agents/}}}]
+- target: {kind: AgentgatewayBackend, name: kagent-a2a}
+  patch: |-
+    - {op: replace, path: /spec/a2a/host, value: spike-t09-stub.harness-spikes.svc.cluster.local}
+    - {op: replace, path: /spec/a2a/port, value: 8080}
+# --- speech
+- target: {kind: HTTPRoute, name: speech}
+  patch: |-
+    - {op: replace, path: /spec/rules/0/matches/0/path/value, value: /spike-t09-speech/v1/audio/}
+    - op: add
+      path: /spec/rules/0/filters
+      value: [{type: URLRewrite, urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /v1/audio/}}}]
+- target: {kind: AgentgatewayBackend, name: speech}
+  patch: |-
+    - {op: replace, path: /spec/ai/provider/host, value: spike-t09-stub.harness-spikes.svc.cluster.local}
+    - {op: replace, path: /spec/ai/provider/port, value: 8080}
+- target: {kind: AgentgatewayPolicy, name: speech-backend}
+  patch: |-
+    - {op: replace, path: /spec/backend/auth/secretRef/name, value: spike-t09-speech-token}
+# --- mcp
+- target: {kind: HTTPRoute, name: example-agent-mcp}
+  patch: |-
+    - {op: replace, path: /spec/rules/0/matches/0/path/value, value: /spike-t09-mcp/example-agent}
+- target: {kind: HTTPRoute, name: example-user-mcp}
+  patch: |-
+    - {op: replace, path: /spec/rules/0/matches/0/path/value, value: /spike-t09-mcp/example-user}
+- target: {kind: AgentgatewayBackend, name: example-agent-mcp}
+  patch: |-
+    - {op: replace, path: /spec/mcp/targets/0/static/host, value: spike-t09-stub.harness-spikes.svc.cluster.local}
+- target: {kind: AgentgatewayBackend, name: example-user-mcp}
+  patch: |-
+    - {op: replace, path: /spec/mcp/targets/0/static/host, value: spike-t09-stub.harness-spikes.svc.cluster.local}
+- target: {kind: AgentgatewayPolicy, name: example-agent-mcp}
+  patch: |-
+    - {op: replace, path: /spec/backend/auth/secretRef/name, value: spike-t09-example-agent-mcp-secret}
+- target: {kind: AgentgatewayPolicy, name: example-user-mcp}
+  patch: |-
+    - {op: replace, path: /spec/backend/extAuth/backendRef/name, value: stub}
+    - {op: replace, path: /spec/backend/extAuth/backendRef/namespace, value: harness-spikes}
+    - {op: replace, path: /spec/backend/extAuth/backendRef/port, value: 8080}
+# --- agents-only rule names the test agent client
+- target: {kind: AgentgatewayPolicy, name: example-user-mcp-agents-only}
+  patch: |-
+    - op: replace
+      path: /spec/traffic/authorization/policy/matchExpressions/0
+      value: 'has(jwt.act) && jwt.azp == jwt.act.sub && jwt.azp in ["spike-t09-agent"]'
