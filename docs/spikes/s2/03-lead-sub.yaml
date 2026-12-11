@@ -1,0 +1,274 @@
+# Spike S2 live verification: lead via native subAgent binding (AgentTemplate compiled into the lead's Actor).
+# Same bundle as 01-member.yaml (owner's declarative identity chain, S3/S4 pattern).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s2v-lead-sub-worker
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spike-s2v-lead-sub-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [spike-s2v-lead-sub-token]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spike-s2v-lead-sub-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spike-s2v-lead-sub-credential-provider
+subjects:
+  - kind: ServiceAccount
+    name: k8s-credential-provider
+    namespace: substrate-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spike-s2v-lead-sub-prompt
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+data:
+  prompt.md: |
+    You are a team lead for spike S2 verification. You do no work yourself.
+    For any calculation request, delegate to your calculator subagent (transfer the
+    turn to it). Never calculate yourself and never answer without delegating.
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: spike-s2v-lead-sub-oidc
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  length: 64
+  digits: 10
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s2v-lead-sub-oidc
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: "0"
+  target:
+    name: spike-s2v-lead-sub-oidc
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels: { external-secrets.io/type: webhook }
+      data:
+        client-id: spike-s2v-lead-sub
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: spike-s2v-lead-sub-oidc
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s2v-lead-sub
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  clusterRealmRef: { name: homelab-utils }
+  clientId: spike-s2v-lead-sub
+  clientSecretRef: { create: false, name: spike-s2v-lead-sub-oidc }
+  definition:
+    name: Spike S2v sub
+    description: S2 live-verification team lead (temporary)
+    protocol: openid-connect
+    publicClient: false
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    defaultClientScopes: ["roles", "agentgateway-audience"]
+    attributes:
+      access.token.lifespan: "86400"
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+  name: spike-s2v-lead-sub-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  url: https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/token
+  method: POST
+  headers: { Content-Type: application/x-www-form-urlencoded }
+  body: 'grant_type=client_credentials&client_id={{ index .oidc "client-id" | urlquery }}&client_secret={{ index .oidc "client-secret" | urlquery }}&scope=openid'
+  result: { jsonPath: "$" }
+  secrets:
+    - name: oidc
+      secretRef: { name: spike-s2v-lead-sub-oidc }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s2v-lead-sub-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: 12h
+  target:
+    name: spike-s2v-lead-sub-token
+    creationPolicy: Owner
+    template:
+      data:
+        token: "{{ .access_token }}"
+        authorization: "Bearer {{ .access_token }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Webhook
+          name: spike-s2v-lead-sub-token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s2v-lead-sub
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: spike-s2v-lead-sub-token
+  apiKeySecretKey: token
+  openAI:
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+    apiFormat: chatCompletions
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: spike-s2v-lead-sub-model
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  subject:
+    serviceAccountRef: { name: spike-s2v-lead-sub }
+  role: { name: model.deepseek-v4.1-flash, clientId: agentgateway }
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s2v-lead-sub
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+    kagent.dev/worker-pool-name: spike-s2v-lead-sub
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef: { name: gvisor-default }
+  template:
+    serviceAccountName: spike-s2v-lead-sub-worker
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s2v-lead-sub
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef: { name: spike-s2v-lead-sub }
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: spike-s2v-lead-sub-mcp-utils
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  subject:
+    serviceAccountRef: { name: spike-s2v-lead-sub }
+  role: { name: mcp.utils }
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: spike-s2v-lead-sub-utils
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  description: Date/time and exact decimal calculator via AgentGateway (lead-sub identity)
+  protocol: STREAMABLE_HTTP
+  url: https://mcp-gw.home.mirceanton.com/mcp/utils
+  headersFrom:
+    - name: Authorization
+      valueFrom: { type: Secret, name: spike-s2v-lead-sub-token, key: authorization }
+---
+# The compiled subagent runs inside the LEAD's Actor, so the template references the
+# LEAD's ModelConfig and MCP server (same approach as the original S2 manifests): the
+# whole tree runs under the lead's identity and credential-provider RBAC.
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: spike-s2v-member-tmpl
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  description: S2 live-verification member behaviour, compiled into the lead-sub runtime.
+  modelConfig: { name: spike-s2v-lead-sub }
+  systemPrompt: |
+    You are a calculation specialist for spike S2 verification. Reply briefly.
+    When asked to compute arithmetic, call utils_calculate with the expression.
+    Always use the tool; never answer from memory. Report the tool result verbatim.
+    If a tool call is rejected by the human, say exactly: The calculation was rejected.
+  tools:
+    - mcp:
+        server: { kind: RemoteMCPServer, name: spike-s2v-lead-sub-utils }
+        tools: [utils_get_current_datetime]
+    - mcp:
+        server: { kind: RemoteMCPServer, name: spike-s2v-lead-sub-utils }
+        tools: [utils_calculate]
+        requireApproval: true
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s2v-lead-sub
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  annotations:
+    harness.mirceanton.com/kind: team
+spec:
+  harnessRef: { name: spike-s2v-lead-sub }
+  template:
+    inline:
+      description: S2 live-verification lead. Member compiled in as a subAgent tool binding.
+      modelConfig: { name: spike-s2v-lead-sub }
+      systemPromptFrom: { name: spike-s2v-lead-sub-prompt, key: prompt.md }
+      tools:
+        - subAgent:
+            name: calculator
+            description: Calculation specialist. Computes arithmetic with the utils_calculate tool, which requires human approval.
+            templateRef: { name: spike-s2v-member-tmpl }

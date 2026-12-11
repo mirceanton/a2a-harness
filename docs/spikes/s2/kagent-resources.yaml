@@ -1,0 +1,261 @@
+# Spike S2 · Kagent resources
+# ServiceAccounts, WorkerPools, Harnesses, ModelConfigs, RemoteMCPServers,
+# AgentTemplates, and Agents for the two-agent HITL propagation test.
+---
+# === ServiceAccounts ===
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s2-lead-worker
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s2-member-worker
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+---
+# === WorkerPools ===
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s2-lead
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  replicas: 1
+  sandboxClasses:
+  - configRef:
+      name: gvisor-default
+    name: gvisor
+  template:
+    serviceAccountName: spike-s2-lead-worker
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s2-member
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  replicas: 1
+  sandboxClasses:
+  - configRef:
+      name: gvisor-default
+    name: gvisor
+  template:
+    serviceAccountName: spike-s2-member-worker
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+---
+# === Harnesses ===
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s2-lead
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  kagent: {}
+  substrate:
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/
+    workerPoolRef:
+      name: spike-s2-lead
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s2-member
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  kagent: {}
+  substrate:
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/
+    workerPoolRef:
+      name: spike-s2-member
+---
+# === ModelConfigs ===
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s2-lead
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  apiKeySecret: spike-s2-lead-token
+  apiKeySecretKey: token
+  model: deepseek-v4.1-flash
+  openAI:
+    apiFormat: chatCompletions
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+  provider: OpenAI
+  stream: true
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s2-member
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  apiKeySecret: spike-s2-member-token
+  apiKeySecretKey: token
+  model: deepseek-v4.1-flash
+  openAI:
+    apiFormat: chatCompletions
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+  provider: OpenAI
+  stream: true
+---
+# === RemoteMCPServers (one per agent, pointing to utils) ===
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: spike-s2-lead-utils
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  description: Date/time utils via AgentGateway (spike-s2-lead identity)
+  headersFrom:
+  - name: Authorization
+    valueFrom:
+      key: authorization
+      name: spike-s2-lead-token
+      type: Secret
+  protocol: STREAMABLE_HTTP
+  terminateOnClose: true
+  timeout: 30s
+  url: https://mcp-gw.home.mirceanton.com/mcp/utils
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: spike-s2-member-utils
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  description: Date/time utils via AgentGateway (spike-s2-member identity)
+  headersFrom:
+  - name: Authorization
+    valueFrom:
+      key: authorization
+      name: spike-s2-member-token
+      type: Secret
+  protocol: STREAMABLE_HTTP
+  terminateOnClose: true
+  timeout: 30s
+  url: https://mcp-gw.home.mirceanton.com/mcp/utils
+---
+# === AgentTemplate: spike-s2-member-tmpl ===
+# A simple agent that calls utils_get_current_datetime.
+# The tool requires approval, so any invocation pauses for human input.
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: spike-s2-member-tmpl
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  description: Spike S2 member - gets current time, requires approval
+  modelConfig:
+    name: spike-s2-lead
+  systemPrompt: >
+    You are a time-checking assistant. When asked for the current time,
+    call the utils_get_current_datetime tool. Do NOT answer without
+    calling the tool first. Always call the tool.
+  tools:
+  - mcp:
+      server:
+        kind: RemoteMCPServer
+        name: spike-s2-lead-utils
+      tools:
+      - utils_get_current_datetime
+      requireApproval: true
+---
+# === AgentTemplate: spike-s2-lead-tmpl ===
+# A team lead that has the member as a subAgent tool.
+# When asked for the time, delegates to the member.
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: spike-s2-lead-tmpl
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  description: Spike S2 lead - delegates time requests to the member subagent
+  modelConfig:
+    name: spike-s2-lead
+  systemPrompt: >
+    You are a team lead assistant. You have a single team member called
+    "time-checker" who can get the current time. When asked for the
+    current time, delegate to your time-checker member. Do NOT answer
+    time questions yourself - always use the time-checker tool.
+  tools:
+  - subAgent:
+      name: time-checker
+      description: Delegates time-related questions to the time-checker
+        specialist. The specialist can get the current date and time but
+        requires approval before doing so.
+      templateRef:
+        name: spike-s2-member-tmpl
+---
+# === Agent: spike-s2-member (standalone, for direct test) ===
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s2-member
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  harnessRef:
+    name: spike-s2-member
+  template:
+    inline:
+      description: Spike S2 member agent - gets current time with approval
+      systemPrompt: >
+        You are a time-checking assistant. When asked for the current time,
+        call the utils_get_current_datetime tool. Do NOT answer without
+        calling the tool first. Always call the tool.
+      modelConfig:
+        name: spike-s2-member
+      tools:
+      - mcp:
+          server:
+            kind: RemoteMCPServer
+            name: spike-s2-member-utils
+          tools:
+          - utils_get_current_datetime
+          requireApproval: true
+---
+# === Agent: spike-s2-lead (team lead) ===
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s2-lead
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+spec:
+  harnessRef:
+    name: spike-s2-lead
+  template:
+    ref:
+      name: spike-s2-lead-tmpl

@@ -1,0 +1,237 @@
+# Spike S2 live verification: lead via controller MCP invoke_agent (owner's coordinator pattern, S4).
+# Same bundle as 01-member.yaml (owner's declarative identity chain, S3/S4 pattern).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s2v-lead-mcp-worker
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spike-s2v-lead-mcp-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [spike-s2v-lead-mcp-token]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spike-s2v-lead-mcp-credential-provider
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spike-s2v-lead-mcp-credential-provider
+subjects:
+  - kind: ServiceAccount
+    name: k8s-credential-provider
+    namespace: substrate-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spike-s2v-lead-mcp-prompt
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+data:
+  prompt.md: |
+    You are a team lead for spike S2 verification. You do no work yourself.
+    For any calculation request, call invoke_agent with agent
+    {"namespace":"ai-agents","name":"spike-s2v-member"} and the user's request as
+    the message. If the returned task is not completed, call get_task with its
+    session_id and task_id to read the result. Report the member's answer verbatim.
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: spike-s2v-lead-mcp-oidc
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  length: 64
+  digits: 10
+  symbols: 0
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s2v-lead-mcp-oidc
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: "0"
+  target:
+    name: spike-s2v-lead-mcp-oidc
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels: { external-secrets.io/type: webhook }
+      data:
+        client-id: spike-s2v-lead-mcp
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: spike-s2v-lead-mcp-oidc
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata:
+  name: spike-s2v-lead-mcp
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  clusterRealmRef: { name: homelab-utils }
+  clientId: spike-s2v-lead-mcp
+  clientSecretRef: { create: false, name: spike-s2v-lead-mcp-oidc }
+  definition:
+    name: Spike S2v mcp
+    description: S2 live-verification team lead (temporary)
+    protocol: openid-connect
+    publicClient: false
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    defaultClientScopes: ["roles", "agentgateway-audience"]
+    attributes:
+      access.token.lifespan: "86400"
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+  name: spike-s2v-lead-mcp-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  url: https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/token
+  method: POST
+  headers: { Content-Type: application/x-www-form-urlencoded }
+  body: 'grant_type=client_credentials&client_id={{ index .oidc "client-id" | urlquery }}&client_secret={{ index .oidc "client-secret" | urlquery }}&scope=openid'
+  result: { jsonPath: "$" }
+  secrets:
+    - name: oidc
+      secretRef: { name: spike-s2v-lead-mcp-oidc }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spike-s2v-lead-mcp-token
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  refreshInterval: 12h
+  target:
+    name: spike-s2v-lead-mcp-token
+    creationPolicy: Owner
+    template:
+      data:
+        token: "{{ .access_token }}"
+        authorization: "Bearer {{ .access_token }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Webhook
+          name: spike-s2v-lead-mcp-token
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s2v-lead-mcp
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  apiKeySecret: spike-s2v-lead-mcp-token
+  apiKeySecretKey: token
+  openAI:
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+    apiFormat: chatCompletions
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRoleMapping
+metadata:
+  name: spike-s2v-lead-mcp-model
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  subject:
+    serviceAccountRef: { name: spike-s2v-lead-mcp }
+  role: { name: model.deepseek-v4.1-flash, clientId: agentgateway }
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s2v-lead-mcp
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+    kagent.dev/worker-pool-name: spike-s2v-lead-mcp
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef: { name: gvisor-default }
+  template:
+    serviceAccountName: spike-s2v-lead-mcp-worker
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s2v-lead-mcp
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef: { name: spike-s2v-lead-mcp }
+    snapshotPolicy:
+      location: s3://kagent-snapshots/kagent/
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: spike-s2v-controller
+  namespace: ai-agents
+  labels: { app.kubernetes.io/part-of: harness-spikes }
+spec:
+  description: Kagent controller MCP (agent delegation; internal and unauthenticated)
+  protocol: STREAMABLE_HTTP
+  url: http://kagent-controller.ai-system:8083/mcp
+  terminateOnClose: true
+  timeout: 30s
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s2v-lead-mcp
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+  annotations:
+    harness.mirceanton.com/kind: team
+spec:
+  harnessRef: { name: spike-s2v-lead-mcp }
+  template:
+    inline:
+      description: S2 live-verification lead. Delegates to spike-s2v-member via the controller MCP (coordinator pattern).
+      modelConfig: { name: spike-s2v-lead-mcp }
+      systemPromptFrom: { name: spike-s2v-lead-mcp-prompt, key: prompt.md }
+      tools:
+        - mcp:
+            server: { kind: RemoteMCPServer, name: spike-s2v-controller }
+            tools: [invoke_agent, get_task, list_agents, list_tasks]
