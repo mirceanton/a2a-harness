@@ -361,7 +361,8 @@ export const StreamChatRequestSchema: GenMessage<StreamChatRequest> = /*@__PURE_
   messageDesc(file_harness_v1_chat, 10);
 
 /**
- * StreamChatResponse contains a single durable event.
+ * StreamChatResponse contains a single durable event. A response with no event is a keepalive sent while the
+ * stream is idle (every 20 seconds) and once when the stream opens; clients ignore it.
  *
  * @generated from message harness.v1.StreamChatResponse
  */
