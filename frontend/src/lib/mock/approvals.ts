@@ -12,6 +12,8 @@ const expires = (seconds: number) => ({
 });
 export const mockApprovals = [
   create(ApprovalSchema, {
+    isOwn: true,
+    ownerDisplayName: "Mircea Anton",
     id: "approval-1",
     chatId: "c2",
     taskId: "t",
@@ -33,6 +35,8 @@ export const mockApprovals = [
     ],
   }),
   create(ApprovalSchema, {
+    isOwn: true,
+    ownerDisplayName: "Mircea Anton",
     id: "approval-2",
     chatId: "mock-question",
     taskId: "question",
@@ -50,6 +54,8 @@ export const mockApprovals = [
     ],
   }),
   create(ApprovalSchema, {
+    isOwn: true,
+    ownerDisplayName: "Mircea Anton",
     id: "approval-3",
     chatId: "mock-expired",
     state: ApprovalState.EXPIRED,
@@ -57,11 +63,28 @@ export const mockApprovals = [
     kind: ApprovalKind.TOOL_APPROVAL,
   }),
   create(ApprovalSchema, {
+    isOwn: true,
+    ownerDisplayName: "Mircea Anton",
     id: "approval-4",
     chatId: "mock-decided",
     state: ApprovalState.APPROVED,
     title: "Approved request",
     kind: ApprovalKind.TOOL_APPROVAL,
+  }),
+  create(ApprovalSchema, {
+    id: "approval-other",
+    chatId: "another-chat",
+    taskId: "other-task",
+    agentName: "gitops-fixer",
+    title: "Deploy configuration",
+    ownerDisplayName: "Alice Example",
+    isOwn: false,
+    state: ApprovalState.PENDING,
+    kind: ApprovalKind.TOOL_APPROVAL,
+    expiresAt: expires(5400),
+    tools: [
+      { id: "other-tool", name: "deploy", args: { environment: "production" } },
+    ],
   }),
 ];
 export function mockGet(id: string) {
@@ -71,6 +94,8 @@ export function mockGet(id: string) {
 }
 export function mockDecide(id: string, state: ApprovalState) {
   const a = mockGet(id);
+  if (!a.isOwn && state !== ApprovalState.CANCELED)
+    throw new ConnectError("only the owner can decide", Code.PermissionDenied);
   if (
     a.state !== ApprovalState.PENDING ||
     (a.expiresAt && Number(a.expiresAt.seconds) * 1000 <= Date.now())

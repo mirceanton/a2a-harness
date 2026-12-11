@@ -99,6 +99,7 @@
         : ""}</span
     ><span class="state">{stateLabel}</span>
   </div>
+  {#if adminOnly}<p>Owner: {approval.ownerDisplayName || "Unknown"}</p>{/if}
   {#if approval.description}<p>{approval.description}</p>{/if}
   {#if approval.kind === ApprovalKind.ASK_USER}
     {#each approval.questions as question, i (i)}

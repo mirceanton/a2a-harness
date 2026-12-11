@@ -15,7 +15,12 @@
     runs = $state<Run[]>([]),
     filter = $state("All"),
     error = $state(""),
-    loading = $state(true);
+    loading = $state(true),
+    isAdmin = $state(false),
+    showAllUsers = $state(false),
+    otherItems = $state<Approval[]>([]),
+    otherLoading = $state(false),
+    otherError = $state("");
   const filtered = $derived(
     runs.filter(
       (r) =>
@@ -28,7 +33,38 @@
   );
   onMount(() => {
     void load();
+    void loadProfile();
   });
+  async function loadProfile() {
+    try {
+      isAdmin = (await clients.profile.getProfile({})).isAdmin;
+    } catch {
+      /* Personal inbox remains available. */
+    }
+  }
+  async function toggleAllUsers() {
+    showAllUsers = !showAllUsers;
+    if (!showAllUsers) return;
+    otherLoading = true;
+    otherError = "";
+    try {
+      let token = "";
+      const all: Approval[] = [];
+      do {
+        const page = await approvals.list("", false, token, true);
+        all.push(...page.approvals.filter((a) => !a.isOwn));
+        token = page.nextPageToken;
+      } while (token);
+      otherItems = all;
+    } catch {
+      otherError = "Other users' approvals could not be loaded.";
+    } finally {
+      otherLoading = false;
+    }
+  }
+  function updateOther(a: Approval) {
+    otherItems = otherItems.map((item) => (item.id === a.id ? a : item));
+  }
   async function load() {
     try {
       let token = "";
@@ -89,6 +125,26 @@
             </div>{:else}<p>Nothing waiting for approval.</p>{/each}
         </div>
       </section>{/if}
+    {#if isAdmin && (filter === "All" || filter === "Waiting")}
+      <section aria-label="All users approvals">
+        <button aria-expanded={showAllUsers} onclick={toggleAllUsers}
+          >All users</button
+        >
+        {#if showAllUsers}
+          <h2>Other users' pending approvals</h2>
+          {#if otherError}<p role="alert">{otherError}</p>{/if}
+          {#if otherLoading}<p>Loading…</p>{:else}
+            <div class="cards">
+              {#each otherItems as item (item.id)}<ApprovalCard
+                  approval={item}
+                  adminOnly={!item.isOwn}
+                  onchange={updateOther}
+                />{:else}<p>No other users' pending approvals.</p>{/each}
+            </div>
+          {/if}
+        {/if}
+      </section>
+    {/if}
     <section>
       <h2>Recent runs</h2>
       {#if filtered.length}<div class="runs">

@@ -56,23 +56,32 @@ export function createMockTransport(): Transport {
         username: "mircea",
         email: "mircea@example.com",
         realm: "homelab",
-        roles: ["user"],
+        roles: ["user", "admin"],
+        isAdmin: true,
       }),
     });
     service(InboxService, {
       listApprovals: (req) => ({
         approvals: mockApprovals.filter(
           (a) =>
+            (req.allUsers || a.isOwn) &&
             (!req.chatId || a.chatId === req.chatId) &&
-            (req.includeDecided || a.state === ApprovalState.PENDING),
+            ((!req.allUsers && req.includeDecided) ||
+              a.state === ApprovalState.PENDING),
         ),
         totalPending: mockApprovals.filter(
           (a) =>
             a.state === ApprovalState.PENDING &&
+            (req.allUsers || a.isOwn) &&
             (!req.chatId || a.chatId === req.chatId),
         ).length,
       }),
-      getApproval: (req) => ({ approval: mockGet(req.approvalId) }),
+      getApproval: (req) => {
+        const approval = mockGet(req.approvalId);
+        if (!approval.isOwn)
+          throw new ConnectError("approval not found", Code.NotFound);
+        return { approval };
+      },
       approve: (req) => mockDecide(req.approvalId, ApprovalState.APPROVED),
       reject: (req) => mockDecide(req.approvalId, ApprovalState.REJECTED),
       answerApproval: (req) =>

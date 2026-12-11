@@ -4,12 +4,18 @@ import { history } from "$lib/chat/history.svelte";
 import { refreshInboxCount } from "$lib/layout/inbox-count.svelte";
 
 export const approvals = {
-  list: (chatId = "", includeDecided = false, pageToken = "") =>
+  list: (
+    chatId = "",
+    includeDecided = false,
+    pageToken = "",
+    allUsers = false,
+  ) =>
     clients.inbox.listApprovals({
       chatId,
       includeDecided,
       pageToken,
       pageSize: 100,
+      allUsers,
     }),
   get: async (id: string) =>
     (await clients.inbox.getApproval({ approvalId: id })).approval,
