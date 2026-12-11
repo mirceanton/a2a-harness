@@ -67,7 +67,15 @@ func TestRiverDelivery(t *testing.T) {
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	go func() { done <- jobs.Start(runCtx) }()
-	t.Cleanup(func() { cancel(); _ = <-done; _ = jobs.Client().Stop(context.Background()) })
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+		if err := jobs.Client().Stop(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
 	select {
 	case title := <-got:
 		if title != "failure" {
