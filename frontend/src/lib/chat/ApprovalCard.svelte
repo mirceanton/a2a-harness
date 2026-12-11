@@ -101,11 +101,11 @@
   </div>
   {#if approval.description}<p>{approval.description}</p>{/if}
   {#if approval.kind === ApprovalKind.ASK_USER}
-    {#each approval.questions as question, i}
+    {#each approval.questions as question, i (i)}
       <fieldset disabled={!pending || busy || adminOnly}>
         <legend>{question.question}</legend>
         {#if question.choices.length}
-          {#each question.choices as choice}<label
+          {#each question.choices as choice (choice)}<label
               ><input
                 type={question.multiple ? "checkbox" : "radio"}
                 name={`question-${approval.id}-${i}`}
@@ -183,7 +183,7 @@
       >
         <h2>Full arguments</h2>
         <p>Arguments are the change preview; no separate diff is available.</p>
-        {#each approval.tools as tool}<h3>{tool.name}</h3>
+        {#each approval.tools as tool (tool.id)}<h3>{tool.name}</h3>
           <pre>{JSON.stringify(tool.args ?? {}, null, 2)}</pre>{/each}<button
           class="diff"
           onclick={() => (showArgs = false)}>Close</button

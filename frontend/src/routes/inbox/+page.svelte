@@ -64,7 +64,7 @@
       <p>Runs started by schedules, webhooks and approvals waiting on you</p>
     </div>
     <nav aria-label="Filter runs">
-      {#each ["All", "Waiting", "Running", "Failed"] as option}<button
+      {#each ["All", "Waiting", "Running", "Failed"] as option (option)}<button
           class:active={filter === option}
           onclick={() => (filter = option)}>{option}</button
         >{/each}

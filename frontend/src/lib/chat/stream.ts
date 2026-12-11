@@ -1,6 +1,6 @@
 import type { Client } from "@connectrpc/connect";
 import { redirectIfUnauthenticated } from "../auth/guard";
-import type { ChatService } from "../gen/harness/v1/chat_pb";
+import type { ChatEvent, ChatService } from "../gen/harness/v1/chat_pb";
 import type { ChatStore } from "./store.svelte";
 
 export type ChatClient = Client<typeof ChatService>;
@@ -11,7 +11,7 @@ export interface FollowOptions {
   store: ChatStore;
   signal: AbortSignal;
   /** Called after events were applied (the history list refreshes on it). */
-  onActivity?: () => void;
+  onActivity?: (event: ChatEvent) => void;
   /** Called when the connection is lost (true) or restored (false). */
   onConnection?: (lost: boolean) => void;
   /** Milliseconds to wait before retry n (0-based). */
@@ -54,7 +54,7 @@ export async function followChat(o: FollowOptions): Promise<void> {
         if (attempt > 0) o.onConnection?.(false);
         attempt = 0;
         if (!res.event) continue;
-        if (o.store.apply(res.event)) o.onActivity?.();
+        if (o.store.apply(res.event)) o.onActivity?.(res.event);
       }
     } catch (err) {
       if (o.signal.aborted) return;

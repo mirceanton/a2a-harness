@@ -96,9 +96,13 @@
         chatId,
         store,
         signal,
-        onActivity: () => {
+        onActivity: (event) => {
           onactivity?.();
-          void resolveApprovals();
+          if (
+            event.event.case === "approvalRequested" ||
+            event.event.case === "approvalDecided"
+          )
+            void resolveApprovals();
         },
         onConnection: (isLost) => (lost = isLost),
         backoff,
