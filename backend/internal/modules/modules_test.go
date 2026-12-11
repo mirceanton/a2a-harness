@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"testing"
 
@@ -26,9 +25,6 @@ func TestChatServiceRejectsAnonymousCallsThroughTheRealWiring(t *testing.T) {
 	dsn := os.Getenv("HARNESS_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("set HARNESS_TEST_DATABASE_URL for PostgreSQL integration tests")
-	}
-	if _, err := url.Parse(dsn); err != nil {
-		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
