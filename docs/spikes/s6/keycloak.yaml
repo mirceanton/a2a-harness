@@ -1,0 +1,83 @@
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUser
+metadata: {name: spike-s6-alice, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  username: spike-s6-alice
+  clusterRealmRef: {name: homelab-utils}
+  definition: {enabled: true, email: spike-s6-alice@example.invalid, emailVerified: true, firstName: Spike, lastName: alice}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUserCredential
+metadata: {name: spike-s6-alice, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  userRef: {name: spike-s6-alice}
+  userSecret: {create: true, secretName: spike-s6-alice-credentials, usernameKey: username, passwordKey: password, passwordPolicy: {length: 24}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUser
+metadata: {name: spike-s6-bob, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  username: spike-s6-bob
+  clusterRealmRef: {name: homelab-utils}
+  definition: {enabled: true, email: spike-s6-bob@example.invalid, emailVerified: true, firstName: Spike, lastName: bob}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUserCredential
+metadata: {name: spike-s6-bob, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  userRef: {name: spike-s6-bob}
+  userSecret: {create: true, secretName: spike-s6-bob-credentials, usernameKey: username, passwordKey: password, passwordPolicy: {length: 24}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata: {name: spike-s6-frontend, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  clientId: spike-s6-frontend
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike S6 frontend
+    protocol: openid-connect
+    publicClient: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: true
+    defaultClientScopes: [basic, profile, roles, agentgateway-audience]
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata: {name: spike-s6-agent, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  clientId: spike-s6-agent
+  clientSecretRef: {name: spike-s6-agent-oidc, create: true}
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike S6 agent
+    protocol: openid-connect
+    publicClient: false
+    serviceAccountsEnabled: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    attributes: {standard.token.exchange.enabled: "true"}
+    defaultClientScopes: [basic, profile, roles, agentgateway-audience]
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata: {name: spike-s6-aud-agent, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: aud-spike-s6-agent
+  clientRef: {name: spike-s6-frontend}
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-audience-mapper
+    config: {included.client.audience: spike-s6-agent, id.token.claim: "false", access.token.claim: "true"}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakProtocolMapper
+metadata: {name: spike-s6-act, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  name: act-actor
+  clientRef: {name: spike-s6-agent}
+  definition:
+    protocol: openid-connect
+    protocolMapper: oidc-hardcoded-claim-mapper
+    config: {claim.name: act.sub, claim.value: spike-s6-agent, jsonType.label: String, access.token.claim: "true", id.token.claim: "false", userinfo.token.claim: "false"}
