@@ -1,0 +1,12 @@
+# Teach kustomize that the gateway CRDs reference each other by name, so namePrefix keeps references intact.
+nameReference:
+- kind: AgentgatewayBackend
+  fieldSpecs:
+  - {kind: HTTPRoute, path: spec/rules/backendRefs/name}
+  - {kind: AgentgatewayPolicy, path: spec/targetRefs/name}
+- kind: HTTPRoute
+  fieldSpecs:
+  - {kind: AgentgatewayPolicy, path: spec/targetRefs/name}
+- kind: Service
+  fieldSpecs:
+  - {kind: AgentgatewayPolicy, path: spec/backend/extAuth/backendRef/name}

@@ -1,0 +1,28 @@
+# REFERENCE ONLY, not in kustomization.yaml: the Gateway-wide JWT policy already deployed as ai-system/jwt.
+# Every route in this folder relies on it (valid Keycloak token with aud=agentgateway). Don't apply a second one.
+# Note it strips the Authorization header after validation; routes that need the token downstream use
+# `backend.auth.passthrough` (a2a/policy-backend.yaml) and routes that exchange it need a preserving
+# route-level JWT policy (S5, not used in v1).
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: jwt
+  namespace: ai-system
+spec:
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway}
+  traffic:
+    jwtAuthentication:
+      mode: Strict
+      mcp:
+        provider: Keycloak
+        resourceMetadata:
+          resource: https://mcp-gw.home.mirceanton.com
+          authorizationServers: [https://auth.home.mirceanton.com/realms/Homelab]
+          scopesSupported: [openid, profile, email, roles, groups]
+          bearerMethodsSupported: [header]
+      providers:
+      - issuer: https://auth.home.mirceanton.com/realms/Homelab
+        audiences: [agentgateway]
+        jwks:
+          remote: {url: "https://auth.home.mirceanton.com/realms/Homelab/protocol/openid-connect/certs"}
