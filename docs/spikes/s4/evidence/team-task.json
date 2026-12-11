@@ -1,0 +1,101 @@
+{
+  "jsonrpc": "2.0",
+  "id": "s4-team-1",
+  "result": {
+    "task": {
+      "id": "01a26554-4df3-786d-92fb-bac6d709d388",
+      "artifacts": [
+        {
+          "artifactId": "01a26554-51c2-7419-b8d9-e5a079514214",
+          "metadata": {
+            "kagent.dev/a2a/timeline-position": "2026-12-11T13:39:14.794663Z",
+            "kagent.dev/a2a/usage": {
+              "candidatesTokenCount": 84,
+              "promptTokenCount": 2361,
+              "totalTokenCount": 2445
+            }
+          },
+          "parts": [
+            {
+              "text": "I'll delegate this to the member agent."
+            },
+            {
+              "data": {
+                "args": {
+                  "agent": {
+                    "name": "spike-s4-hello",
+                    "namespace": "ai-agents"
+                  },
+                  "message": "Please greet."
+                },
+                "id": "call_10e9af6879be418a849ab74c",
+                "name": "invoke_agent"
+              },
+              "metadata": {
+                "kagent.dev/a2a/part-type": "function_call"
+              }
+            }
+          ]
+        },
+        {
+          "artifactId": "01a26554-57bf-791d-8201-e92ce2aaf4bc",
+          "metadata": {
+            "kagent.dev/a2a/timeline-position": "2026-12-11T13:39:16.028141Z"
+          },
+          "parts": [
+            {
+              "data": {
+                "id": "call_10e9af6879be418a849ab74c",
+                "name": "invoke_agent",
+                "response": {
+                  "output": {
+                    "context_id": "01a26554-52f1-7c8d-a442-a2051e051dd8",
+                    "session_id": "01a26554-52f1-7c8d-a442-a2051e051dd8",
+                    "state": "TASK_STATE_COMPLETED",
+                    "task_id": "01a26554-549f-763e-913b-60449350e456",
+                    "text": "Hello from spike-s4-hello."
+                  }
+                }
+              },
+              "metadata": {
+                "kagent.dev/a2a/part-type": "function_response"
+              }
+            }
+          ]
+        },
+        {
+          "artifactId": "01a26554-5bfb-7001-b371-fc6f2073f7f2",
+          "metadata": {
+            "kagent.dev/a2a/timeline-position": "2026-12-11T13:39:17.201967Z",
+            "kagent.dev/a2a/usage": {
+              "candidatesTokenCount": 16,
+              "promptTokenCount": 2554,
+              "totalTokenCount": 2570
+            }
+          },
+          "parts": [
+            {
+              "text": "The member agent replied:\n\n> Hello from spike-s4-hello."
+            }
+          ]
+        }
+      ],
+      "contextId": "01a26554-4c05-7608-b52d-41698697051c",
+      "metadata": {
+        "https://google.github.io/adk-docs/a2a/a2a-extension/": true,
+        "https://kagent.dev/extensions/usage/v1": {
+          "cachedInputTokens": 0,
+          "inputTokens": 4915,
+          "outputTokens": 100,
+          "reasoningTokens": 0,
+          "totalTokens": 5015
+        },
+        "kagent.dev/a2a/task-created-at": "2026-12-11T13:39:13.600098Z"
+      },
+      "status": {
+        "state": "TASK_STATE_COMPLETED",
+        "timestamp": "2026-12-11T13:39:17.211Z"
+      }
+    }
+  }
+}
