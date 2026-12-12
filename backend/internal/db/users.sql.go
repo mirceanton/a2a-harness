@@ -101,3 +101,17 @@ func (q *Queries) SetUserAdmin(ctx context.Context, arg SetUserAdminParams) erro
 	_, err := q.db.Exec(ctx, setUserAdmin, arg.ID, arg.IsAdmin)
 	return err
 }
+
+const setUserPreferences = `-- name: SetUserPreferences :exec
+UPDATE users SET preferences=$2, updated_at=now() WHERE id=$1
+`
+
+type SetUserPreferencesParams struct {
+	ID          pgtype.UUID `json:"id"`
+	Preferences []byte      `json:"preferences"`
+}
+
+func (q *Queries) SetUserPreferences(ctx context.Context, arg SetUserPreferencesParams) error {
+	_, err := q.db.Exec(ctx, setUserPreferences, arg.ID, arg.Preferences)
+	return err
+}

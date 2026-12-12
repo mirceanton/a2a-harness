@@ -150,6 +150,22 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 	return nil
 }
 
+// Connected names the channels that can reach the user right now: deployed, enabled and with a destination.
+func (s *Service) Connected(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	if s.queries == nil {
+		return nil, nil
+	}
+	settings, err := s.settings(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	recipient, err := s.recipient(ctx, userID, settings)
+	if err != nil {
+		return nil, err
+	}
+	return s.available(recipient), nil
+}
+
 // Test sends directly, bypassing routing and quiet hours.
 func (s *Service) Test(ctx context.Context, userID uuid.UUID, channel string) error {
 	if s.queries == nil {

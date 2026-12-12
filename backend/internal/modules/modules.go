@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/access"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents"
@@ -26,6 +27,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/inject"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
+	"github.com/mirceanton/a2a-harness/backend/internal/settings"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
@@ -117,10 +119,20 @@ func All() []app.Module {
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
 	attachmentModule := attachments.NewModule()
+	settingsModule := settings.NewModule(
+		settings.WithModels(func(ctx context.Context) []*harnessv1.Model { return genericChat.Models(ctx) }),
+		settings.WithConnected(notifications.Service.Connected),
+	)
 	return []app.Module{
-		auth.NewModuleWithNotifications(userTokens, notifications.Service),
+		auth.NewModuleWithNotifications(userTokens, notifications.Service, auth.WithSettings(func() auth.SettingsService {
+			if s := settingsModule.Service(); s != nil {
+				return s
+			}
+			return nil
+		})),
 		branding.Module{},
 		notifications,
+		settingsModule,
 		approvalModule,
 		a2aModule,
 		catalogModule,
