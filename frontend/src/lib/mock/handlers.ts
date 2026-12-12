@@ -16,11 +16,13 @@ import {
 } from "../gen/harness/v1/common_pb";
 import { create } from "@bufbuild/protobuf";
 import { ConfigService } from "../gen/harness/v1/config_pb";
+import { ConnectedAppService } from "../gen/harness/v1/connected_app_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
 import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
 import { mockApprovals, mockGet, mockDecide } from "./approvals";
 import { mockAttachment } from "./attachments";
+import { mockConnectedApps } from "./connected-apps";
 
 let created = 0;
 
@@ -47,6 +49,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export function createMockTransport(): Transport {
   return createRouterTransport(({ service }) => {
     service(AutomationService, mockAutomation);
+    service(ConnectedAppService, mockConnectedApps);
     service(ConfigService, {
       getConfig: () => ({
         appName: "harness",

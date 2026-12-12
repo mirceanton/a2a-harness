@@ -213,6 +213,15 @@
     }
   }
 
+  /** T26 Connect prompt Retry: resend the last user message after connecting. */
+  async function retry() {
+    const last = [...store.items]
+      .reverse()
+      .find((i) => i.kind === "user" && i.text);
+    if (!last || last.kind !== "user" || !chat?.target) return;
+    await send({ text: last.text, target: chat.target, attachments: [] });
+  }
+
   async function stop() {
     try {
       await chatClient.cancelTurn({ chatId });
@@ -377,6 +386,7 @@
                       appId={item.appId}
                       connectUrl={item.connectUrl}
                       {connect}
+                      onretry={retry}
                     />
                   {/if}
                 {/each}
