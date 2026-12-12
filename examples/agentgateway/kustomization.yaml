@@ -18,5 +18,6 @@ resources:
 - speech/policy.yaml
 - mcp/agent-credential.yaml
 - mcp/user-credential.yaml
+- mcp/credential-service.yaml
 - mcp/referencegrant-credentials.yaml
 - auth/on-behalf-of.yaml

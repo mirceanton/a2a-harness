@@ -3,6 +3,8 @@ package access
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"sync"
 
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
@@ -63,4 +65,29 @@ func RegisterAccess(ctx context.Context, d app.Deps, r *app.Registry, identity I
 	}
 	r.Readiness(svc.Readiness)
 	return svc, nil
+}
+
+// LazyModes returns a reader of MCP credential modes that connects to the cluster on first use and retries
+// after a failure (the API may start before the cluster is reachable, and development has no cluster).
+func LazyModes(logger *slog.Logger) func(context.Context) (map[string]string, error) {
+	var mu sync.Mutex
+	var svc *Service
+	return func(ctx context.Context) (map[string]string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if svc == nil {
+			kubeconfig, err := config.String("KUBECONFIG")
+			if err != nil {
+				return nil, err
+			}
+			reader, err := NewClusterReader(kubeconfig)
+			if err != nil {
+				return nil, fmt.Errorf("access: %w", err)
+			}
+			if svc, err = NewService(reader, func(context.Context) ([]string, bool) { return nil, false }, WithLogger(logger)); err != nil {
+				return nil, err
+			}
+		}
+		return svc.CredentialModes(ctx)
+	}
 }

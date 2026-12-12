@@ -81,6 +81,7 @@ type provider struct {
 	codes      map[string]codeGrant
 	userStatus int // forced /user status (0 = normal)
 	expiresIn  int
+	appStyle   bool // answers like a GitHub App: expiring user tokens, rotating refresh tokens, no scopes
 	n          int
 	exchanges  []url.Values
 }
@@ -110,7 +111,9 @@ func (p *provider) user(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	w.Header().Set("X-OAuth-Scopes", "repo, read:org")
+	if !p.appStyle {
+		w.Header().Set("X-OAuth-Scopes", "repo, read:org")
+	}
 	_ = json.NewEncoder(w).Encode(map[string]string{"login": login})
 }
 
@@ -147,8 +150,11 @@ func (p *provider) token(w http.ResponseWriter, r *http.Request) {
 	case "refresh_token":
 		l, ok := p.refresh[r.PostForm.Get("refresh_token")]
 		if !ok {
-			reply(map[string]any{"error": "invalid_grant"})
+			reply(map[string]any{"error": "bad_refresh_token", "error_description": "The refresh token passed is incorrect or expired."})
 			return
+		}
+		if p.appStyle {
+			delete(p.refresh, r.PostForm.Get("refresh_token")) // GitHub Apps rotate the refresh token on every use
 		}
 		login = l
 	default:
@@ -161,6 +167,9 @@ func (p *provider) token(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"access_token": access, "token_type": "bearer", "scope": "repo,read:org", "refresh_token": refresh}
 	if p.expiresIn > 0 {
 		out["expires_in"] = p.expiresIn
+	}
+	if p.appStyle {
+		out["scope"], out["refresh_token_expires_in"] = "", 15811200
 	}
 	reply(out)
 }

@@ -41,6 +41,9 @@ var (
 const (
 	// refreshSkew refreshes an OAuth access token a little before it expires.
 	refreshSkew = time.Minute
+	// MaxGrantTTL is the longest an injected grant may be cached by the gateway: half the refresh skew, so a
+	// token TokenFor returns is still valid for the whole time a cached copy can be served.
+	MaxGrantTTL = refreshSkew / 2
 	// usedEvery bounds the last_used_at writes of the injection hot path.
 	usedEvery = time.Minute
 	maxToken  = 4096
@@ -401,8 +404,10 @@ func (s *Service) refresh(ctx context.Context, user uuid.UUID, app App) (secret,
 			return s.expire(ctx, q, user, app.ID, "no_refresh_token")
 		}
 		g, err := s.tokenRequest(ctx, app, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {sec.RefreshToken}})
+		// Only a grant the provider no longer honours expires the app. Other refusals (a wrong client secret,
+		// a rate limit) are our problem, not the user's: they fail the lookup and leave the state alone.
 		var refused *oauthError
-		if errors.As(err, &refused) {
+		if errors.As(err, &refused) && (refused.code == "invalid_grant" || refused.code == "bad_refresh_token") {
 			return s.expire(ctx, q, user, app.ID, refused.code)
 		}
 		if err != nil {

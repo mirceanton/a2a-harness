@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
 
 var doctor = AgentRef{Namespace: "ai-agents", Name: "cluster-doctor"}
@@ -575,5 +577,41 @@ func TestCancelTurn(t *testing.T) {
 	}
 	if _, err := tr.Send(ctx, Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "again", Token: "tok"}); !errors.Is(err, ErrBusy) {
 		t.Fatalf("second turn while one runs: %v", err)
+	}
+}
+
+func TestChatErrorsReachTheHookWithTheRunOwner(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	k.onStream("SendStreamingMessage", func(_ context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		emit(&a2a.Task{ID: "task-e", ContextID: "ctx-e", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}})
+		emit(&a2a.TaskStatusUpdateEvent{TaskID: "task-e", ContextID: "ctx-e", Status: a2a.TaskStatus{State: a2a.TaskStateCompleted},
+			Metadata: map[string]any{ErrorsMetadataKey: []any{map[string]any{"code": "upstream_unauthorized", "message": "gh: rejected", "server": "gh"}}}})
+	})
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	type seen struct {
+		owner uuid.UUID
+		err   *harnessv1.ChatError
+	}
+	var mu sync.Mutex
+	var got []seen
+	tr := newTracker(t, d, k.gateway(t), func(o *Options) {
+		o.OnChatError = func(_ context.Context, owner uuid.UUID, e *harnessv1.ChatError) {
+			mu.Lock()
+			defer mu.Unlock()
+			got = append(got, seen{owner, e})
+		}
+	})
+	run, err := tr.Send(context.Background(), Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "hi", Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = run.Wait(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 || got[0].owner != owner || got[0].err.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED || got[0].err.GetAppId() != "gh" {
+		t.Fatalf("hook saw %+v", got)
 	}
 }

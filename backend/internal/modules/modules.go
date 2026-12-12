@@ -5,10 +5,12 @@ package modules
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
+	"github.com/mirceanton/a2a-harness/backend/internal/access"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/icons"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
@@ -20,6 +22,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats/generic"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials"
+	"github.com/mirceanton/a2a-harness/backend/internal/credentials/inject"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
@@ -31,6 +34,22 @@ import (
 func All() []app.Module {
 	notifications := notify.NewModule()
 	userTokens := auth.NewUserTokenProvider()
+	credentialModule := credentials.NewModule(
+		credentials.WithIdentity(credentialIdentity),
+		credentials.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		credentials.WithRequire(auth.Require),
+	)
+	// The credential hook serves AgentGateway's per-user token lookups (T25) and checks a user's token with the
+	// provider when a run reports an upstream 401.
+	credentialHook := inject.NewModule(
+		inject.WithCredentials(func() inject.Credentials {
+			if s := credentialModule.Service(); s != nil {
+				return s
+			}
+			return nil
+		}),
+		inject.WithModes(access.LazyModes(slog.Default())),
+	)
 	// Approvals watch the tracker for pauses, so they are built first and registered before a2a.
 	var a2aModule *a2a.Module
 	var catalogModule *catalog.Module
@@ -66,7 +85,7 @@ func All() []app.Module {
 		approvals.WithRuns(automationModule.Runs),
 		approvals.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
-	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
+	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithChatErrorHook(credentialHook.OnChatError), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat = generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -79,11 +98,6 @@ func All() []app.Module {
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
 	attachmentModule := attachments.NewModule()
-	credentialModule := credentials.NewModule(
-		credentials.WithIdentity(credentialIdentity),
-		credentials.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
-		credentials.WithRequire(auth.Require),
-	)
 	return []app.Module{
 		auth.NewModuleWithNotifications(userTokens, notifications.Service),
 		branding.Module{},
@@ -97,6 +111,7 @@ func All() []app.Module {
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		credentialModule,
+		credentialHook,
 		workermodule.Module{},
 	}
 }

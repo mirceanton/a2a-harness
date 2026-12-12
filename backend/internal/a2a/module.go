@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"io"
 	"net/http"
 	"time"
@@ -25,6 +26,7 @@ import (
 //	A2A_RECONCILE_INTERVAL  safety-net re-read of push-tracked and paused tasks (default 5m)
 type Module struct {
 	onRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
+	onChatError func(context.Context, uuid.UUID, *harnessv1.ChatError)
 	tokens      UserTokens
 	observers   []Observer
 	tracker     *Tracker
@@ -40,6 +42,11 @@ func WithUserTokens(t UserTokens) Option { return func(m *Module) { m.tokens = t
 // WithRunFailed registers a callback for failed task transitions.
 func WithRunFailed(fn func(context.Context, uuid.UUID, uuid.UUID, string, string) error) Option {
 	return func(m *Module) { m.onRunFailed = fn }
+}
+
+// WithChatErrorHook registers a callback for the chat errors stored for runs (see Options.OnChatError).
+func WithChatErrorHook(fn func(context.Context, uuid.UUID, *harnessv1.ChatError)) Option {
+	return func(m *Module) { m.onChatError = fn }
 }
 
 // WithObserver registers an observer before the tracker starts.
@@ -90,7 +97,7 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 	if err != nil {
 		return err
 	}
-	o := Options{PushBaseURL: pushBase, Tokens: m.tokens, Logger: d.Logger, OnRunFailed: m.onRunFailed}
+	o := Options{PushBaseURL: pushBase, Tokens: m.tokens, Logger: d.Logger, OnRunFailed: m.onRunFailed, OnChatError: m.onChatError}
 	for _, s := range []struct {
 		name string
 		dst  *time.Duration

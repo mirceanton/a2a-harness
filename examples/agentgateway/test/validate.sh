@@ -32,7 +32,7 @@ dry_run() {
     kubectl kustomize ..; echo '---'
     kubectl kustomize ../keycloak
     for f in ../speech/optional/*.yaml ../mcp/optional/*.yaml ../auth/jwt-reference.yaml; do echo '---'; cat "$f"; done
-  } | sed -E 's/namespace: (ai-system|ai-agents|harness)([,}]|$)/namespace: '$NS'\2/' \
+  } | sed -E 's/namespace: (ai-system|ai-agents|ai|harness)([,}]|$)/namespace: '$NS'\2/' \
     | kubectl apply --dry-run=server -f - | sed 's/ (server dry run)//'
 }
 

@@ -76,7 +76,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	if keys == nil {
 		d.Logger.Warn("credentials: the store is off (HARNESS_CREDENTIALS_KEY is not set)")
 	} else {
-		public, err := publicURL()
+		public, err := PublicURL()
 		if err != nil {
 			return err
 		}
@@ -173,8 +173,8 @@ func loadCatalog() (*Catalog, error) {
 	return cat, nil
 }
 
-// publicURL is HARNESS_PUBLIC_URL, or the origin of the OIDC redirect URL.
-func publicURL() (string, error) {
+// PublicURL is HARNESS_PUBLIC_URL, or the origin of the OIDC redirect URL.
+func PublicURL() (string, error) {
 	origin, err := config.String("PUBLIC_URL")
 	if err != nil {
 		return "", err
