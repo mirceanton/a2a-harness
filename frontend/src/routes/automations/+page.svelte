@@ -450,6 +450,10 @@
             ></textarea></label
           ><button onclick={test}>Run test</button>{#if testRun}<p>
               Test run: {status(testRun.state)}
+              · {testRun.title || selected.name}
+              {#if testRun.state === TaskState.FAILED && testRun.error}
+                — {testRun.error}
+              {/if}
               {#if testRun.chatId}<a
                   href="/chat/{encodeURIComponent(testRun.chatId)}">Open chat</a
                 >{/if}
@@ -458,7 +462,10 @@
         <section>
           <h3>Recent runs</h3>
           {#each runs as run (run.id)}<p>
-              {time(run)} · {status(run.state)}
+              {run.title || selected.name} · {time(run)} · {status(run.state)}
+              {#if run.state === TaskState.FAILED && run.error}
+                — {run.error}
+              {/if}
               {#if run.chatId}<a href="/chat/{encodeURIComponent(run.chatId)}"
                   >Open chat</a
                 >{/if}
