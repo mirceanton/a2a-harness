@@ -141,6 +141,19 @@ func TestAgentValidation(t *testing.T) {
 		{"no instructions", func(in *AgentInput) { in.Instructions = "" }, "instructions are required"},
 		{"bad icon", func(in *AgentInput) { in.IconURL = "ftp://x/y" }, "http(s) URL"},
 		{"bad credential", func(in *AgentInput) { in.CredentialRef = "Not A Secret" }, "credentialRef"},
+		{"yaml injection in model", func(in *AgentInput) { in.Model = "flash\nkind: ClusterRoleBinding" }, "model"},
+		{"model with spaces", func(in *AgentInput) { in.Model = "not a model" }, "model"},
+		{"yaml injection in tool", func(in *AgentInput) {
+			in.MCPServers = []MCPServer{{Name: "utils", Tools: []Tool{{Name: "x\n---\nkind: Secret"}}}}
+		}, "tool name"},
+		{"tool with spaces", func(in *AgentInput) {
+			in.MCPServers = []MCPServer{{Name: "utils", Tools: []Tool{{Name: "bad tool"}}}}
+		}, "tool name"},
+		{"empty tool name", func(in *AgentInput) {
+			in.MCPServers = []MCPServer{{Name: "utils", Tools: []Tool{{Name: ""}}}}
+		}, "tool name"},
+		{"oversize description", func(in *AgentInput) { in.Description = strings.Repeat("d", maxDescription+1) }, "description is too long"},
+		{"oversize instructions", func(in *AgentInput) { in.Instructions = strings.Repeat("i", maxInstructions+1) }, "instructions are too long"},
 		{"server no tools", func(in *AgentInput) {
 			in.MCPServers = []MCPServer{{Name: "utils"}}
 		}, "selects no tools"},
@@ -181,6 +194,7 @@ func TestTeamValidation(t *testing.T) {
 		{"self member", func(in *TeamInput) { in.Members = []Member{{Name: "ok-team", Description: "d", Instructions: "i"}} }, "teams never contain teams"},
 		{"duplicate member", func(in *TeamInput) { in.Members = []Member{member, member} }, "duplicate member"},
 		{"bad style", func(in *TeamInput) { in.Style = "yolo" }, "parallel or sequential"},
+		{"yaml injection in model", func(in *TeamInput) { in.Model = "flash\nkind: Secret" }, "model"},
 		{"member no description", func(in *TeamInput) { in.Members[0].Description = "" }, "needs a description"},
 		{"member no instructions", func(in *TeamInput) { in.Members[0].Instructions = "" }, "needs instructions"},
 		{"wrong kind", func(in *TeamInput) { in.Kind = "agent" }, "not team"},

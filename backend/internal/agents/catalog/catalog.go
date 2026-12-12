@@ -49,6 +49,7 @@ const (
 var (
 	agentsGVR     = schema.GroupVersionResource{Group: Group, Version: Version, Resource: "agents"}
 	mcpServersGVR = schema.GroupVersionResource{Group: Group, Version: Version, Resource: "remotemcpservers"}
+	modelsGVR     = schema.GroupVersionResource{Group: Group, Version: Version, Resource: "modelconfigs"}
 )
 
 // gatewayPath is where AgentGateway serves an MCP server: https://<mcp-gw>/mcp/<server>.
@@ -74,7 +75,24 @@ type Entry struct {
 	Members        []string
 	Teams          []string
 	AcceptedInput  []string
+	// ModelConfig is the name of the Agent's ModelConfig and ModelID its spec.model (empty when unreadable).
+	ModelConfig string
+	ModelID     string
+	// Generation is metadata.generation of the Agent; Conditions are its status conditions (T28 tracks rollouts).
+	Generation int64
+	Conditions []Condition
+	// AppManaged is true when the Agent carries the label the app's templates stamp (app.kubernetes.io/part-of=harness).
+	AppManaged bool
 }
+
+// Condition is one status condition of the Agent resource.
+type Condition struct{ Type, Status, Reason, Message string }
+
+// LabelPartOf and PartOfHarness mark the resources the app's templates render.
+const (
+	LabelPartOf   = "app.kubernetes.io/part-of"
+	PartOfHarness = "harness"
+)
 
 // CardFetcher reads an agent card through the gateway (a2a.Gateway implements it).
 type CardFetcher interface {
@@ -106,7 +124,8 @@ type Catalog struct {
 	// passthrough maps namespace/name of each tokenPassthrough RemoteMCPServer to its gateway server name. It is
 	// read with the Agent list, so one cache interval covers both.
 	passthrough map[string]string
-	serversErr  bool // the last read failed; logged once per outage
+	models      map[string]string // namespace/name of each ModelConfig -> spec.model
+	serversErr  bool              // the last read failed; logged once per outage
 }
 
 type cached struct {
@@ -214,6 +233,7 @@ func (c *Catalog) agents(ctx context.Context) ([]*unstructured.Unstructured, err
 	}
 	c.list, c.listedAt = all, c.cfg.Now()
 	c.passthrough = c.readPassthrough(ctx)
+	c.models = c.readModels(ctx)
 	return all, nil
 }
 
@@ -247,6 +267,23 @@ func (c *Catalog) readPassthrough(ctx context.Context) map[string]string {
 	return out
 }
 
+// readModels maps each ModelConfig to its model id; a failed read leaves the ids empty.
+func (c *Catalog) readModels(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	for _, ns := range c.cfg.Namespaces {
+		l, err := c.dyn.Resource(modelsGVR).Namespace(ns).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			c.cfg.Logger.Debug("cannot list ModelConfigs", "namespace", ns, "error", err)
+			continue
+		}
+		for i := range l.Items {
+			model, _, _ := unstructured.NestedString(l.Items[i].Object, "spec", "model")
+			out[l.Items[i].GetNamespace()+"/"+l.Items[i].GetName()] = model
+		}
+	}
+	return out
+}
+
 // gatewayServer extracts <server> from a .../mcp/<server> URL; "" for anything else.
 func gatewayServer(rawURL string) string {
 	u, err := url.Parse(rawURL)
@@ -264,7 +301,7 @@ type member struct{ Namespace, Name string }
 
 func (c *Catalog) build(objs []*unstructured.Unstructured) []Entry {
 	c.mu.Lock()
-	passthrough := c.passthrough
+	passthrough, models := c.passthrough, c.models
 	c.mu.Unlock()
 	type parsed struct {
 		entry   Entry
@@ -281,7 +318,7 @@ func (c *Catalog) build(objs []*unstructured.Unstructured) []Entry {
 			continue
 		}
 		seen[o.GetName()] = true
-		e, members := parse(o, passthrough)
+		e, members := parse(o, passthrough, models)
 		all = append(all, parsed{e, members})
 	}
 	teamsOf := map[a2a.AgentRef][]string{}
@@ -318,7 +355,7 @@ func hidden(o *unstructured.Unstructured) bool {
 	return o.GetAnnotations()[AnnotationHidden] == "true" || o.GetLabels()[AnnotationHidden] == "true"
 }
 
-func parse(o *unstructured.Unstructured, passthrough map[string]string) (Entry, []member) {
+func parse(o *unstructured.Unstructured, passthrough, models map[string]string) (Entry, []member) {
 	name, ns := o.GetName(), o.GetNamespace()
 	e := Entry{Ref: a2a.AgentRef{Namespace: ns, Name: name}, Name: name, IconURL: "/api/agents/" + url.PathEscape(name) + "/icon",
 		DisplayName: o.GetAnnotations()[AnnotationDisplayName], AnnotationIconURL: o.GetAnnotations()[AnnotationIconURL],
@@ -327,6 +364,16 @@ func parse(o *unstructured.Unstructured, passthrough map[string]string) (Entry, 
 		e.DisplayName = titleCase(name)
 	}
 	e.Description, _, _ = unstructured.NestedString(o.Object, "spec", "template", "inline", "description")
+	e.ModelConfig, _, _ = unstructured.NestedString(o.Object, "spec", "template", "inline", "modelConfig", "name")
+	e.ModelID = models[ns+"/"+e.ModelConfig]
+	e.Generation = o.GetGeneration()
+	e.AppManaged = o.GetLabels()[LabelPartOf] == PartOfHarness
+	conds, _, _ := unstructured.NestedSlice(o.Object, "status", "conditions")
+	for _, c := range conds {
+		if m, ok := c.(map[string]any); ok {
+			e.Conditions = append(e.Conditions, Condition{Type: str(m["type"]), Status: str(m["status"]), Reason: str(m["reason"]), Message: str(m["message"])})
+		}
+	}
 	e.Ready = ready(o)
 	e.Status = StatusNotReady
 	if e.Ready {
@@ -489,6 +536,14 @@ func callerSpecific(err error) bool {
 	return errors.Is(err, sdk.ErrUnauthenticated) || errors.Is(err, sdk.ErrUnauthorized) || errors.Is(err, a2a.ErrNoToken)
 }
 
+func str(v any) string { s, _ := v.(string); return s }
+
+// Dynamic returns the Kubernetes client the catalog reads with, for modules that read related resources (T28).
+func (c *Catalog) Dynamic() dynamic.Interface { return c.dyn }
+
+// Namespaces returns the namespaces the catalog watches.
+func (c *Catalog) Namespaces() []string { return append([]string(nil), c.cfg.Namespaces...) }
+
 func titleCase(name string) string {
 	words := strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' })
 	for i, w := range words {
@@ -544,6 +599,6 @@ func (e Entry) Proto() *harnessv1.Agent {
 	return &harnessv1.Agent{
 		Name: e.Name, DisplayName: e.DisplayName, Kind: e.Kind, Description: e.Description, IconUrl: e.IconURL,
 		Status: e.Status, McpServerIds: e.MCPServerIDs, MemberNames: e.Members, TeamNames: e.Teams,
-		AcceptedInputTypes: e.AcceptedInput, Tools: e.Tools,
+		AcceptedInputTypes: e.AcceptedInput, Tools: e.Tools, AppManaged: e.AppManaged, ModelId: e.ModelID,
 	}
 }

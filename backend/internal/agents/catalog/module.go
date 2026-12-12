@@ -35,6 +35,7 @@ type Module struct {
 	dynamic  dynamic.Interface
 	catalog  *Catalog
 	pickers  Pickers
+	changes  func() Changes
 }
 
 // Option customises the module.
@@ -52,6 +53,10 @@ func WithHandlerOptions(o ...connect.HandlerOption) Option {
 
 // WithPickers serves ListModels and ListMcpServers from p (T17).
 func WithPickers(p Pickers) Option { return func(m *Module) { m.pickers = p } }
+
+// WithChanges serves the agent-change RPCs of AgentService (T28). The function is read per request because the
+// providing module registers after this one and may be disabled (return nil).
+func WithChanges(f func() Changes) Option { return func(m *Module) { m.changes = f } }
 
 // WithDynamicClient replaces the Kubernetes client (tests).
 func WithDynamicClient(c dynamic.Interface) Option { return func(m *Module) { m.dynamic = c } }
@@ -136,6 +141,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
 	svc := NewService(m.catalog, m.tokens, d.Config.Environment == "development")
 	svc.pickers = m.pickers
+	svc.changes = m.changes
 	svc.attachmentsAvailable = func() bool { return r.AttachmentsAvailable }
 	path, h := harnessv1connect.NewAgentServiceHandler(svc, opts...)
 	return r.Service(path, h)

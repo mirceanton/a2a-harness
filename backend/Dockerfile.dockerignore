@@ -1,0 +1,14 @@
+# Read by BuildKit for backend/Dockerfile, whose context is the repository root (the backend imports ../gitops).
+.git
+frontend
+agents
+mockups
+docs
+examples
+proto
+.github
+**/node_modules
+**/bin
+**/vendor
+backend/Dockerfile
+backend/Dockerfile.dockerignore

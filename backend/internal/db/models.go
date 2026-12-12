@@ -8,6 +8,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentChange struct {
+	ID             pgtype.UUID        `json:"id"`
+	Kind           string             `json:"kind"`
+	Name           string             `json:"name"`
+	Operation      string             `json:"operation"`
+	RequestedBy    pgtype.UUID        `json:"requested_by"`
+	RequesterName  string             `json:"requester_name"`
+	State          string             `json:"state"`
+	Branch         string             `json:"branch"`
+	PrNumber       int64              `json:"pr_number"`
+	PrUrl          string             `json:"pr_url"`
+	BaseGeneration int64              `json:"base_generation"`
+	Message        string             `json:"message"`
+	Conditions     []byte             `json:"conditions"`
+	Spec           []byte             `json:"spec"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	MergedAt       pgtype.Timestamptz `json:"merged_at"`
+}
+
 type AgentContext struct {
 	ID           pgtype.UUID        `json:"id"`
 	OwnerID      pgtype.UUID        `json:"owner_id"`

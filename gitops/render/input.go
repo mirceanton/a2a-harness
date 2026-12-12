@@ -110,6 +110,46 @@ func validName(name string) error {
 	return nil
 }
 
+// modelID and toolName are interpolated into YAML without quotes (model: …,
+// name: model.…, tools: [- …]), so they must be plain scalars that cannot
+// break the structure: no whitespace, quotes or YAML indicators.
+var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]*$`)
+var toolName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+func validModel(model string) error {
+	if len(model) > 128 || !modelID.MatchString(model) {
+		return fmt.Errorf("model %q must be a gateway model id: letters, digits and . _ : / -, at most 128 characters", model)
+	}
+	return nil
+}
+
+func validToolName(name string) error {
+	if len(name) > 128 || !toolName.MatchString(name) {
+		return fmt.Errorf("tool name %q must be letters, digits and . _ -, at most 128 characters", name)
+	}
+	return nil
+}
+
+// Size caps keep a single bundle well inside the ConfigMap/etcd limits.
+const (
+	maxDescription  = 1024
+	maxInstructions = 64 << 10
+	maxIconURL      = 2048
+)
+
+func validSizes(description, instructions, iconURL string) error {
+	if len(description) > maxDescription {
+		return fmt.Errorf("description is too long (at most %d characters)", maxDescription)
+	}
+	if len(instructions) > maxInstructions {
+		return fmt.Errorf("instructions are too long (at most %d bytes)", maxInstructions)
+	}
+	if len(iconURL) > maxIconURL {
+		return fmt.Errorf("iconUrl is too long (at most %d characters)", maxIconURL)
+	}
+	return nil
+}
+
 func validIconURL(raw string) error {
 	if raw == "" {
 		return nil
@@ -136,8 +176,8 @@ func validateServers(servers []MCPServer, owner string) error {
 		}
 		tools := map[string]bool{}
 		for _, t := range s.Tools {
-			if t.Name == "" {
-				return fmt.Errorf("%s: MCP server %q has a tool with an empty name", owner, s.Name)
+			if err := validToolName(t.Name); err != nil {
+				return fmt.Errorf("%s: MCP server %q: %w", owner, s.Name, err)
 			}
 			if tools[t.Name] {
 				return fmt.Errorf("%s: duplicate tool %q on MCP server %q", owner, t.Name, s.Name)
@@ -168,8 +208,14 @@ func (in *AgentInput) Normalize() error {
 	if err := validIconURL(in.IconURL); err != nil {
 		return err
 	}
+	if err := validSizes(in.Description, in.Instructions, in.IconURL); err != nil {
+		return err
+	}
 	if in.Model == "" {
 		in.Model = DefaultConfig().DefaultModel
+	}
+	if err := validModel(in.Model); err != nil {
+		return err
 	}
 	if in.CredentialRef != "" {
 		if err := validName(in.CredentialRef); err != nil {
@@ -196,8 +242,14 @@ func (in *TeamInput) Normalize() error {
 	if err := validIconURL(in.IconURL); err != nil {
 		return err
 	}
+	if err := validSizes(in.Description, in.Instructions, in.IconURL); err != nil {
+		return err
+	}
 	if in.Model == "" {
 		in.Model = DefaultConfig().DefaultModel
+	}
+	if err := validModel(in.Model); err != nil {
+		return err
 	}
 	switch in.Style {
 	case "":
@@ -226,6 +278,9 @@ func (in *TeamInput) Normalize() error {
 		}
 		if strings.TrimSpace(m.Instructions) == "" {
 			return fmt.Errorf("member %q needs instructions (they become the compiled member's system prompt)", m.Name)
+		}
+		if err := validSizes(m.Description, m.Instructions, ""); err != nil {
+			return fmt.Errorf("member %q: %w", m.Name, err)
 		}
 		if err := validateServers(m.MCPServers, "member "+m.Name); err != nil {
 			return err
