@@ -8,6 +8,10 @@ import {
   within,
 } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clients } from "../api/clients";
+import { createClient } from "@connectrpc/connect";
+import { AgentService } from "../gen/harness/v1/agent_pb";
+import { createMockTransport } from "../mock/handlers";
 import * as guard from "../auth/guard";
 import { ChatErrorCode } from "../gen/harness/v1/chat_pb";
 import {
@@ -555,6 +559,38 @@ describe("ChatView", () => {
       }),
     );
     await waitFor(() => expect(box.disabled).toBe(false));
+  });
+
+  it("updates the model header after a successful changed target send", async () => {
+    vi.spyOn(clients, "agent", "get").mockReturnValue(
+      createClient(AgentService, createMockTransport()),
+    );
+    const { client } = fakeClient(
+      snapshot({
+        chat: {
+          id: "c1",
+          title: "Test chat",
+          targetLocked: true,
+          target: {
+            target: {
+              case: "model",
+              value: { modelId: "sonnet", mcpServerIds: ["kubernetes"] },
+            },
+          },
+        },
+      }),
+    );
+    view(client);
+    await screen.findByText("sonnet · kubernetes");
+    await fireEvent.click(
+      await screen.findByRole("button", { name: /sonnet 5.5/i }),
+    );
+    await fireEvent.click(screen.getByRole("menuitemradio", { name: /qwen/i }));
+    const box = screen.getByLabelText("Message");
+    await fireEvent.input(box, { target: { value: "hello" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("qwen · kubernetes");
+    expect(client.sendMessage).toHaveBeenCalled();
   });
 
   it("marks a refused send and shows why", async () => {
