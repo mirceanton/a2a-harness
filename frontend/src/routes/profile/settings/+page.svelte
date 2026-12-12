@@ -1,5 +1,855 @@
+<!--
+  Profile Settings tab (mockups/screenshots/ProfileSettings.png).
+  Appearance, Chat and voice, Notifications with channel cards, event×channel
+  matrix and quiet hours. Data from ProfileService.GetSettings/UpdateSettings/
+  TestNotification.
+
+  Backend validation (T34): theme=dark|light|system (default dark);
+  density=comfortable|compact; accent is #RRGGBB; voice from a fixed list
+  (default alloy); dictation language from a base-code list; default model
+  must be in the allowlist (get it from listModels); quiet hours are HH:MM
+  with an IANA zone; UpdateSettings is full replace — always send every field.
+  Email/web push are stored but not delivered yet — show as "coming soon".
+-->
 <script lang="ts">
-  import PagePlaceholder from "$lib/layout/PagePlaceholder.svelte";
+  import { onMount } from "svelte";
+  import { clients } from "$lib/api/clients";
+  import { create } from "@bufbuild/protobuf";
+  import {
+    type Settings,
+    SettingsSchema,
+    ChannelSettingsSchema,
+    NotificationRouteSchema,
+    QuietHoursSchema,
+    NotificationChannel,
+    NotificationEvent,
+  } from "$lib/gen/harness/v1/profile_pb";
+  import type { Model } from "$lib/gen/harness/v1/agent_pb";
+  import { ConnectError, Code } from "@connectrpc/connect";
+
+  const VOICES = [
+    "alloy",
+    "ash",
+    "ballad",
+    "coral",
+    "echo",
+    "fable",
+    "nova",
+    "onyx",
+    "sage",
+    "shimmer",
+    "verse",
+  ];
+  // Base language codes accepted by the backend.
+  const LANGUAGES = [
+    "ar",
+    "bg",
+    "ca",
+    "cs",
+    "da",
+    "de",
+    "el",
+    "en",
+    "es",
+    "et",
+    "fi",
+    "fr",
+    "he",
+    "hi",
+    "hr",
+    "hu",
+    "id",
+    "it",
+    "ja",
+    "ko",
+    "lt",
+    "lv",
+    "nl",
+    "no",
+    "pl",
+    "pt",
+    "ro",
+    "ru",
+    "sk",
+    "sl",
+    "sr",
+    "sv",
+    "tr",
+    "uk",
+    "vi",
+    "zh",
+  ];
+  const LANG_LABELS: Record<string, string> = {
+    ar: "العربية",
+    bg: "Български",
+    ca: "Català",
+    cs: "Čeština",
+    da: "Dansk",
+    de: "Deutsch",
+    el: "Ελληνικά",
+    en: "English",
+    es: "Español",
+    et: "Eesti",
+    fi: "Suomi",
+    fr: "Français",
+    he: "עברית",
+    hi: "हिन्दी",
+    hr: "Hrvatski",
+    hu: "Magyar",
+    id: "Indonesia",
+    it: "Italiano",
+    ja: "日本語",
+    ko: "한국어",
+    lt: "Lietuvių",
+    lv: "Latviešu",
+    nl: "Nederlands",
+    no: "Norsk",
+    pl: "Polski",
+    pt: "Português",
+    ro: "Română",
+    ru: "Русский",
+    sk: "Slovenčina",
+    sl: "Slovenščina",
+    sr: "Српски",
+    sv: "Svenska",
+    tr: "Türkçe",
+    uk: "Українська",
+    vi: "Tiếng Việt",
+    zh: "中文",
+  };
+  // Accent color dots → hex values.
+  const ACCENT_COLORS: { name: string; hex: string; cssVar: string }[] = [
+    { name: "Teal", hex: "#5EEAD4", cssVar: "var(--avatar-teal-fg)" },
+    { name: "Blue", hex: "#93C5FD", cssVar: "var(--avatar-blue-fg)" },
+    { name: "Amber", hex: "#FBBF24", cssVar: "var(--color-warning)" },
+    { name: "Pink", hex: "#F9A8D4", cssVar: "pink" },
+    { name: "Violet", hex: "#C4B5FD", cssVar: "var(--avatar-purple-fg)" },
+  ];
+
+  const CHANNELS: NotificationChannel[] = [
+    NotificationChannel.NTFY,
+    NotificationChannel.PUSHOVER,
+    NotificationChannel.EMAIL,
+    NotificationChannel.WEB_PUSH,
+  ];
+  const EVENTS: NotificationEvent[] = [
+    NotificationEvent.APPROVAL_NEEDED,
+    NotificationEvent.RUN_FAILED,
+    NotificationEvent.RUN_FINISHED,
+    NotificationEvent.PR_MERGED,
+    NotificationEvent.WEEKLY_USAGE,
+  ];
+  const CHANNEL_LABELS: Record<number, string> = {
+    [NotificationChannel.NTFY]: "ntfy",
+    [NotificationChannel.PUSHOVER]: "Pushover",
+    [NotificationChannel.EMAIL]: "Email",
+    [NotificationChannel.WEB_PUSH]: "Web Push",
+  };
+  const EVENT_LABELS: Record<number, string> = {
+    [NotificationEvent.APPROVAL_NEEDED]: "Approval needed",
+    [NotificationEvent.RUN_FAILED]: "Run failed",
+    [NotificationEvent.RUN_FINISHED]: "Run finished",
+    [NotificationEvent.PR_MERGED]: "Team or agent PR merged",
+    [NotificationEvent.WEEKLY_USAGE]: "Weekly usage summary",
+  };
+  // Channels that are stored but not delivered yet.
+  const COMING_SOON: Set<number> = new Set([
+    NotificationChannel.EMAIL,
+    NotificationChannel.WEB_PUSH,
+  ]);
+
+  let s: Settings = $state(
+    create(SettingsSchema, { theme: "dark", voice: "alloy" }),
+  );
+  let loading = $state(true);
+  let error = $state("");
+  let saved = $state(false);
+  let saveError = $state("");
+  let saveBusy = $state(false);
+  let testResult: Record<number, string> = $state({});
+  let testBusy: Record<number, boolean> = $state({});
+  let models: Model[] = $state([]);
+
+  async function load() {
+    error = "";
+    loading = true;
+    try {
+      const [res, modelList] = await Promise.all([
+        clients.profile.getSettings({}),
+        clients.agent.listModels({ pageSize: 50 }),
+      ]);
+      if (res.settings) s = res.settings;
+      models = modelList.models;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** Save: always sends the whole Settings (full replace). */
+  async function save() {
+    saveBusy = true;
+    saveError = "";
+    saved = false;
+    try {
+      const res = await clients.profile.updateSettings({ settings: s });
+      if (res.settings) s = res.settings;
+      saved = true;
+    } catch (e) {
+      if (e instanceof ConnectError && e.code === Code.InvalidArgument) {
+        saveError = e.message;
+      } else {
+        saveError = String(e);
+      }
+    } finally {
+      saveBusy = false;
+    }
+  }
+
+  // ---- Appearance helpers ----
+  function setTheme(t: string) {
+    s = create(SettingsSchema, { ...s, theme: t });
+    void save();
+  }
+  function setAccent(hex: string) {
+    s = create(SettingsSchema, { ...s, accentColor: hex });
+    void save();
+  }
+  function setDensity(d: string) {
+    s = create(SettingsSchema, { ...s, density: d });
+    void save();
+  }
+
+  // ---- Chat & voice helpers ----
+  function setDefaultModel(m: string) {
+    s = create(SettingsSchema, { ...s, defaultModelId: m });
+    void save();
+  }
+  function setDictLang(l: string) {
+    s = create(SettingsSchema, { ...s, dictationLanguage: l });
+    void save();
+  }
+  function setVoice(v: string) {
+    s = create(SettingsSchema, { ...s, voice: v });
+    void save();
+  }
+  function setReadAloud(v: boolean) {
+    s = create(SettingsSchema, { ...s, readAloud: v });
+    void save();
+  }
+
+  // ---- Notification helpers ----
+  function findChannel(ch: NotificationChannel) {
+    return s.channels.find((c) => c.channel === ch);
+  }
+
+  function chEnabled(ch: NotificationChannel): boolean {
+    return findChannel(ch)?.enabled ?? false;
+  }
+  function chDestination(ch: NotificationChannel): string {
+    return findChannel(ch)?.destination ?? "";
+  }
+  function chConnected(ch: NotificationChannel): boolean {
+    return findChannel(ch)?.connected ?? false;
+  }
+
+  function upsertChannel(
+    ch: NotificationChannel,
+    patch: { enabled?: boolean; destination?: string },
+  ) {
+    const existing = findChannel(ch);
+    const updated = existing
+      ? create(ChannelSettingsSchema, { ...existing, ...patch })
+      : create(ChannelSettingsSchema, { channel: ch, ...patch });
+    const channels = s.channels.map((c) => (c.channel === ch ? updated : c));
+    if (!existing) channels.push(updated);
+    s = create(SettingsSchema, { ...s, channels });
+    void save();
+  }
+
+  function toggleRoute(event: NotificationEvent, channel: NotificationChannel) {
+    const existing = s.notificationRoutes.find((r) => r.event === event);
+    const channelsArr = existing?.channels ?? [];
+    const has = channelsArr.includes(channel);
+    const updated = create(NotificationRouteSchema, {
+      event,
+      channels: has
+        ? channelsArr.filter((c) => c !== channel)
+        : [...channelsArr, channel],
+    });
+    const routes = s.notificationRoutes
+      .filter((r) => r.event !== event)
+      .concat(updated.channels.length ? [updated] : []);
+    // Ensure all events are present (even empty = off).
+    for (const ev of EVENTS) {
+      if (!routes.some((r) => r.event === ev)) {
+        routes.push(
+          create(NotificationRouteSchema, { event: ev, channels: [] }),
+        );
+      }
+    }
+    s = create(SettingsSchema, { ...s, notificationRoutes: routes });
+    void save();
+  }
+
+  function toggleQuietHours() {
+    const current = s.quietHours;
+    const updated = create(QuietHoursSchema, {
+      enabled: !current?.enabled,
+      start: current?.start || "23:00",
+      end: current?.end || "07:00",
+      timeZone:
+        current?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    s = create(SettingsSchema, { ...s, quietHours: updated });
+    void save();
+  }
+
+  async function testChannel(ch: NotificationChannel) {
+    testBusy = { ...testBusy, [ch]: true };
+    const prev = testResult;
+    try {
+      const res = await clients.profile.testNotification({ channel: ch });
+      testResult = {
+        ...prev,
+        [ch]: res.sent ? "Sent" : res.message || "Failed",
+      };
+    } catch (e) {
+      testResult = {
+        ...prev,
+        [ch]: String(e instanceof ConnectError ? e.message : e),
+      };
+    } finally {
+      testBusy = { ...testBusy, [ch]: false };
+    }
+  }
+
+  function routeChecked(
+    event: NotificationEvent,
+    channel: NotificationChannel,
+  ): boolean {
+    const route = s.notificationRoutes.find((r) => r.event === event);
+    return route?.channels.includes(channel) ?? false;
+  }
+
+  onMount(() => {
+    void load();
+  });
 </script>
 
-<PagePlaceholder title="Settings" subtitle="" />
+<svelte:head><title>Settings</title></svelte:head>
+
+<div class="tab-body">
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+  {:else if loading}
+    <p class="muted">Loading settings…</p>
+  {:else}
+    <!-- Appearance -->
+    <section>
+      <h3 class="sec">Appearance</h3>
+      <div class="row">
+        <div><div class="label">Theme</div></div>
+        <div class="pill-group" role="group" aria-label="Theme">
+          {#each ["system", "dark", "light"] as theme (theme)}
+            <button
+              type="button"
+              class="pill"
+              class:pill-on={s.theme === theme}
+              aria-pressed={s.theme === theme}
+              onclick={() => setTheme(theme)}
+              >{theme.charAt(0).toUpperCase() + theme.slice(1)}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <div><div class="label">Accent color</div></div>
+        <div class="accent-dots">
+          {#each ACCENT_COLORS as c (c.hex)}
+            <button
+              type="button"
+              aria-label="{c.name} accent"
+              aria-pressed={s.accentColor === c.hex}
+              class="adot"
+              class:adot-on={s.accentColor === c.hex}
+              style="background: {c.hex}"
+              onclick={() => setAccent(c.hex)}
+            ></button>
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <div><div class="label">Density</div></div>
+        <div class="pill-group" role="group" aria-label="Density">
+          {#each ["comfortable", "compact"] as d (d)}
+            <button
+              type="button"
+              class="pill"
+              class:pill-on={s.density === d}
+              aria-pressed={s.density === d}
+              onclick={() => setDensity(d)}
+              >{d.charAt(0).toUpperCase() + d.slice(1)}</button
+            >
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <!-- Chat and voice -->
+    <section>
+      <h3 class="sec">Chat and voice</h3>
+      <div class="row">
+        <div><div class="label">Default model</div></div>
+        <select
+          aria-label="Default model"
+          class="sel"
+          value={s.defaultModelId}
+          onchange={(e) => setDefaultModel(e.currentTarget.value)}
+        >
+          <option value="">Pick a model</option>
+          {#each models as m (m.id)}
+            <option value={m.id}>{m.displayName}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="row">
+        <div>
+          <div class="label">Dictation language</div>
+          <div class="hint">Speech to text runs through AgentGateway</div>
+        </div>
+        <select
+          aria-label="Dictation language"
+          class="sel"
+          value={s.dictationLanguage}
+          onchange={(e) => setDictLang(e.currentTarget.value)}
+        >
+          <option value="">Auto-detect</option>
+          {#each LANGUAGES as code (code)}
+            <option value={code}>{LANG_LABELS[code] ?? code}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="row">
+        <div><div class="label">Voice</div></div>
+        <select
+          aria-label="Voice"
+          class="sel"
+          value={s.voice}
+          onchange={(e) => setVoice(e.currentTarget.value)}
+        >
+          {#each VOICES as v (v)}
+            <option value={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>
+          {/each}
+        </select>
+      </div>
+      <label class="row clickable">
+        <span
+          ><span class="label block">Read replies aloud in voice mode</span
+          ></span
+        >
+        <span class="toggle" class:toggle-on={s.readAloud}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={s.readAloud}
+            onchange={(e) => setReadAloud(e.currentTarget.checked)}
+          />
+          <span class="toggle-knob" aria-hidden="true"></span>
+        </span>
+      </label>
+    </section>
+
+    <!-- Notifications -->
+    <section class="notif-section">
+      <h3 class="sec">Notifications</h3>
+      {#if saveError}<p class="error" role="alert">{saveError}</p>{/if}
+      {#if saveBusy}<p class="saved">Saving…</p>{/if}
+      {#if saved}<p class="saved" role="status">Saved</p>{/if}
+
+      <div class="channel-grid">
+        {#each CHANNELS as ch (ch)}
+          {@const enabled = chEnabled(ch)}
+          {@const coming = COMING_SOON.has(ch)}
+          <div class="ch-card">
+            <div class="ch-header">
+              <span class="ch-name">{CHANNEL_LABELS[ch]}</span>
+              {#if coming}
+                <span class="ch-status ch-status-off">Coming soon</span>
+              {:else if chConnected(ch)}
+                <span class="ch-status ch-status-ok">● Connected</span>
+              {:else if enabled && chDestination(ch)}
+                <span class="ch-status ch-status-off">Not verified</span>
+              {:else}
+                <span class="ch-status ch-status-muted">Not configured</span>
+              {/if}
+            </div>
+
+            {#if ch === NotificationChannel.EMAIL}
+              <span class="ch-hint">Address</span>
+              <input
+                class="inp"
+                value={chDestination(ch)}
+                readonly
+                placeholder="From Keycloak"
+              />
+            {:else if ch === NotificationChannel.WEB_PUSH}
+              <span class="ch-hint">Status</span>
+              <input class="inp" value="Subscribed on your device" disabled />
+            {:else}
+              <label for="ch-dest-{ch}" class="ch-hint"
+                >{ch === NotificationChannel.NTFY
+                  ? "Topic URL"
+                  : "User key"}</label
+              >
+              <input
+                id="ch-dest-{ch}"
+                class="inp mono"
+                value={chDestination(ch)}
+                onblur={(e) =>
+                  upsertChannel(ch, { destination: e.currentTarget.value })}
+              />
+            {/if}
+
+            <button
+              type="button"
+              class="test-btn"
+              disabled={testBusy[ch] || !enabled || coming}
+              onclick={() => testChannel(ch)}
+            >
+              {testBusy[ch] ? "Sending…" : "Send test"}
+            </button>
+            {#if testResult[ch]}
+              <span class="ch-result">{testResult[ch]}</span>
+            {/if}
+          </div>
+        {/each}
+      </div>
+
+      {#if CHANNELS.some((c) => chEnabled(c) && !COMING_SOON.has(c))}
+        {@const matrixCols = CHANNELS.filter(
+          (c) => chEnabled(c) && !COMING_SOON.has(c),
+        )}
+        {#if matrixCols.length}
+          <div class="table-wrap">
+            <table class="t">
+              <thead>
+                <tr>
+                  <th scope="col">Notify me when</th>
+                  {#each matrixCols as ch (ch)}
+                    <th scope="col" class="tc">{CHANNEL_LABELS[ch]}</th>
+                  {/each}
+                </tr>
+              </thead>
+              <tbody>
+                {#each EVENTS as ev (ev)}
+                  <tr>
+                    <th scope="row">{EVENT_LABELS[ev]}</th>
+                    {#each matrixCols as ch (ch)}
+                      <td class="tc">
+                        <input
+                          type="checkbox"
+                          aria-label="{EVENT_LABELS[ev]} via {CHANNEL_LABELS[
+                            ch
+                          ]}"
+                          checked={routeChecked(ev, ch)}
+                          onchange={() => toggleRoute(ev, ch)}
+                        />
+                      </td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      {/if}
+
+      <label class="row clickable">
+        <span>
+          <span class="label block"
+            >Quiet hours, {s.quietHours?.start ?? "23:00"} to {s.quietHours
+              ?.end ?? "07:00"}</span
+          >
+          <span class="hint">Only approvals and failures get through</span>
+        </span>
+        <span class="toggle" class:toggle-on={s.quietHours?.enabled}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={s.quietHours?.enabled ?? false}
+            onchange={toggleQuietHours}
+          />
+          <span class="toggle-knob" aria-hidden="true"></span>
+        </span>
+      </label>
+    </section>
+  {/if}
+</div>
+
+<style>
+  .tab-body {
+    padding: 22px 24px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .sec {
+    margin: 0 0 4px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-surface-active);
+    flex-wrap: wrap;
+  }
+  .row.clickable {
+    cursor: pointer;
+  }
+  .label {
+    font-size: var(--text-base);
+  }
+  .label.block {
+    display: block;
+  }
+  .hint {
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+    margin-top: 2px;
+    display: block;
+  }
+  .sel {
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    height: 36px;
+    padding: 0 10px;
+    font: var(--text-sm) var(--font-sans);
+  }
+
+  .pill-group {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+  }
+  .pill {
+    height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    font: 500 var(--text-sm) var(--font-sans);
+    background: transparent;
+    color: var(--color-text-nav);
+    cursor: pointer;
+  }
+  .pill-on {
+    background: var(--color-surface-strong);
+    color: var(--color-text);
+  }
+
+  .accent-dots {
+    display: flex;
+    gap: 10px;
+  }
+  .adot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 0;
+    cursor: pointer;
+  }
+  .adot-on {
+    box-shadow:
+      0 0 0 2px var(--color-surface-raised),
+      0 0 0 4px currentColor;
+  }
+
+  .toggle {
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--color-surface-strong);
+    position: relative;
+    flex-shrink: 0;
+    display: inline-block;
+    cursor: pointer;
+  }
+  .toggle-on {
+    background: var(--color-accent);
+  }
+  .toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .toggle-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-on-accent);
+    transition: left 0.15s;
+  }
+  .toggle-on .toggle-knob {
+    left: 18px;
+  }
+
+  .notif-section {
+    gap: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .channel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .ch-card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ch-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ch-name {
+    font-weight: 600;
+    font-size: var(--text-base);
+  }
+  .ch-status {
+    font-size: var(--text-xs);
+  }
+  .ch-status-ok {
+    color: var(--color-success);
+  }
+  .ch-status-off {
+    color: var(--color-text-muted);
+  }
+  .ch-status-muted {
+    color: var(--color-text-subtle);
+  }
+  .ch-hint {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+  .inp {
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    height: 34px;
+    padding: 0 10px;
+    font-size: var(--text-xs);
+    min-width: 0;
+  }
+  .inp.mono {
+    font-family: var(--font-mono);
+  }
+  .test-btn {
+    align-self: flex-start;
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border-hover);
+    border-radius: var(--radius-sm);
+    padding: 0 12px;
+    min-height: 32px;
+    font: 500 var(--text-xs) var(--font-sans);
+    cursor: pointer;
+  }
+  .test-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .ch-result {
+    font-size: var(--text-xs);
+    color: var(--color-accent);
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+  .t {
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: clip;
+    width: 100%;
+    min-width: 480px;
+    font-size: var(--text-sm);
+  }
+  .t th,
+  .t td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+  .t thead th {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    font-weight: 500;
+    background: var(--color-surface);
+  }
+  .t tbody th {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+  .t tbody tr:last-child th,
+  .t tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .tc {
+    text-align: center;
+  }
+  .t input[type="checkbox"] {
+    accent-color: var(--color-accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
+
+  .error {
+    color: var(--color-danger);
+    margin: 0;
+  }
+  .saved {
+    color: var(--color-success);
+    margin: 0;
+  }
+  .muted {
+    color: var(--color-text-muted);
+    margin: 0;
+  }
+  @media (max-width: 700px) {
+    .tab-body {
+      padding: 16px;
+    }
+  }
+</style>

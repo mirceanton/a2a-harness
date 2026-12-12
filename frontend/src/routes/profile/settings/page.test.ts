@@ -1,0 +1,231 @@
+import { create } from "@bufbuild/protobuf";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clients } from "$lib/api/clients";
+import { ListModelsResponseSchema } from "$lib/gen/harness/v1/agent_pb";
+import {
+  ChannelSettingsSchema,
+  GetSettingsResponseSchema,
+  NotificationChannel,
+  NotificationEvent,
+  NotificationRouteSchema,
+  QuietHoursSchema,
+  SettingsSchema,
+  TestNotificationResponseSchema,
+  UpdateSettingsResponseSchema,
+} from "$lib/gen/harness/v1/profile_pb";
+import SettingsPage from "./+page.svelte";
+
+const mockModels = create(ListModelsResponseSchema, {
+  models: [
+    {
+      id: "sonnet-5.5",
+      displayName: "Sonnet 5.5",
+      route: "agentgateway / anthropic",
+      description: "",
+    },
+    {
+      id: "qwen3-32b",
+      displayName: "Qwen3 32B",
+      route: "agentgateway / vllm (local)",
+      description: "",
+    },
+  ],
+  nextPageToken: "",
+});
+
+const mockSettings = create(SettingsSchema, {
+  theme: "dark",
+  accentColor: "#5EEAD4",
+  density: "comfortable",
+  defaultModelId: "sonnet-5.5",
+  dictationLanguage: "en",
+  voice: "alloy",
+  readAloud: true,
+  channels: [
+    create(ChannelSettingsSchema, {
+      channel: NotificationChannel.NTFY,
+      enabled: true,
+      destination: "https://ntfy.lab/harness-mircea",
+      connected: true,
+    }),
+    create(ChannelSettingsSchema, {
+      channel: NotificationChannel.PUSHOVER,
+      enabled: true,
+      destination: "uAAAAAAAAAAAAAAA7k2",
+      connected: true,
+    }),
+    create(ChannelSettingsSchema, {
+      channel: NotificationChannel.EMAIL,
+      enabled: false,
+      destination: "mircea@example.com",
+      connected: false,
+    }),
+    create(ChannelSettingsSchema, {
+      channel: NotificationChannel.WEB_PUSH,
+      enabled: false,
+      destination: "",
+      connected: false,
+    }),
+  ],
+  notificationRoutes: [
+    create(NotificationRouteSchema, {
+      event: NotificationEvent.APPROVAL_NEEDED,
+      channels: [1, 2],
+    }),
+    create(NotificationRouteSchema, {
+      event: NotificationEvent.RUN_FAILED,
+      channels: [1, 3],
+    }),
+    create(NotificationRouteSchema, {
+      event: NotificationEvent.RUN_FINISHED,
+      channels: [],
+    }),
+    create(NotificationRouteSchema, {
+      event: NotificationEvent.PR_MERGED,
+      channels: [1, 3],
+    }),
+    create(NotificationRouteSchema, {
+      event: NotificationEvent.WEEKLY_USAGE,
+      channels: [3],
+    }),
+  ],
+  quietHours: create(QuietHoursSchema, {
+    enabled: true,
+    start: "23:00",
+    end: "07:00",
+    timeZone: "Europe/Bucharest",
+  }),
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+function mockLoad() {
+  vi.spyOn(clients.agent, "listModels").mockResolvedValue(mockModels);
+  vi.spyOn(clients.profile, "getSettings").mockResolvedValue(
+    create(GetSettingsResponseSchema, { settings: mockSettings }),
+  );
+}
+
+describe("Settings tab", () => {
+  it("renders appearance section with Theme, Accent color, and Density", async () => {
+    mockLoad();
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Appearance")).toBeTruthy());
+    expect(screen.getByText("Accent color")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Theme" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Density" })).toBeTruthy();
+  });
+
+  it("renders Chat and voice section with model picker", async () => {
+    mockLoad();
+    render(SettingsPage);
+    await waitFor(() =>
+      expect(screen.getByText("Chat and voice")).toBeTruthy(),
+    );
+    expect(screen.getByLabelText("Default model")).toBeTruthy();
+    const select = screen.getByLabelText("Default model") as HTMLSelectElement;
+    expect(select.options.length).toBeGreaterThanOrEqual(3); // includes "Pick a model"
+    expect(screen.getByLabelText("Dictation language")).toBeTruthy();
+    expect(screen.getByLabelText("Voice")).toBeTruthy();
+  });
+
+  it("renders notification channel cards with all four channels", async () => {
+    mockLoad();
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+    // ntfy and Pushover appear both in card name and matrix header
+    const ntfyEls = screen.getAllByText("ntfy");
+    expect(ntfyEls.length).toBe(2);
+    const pushEls = screen.getAllByText("Pushover");
+    expect(pushEls.length).toBe(2);
+    expect(screen.getByText("Email")).toBeTruthy();
+    expect(screen.getByText("Web Push")).toBeTruthy();
+  });
+
+  it("shows Coming soon on email and web push cards", async () => {
+    mockLoad();
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+    const comingSoon = screen.getAllByText("Coming soon");
+    expect(comingSoon.length).toBe(2);
+  });
+
+  it("shows the event×channel matrix for enabled channels", async () => {
+    mockLoad();
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+    // Matrix columns for enabled + not coming-soon channels: ntfy and Pushover
+    expect(screen.getByRole("columnheader", { name: "ntfy" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Pushover" })).toBeTruthy();
+  });
+
+  it("shows quiet hours toggle", async () => {
+    mockLoad();
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText(/Quiet hours/)).toBeTruthy());
+  });
+
+  it("calls updateSettings when theme is changed", async () => {
+    mockLoad();
+    const update = vi
+      .spyOn(clients.profile, "updateSettings")
+      .mockResolvedValue(
+        create(UpdateSettingsResponseSchema, { settings: mockSettings }),
+      );
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Appearance")).toBeTruthy());
+    await fireEvent.click(screen.getByRole("button", { name: "Light" }));
+    await waitFor(() => expect(update).toHaveBeenCalled());
+  });
+
+  it("sends a test notification", async () => {
+    mockLoad();
+    vi.spyOn(clients.profile, "updateSettings").mockResolvedValue(
+      create(UpdateSettingsResponseSchema, { settings: mockSettings }),
+    );
+    const testSpy = vi
+      .spyOn(clients.profile, "testNotification")
+      .mockResolvedValue(
+        create(TestNotificationResponseSchema, {
+          sent: true,
+          message: "Delivered",
+        }),
+      );
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+    const sendButtons = screen.getAllByText("Send test");
+    await fireEvent.click(sendButtons[0]);
+    await waitFor(() =>
+      expect(testSpy).toHaveBeenCalledWith({
+        channel: NotificationChannel.NTFY,
+      }),
+    );
+    expect(screen.getByText("Sent")).toBeTruthy();
+  });
+
+  it("shows loading message before data arrives", () => {
+    vi.spyOn(clients.profile, "getSettings").mockReturnValue(
+      new Promise(() => {}),
+    );
+    vi.spyOn(clients.agent, "listModels").mockReturnValue(
+      new Promise(() => {}),
+    );
+    render(SettingsPage);
+    expect(screen.getByText("Loading settings…")).toBeTruthy();
+  });
+
+  it("shows an error message on load failure", async () => {
+    vi.spyOn(clients.profile, "getSettings").mockRejectedValue(
+      new Error("timeout"),
+    );
+    vi.spyOn(clients.agent, "listModels").mockResolvedValue(mockModels);
+    render(SettingsPage);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveProperty(
+        "textContent",
+        "Error: timeout",
+      ),
+    );
+  });
+});

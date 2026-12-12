@@ -1,5 +1,176 @@
+<!--
+  Profile Access tab — Agents and teams sub-tab (mockups/screenshots/ProfileAccessAgents.png).
+  Data from ProfileService.ListAccess filtered to ACCESS_KIND_AGENT.
+-->
 <script lang="ts">
-  import PagePlaceholder from "$lib/layout/PagePlaceholder.svelte";
+  import { onMount } from "svelte";
+  import { clients } from "$lib/api/clients";
+  import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+  import { AccessKind, type AccessEntry } from "$lib/gen/harness/v1/profile_pb";
+
+  let entries: AccessEntry[] = $state([]);
+  let roles: string[] = $state([]);
+  let loading = $state(true);
+  let error = $state("");
+
+  async function load() {
+    error = "";
+    loading = true;
+    try {
+      const res = await clients.profile.listAccess({
+        kind: AccessKind.AGENT,
+        pageSize: 50,
+      });
+      entries = res.entries;
+      roles = res.roles;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function kindLabel(kind: number): string {
+    return kind === AgentKind.TEAM ? "Team" : "Agent";
+  }
+
+  onMount(() => {
+    void load();
+  });
 </script>
 
-<PagePlaceholder title="Agents and teams" subtitle="" />
+<svelte:head><title>Access · Agents and teams</title></svelte:head>
+
+<div class="tab-content">
+  {#if error}
+    <p class="error" role="alert">{error}</p>
+  {:else if loading}
+    <p class="muted">Loading access…</p>
+  {:else}
+    {#if roles.length}
+      <div class="roles-banner">
+        <span class="check" aria-hidden="true">✓</span>
+        <span>
+          Worked out from your Keycloak roles
+          {#each roles as role (role)}
+            <span class="role">{role}</span>
+          {/each}
+          . Roles are managed in Keycloak; this list is read-only.
+        </span>
+      </div>
+    {/if}
+
+    {#if entries.length}
+      <div class="table-wrap">
+        <table class="t">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Granted by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each entries as e (e.id)}
+              <tr>
+                <th scope="row">{e.displayName}</th>
+                <td>{kindLabel(e.agent?.kind ?? 0)}</td>
+                <td>
+                  {#each e.grantingRoles as role (role)}
+                    <span class="role">{role}</span>
+                  {/each}
+                  {#if !e.grantingRoles.length}
+                    <span class="subtle">—</span>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
+      <p class="muted">No agents or teams available for your roles.</p>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+  .t {
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: clip;
+    width: 100%;
+    min-width: 520px;
+    font-size: var(--text-sm);
+  }
+  .t th,
+  .t td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+  .t thead th {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    font-weight: 500;
+    background: var(--color-surface);
+  }
+  .t tbody th {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+  .t tbody tr:last-child th,
+  .t tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .role {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-active);
+    border-radius: var(--radius-xs);
+    padding: 3px 7px;
+    margin-right: 4px;
+    margin-bottom: 2px;
+  }
+  .roles-banner {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+  }
+  .check {
+    color: var(--color-accent);
+    margin-top: 2px;
+  }
+  .subtle {
+    color: var(--color-text-muted);
+  }
+  .error {
+    color: var(--color-danger);
+    margin: 0;
+  }
+  .muted {
+    color: var(--color-text-muted);
+    margin: 0;
+  }
+</style>
