@@ -4,6 +4,8 @@ import {
   createRouterTransport,
   type Transport,
 } from "@connectrpc/connect";
+import { AutomationService } from "../gen/harness/v1/automation_pb";
+import { mockAutomation } from "./automations";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
 import {
@@ -44,6 +46,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  */
 export function createMockTransport(): Transport {
   return createRouterTransport(({ service }) => {
+    service(AutomationService, mockAutomation);
     service(ConfigService, {
       getConfig: () => ({
         appName: "harness",
