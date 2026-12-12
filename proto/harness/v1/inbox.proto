@@ -10,6 +10,12 @@ service InboxService {
   rpc Approve(ApproveRequest) returns (ApproveResponse);
   rpc Reject(RejectRequest) returns (RejectResponse);
   rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  // GetApproval returns one of the caller's approvals, pending or decided.
+  rpc GetApproval(GetApprovalRequest) returns (GetApprovalResponse);
+  // AnswerApproval answers an ASK_USER approval. Only its owner may answer.
+  rpc AnswerApproval(AnswerApprovalRequest) returns (AnswerApprovalResponse);
+  // CancelApproval cancels the waiting task. Its owner or an administrator may cancel; an administrator never approves.
+  rpc CancelApproval(CancelApprovalRequest) returns (CancelApprovalResponse);
 }
 
 // ListApprovalsRequest lists pending approvals owned by the caller.
@@ -18,6 +24,12 @@ message ListApprovalsRequest {
   int32 page_size = 1;
   // Optional opaque pagination token.
   string page_token = 2;
+  // Optional chat ID: only that chat's approvals (the chat view resolves an approval_requested event to its ID this way).
+  string chat_id = 3;
+  // Also return decided and expired approvals, after the pending ones.
+  bool include_decided = 4;
+  // Administrator-only: list pending approvals across all owners.
+  bool all_users = 5;
 }
 
 // ListApprovalsResponse contains pending approvals and their total count.
@@ -75,4 +87,41 @@ message CancelRunRequest {
 // CancelRunResponse contains the current run state.
 message CancelRunResponse {
   Run run = 1;
+}
+
+// GetApprovalRequest identifies one of the caller's approvals.
+message GetApprovalRequest {
+  string approval_id = 1;
+}
+
+// GetApprovalResponse contains the approval.
+message GetApprovalResponse {
+  Approval approval = 1;
+}
+
+// AnswerApprovalRequest answers an ASK_USER approval.
+message AnswerApprovalRequest {
+  string approval_id = 1;
+  // One entry per question, in order; several values for a multiple-choice question.
+  repeated ApprovalAnswer answers = 2;
+}
+
+// ApprovalAnswer is the owner's answer to one question.
+message ApprovalAnswer {
+  repeated string values = 1;
+}
+
+// AnswerApprovalResponse contains the resulting approval state.
+message AnswerApprovalResponse {
+  Approval approval = 1;
+}
+
+// CancelApprovalRequest identifies a pending approval to cancel.
+message CancelApprovalRequest {
+  string approval_id = 1;
+}
+
+// CancelApprovalResponse contains the resulting approval state.
+message CancelApprovalResponse {
+  Approval approval = 1;
 }

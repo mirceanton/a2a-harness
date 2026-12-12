@@ -43,6 +43,13 @@ type Approval struct {
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
+	Kind            string             `json:"kind"`
+	Fingerprint     string             `json:"fingerprint"`
+	RequestID       string             `json:"request_id"`
+	Tools           []byte             `json:"tools"`
+	Questions       []byte             `json:"questions"`
+	MemberAgent     string             `json:"member_agent"`
+	DecisionReason  string             `json:"decision_reason"`
 }
 
 type Attachment struct {

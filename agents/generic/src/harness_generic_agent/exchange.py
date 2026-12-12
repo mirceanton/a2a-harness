@@ -15,6 +15,7 @@ import json
 import logging
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -50,8 +51,14 @@ class _Entry:
 class TokenExchanger:
     """Exchanges user tokens, caching each result until shortly before it expires."""
 
-    def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        client: httpx.AsyncClient | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._settings = settings
+        self._clock = clock  # injectable so tests can age the cache without touching the process-wide clock
         self._client = client or httpx.AsyncClient(timeout=settings.exchange_timeout_seconds)
         self._cache: OrderedDict[str, _Entry] = OrderedDict()
         self._locks: dict[str, asyncio.Lock] = {}
@@ -82,7 +89,7 @@ class TokenExchanger:
         entry = self._cache.get(key)
         if entry is None:
             return None
-        if entry.expires_at - self._settings.exchange_skew_seconds <= time.monotonic():
+        if entry.expires_at - self._settings.exchange_skew_seconds <= self._clock():
             del self._cache[key]
             return None
         self._cache.move_to_end(key)
@@ -90,7 +97,7 @@ class TokenExchanger:
 
     def _store(self, key: str, entry: _Entry) -> None:
         self._cache[key] = entry
-        now = time.monotonic()
+        now = self._clock()
         for stale in [k for k, e in self._cache.items() if e.expires_at <= now]:
             del self._cache[stale]
         while len(self._cache) > self._settings.exchange_cache_size:
@@ -125,7 +132,7 @@ class TokenExchanger:
             lifetime = float(body.get("expires_in", 60))
         except (ValueError, KeyError, TypeError):
             raise HarnessError(TOKEN_EXCHANGE_FAILED, "the identity provider returned an unexpected response") from None
-        return _Entry(token=token, expires_at=time.monotonic() + lifetime)
+        return _Entry(token=token, expires_at=self._clock() + lifetime)
 
     async def aclose(self) -> None:
         await self._client.aclose()

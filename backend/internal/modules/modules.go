@@ -12,6 +12,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/icons"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/approvals"
 	"github.com/mirceanton/a2a-harness/backend/internal/attachments"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
@@ -28,7 +29,20 @@ import (
 func All() []app.Module {
 	notifications := notify.NewModule()
 	userTokens := auth.NewUserTokenProvider()
-	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithRunFailed(notifications.Service.RunFailed))
+	// Approvals watch the tracker for pauses, so they are built first and registered before a2a.
+	var a2aModule *a2a.Module
+	approvalModule := approvals.NewModule(
+		approvals.WithResponder(func() approvals.Responder {
+			if t := a2aModule.Tracker(); t != nil {
+				return t
+			}
+			return nil
+		}),
+		approvals.WithIdentity(approvalIdentity),
+		approvals.WithNotifier(notifications.Service),
+		approvals.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+	)
+	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat := generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -45,6 +59,7 @@ func All() []app.Module {
 		auth.NewModuleWithNotifications(userTokens, notifications.Service),
 		branding.Module{},
 		notifications,
+		approvalModule,
 		a2aModule,
 		catalogModule,
 		attachmentModule,
@@ -74,4 +89,16 @@ func chatIdentity(ctx context.Context) (chats.Identity, error) {
 		return chats.Identity{}, err
 	}
 	return chats.Identity{UserID: id, IsAdmin: user.IsAdmin, Token: func() (string, error) { return auth.AccessToken(ctx) }}, nil
+}
+
+func approvalIdentity(ctx context.Context) (approvals.Identity, error) {
+	user, ok := auth.FromContext(ctx)
+	if !ok {
+		return approvals.Identity{}, errors.New("no authenticated user")
+	}
+	id, err := uuid.Parse(user.ID)
+	if err != nil {
+		return approvals.Identity{}, err
+	}
+	return approvals.Identity{UserID: id, IsAdmin: user.IsAdmin, Token: func() (string, error) { return auth.AccessToken(ctx) }}, nil
 }

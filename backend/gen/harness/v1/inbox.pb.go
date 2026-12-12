@@ -27,7 +27,13 @@ type ListApprovalsRequest struct {
 	// Optional; zero selects the server default.
 	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// Optional opaque pagination token.
-	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Optional chat ID: only that chat's approvals (the chat view resolves an approval_requested event to its ID this way).
+	ChatId string `protobuf:"bytes,3,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// Also return decided and expired approvals, after the pending ones.
+	IncludeDecided bool `protobuf:"varint,4,opt,name=include_decided,json=includeDecided,proto3" json:"include_decided,omitempty"`
+	// Administrator-only: list pending approvals across all owners.
+	AllUsers      bool `protobuf:"varint,5,opt,name=all_users,json=allUsers,proto3" json:"all_users,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -74,6 +80,27 @@ func (x *ListApprovalsRequest) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *ListApprovalsRequest) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+func (x *ListApprovalsRequest) GetIncludeDecided() bool {
+	if x != nil {
+		return x.IncludeDecided
+	}
+	return false
+}
+
+func (x *ListApprovalsRequest) GetAllUsers() bool {
+	if x != nil {
+		return x.AllUsers
+	}
+	return false
 }
 
 // ListApprovalsResponse contains pending approvals and their total count.
@@ -535,16 +562,343 @@ func (x *CancelRunResponse) GetRun() *Run {
 	return nil
 }
 
+// GetApprovalRequest identifies one of the caller's approvals.
+type GetApprovalRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ApprovalId    string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetApprovalRequest) Reset() {
+	*x = GetApprovalRequest{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetApprovalRequest) ProtoMessage() {}
+
+func (x *GetApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetApprovalRequest.ProtoReflect.Descriptor instead.
+func (*GetApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetApprovalRequest) GetApprovalId() string {
+	if x != nil {
+		return x.ApprovalId
+	}
+	return ""
+}
+
+// GetApprovalResponse contains the approval.
+type GetApprovalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Approval      *Approval              `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetApprovalResponse) Reset() {
+	*x = GetApprovalResponse{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetApprovalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetApprovalResponse) ProtoMessage() {}
+
+func (x *GetApprovalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetApprovalResponse.ProtoReflect.Descriptor instead.
+func (*GetApprovalResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetApprovalResponse) GetApproval() *Approval {
+	if x != nil {
+		return x.Approval
+	}
+	return nil
+}
+
+// AnswerApprovalRequest answers an ASK_USER approval.
+type AnswerApprovalRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ApprovalId string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	// One entry per question, in order; several values for a multiple-choice question.
+	Answers       []*ApprovalAnswer `protobuf:"bytes,2,rep,name=answers,proto3" json:"answers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnswerApprovalRequest) Reset() {
+	*x = AnswerApprovalRequest{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnswerApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnswerApprovalRequest) ProtoMessage() {}
+
+func (x *AnswerApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnswerApprovalRequest.ProtoReflect.Descriptor instead.
+func (*AnswerApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AnswerApprovalRequest) GetApprovalId() string {
+	if x != nil {
+		return x.ApprovalId
+	}
+	return ""
+}
+
+func (x *AnswerApprovalRequest) GetAnswers() []*ApprovalAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+// ApprovalAnswer is the owner's answer to one question.
+type ApprovalAnswer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovalAnswer) Reset() {
+	*x = ApprovalAnswer{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalAnswer) ProtoMessage() {}
+
+func (x *ApprovalAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalAnswer.ProtoReflect.Descriptor instead.
+func (*ApprovalAnswer) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ApprovalAnswer) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+// AnswerApprovalResponse contains the resulting approval state.
+type AnswerApprovalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Approval      *Approval              `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnswerApprovalResponse) Reset() {
+	*x = AnswerApprovalResponse{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnswerApprovalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnswerApprovalResponse) ProtoMessage() {}
+
+func (x *AnswerApprovalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnswerApprovalResponse.ProtoReflect.Descriptor instead.
+func (*AnswerApprovalResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AnswerApprovalResponse) GetApproval() *Approval {
+	if x != nil {
+		return x.Approval
+	}
+	return nil
+}
+
+// CancelApprovalRequest identifies a pending approval to cancel.
+type CancelApprovalRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ApprovalId    string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelApprovalRequest) Reset() {
+	*x = CancelApprovalRequest{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelApprovalRequest) ProtoMessage() {}
+
+func (x *CancelApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelApprovalRequest.ProtoReflect.Descriptor instead.
+func (*CancelApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CancelApprovalRequest) GetApprovalId() string {
+	if x != nil {
+		return x.ApprovalId
+	}
+	return ""
+}
+
+// CancelApprovalResponse contains the resulting approval state.
+type CancelApprovalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Approval      *Approval              `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelApprovalResponse) Reset() {
+	*x = CancelApprovalResponse{}
+	mi := &file_harness_v1_inbox_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelApprovalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelApprovalResponse) ProtoMessage() {}
+
+func (x *CancelApprovalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_inbox_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelApprovalResponse.ProtoReflect.Descriptor instead.
+func (*CancelApprovalResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_inbox_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CancelApprovalResponse) GetApproval() *Approval {
+	if x != nil {
+		return x.Approval
+	}
+	return nil
+}
+
 var File_harness_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_harness_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"\x16harness/v1/inbox.proto\x12\n" +
-	"harness.v1\x1a\x17harness/v1/common.proto\"R\n" +
+	"harness.v1\x1a\x17harness/v1/common.proto\"\xb1\x01\n" +
 	"\x14ListApprovalsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"\x98\x01\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x17\n" +
+	"\achat_id\x18\x03 \x01(\tR\x06chatId\x12'\n" +
+	"\x0finclude_decided\x18\x04 \x01(\bR\x0eincludeDecided\x12\x1b\n" +
+	"\tall_users\x18\x05 \x01(\bR\ballUsers\"\x98\x01\n" +
 	"\x15ListApprovalsResponse\x122\n" +
 	"\tapprovals\x18\x01 \x03(\v2\x14.harness.v1.ApprovalR\tapprovals\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12#\n" +
@@ -571,13 +925,34 @@ const file_harness_v1_inbox_proto_rawDesc = "" +
 	"\x10CancelRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"6\n" +
 	"\x11CancelRunResponse\x12!\n" +
-	"\x03run\x18\x01 \x01(\v2\x0f.harness.v1.RunR\x03run2\xfa\x02\n" +
+	"\x03run\x18\x01 \x01(\v2\x0f.harness.v1.RunR\x03run\"5\n" +
+	"\x12GetApprovalRequest\x12\x1f\n" +
+	"\vapproval_id\x18\x01 \x01(\tR\n" +
+	"approvalId\"G\n" +
+	"\x13GetApprovalResponse\x120\n" +
+	"\bapproval\x18\x01 \x01(\v2\x14.harness.v1.ApprovalR\bapproval\"n\n" +
+	"\x15AnswerApprovalRequest\x12\x1f\n" +
+	"\vapproval_id\x18\x01 \x01(\tR\n" +
+	"approvalId\x124\n" +
+	"\aanswers\x18\x02 \x03(\v2\x1a.harness.v1.ApprovalAnswerR\aanswers\"(\n" +
+	"\x0eApprovalAnswer\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"J\n" +
+	"\x16AnswerApprovalResponse\x120\n" +
+	"\bapproval\x18\x01 \x01(\v2\x14.harness.v1.ApprovalR\bapproval\"8\n" +
+	"\x15CancelApprovalRequest\x12\x1f\n" +
+	"\vapproval_id\x18\x01 \x01(\tR\n" +
+	"approvalId\"J\n" +
+	"\x16CancelApprovalResponse\x120\n" +
+	"\bapproval\x18\x01 \x01(\v2\x14.harness.v1.ApprovalR\bapproval2\xfc\x04\n" +
 	"\fInboxService\x12T\n" +
 	"\rListApprovals\x12 .harness.v1.ListApprovalsRequest\x1a!.harness.v1.ListApprovalsResponse\x12E\n" +
 	"\bListRuns\x12\x1b.harness.v1.ListRunsRequest\x1a\x1c.harness.v1.ListRunsResponse\x12B\n" +
 	"\aApprove\x12\x1a.harness.v1.ApproveRequest\x1a\x1b.harness.v1.ApproveResponse\x12?\n" +
 	"\x06Reject\x12\x19.harness.v1.RejectRequest\x1a\x1a.harness.v1.RejectResponse\x12H\n" +
-	"\tCancelRun\x12\x1c.harness.v1.CancelRunRequest\x1a\x1d.harness.v1.CancelRunResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
+	"\tCancelRun\x12\x1c.harness.v1.CancelRunRequest\x1a\x1d.harness.v1.CancelRunResponse\x12N\n" +
+	"\vGetApproval\x12\x1e.harness.v1.GetApprovalRequest\x1a\x1f.harness.v1.GetApprovalResponse\x12W\n" +
+	"\x0eAnswerApproval\x12!.harness.v1.AnswerApprovalRequest\x1a\".harness.v1.AnswerApprovalResponse\x12W\n" +
+	"\x0eCancelApproval\x12!.harness.v1.CancelApprovalRequest\x1a\".harness.v1.CancelApprovalResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
 
 var (
 	file_harness_v1_inbox_proto_rawDescOnce sync.Once
@@ -591,44 +966,61 @@ func file_harness_v1_inbox_proto_rawDescGZIP() []byte {
 	return file_harness_v1_inbox_proto_rawDescData
 }
 
-var file_harness_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_harness_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_harness_v1_inbox_proto_goTypes = []any{
-	(*ListApprovalsRequest)(nil),  // 0: harness.v1.ListApprovalsRequest
-	(*ListApprovalsResponse)(nil), // 1: harness.v1.ListApprovalsResponse
-	(*ListRunsRequest)(nil),       // 2: harness.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),      // 3: harness.v1.ListRunsResponse
-	(*ApproveRequest)(nil),        // 4: harness.v1.ApproveRequest
-	(*ApproveResponse)(nil),       // 5: harness.v1.ApproveResponse
-	(*RejectRequest)(nil),         // 6: harness.v1.RejectRequest
-	(*RejectResponse)(nil),        // 7: harness.v1.RejectResponse
-	(*CancelRunRequest)(nil),      // 8: harness.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),     // 9: harness.v1.CancelRunResponse
-	(*Approval)(nil),              // 10: harness.v1.Approval
-	(TaskState)(0),                // 11: harness.v1.TaskState
-	(*Run)(nil),                   // 12: harness.v1.Run
+	(*ListApprovalsRequest)(nil),   // 0: harness.v1.ListApprovalsRequest
+	(*ListApprovalsResponse)(nil),  // 1: harness.v1.ListApprovalsResponse
+	(*ListRunsRequest)(nil),        // 2: harness.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),       // 3: harness.v1.ListRunsResponse
+	(*ApproveRequest)(nil),         // 4: harness.v1.ApproveRequest
+	(*ApproveResponse)(nil),        // 5: harness.v1.ApproveResponse
+	(*RejectRequest)(nil),          // 6: harness.v1.RejectRequest
+	(*RejectResponse)(nil),         // 7: harness.v1.RejectResponse
+	(*CancelRunRequest)(nil),       // 8: harness.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),      // 9: harness.v1.CancelRunResponse
+	(*GetApprovalRequest)(nil),     // 10: harness.v1.GetApprovalRequest
+	(*GetApprovalResponse)(nil),    // 11: harness.v1.GetApprovalResponse
+	(*AnswerApprovalRequest)(nil),  // 12: harness.v1.AnswerApprovalRequest
+	(*ApprovalAnswer)(nil),         // 13: harness.v1.ApprovalAnswer
+	(*AnswerApprovalResponse)(nil), // 14: harness.v1.AnswerApprovalResponse
+	(*CancelApprovalRequest)(nil),  // 15: harness.v1.CancelApprovalRequest
+	(*CancelApprovalResponse)(nil), // 16: harness.v1.CancelApprovalResponse
+	(*Approval)(nil),               // 17: harness.v1.Approval
+	(TaskState)(0),                 // 18: harness.v1.TaskState
+	(*Run)(nil),                    // 19: harness.v1.Run
 }
 var file_harness_v1_inbox_proto_depIdxs = []int32{
-	10, // 0: harness.v1.ListApprovalsResponse.approvals:type_name -> harness.v1.Approval
-	11, // 1: harness.v1.ListRunsRequest.state:type_name -> harness.v1.TaskState
-	12, // 2: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.Run
-	10, // 3: harness.v1.ApproveResponse.approval:type_name -> harness.v1.Approval
-	10, // 4: harness.v1.RejectResponse.approval:type_name -> harness.v1.Approval
-	12, // 5: harness.v1.CancelRunResponse.run:type_name -> harness.v1.Run
-	0,  // 6: harness.v1.InboxService.ListApprovals:input_type -> harness.v1.ListApprovalsRequest
-	2,  // 7: harness.v1.InboxService.ListRuns:input_type -> harness.v1.ListRunsRequest
-	4,  // 8: harness.v1.InboxService.Approve:input_type -> harness.v1.ApproveRequest
-	6,  // 9: harness.v1.InboxService.Reject:input_type -> harness.v1.RejectRequest
-	8,  // 10: harness.v1.InboxService.CancelRun:input_type -> harness.v1.CancelRunRequest
-	1,  // 11: harness.v1.InboxService.ListApprovals:output_type -> harness.v1.ListApprovalsResponse
-	3,  // 12: harness.v1.InboxService.ListRuns:output_type -> harness.v1.ListRunsResponse
-	5,  // 13: harness.v1.InboxService.Approve:output_type -> harness.v1.ApproveResponse
-	7,  // 14: harness.v1.InboxService.Reject:output_type -> harness.v1.RejectResponse
-	9,  // 15: harness.v1.InboxService.CancelRun:output_type -> harness.v1.CancelRunResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	17, // 0: harness.v1.ListApprovalsResponse.approvals:type_name -> harness.v1.Approval
+	18, // 1: harness.v1.ListRunsRequest.state:type_name -> harness.v1.TaskState
+	19, // 2: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.Run
+	17, // 3: harness.v1.ApproveResponse.approval:type_name -> harness.v1.Approval
+	17, // 4: harness.v1.RejectResponse.approval:type_name -> harness.v1.Approval
+	19, // 5: harness.v1.CancelRunResponse.run:type_name -> harness.v1.Run
+	17, // 6: harness.v1.GetApprovalResponse.approval:type_name -> harness.v1.Approval
+	13, // 7: harness.v1.AnswerApprovalRequest.answers:type_name -> harness.v1.ApprovalAnswer
+	17, // 8: harness.v1.AnswerApprovalResponse.approval:type_name -> harness.v1.Approval
+	17, // 9: harness.v1.CancelApprovalResponse.approval:type_name -> harness.v1.Approval
+	0,  // 10: harness.v1.InboxService.ListApprovals:input_type -> harness.v1.ListApprovalsRequest
+	2,  // 11: harness.v1.InboxService.ListRuns:input_type -> harness.v1.ListRunsRequest
+	4,  // 12: harness.v1.InboxService.Approve:input_type -> harness.v1.ApproveRequest
+	6,  // 13: harness.v1.InboxService.Reject:input_type -> harness.v1.RejectRequest
+	8,  // 14: harness.v1.InboxService.CancelRun:input_type -> harness.v1.CancelRunRequest
+	10, // 15: harness.v1.InboxService.GetApproval:input_type -> harness.v1.GetApprovalRequest
+	12, // 16: harness.v1.InboxService.AnswerApproval:input_type -> harness.v1.AnswerApprovalRequest
+	15, // 17: harness.v1.InboxService.CancelApproval:input_type -> harness.v1.CancelApprovalRequest
+	1,  // 18: harness.v1.InboxService.ListApprovals:output_type -> harness.v1.ListApprovalsResponse
+	3,  // 19: harness.v1.InboxService.ListRuns:output_type -> harness.v1.ListRunsResponse
+	5,  // 20: harness.v1.InboxService.Approve:output_type -> harness.v1.ApproveResponse
+	7,  // 21: harness.v1.InboxService.Reject:output_type -> harness.v1.RejectResponse
+	9,  // 22: harness.v1.InboxService.CancelRun:output_type -> harness.v1.CancelRunResponse
+	11, // 23: harness.v1.InboxService.GetApproval:output_type -> harness.v1.GetApprovalResponse
+	14, // 24: harness.v1.InboxService.AnswerApproval:output_type -> harness.v1.AnswerApprovalResponse
+	16, // 25: harness.v1.InboxService.CancelApproval:output_type -> harness.v1.CancelApprovalResponse
+	18, // [18:26] is the sub-list for method output_type
+	10, // [10:18] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_inbox_proto_init() }
@@ -643,7 +1035,7 @@ func file_harness_v1_inbox_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_inbox_proto_rawDesc), len(file_harness_v1_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

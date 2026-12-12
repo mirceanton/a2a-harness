@@ -44,6 +44,15 @@ const (
 	InboxServiceRejectProcedure = "/harness.v1.InboxService/Reject"
 	// InboxServiceCancelRunProcedure is the fully-qualified name of the InboxService's CancelRun RPC.
 	InboxServiceCancelRunProcedure = "/harness.v1.InboxService/CancelRun"
+	// InboxServiceGetApprovalProcedure is the fully-qualified name of the InboxService's GetApproval
+	// RPC.
+	InboxServiceGetApprovalProcedure = "/harness.v1.InboxService/GetApproval"
+	// InboxServiceAnswerApprovalProcedure is the fully-qualified name of the InboxService's
+	// AnswerApproval RPC.
+	InboxServiceAnswerApprovalProcedure = "/harness.v1.InboxService/AnswerApproval"
+	// InboxServiceCancelApprovalProcedure is the fully-qualified name of the InboxService's
+	// CancelApproval RPC.
+	InboxServiceCancelApprovalProcedure = "/harness.v1.InboxService/CancelApproval"
 )
 
 // InboxServiceClient is a client for the harness.v1.InboxService service.
@@ -53,6 +62,12 @@ type InboxServiceClient interface {
 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.ApproveResponse], error)
 	Reject(context.Context, *connect.Request[v1.RejectRequest]) (*connect.Response[v1.RejectResponse], error)
 	CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error)
+	// GetApproval returns one of the caller's approvals, pending or decided.
+	GetApproval(context.Context, *connect.Request[v1.GetApprovalRequest]) (*connect.Response[v1.GetApprovalResponse], error)
+	// AnswerApproval answers an ASK_USER approval. Only its owner may answer.
+	AnswerApproval(context.Context, *connect.Request[v1.AnswerApprovalRequest]) (*connect.Response[v1.AnswerApprovalResponse], error)
+	// CancelApproval cancels the waiting task. Its owner or an administrator may cancel; an administrator never approves.
+	CancelApproval(context.Context, *connect.Request[v1.CancelApprovalRequest]) (*connect.Response[v1.CancelApprovalResponse], error)
 }
 
 // NewInboxServiceClient constructs a client for the harness.v1.InboxService service. By default, it
@@ -96,16 +111,37 @@ func NewInboxServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(inboxServiceMethods.ByName("CancelRun")),
 			connect.WithClientOptions(opts...),
 		),
+		getApproval: connect.NewClient[v1.GetApprovalRequest, v1.GetApprovalResponse](
+			httpClient,
+			baseURL+InboxServiceGetApprovalProcedure,
+			connect.WithSchema(inboxServiceMethods.ByName("GetApproval")),
+			connect.WithClientOptions(opts...),
+		),
+		answerApproval: connect.NewClient[v1.AnswerApprovalRequest, v1.AnswerApprovalResponse](
+			httpClient,
+			baseURL+InboxServiceAnswerApprovalProcedure,
+			connect.WithSchema(inboxServiceMethods.ByName("AnswerApproval")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelApproval: connect.NewClient[v1.CancelApprovalRequest, v1.CancelApprovalResponse](
+			httpClient,
+			baseURL+InboxServiceCancelApprovalProcedure,
+			connect.WithSchema(inboxServiceMethods.ByName("CancelApproval")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // inboxServiceClient implements InboxServiceClient.
 type inboxServiceClient struct {
-	listApprovals *connect.Client[v1.ListApprovalsRequest, v1.ListApprovalsResponse]
-	listRuns      *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
-	approve       *connect.Client[v1.ApproveRequest, v1.ApproveResponse]
-	reject        *connect.Client[v1.RejectRequest, v1.RejectResponse]
-	cancelRun     *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
+	listApprovals  *connect.Client[v1.ListApprovalsRequest, v1.ListApprovalsResponse]
+	listRuns       *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	approve        *connect.Client[v1.ApproveRequest, v1.ApproveResponse]
+	reject         *connect.Client[v1.RejectRequest, v1.RejectResponse]
+	cancelRun      *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
+	getApproval    *connect.Client[v1.GetApprovalRequest, v1.GetApprovalResponse]
+	answerApproval *connect.Client[v1.AnswerApprovalRequest, v1.AnswerApprovalResponse]
+	cancelApproval *connect.Client[v1.CancelApprovalRequest, v1.CancelApprovalResponse]
 }
 
 // ListApprovals calls harness.v1.InboxService.ListApprovals.
@@ -133,6 +169,21 @@ func (c *inboxServiceClient) CancelRun(ctx context.Context, req *connect.Request
 	return c.cancelRun.CallUnary(ctx, req)
 }
 
+// GetApproval calls harness.v1.InboxService.GetApproval.
+func (c *inboxServiceClient) GetApproval(ctx context.Context, req *connect.Request[v1.GetApprovalRequest]) (*connect.Response[v1.GetApprovalResponse], error) {
+	return c.getApproval.CallUnary(ctx, req)
+}
+
+// AnswerApproval calls harness.v1.InboxService.AnswerApproval.
+func (c *inboxServiceClient) AnswerApproval(ctx context.Context, req *connect.Request[v1.AnswerApprovalRequest]) (*connect.Response[v1.AnswerApprovalResponse], error) {
+	return c.answerApproval.CallUnary(ctx, req)
+}
+
+// CancelApproval calls harness.v1.InboxService.CancelApproval.
+func (c *inboxServiceClient) CancelApproval(ctx context.Context, req *connect.Request[v1.CancelApprovalRequest]) (*connect.Response[v1.CancelApprovalResponse], error) {
+	return c.cancelApproval.CallUnary(ctx, req)
+}
+
 // InboxServiceHandler is an implementation of the harness.v1.InboxService service.
 type InboxServiceHandler interface {
 	ListApprovals(context.Context, *connect.Request[v1.ListApprovalsRequest]) (*connect.Response[v1.ListApprovalsResponse], error)
@@ -140,6 +191,12 @@ type InboxServiceHandler interface {
 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.ApproveResponse], error)
 	Reject(context.Context, *connect.Request[v1.RejectRequest]) (*connect.Response[v1.RejectResponse], error)
 	CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error)
+	// GetApproval returns one of the caller's approvals, pending or decided.
+	GetApproval(context.Context, *connect.Request[v1.GetApprovalRequest]) (*connect.Response[v1.GetApprovalResponse], error)
+	// AnswerApproval answers an ASK_USER approval. Only its owner may answer.
+	AnswerApproval(context.Context, *connect.Request[v1.AnswerApprovalRequest]) (*connect.Response[v1.AnswerApprovalResponse], error)
+	// CancelApproval cancels the waiting task. Its owner or an administrator may cancel; an administrator never approves.
+	CancelApproval(context.Context, *connect.Request[v1.CancelApprovalRequest]) (*connect.Response[v1.CancelApprovalResponse], error)
 }
 
 // NewInboxServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -179,6 +236,24 @@ func NewInboxServiceHandler(svc InboxServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(inboxServiceMethods.ByName("CancelRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	inboxServiceGetApprovalHandler := connect.NewUnaryHandler(
+		InboxServiceGetApprovalProcedure,
+		svc.GetApproval,
+		connect.WithSchema(inboxServiceMethods.ByName("GetApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboxServiceAnswerApprovalHandler := connect.NewUnaryHandler(
+		InboxServiceAnswerApprovalProcedure,
+		svc.AnswerApproval,
+		connect.WithSchema(inboxServiceMethods.ByName("AnswerApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
+	inboxServiceCancelApprovalHandler := connect.NewUnaryHandler(
+		InboxServiceCancelApprovalProcedure,
+		svc.CancelApproval,
+		connect.WithSchema(inboxServiceMethods.ByName("CancelApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.v1.InboxService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InboxServiceListApprovalsProcedure:
@@ -191,6 +266,12 @@ func NewInboxServiceHandler(svc InboxServiceHandler, opts ...connect.HandlerOpti
 			inboxServiceRejectHandler.ServeHTTP(w, r)
 		case InboxServiceCancelRunProcedure:
 			inboxServiceCancelRunHandler.ServeHTTP(w, r)
+		case InboxServiceGetApprovalProcedure:
+			inboxServiceGetApprovalHandler.ServeHTTP(w, r)
+		case InboxServiceAnswerApprovalProcedure:
+			inboxServiceAnswerApprovalHandler.ServeHTTP(w, r)
+		case InboxServiceCancelApprovalProcedure:
+			inboxServiceCancelApprovalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -218,4 +299,16 @@ func (UnimplementedInboxServiceHandler) Reject(context.Context, *connect.Request
 
 func (UnimplementedInboxServiceHandler) CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.InboxService.CancelRun is not implemented"))
+}
+
+func (UnimplementedInboxServiceHandler) GetApproval(context.Context, *connect.Request[v1.GetApprovalRequest]) (*connect.Response[v1.GetApprovalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.InboxService.GetApproval is not implemented"))
+}
+
+func (UnimplementedInboxServiceHandler) AnswerApproval(context.Context, *connect.Request[v1.AnswerApprovalRequest]) (*connect.Response[v1.AnswerApprovalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.InboxService.AnswerApproval is not implemented"))
+}
+
+func (UnimplementedInboxServiceHandler) CancelApproval(context.Context, *connect.Request[v1.CancelApprovalRequest]) (*connect.Response[v1.CancelApprovalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.InboxService.CancelApproval is not implemented"))
 }

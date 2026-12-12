@@ -36,9 +36,7 @@ for (const vp of VIEWPORTS) {
       });
     });
 
-    test("agent chat: findings table and approval placeholder", async ({
-      page,
-    }) => {
+    test("agent chat: findings table and approval card", async ({ page }) => {
       await page.goto("/chat/c2");
       await expect(
         page.getByRole("heading", { name: "NFS mounts failing in media ns" }),
@@ -52,9 +50,7 @@ for (const vp of VIEWPORTS) {
       await expect(findings.getByRole("listitem")).toHaveCount(3);
       const card = page.getByRole("region", { name: "Approval request" });
       await expect(card).toContainText("Approval needed · gitops-fixer");
-      await expect(
-        card.getByRole("button", { name: "Approve" }),
-      ).toBeDisabled();
+      await expect(card.getByRole("button", { name: "Approve" })).toBeEnabled();
       await expect(page.getByLabel("Message")).toBeDisabled();
       await page.screenshot({
         path: `tests/screenshots/${vp.name}/chat-agent.png`,
