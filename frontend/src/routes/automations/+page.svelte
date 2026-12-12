@@ -491,11 +491,16 @@
   .layout {
     display: flex;
     min-height: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
   }
   .content {
     padding: 32px;
     flex: 1;
     min-width: 0;
+    max-width: 1100px;
+    margin: 0 auto;
+    box-sizing: border-box;
   }
   header,
   .asidehead {
@@ -591,7 +596,9 @@
     padding: 16px;
   }
   aside {
-    width: 360px;
+    width: 520px;
+    max-width: 45%;
+    box-sizing: border-box;
     flex: none;
     border-left: 1px solid var(--color-border);
     padding: 28px 24px;
@@ -676,10 +683,13 @@
       padding: 20px;
     }
     aside {
-      box-sizing: border-box;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
       width: 100%;
-      border-left: 0;
-      border-top: 1px solid var(--color-border);
+      max-width: none;
+      background: var(--color-surface);
+      border: 0;
       padding: 20px;
     }
     .row {
