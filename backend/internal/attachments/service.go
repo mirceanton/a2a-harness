@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
@@ -18,6 +19,7 @@ import (
 type IdentityFunc func(ctx context.Context) (uuid.UUID, error)
 
 type Config struct {
+	Logger       *slog.Logger
 	Queries      *db.Queries
 	Store        Store
 	Identity     IdentityFunc
@@ -32,6 +34,9 @@ type Service struct {
 }
 
 func New(cfg Config) *Service {
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
 	if cfg.MaxSizeBytes <= 0 {
 		cfg.MaxSizeBytes = 32 << 20
 	}
