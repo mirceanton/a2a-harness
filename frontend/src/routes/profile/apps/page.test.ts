@@ -95,14 +95,22 @@ describe("Connected apps tab", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("shows the provider's message after a failed OAuth return", async () => {
-    nav.url = new URL("http://localhost/profile/apps?error=access_denied");
-    render(AppsPage);
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      expect.stringContaining("Connection failed: access_denied"),
-    );
-    expect(replaceState).toHaveBeenCalledWith("/profile/apps", {});
+  it("maps every OAuth return error code to a human message", async () => {
+    const cases: Array<[string, string]> = [
+      ["invalid_state", "expired or was started in another browser"],
+      ["access_denied", "declined on the provider's site"],
+      ["provider_error", "provider reported an error"],
+      ["exchange_failed", "Could not complete the connection"],
+      ["unavailable", "credential store is unavailable"],
+      ["something_new", "Connection failed (something_new)."],
+    ];
+    for (const [code, message] of cases) {
+      nav.url = new URL(`http://localhost/profile/apps?error=${code}`);
+      const { unmount } = render(AppsPage);
+      expect((await screen.findByRole("alert")).textContent).toContain(message);
+      expect(replaceState).toHaveBeenCalledWith("/profile/apps", {});
+      unmount();
+    }
   });
 
   it("?connect= opens the token form of a not-connected token app", async () => {
@@ -155,17 +163,34 @@ describe("Connected apps tab", () => {
     expect(await screen.findByText("No apps to connect yet.")).toBeTruthy();
   });
 
-  it("drops a removed app from the list", async () => {
+  it("a removed app stays in the list as not connected (T24)", async () => {
     vi.spyOn(connectedApps, "remove").mockResolvedValue(
       create(RemoveConnectedAppResponseSchema, {}),
     );
+    const after = rows.map((a) =>
+      a.id === "grafana"
+        ? create(ConnectedAppSchema, {
+            ...a,
+            status: ConnectedAppStatus.NOT_CONNECTED,
+            addedAt: undefined,
+            lastUsedAt: undefined,
+            accountName: "",
+          })
+        : a,
+    );
+    vi.spyOn(connectedApps, "list")
+      .mockResolvedValueOnce(rows)
+      .mockResolvedValue(after);
     render(AppsPage);
     await screen.findByText("Grafana");
     await fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await fireEvent.click(
       screen.getByRole("button", { name: "Confirm remove" }),
     );
-    await waitFor(() => expect(screen.queryByText("Grafana")).toBeNull());
+    await waitFor(() =>
+      expect(screen.getAllByText("Not connected")).toHaveLength(3),
+    );
+    expect(screen.getByText("Grafana")).toBeTruthy();
     expect(screen.getByText("GitHub")).toBeTruthy();
   });
 });

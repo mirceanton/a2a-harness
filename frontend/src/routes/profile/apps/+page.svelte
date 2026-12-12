@@ -1,9 +1,10 @@
 <!--
   Connected apps tab (mockups/screenshots/ProfileApps.png). Lists the apps an
   MCP server in Git runs with each user's own credentials, in every state, and
-  handles the OAuth return: the backend callback lands here with ?connected=<id>
-  or ?error=<message> (T24), which becomes a one-shot banner. ?connect=<id> and
-  #<id> (chat Connect prompt fallbacks) open that app's form or OAuth flow.
+  handles the OAuth return: the T24 callback (/api/connected-apps/oauth/callback)
+  lands here with ?connected=<id> or ?error=<code>, which becomes a one-shot
+  banner. ?connect=<id> and #<id> (chat Connect prompt fallbacks) open that
+  app's form or OAuth flow.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -13,6 +14,17 @@
   import { CredentialType } from "$lib/gen/harness/v1/connected_app_pb";
   import type { ConnectedApp } from "$lib/gen/harness/v1/connected_app_pb";
   import AppCard from "./AppCard.svelte";
+
+  /** The callback's ?error=<code> values (backend/internal/credentials/oauth.go). */
+  const OAUTH_ERRORS: Record<string, string> = {
+    invalid_state:
+      "The connection attempt expired or was started in another browser. Connect again.",
+    access_denied: "The connection was declined on the provider's site.",
+    provider_error: "The provider reported an error. Try connecting again.",
+    exchange_failed:
+      "Could not complete the connection with the provider. Try again.",
+    unavailable: "The credential store is unavailable. Try again later.",
+  };
 
   let apps = $state<ConnectedApp[]>([]);
   let loading = $state(true);
@@ -38,7 +50,10 @@
         text: `${apps.find((a) => a.id === connectedId)?.name ?? connectedId} connected.`,
       };
     if (oauthError)
-      banner = { kind: "err", text: `Connection failed: ${oauthError}` };
+      banner = {
+        kind: "err",
+        text: OAUTH_ERRORS[oauthError] ?? `Connection failed (${oauthError}).`,
+      };
   });
 
   async function refresh() {
@@ -54,8 +69,9 @@
   function changed(app: ConnectedApp) {
     apps = apps.map((a) => (a.id === app.id ? app : a));
   }
-  function removed(id: string) {
-    apps = apps.filter((a) => a.id !== id);
+  function removed() {
+    // The app stays in the catalog as not connected (T24); re-read the list.
+    void refresh();
   }
 </script>
 

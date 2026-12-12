@@ -6,7 +6,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
-    accountLabel,
     connectedApps,
     connectedAppError,
     supportsTokenNote,
@@ -97,13 +96,19 @@
     busy = true;
     error = "";
     try {
+      // AddToken/ReplaceToken verify against the provider themselves (T24):
+      // a 401 refuses the token, success returns the connected app with its
+      // account_name. No separate Test call is needed.
       const saved = adding
         ? await connectedApps.addToken(app.id, token.trim(), note.trim())
         : await connectedApps.replaceToken(app.id, token.trim(), note.trim());
-      const tested = await connectedApps.test(app.id);
-      result = { success: tested.success, message: tested.message };
-      const updated = tested.app ?? saved.app;
-      if (updated) onchanged?.(updated);
+      result = {
+        success: true,
+        message: saved.app?.accountName
+          ? `${app.name} accepted the token.`
+          : `${app.name} token saved.`,
+      };
+      if (saved.app) onchanged?.(saved.app);
       formOpen = false;
       token = "";
       note = "";
@@ -167,8 +172,7 @@
     if (app.automationCount > 0)
       base += ` in your chats and ${app.automationCount} automation${app.automationCount === 1 ? "" : "s"}`;
     const parts = [base];
-    const account = accountLabel(app);
-    if (account) parts.push(`account ${account}`);
+    if (app.accountName) parts.push(`account ${app.accountName}`);
     if (app.status === ConnectedAppStatus.NOT_CONNECTED)
       parts.push("not connected yet");
     else if (app.status === ConnectedAppStatus.EXPIRED)

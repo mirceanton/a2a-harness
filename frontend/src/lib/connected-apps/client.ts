@@ -2,7 +2,6 @@ import { ConnectError } from "@connectrpc/connect";
 import { clients } from "$lib/api/clients";
 import {
   AddTokenRequestSchema,
-  ConnectedAppSchema,
   type ConnectedApp,
 } from "$lib/gen/harness/v1/connected_app_pb";
 
@@ -35,10 +34,12 @@ export const connectedApps = {
 };
 
 /**
- * `note` rides along once T24 adds AddTokenRequest.note / ReplaceTokenRequest.note
- * (additive proto change, listed in the T26 report); protobuf-es drops unknown
- * fields until then, and supportsTokenNote() keeps the form from collecting a
- * note the wire cannot carry yet.
+ * AddToken/ReplaceToken verify the token against the provider before storing it
+ * (T24): a 401 refuses the token, and the returned app carries the account_name
+ * the provider reported. `note` rides along only once the proto carries
+ * AddTokenRequest.note / ReplaceTokenRequest.note (still missing, listed in the
+ * T26 report); protobuf-es drops unknown fields until then, and
+ * supportsTokenNote() keeps the form from collecting a note the wire cannot carry.
  */
 function tokenInit(appId: string, token: string, note: string) {
   const init: { appId: string; token: string; note?: string } = {
@@ -49,19 +50,9 @@ function tokenInit(appId: string, token: string, note: string) {
   return init;
 }
 
-/** T24 additive-field gate: the optional note on the token form. */
+/** Additive-field gate: the optional note on the token form. */
 export function supportsTokenNote(): boolean {
   return AddTokenRequestSchema.fields.some((f) => f.localName === "note");
-}
-
-/** T24 additive-field gate: the account label in an app's subtitle. */
-export function supportsAccountLabel(): boolean {
-  return ConnectedAppSchema.fields.some((f) => f.localName === "accountLabel");
-}
-
-export function accountLabel(app: ConnectedApp): string {
-  if (!supportsAccountLabel()) return "";
-  return (app as ConnectedApp & { accountLabel?: string }).accountLabel ?? "";
 }
 
 export function connectedAppError(error: unknown): string {

@@ -43,7 +43,9 @@ describe("ConnectPrompt", () => {
     const { rerender } = render(ConnectPrompt, { appId: "homeassistant" });
     const href = () =>
       screen.getByRole("link", { name: "Connect" }).getAttribute("href");
-    await waitFor(() => expect(href()).toBe("/profile/apps#homeassistant"));
+    await waitFor(() =>
+      expect(href()).toBe("/profile/apps?connect=homeassistant"),
+    );
     await rerender({
       appId: "homeassistant",
       connectUrl: "/profile/connected-apps?connect=homeassistant",
@@ -53,12 +55,12 @@ describe("ConnectPrompt", () => {
       appId: "homeassistant",
       connectUrl: "https://evil.example/connect",
     });
-    expect(href()).toBe("/profile/apps#homeassistant");
+    expect(href()).toBe("/profile/apps?connect=homeassistant");
     await rerender({
       appId: "homeassistant",
       connectUrl: "/\\evil.example/connect",
     });
-    expect(href()).toBe("/profile/apps#homeassistant");
+    expect(href()).toBe("/profile/apps?connect=homeassistant");
   });
 
   it("starts OAuth and redirects full-page for an OAuth app", async () => {
@@ -104,13 +106,29 @@ describe("ConnectPrompt", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
+  it("resolves the app when app_id carries the MCP server name", async () => {
+    vi.spyOn(connectedApps, "list").mockResolvedValue([
+      app({ id: "github", mcpServerIds: ["github-mcp"] }),
+    ]);
+    const start = vi.spyOn(connectedApps, "startOAuth").mockResolvedValue(
+      create(StartOAuthResponseSchema, {
+        authorizationUrl: "https://accounts.example.com/authorize?state=github",
+      }),
+    );
+    vi.spyOn(connectUrl, "redirect").mockImplementation(() => {});
+    render(ConnectPrompt, { appId: "github-mcp" });
+    expect(await screen.findByText(/Connect GitHub/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(start).toHaveBeenCalledWith("github"));
+  });
+
   it("falls back to the id when the app list cannot be loaded", async () => {
     vi.spyOn(connectedApps, "list").mockRejectedValue(new Error("offline"));
     render(ConnectPrompt, { appId: "github" });
     expect(await screen.findByText(/Connect github/)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Connect" }).getAttribute("href"),
-    ).toBe("/profile/apps#github");
+    ).toBe("/profile/apps?connect=github");
   });
 
   it("shows why an OAuth start failed", async () => {

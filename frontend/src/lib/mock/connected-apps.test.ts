@@ -20,9 +20,11 @@ describe("mock ConnectedAppService", () => {
       token: "ha-long-lived-secret",
     });
     expect(added.app?.status).toBe(ConnectedAppStatus.CONNECTED);
+    expect(added.app?.accountName).toBe("mircea");
     expect(wire(added)).not.toContain("ha-long-lived-secret");
     const tested = await c.testConnectedApp({ appId: "homeassistant" });
     expect(tested.success).toBe(true);
+    expect(tested.message).toContain("accepted the token");
     expect(wire(tested)).not.toContain("ha-long-lived-secret");
     const replaced = await c.replaceToken({
       appId: "homeassistant",
@@ -32,7 +34,27 @@ describe("mock ConnectedAppService", () => {
     expect(wire(replaced)).not.toContain("ha-second-secret");
     await c.removeConnectedApp({ appId: "homeassistant" });
     const list = await c.listConnectedApps({});
-    expect(list.apps.some((a) => a.id === "homeassistant")).toBe(false);
+    const gone = list.apps.find((a) => a.id === "homeassistant");
+    expect(gone?.status).toBe(ConnectedAppStatus.NOT_CONNECTED);
+    expect(gone?.accountName).toBe("");
+  });
+
+  it("enforces T24's preconditions: AlreadyExists, FailedPrecondition, InvalidArgument", async () => {
+    const c = client();
+    await c.addToken({ appId: "homeassistant", token: "first" });
+    await expect(
+      c.addToken({ appId: "homeassistant", token: "second" }),
+    ).rejects.toMatchObject({ code: Code.AlreadyExists });
+    await expect(
+      c.replaceToken({ appId: "google", token: "x" }),
+    ).rejects.toMatchObject({ code: Code.InvalidArgument }); // OAuth app
+    await c.removeConnectedApp({ appId: "homeassistant" });
+    await expect(
+      c.replaceToken({ appId: "homeassistant", token: "x" }),
+    ).rejects.toMatchObject({ code: Code.FailedPrecondition });
+    await expect(
+      c.addToken({ appId: "github", token: "x" }),
+    ).rejects.toBeInstanceOf(ConnectError); // OAuth app
   });
 
   it("starts OAuth for OAuth apps and refuses it for token apps", async () => {
@@ -40,21 +62,20 @@ describe("mock ConnectedAppService", () => {
     const started = await c.startOAuth({ appId: "github" });
     expect(started.authorizationUrl).toContain("https://accounts.example.com/");
     await expect(c.startOAuth({ appId: "proxmox" })).rejects.toMatchObject({
-      code: Code.FailedPrecondition,
+      code: Code.InvalidArgument,
     });
-    await expect(
-      c.addToken({ appId: "github", token: "x" }),
-    ).rejects.toBeInstanceOf(ConnectError);
   });
 
-  it("reports expired and not-connected apps as failed tests", async () => {
+  it("reports expired apps as failed tests and unconnected apps as errors", async () => {
     const c = client();
     const expired = await c.testConnectedApp({ appId: "proxmox" });
     expect(expired.success).toBe(false);
-    expect(expired.message).toContain("401");
+    expect(expired.message).toContain("rejected the token");
     expect(expired.app?.status).toBe(ConnectedAppStatus.EXPIRED);
-    const missing = await c.testConnectedApp({ appId: "google" });
-    expect(missing.success).toBe(false);
-    expect(missing.message).toContain("not connected yet");
+    await expect(c.testConnectedApp({ appId: "google" })).rejects.toMatchObject(
+      {
+        code: Code.FailedPrecondition,
+      },
+    );
   });
 });

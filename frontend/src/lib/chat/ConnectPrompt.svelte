@@ -28,7 +28,11 @@
 
   async function load() {
     try {
-      app = (await connectedApps.list()).find((a) => a.id === appId);
+      // ChatError.app_id carries the MCP server name today (the proto has no
+      // server_id yet), so match the app by id or by the servers it serves.
+      app = (await connectedApps.list()).find(
+        (a) => a.id === appId || a.mcpServerIds.includes(appId),
+      );
     } catch {
       // The prompt still works with the id alone.
     }
@@ -40,14 +44,17 @@
   const connected = $derived(app?.status === ConnectedAppStatus.CONNECTED);
   const oauth = $derived(app?.credentialType === CredentialType.OAUTH);
   const href = $derived(
-    safeConnectHref(connectUrl, `/profile/apps#${encodeURIComponent(appId)}`),
+    safeConnectHref(
+      connectUrl,
+      `/profile/apps?connect=${encodeURIComponent(appId)}`,
+    ),
   );
 
   async function connect() {
     busy = true;
     error = "";
     try {
-      const res = await connectedApps.startOAuth(appId);
+      const res = await connectedApps.startOAuth(app?.id ?? appId);
       redirect(res.authorizationUrl);
     } catch (e) {
       error = connectedAppError(e);

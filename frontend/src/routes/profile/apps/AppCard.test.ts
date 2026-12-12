@@ -131,12 +131,17 @@ describe("AppCard", () => {
       status: ConnectedAppStatus.CONNECTED,
       mcpServerIds: ["grafana"],
     });
+    const saved = tokenApp({
+      id: "grafana",
+      name: "Grafana",
+      status: ConnectedAppStatus.CONNECTED,
+      mcpServerIds: ["grafana"],
+      accountName: "admin",
+    });
     const replace = vi
       .spyOn(connectedApps, "replaceToken")
-      .mockResolvedValue(create(ReplaceTokenResponseSchema, { app: token }));
-    vi.spyOn(connectedApps, "test").mockResolvedValue(
-      testRes(token, true, "Grafana accepted the credential."),
-    );
+      .mockResolvedValue(create(ReplaceTokenResponseSchema, { app: saved }));
+    const test = vi.spyOn(connectedApps, "test");
     render(AppCard, { app: token });
     await fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     const input = screen.getByLabelText(
@@ -150,22 +155,23 @@ describe("AppCard", () => {
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith("grafana", "glpat-supersecret", ""),
     );
+    expect(test).not.toHaveBeenCalled(); // ReplaceToken verifies itself (T24)
     await waitFor(() => expect(screen.queryByLabelText(/token/)).toBeNull());
     expect(document.body.textContent).not.toContain("glpat-supersecret");
     expect((await screen.findByRole("status")).textContent).toContain(
-      "Test passed: Grafana accepted the credential.",
+      "Test passed: Grafana accepted the token.",
     );
   });
 
   it("not connected token app: Add token, Cancel, validation and save-and-test", async () => {
     const added = tokenApp({ status: ConnectedAppStatus.NOT_CONNECTED });
-    const connected = tokenApp({ status: ConnectedAppStatus.CONNECTED });
+    const connected = tokenApp({
+      status: ConnectedAppStatus.CONNECTED,
+      accountName: "mircea",
+    });
     const add = vi
       .spyOn(connectedApps, "addToken")
       .mockResolvedValue(create(AddTokenResponseSchema, { app: connected }));
-    vi.spyOn(connectedApps, "test").mockResolvedValue(
-      testRes(connected, true, "Home Assistant accepted the credential."),
-    );
     const changed = vi.fn();
     render(AppCard, { app: added, onchanged: changed });
     expect(screen.getByText("Not connected")).toBeTruthy();
@@ -215,12 +221,18 @@ describe("AppCard", () => {
       mcpServerIds: ["proxmox"],
       rejectedAt: yesterdayAt(14, 2),
     });
+    const reconnected = tokenApp({
+      id: "proxmox",
+      name: "Proxmox",
+      status: ConnectedAppStatus.CONNECTED,
+      mcpServerIds: ["proxmox"],
+      accountName: "root@pam",
+    });
     const replace = vi
       .spyOn(connectedApps, "replaceToken")
-      .mockResolvedValue(create(ReplaceTokenResponseSchema, { app: expired }));
-    vi.spyOn(connectedApps, "test").mockResolvedValue(
-      testRes(expired, false, "Proxmox rejected the credential (401)."),
-    );
+      .mockResolvedValue(
+        create(ReplaceTokenResponseSchema, { app: reconnected }),
+      );
     render(AppCard, { app: expired });
     expect(screen.getByText(/Expired/)).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
@@ -235,6 +247,9 @@ describe("AppCard", () => {
       expect(replace).toHaveBeenCalledWith("proxmox", "px-new-secret", ""),
     );
     expect(document.body.textContent).not.toContain("px-new-secret");
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Test passed: Proxmox accepted the token.",
+    );
   });
 
   it("OAuth Connect and Reconnect start the flow and redirect full-page", async () => {
@@ -309,9 +324,6 @@ describe("AppCard", () => {
     const add = vi
       .spyOn(connectedApps, "addToken")
       .mockResolvedValue(create(AddTokenResponseSchema, { app: tokenApp() }));
-    vi.spyOn(connectedApps, "test").mockResolvedValue(
-      testRes(tokenApp(), true, "ok"),
-    );
     render(AppCard, {
       app: tokenApp({ status: ConnectedAppStatus.NOT_CONNECTED }),
       startOpen: true,
@@ -332,6 +344,75 @@ describe("AppCard", () => {
         "ha-secret",
         "read-only dashboard token",
       ),
+    );
+  });
+
+  it("shows the account the provider reported", () => {
+    render(AppCard, { app: app({ accountName: "octocat" }) });
+    expect(screen.getByText(/account octocat/)).toBeTruthy();
+  });
+
+  it("surfaces a refused token without saving or echoing it", async () => {
+    const add = vi
+      .spyOn(connectedApps, "addToken")
+      .mockRejectedValue(new Error("the provider rejected the token"));
+    render(AppCard, {
+      app: tokenApp({ status: ConnectedAppStatus.NOT_CONNECTED }),
+      startOpen: true,
+    });
+    await fireEvent.input(
+      await screen.findByLabelText("Long-lived access token"),
+      { target: { value: "bad-token" } },
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Save and test" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "the provider rejected the token",
+    );
+    expect(add).toHaveBeenCalled();
+    // The form stays open so the user can paste another token.
+    expect(screen.getByLabelText("Long-lived access token")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("bad-token");
+  });
+
+  it("surfaces AlreadyExists and FailedPrecondition from the backend", async () => {
+    vi.spyOn(connectedApps, "addToken").mockRejectedValue(
+      new Error("the app is already connected; replace the token instead"),
+    );
+    const first = render(AppCard, {
+      app: tokenApp({ status: ConnectedAppStatus.NOT_CONNECTED }),
+      startOpen: true,
+    });
+    await fireEvent.input(
+      await screen.findByLabelText("Long-lived access token"),
+      { target: { value: "x" } },
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Save and test" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "already connected",
+    );
+    first.unmount();
+
+    vi.spyOn(connectedApps, "replaceToken").mockRejectedValue(
+      new Error("the app is not connected"),
+    );
+    render(AppCard, {
+      app: tokenApp({ status: ConnectedAppStatus.EXPIRED }),
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    await fireEvent.input(
+      screen.getByLabelText("New long-lived access token"),
+      { target: { value: "x" } },
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Save and test" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "the app is not connected",
     );
   });
 
