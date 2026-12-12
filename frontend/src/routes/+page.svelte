@@ -3,7 +3,12 @@
   import Composer from "$lib/composer/Composer.svelte";
   import { clients } from "$lib/api/clients";
   import { onMount } from "svelte";
-  import type { Target } from "$lib/gen/harness/v1/common_pb";
+  import { create } from "@bufbuild/protobuf";
+  import {
+    AgentTargetSchema,
+    TargetSchema,
+    type Target,
+  } from "$lib/gen/harness/v1/common_pb";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { ConnectError } from "@connectrpc/connect";
@@ -11,9 +16,26 @@
   import { messageParts } from "$lib/chat/attachments";
 
   let firstName = $state("");
+  /** Agents page "Chat" links land here with ?agent=<name>; preselect it. */
+  let initialTarget: Target | undefined = $state();
   onMount(async () => {
     const profile = await clients.profile.getProfile({});
     firstName = profile.displayName.split(" ")[0];
+    const wanted = page.url?.searchParams.get("agent");
+    if (wanted) {
+      const { agents } = await clients.agent.listAgents({ pageSize: 200 });
+      const hit = agents.find((a) => a.name === wanted);
+      if (hit)
+        initialTarget = create(TargetSchema, {
+          target: {
+            case: "agent",
+            value: create(AgentTargetSchema, {
+              name: hit.name,
+              kind: hit.kind,
+            }),
+          },
+        });
+    }
   });
 
   let error = $state("");
@@ -56,6 +78,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <Composer
       mode="new"
+      target={initialTarget}
       attachmentsAvailable={page.data.config?.features?.attachments ?? false}
       {onsubmit}
     />
