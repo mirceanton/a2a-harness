@@ -170,7 +170,7 @@ func newEnv(t *testing.T) *env {
 		MCPServers: []generic.Option{{ID: "echo", Name: "Echo", CredentialMode: "agent"}, {ID: "gh", Name: "GitHub", CredentialMode: "user"}},
 	})
 	gvr := schema2("agents")
-	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{gvr: "AgentList", {Group: gvr.Group, Version: gvr.Version, Resource: "remotemcpservers"}: "RemoteMCPServerList"})
+	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{gvr: "AgentList", {Group: gvr.Group, Version: gvr.Version, Resource: "remotemcpservers"}: "RemoteMCPServerList", {Group: gvr.Group, Version: gvr.Version, Resource: "modelconfigs"}: "ModelConfigList"})
 	token := func(context.Context) (string, error) { return "user-token", nil }
 	catalogModule := catalog.NewModule(catalog.WithDynamicClient(dyn), catalog.WithPickers(g), catalog.WithTokenSource(token))
 	chatModule := chats.NewModule(a2aModule, catalogModule,

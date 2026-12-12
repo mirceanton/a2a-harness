@@ -379,7 +379,7 @@ func TestHandlerOptionsApply(t *testing.T) {
 }
 
 func listKinds() map[schema.GroupVersionResource]string {
-	return map[schema.GroupVersionResource]string{agentsGVR: "AgentList", mcpServersGVR: "RemoteMCPServerList"}
+	return map[schema.GroupVersionResource]string{agentsGVR: "AgentList", mcpServersGVR: "RemoteMCPServerList", modelsGVR: "ModelConfigList"}
 }
 
 func remoteServer(ns, name, url string, passthrough bool) *unstructured.Unstructured {
