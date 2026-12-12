@@ -59,6 +59,8 @@ message CreateAutomationRequest {
 // CreateAutomationResponse returns the created automation.
 message CreateAutomationResponse {
   Automation automation = 1;
+  // Webhook automations only: the signing secret, shown exactly once (like RotateWebhookSecret). Empty for schedules.
+  string webhook_secret = 2;
 }
 
 // ListAutomationsRequest requests a page of the caller's automations.

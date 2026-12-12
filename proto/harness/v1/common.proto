@@ -172,4 +172,6 @@ message Run {
   google.protobuf.Timestamp started_at = 8;
   // Unset until the run finishes; elapsed time is finished_at - started_at.
   google.protobuf.Timestamp finished_at = 9;
+  // Why the run failed; empty otherwise.
+  string error = 10;
 }
