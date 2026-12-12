@@ -18,6 +18,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats/generic"
+	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
@@ -26,6 +27,7 @@ import (
 // job workers and periodic jobs on Deps.Jobs before the River
 // client is built.
 func All() []app.Module {
+	notifications := notify.NewModule()
 	userTokens := auth.NewUserTokenProvider()
 	// Approvals watch the tracker for pauses, so they are built first and registered before a2a.
 	var a2aModule *a2a.Module
@@ -37,9 +39,10 @@ func All() []app.Module {
 			return nil
 		}),
 		approvals.WithIdentity(approvalIdentity),
+		approvals.WithNotifier(notifications.Service),
 		approvals.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
-	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithObserver(approvalModule))
+	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat := generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -53,8 +56,9 @@ func All() []app.Module {
 	)
 	attachmentModule := attachments.NewModule()
 	return []app.Module{
-		auth.NewModule(userTokens),
+		auth.NewModuleWithNotifications(userTokens, notifications.Service),
 		branding.Module{},
+		notifications,
 		approvalModule,
 		a2aModule,
 		catalogModule,

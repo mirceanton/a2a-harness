@@ -17,6 +17,7 @@ from kagent.adk._bearer_token import extract_bearer_token
 from kagent.core.a2a import now_timestamp
 
 from .agent import Turn, build_toolset, current_turn
+from .attachments import normalize_message
 from .errors import MCP_UNAVAILABLE, UNAUTHENTICATED, HarnessError
 from .exchange import TokenExchanger
 from .request import TurnConfig
@@ -50,9 +51,10 @@ class _ErrorReportingQueue:
         self._sink = sink
 
     async def enqueue_event(self, event: A2AEvent) -> None:
-        if isinstance(event, TaskStatusUpdateEvent) and event.status.state in self._TERMINAL and self._sink.errors:
-            event.metadata.update({ERRORS_METADATA_KEY: [e.to_dict() for e in self._sink.errors]})
-            if event.status.state == TaskState.TASK_STATE_FAILED:
+        reported = [*self._sink.errors, *self._sink.warnings]
+        if isinstance(event, TaskStatusUpdateEvent) and event.status.state in self._TERMINAL and reported:
+            event.metadata.update({ERRORS_METADATA_KEY: [e.to_dict() for e in reported]})
+            if event.status.state == TaskState.TASK_STATE_FAILED and self._sink.errors:
                 event.status.message.CopyFrom(error_message(self._sink.errors))
         await self._queue.enqueue_event(event)
 
@@ -97,6 +99,8 @@ class GenericAgentExecutor(A2aAgentExecutor):
         if user_token is None:
             raise HarnessError(UNAUTHENTICATED, "the request carries no user token")
         gateway_token = await self._exchanger.exchange(user_token)
+        if message is not None:
+            sink.warnings.extend(await normalize_message(message, self._settings))
         toolsets = [build_toolset(self._settings, gateway_token, sink, server) for server in config.mcp_servers]
         turn = Turn(config=config, gateway_token=gateway_token, sink=sink, toolsets=toolsets)
         await self._connect_toolsets(turn)
