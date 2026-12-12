@@ -75,6 +75,10 @@ type Options struct {
 	GatewayHosts []string
 }
 
+// DefaultNamespace is where agents live; objects without metadata.namespace are taken to be there (the bundle's
+// kustomization.yaml sets it).
+const DefaultNamespace = "ai-agents"
+
 // DefaultGatewayHosts is the homelab's model gateway.
 var DefaultGatewayHosts = []string{"llm-gw.home.mirceanton.com"}
 
@@ -239,6 +243,10 @@ func parseObject(file string, m map[string]any) (*object, error) {
 	}
 	o.name, _ = md["name"].(string)
 	o.namespace, _ = md["namespace"].(string)
+	if o.namespace == "" {
+		// The bundles' kustomization.yaml sets the namespace, so hand-written manifests leave it out.
+		o.namespace = DefaultNamespace
+	}
 	if o.name == "" {
 		return nil, fmt.Errorf("%s has no metadata.name", o.kind)
 	}

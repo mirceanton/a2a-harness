@@ -1,6 +1,8 @@
 package check
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -136,4 +138,39 @@ func TestGatewayHostsAreConfigurable(t *testing.T) {
 			t.Errorf("a listed gateway host must pass: %s: %s", i.File, i.Message)
 		}
 	}
+}
+
+// Hand-written bundles leave metadata.namespace to the bundle's kustomization.yaml: every reference still resolves.
+func TestObjectsWithoutNamespaceResolveInTheDefaultNamespace(t *testing.T) {
+	repo := t.TempDir()
+	if err := copyWithoutNamespaces("../examples/valid", repo); err != nil {
+		t.Fatal(err)
+	}
+	issues, err := Run(Options{Repo: repo, Catalog: loadTestCatalog(t)})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	for _, i := range issues {
+		t.Errorf("unexpected %s %s: %s", i.Severity, i.File, i.Message)
+	}
+}
+
+func copyWithoutNamespaces(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if filepath.Base(p) != "kustomization.yaml" { // the bundle kustomization keeps `namespace:`
+			data = []byte(strings.ReplaceAll(string(data), "\n  namespace: ai-agents", ""))
+		}
+		return os.WriteFile(filepath.Join(dst, rel), data, 0o644)
+	})
 }
