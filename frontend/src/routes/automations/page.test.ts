@@ -48,6 +48,18 @@ describe("automations", () => {
       await start();
       await fillNew(webhook ? "New webhook" : "New schedule", webhook);
       expect(screen.getByText("Recent runs")).toBeTruthy();
+      if (webhook) {
+        expect(
+          (screen.getByLabelText("Webhook secret") as HTMLInputElement).value,
+        ).toMatch(/^whsec_/);
+        await fireEvent.click(screen.getByRole("button", { name: "Close" }));
+        await fireEvent.click(
+          screen.getByRole("button", { name: "New webhook" }),
+        );
+        expect(screen.queryByLabelText("Webhook secret")).toBeNull();
+      } else {
+        expect(screen.queryByLabelText("Webhook secret")).toBeNull();
+      }
     },
   );
   it.each(["Alertmanager triage", "Nightly cluster health"])(
@@ -55,6 +67,9 @@ describe("automations", () => {
     async (name) => {
       await start();
       await fireEvent.click(screen.getByRole("button", { name }));
+      expect(
+        (screen.getByLabelText("Trigger") as HTMLSelectElement).disabled,
+      ).toBe(true);
       await fireEvent.input(screen.getByLabelText("Prompt template"), {
         target: { value: "Updated prompt" },
       });
@@ -87,11 +102,34 @@ describe("automations", () => {
     await fireEvent.click(
       screen.getByRole("button", { name: "Alertmanager triage" }),
     );
-    expect(
+    const sample = JSON.parse(
       (screen.getByLabelText("Sample JSON") as HTMLTextAreaElement).value,
-    ).toContain("HighCPU");
+    );
+    expect(sample.commonLabels.alertname).toBe("HighCPU");
+    expect(sample.groupKey).toBeTruthy();
+    expect(sample.receiver).toBeTruthy();
+    expect(sample.alerts[0].startsAt).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Run test" }));
     expect(await screen.findByText(/Test run:/)).toBeTruthy();
+  });
+  it("shows failed run error and falls back to the automation name", async () => {
+    await start();
+    await fireEvent.click(
+      screen.getByRole("button", { name: "RouterOS config backup" }),
+    );
+    expect(
+      await screen.findByText(/RouterOS config backup.*Failed.*Backup failed/),
+    ).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Trigger") as HTMLSelectElement).disabled,
+    ).toBe(true);
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const row = screen
+        .getByRole("button", { name: "RouterOS config backup" })
+        .closest(".row") as HTMLElement;
+      expect(within(row).getByText("Paused")).toBeTruthy();
+    });
   });
   it("pauses and resumes, and confirms deletion", async () => {
     await start();

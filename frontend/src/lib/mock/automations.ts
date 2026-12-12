@@ -12,6 +12,7 @@ const run = (id: string, state: TaskState) =>
     automationId: id,
     chatId: "c2",
     state,
+    error: state === TaskState.FAILED ? "Backup failed" : "",
     startedAt: {
       seconds: BigInt(Math.floor(Date.now() / 1000) - 120),
       nanos: 0,
@@ -74,12 +75,22 @@ export const mockAutomation = {
     if (a.trigger.case === "webhook")
       a.trigger.value.url = `/api/hooks/${a.id}`;
     rows.push(a);
-    return { automation: a };
+    return {
+      automation: a,
+      webhookSecret:
+        a.trigger.case === "webhook" ? `whsec_mock-${counter}` : "",
+    };
   },
   updateAutomation: (req: { automation?: Automation }) => {
     if (!req.automation)
       throw new ConnectError("Missing automation", Code.InvalidArgument);
-    const index = rows.indexOf(get(req.automation.id));
+    const previous = get(req.automation.id);
+    if (previous.trigger.case !== req.automation.trigger.case)
+      throw new ConnectError(
+        "Trigger type cannot change",
+        Code.InvalidArgument,
+      );
+    const index = rows.indexOf(previous);
     rows[index] = req.automation;
     return { automation: rows[index] };
   },
@@ -94,7 +105,7 @@ export const mockAutomation = {
   },
   rotateWebhookSecret: (req: { automationId: string }) => {
     get(req.automationId);
-    return { secret: `mock-secret-${++counter}` };
+    return { secret: `whsec_mock-${++counter}` };
   },
   testAutomation: (req: { automationId: string }) => {
     const a = get(req.automationId);
