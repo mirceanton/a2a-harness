@@ -56,6 +56,11 @@ func chatErrorFromAgent(e map[string]any) *harnessv1.ChatError {
 	connect, _ := e["connect_url"].(string)
 	ce := &harnessv1.ChatError{Message: message}
 	switch code {
+	case "budget_reached":
+		ce.Code = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED
+		if message == "" {
+			ce.Message = "Budget reached"
+		}
 	case "not_connected":
 		ce.Code, ce.AppId, ce.ServerId, ce.ConnectUrl = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, server, server, connect
 	case "upstream_unauthorized":

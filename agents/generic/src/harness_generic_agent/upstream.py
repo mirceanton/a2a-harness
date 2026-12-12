@@ -6,7 +6,7 @@ import json
 import logging
 from typing import Any
 
-from .errors import NOT_CONNECTED, UPSTREAM_FORBIDDEN, UPSTREAM_UNAUTHORIZED, HarnessError
+from .errors import BUDGET_REACHED, NOT_CONNECTED, UPSTREAM_FORBIDDEN, UPSTREAM_UNAUTHORIZED, HarnessError
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,10 @@ def classify(label: str, server: str | None, status: int, headers: Any, body: by
 
     `label` names what was called for the message; `server` is the MCP server name, or None for the model route.
     """
+    # The model gateway and providers both use 429; the gateway exposes no
+    # reliable discriminator, so this is a best-effort budget signal.
+    if status == 429 and server is None:
+        return HarnessError(BUDGET_REACHED, "Budget reached")
     if status == 401:
         return HarnessError(UPSTREAM_UNAUTHORIZED, f"{label}: the gateway rejected the user's token", server=server)
     if status != 403:
@@ -58,10 +62,10 @@ def _json(body: bytes) -> dict[str, Any]:
 
 
 def response_hook(label: str, server: str | None, sink: ErrorSink):
-    """An httpx response event hook that records 401/403 answers in `sink`. Works for httpx and httpx2 clients."""
+    """Record upstream refusals in `sink`. Works for httpx and httpx2 clients."""
 
     async def hook(response: Any) -> None:
-        if response.status_code not in (401, 403):
+        if response.status_code not in (401, 403, 429):
             return
         await response.aread()
         error = classify(label, server, response.status_code, response.headers, response.content)

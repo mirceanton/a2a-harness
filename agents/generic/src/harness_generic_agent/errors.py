@@ -12,6 +12,7 @@ UNAUTHENTICATED = "unauthenticated"  # no usable user token reached the agent
 DELEGATED_TOKEN_REFUSED = "delegated_token_refused"  # the user token already carries `act`
 TOKEN_EXCHANGE_FAILED = "token_exchange_failed"
 NOT_CONNECTED = "not_connected"  # the user has not connected the app behind an MCP server
+BUDGET_REACHED = "budget_reached"  # model gateway or its provider returned HTTP 429
 UPSTREAM_UNAUTHORIZED = "upstream_unauthorized"  # the gateway or an MCP server answered 401
 MCP_UNAVAILABLE = "mcp_unavailable"  # an MCP server could not be reached or initialised
 UPSTREAM_FORBIDDEN = "upstream_forbidden"  # the gateway answered 403 (missing role)

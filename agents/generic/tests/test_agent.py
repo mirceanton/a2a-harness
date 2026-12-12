@@ -150,6 +150,13 @@ async def test_upstream_401_from_the_model_route(env: Env) -> None:
     assert error["code"] == "upstream_unauthorized" and "server" not in error
 
 
+async def test_model_429_is_reported_as_a_structured_budget_error(env: Env) -> None:
+    env.gateway.llm_status = 429
+    task = await send(env, "hi", chat_config())
+
+    assert error_of(task) == {"code": "budget_reached", "message": "Budget reached"}
+
+
 @pytest.mark.parametrize("env", [{"mcp_base_url": "http://127.0.0.1:9/mcp"}], indirect=True)
 async def test_unreachable_mcp_server_fails_the_turn(env: Env) -> None:
     task = await send(env, "hi", chat_config(mcpServers=["echo"]))

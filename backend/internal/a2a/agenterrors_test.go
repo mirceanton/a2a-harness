@@ -35,6 +35,7 @@ func TestGenericAgentErrorsMapToChatErrors(t *testing.T) {
 		{"upstream_unauthorized", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED, "gh", ""},
 		{"model_not_allowed", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED, "", ""},
 		{"mcp_server_not_allowed", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED, "", ""},
+		{"budget_reached", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, "", ""},
 		{"token_exchange_failed", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, "", ""},
 		{"attachment_unsupported", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, "", ""},
 	} {
