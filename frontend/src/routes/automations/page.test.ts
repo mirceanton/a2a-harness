@@ -82,6 +82,39 @@ describe("automations", () => {
       );
     },
   );
+  it("warns about and saves the auto-approve policy", async () => {
+    await start();
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Nightly cluster health" }),
+    );
+    expect(screen.queryByText(/without asking you/)).toBeNull();
+    const radio = screen.getByRole("radio", { name: /^Auto-approve/ });
+    await fireEvent.click(radio);
+    expect(
+      screen.getByText(/the agent may make changes without asking you/i),
+    ).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("radio", {
+            name: /^Auto-approve/,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Alertmanager triage" }),
+    );
+    expect(
+      (
+        screen.getByRole("radio", {
+          name: /^Approval required/,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(screen.queryByText(/without asking you/)).toBeNull();
+  });
   it("shows rotated secret only until dismissed", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await start();

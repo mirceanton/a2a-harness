@@ -32,6 +32,18 @@ describe("ApprovalCard", () => {
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(action).toHaveBeenCalledWith("a");
   });
+  it("shows why a decided approval was settled", () => {
+    render(ApprovalCard, {
+      approval: {
+        ...item(),
+        state: ApprovalState.APPROVED,
+        decisionReason: "Approved automatically by the automation policy",
+      },
+    });
+    expect(
+      screen.getByText("Approved automatically by the automation policy"),
+    ).toBeTruthy();
+  });
   it("rejects with an optional reason", async () => {
     const a = item();
     const action = vi
