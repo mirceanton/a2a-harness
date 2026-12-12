@@ -8,7 +8,7 @@
   } from "$lib/gen/harness/v1/common_pb";
   import type { Model, Agent, McpServer } from "$lib/gen/harness/v1/agent_pb";
   import { clients } from "$lib/api/clients";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { svgPath } from "./icons";
   import { agentInitials, agentAvatarStyle } from "./avatar";
   import PickerAvatar from "./PickerAvatar.svelte";
@@ -292,6 +292,7 @@
     const originalText = text;
     const originalFiles = files;
     submitting = true;
+    let failed = false;
     try {
       if (
         (await onsubmit({ text: text.trim(), target, attachments: files })) !==
@@ -299,9 +300,18 @@
       ) {
         if (text === originalText) text = "";
         if (files === originalFiles) files = [];
+      } else {
+        failed = true;
       }
     } finally {
       submitting = false;
+      if (failed) {
+        await tick();
+        if (textarea && !textarea.disabled) {
+          textarea.focus();
+          textarea.setSelectionRange(text.length, text.length);
+        }
+      }
     }
   }
 
