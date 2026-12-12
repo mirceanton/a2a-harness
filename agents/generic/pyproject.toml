@@ -9,6 +9,7 @@ dependencies = [
     "kagent-adk==1.0.1",
     "kagent-proto",
     "httpx>=0.28,<1",
+    "opentelemetry-api>=1.42,<2",
     # Text extraction from PDF attachments (pure Python).
     "pypdf>=5,<7",
 ]

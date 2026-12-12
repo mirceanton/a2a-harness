@@ -18,6 +18,7 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/a2aproject/a2a-go/v2/a2aclient"
 	"github.com/a2aproject/a2a-go/v2/a2aclient/agentcard"
+	"github.com/mirceanton/a2a-harness/backend/internal/telemetry/usage"
 )
 
 const (
@@ -81,7 +82,7 @@ func (g *Gateway) EndpointURL(ref AgentRef) string {
 // FetchCard reads the agent card through the gateway. The v2 resolver treats a URL with a path as
 // the complete card URL, so the well-known suffix is added here (S1).
 func (g *Gateway) FetchCard(ctx context.Context, ref AgentRef, tokens TokenSource) (*a2a.AgentCard, error) {
-	card, err := agentcard.NewResolver(g.client(tokens)).Resolve(ctx, g.EndpointURL(ref)+cardPath)
+	card, err := agentcard.NewResolver(g.client(tokens, usage.Attribution{Agent: ref.Name})).Resolve(ctx, g.EndpointURL(ref)+cardPath)
 	var status *agentcard.ErrStatusNotOK
 	if errors.As(err, &status) {
 		switch status.StatusCode {
@@ -96,16 +97,21 @@ func (g *Gateway) FetchCard(ctx context.Context, ref AgentRef, tokens TokenSourc
 
 // Agent returns a client for one agent acting with the given token source.
 func (g *Gateway) Agent(ref AgentRef, tokens TokenSource) *AgentClient {
-	return &AgentClient{ref: ref, gw: g, hc: g.client(tokens)}
+	return g.agent(ref, tokens, usage.Attribution{Agent: ref.Name})
 }
 
-func (g *Gateway) client(tokens TokenSource) *http.Client {
-	return &http.Client{Transport: &roundTripper{next: g.http.Transport, tokens: tokens}}
+func (g *Gateway) agent(ref AgentRef, tokens TokenSource, attribution usage.Attribution) *AgentClient {
+	return &AgentClient{ref: ref, gw: g, hc: g.client(tokens, attribution)}
+}
+
+func (g *Gateway) client(tokens TokenSource, attribution usage.Attribution) *http.Client {
+	return &http.Client{Transport: &roundTripper{next: g.http.Transport, tokens: tokens, attribution: attribution}}
 }
 
 type roundTripper struct {
-	next   http.RoundTripper
-	tokens TokenSource
+	next        http.RoundTripper
+	tokens      TokenSource
+	attribution usage.Attribution
 }
 
 func (rt *roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -122,6 +128,8 @@ func (rt *roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	r.Header.Set(a2a.SvcParamVersion, ProtocolVersion)
 	r.Header.Set(a2a.SvcParamExtensions, HITLExtension)
+	r, span := usage.StartA2A(r, rt.attribution)
+	defer span.End()
 	resp, err := rt.next.RoundTrip(r)
 	if err != nil {
 		return nil, err
