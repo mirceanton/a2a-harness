@@ -54,6 +54,9 @@
   let isPhone = $state(false);
   let textarea = $state<HTMLTextAreaElement>();
   let container = $state<HTMLDivElement>();
+  let targetTrigger = $state<HTMLButtonElement>();
+  let mcpTrigger = $state<HTMLButtonElement>();
+  let mentionDismissed = $state(false);
 
   // Sync selectedMcpIds from target prop
   $effect(() => {
@@ -114,8 +117,28 @@
     const onResize = () => {
       isPhone = window.innerWidth < 640;
     };
+    const outside = (e: MouseEvent) => {
+      if (
+        (open || mentionOpen) &&
+        e.target instanceof Node &&
+        !container?.contains(e.target)
+      )
+        closePicker();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && (open || mentionOpen)) {
+        e.preventDefault();
+        closePicker();
+      }
+    };
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    document.addEventListener("click", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("click", outside);
+      document.removeEventListener("keydown", escape);
+    };
   });
 
   // ── Helpers ───────────────────────────────────────────────────
@@ -194,11 +217,14 @@
     })(),
   );
 
-  let mentionOpen = $derived(open === null && mentionResults.length > 0);
+  let mentionOpen = $derived(
+    open === null && !mentionDismissed && mentionResults.length > 0,
+  );
 
   function applyMention(agent: Agent) {
     pickAgent(agent);
     text = `@${agent.name} `;
+    mentionDismissed = true;
     // Focus textarea
     textarea?.focus();
     textarea?.setSelectionRange(text.length, text.length);
@@ -280,10 +306,6 @@
       e.preventDefault();
       if (canSend) doSubmit();
     }
-    if (e.key === "Escape" && open) {
-      open = null;
-      return focusTrigger();
-    }
     // Arrow key navigation in popovers is handled by the browser on real <menu>.
   }
 
@@ -315,15 +337,16 @@
     }
   }
 
-  function focusTrigger() {
-    const btn = container?.querySelector<HTMLElement>(
+  function closePicker() {
+    const trigger =
       open === "target"
-        ? '[aria-haspopup="menu"]'
+        ? targetTrigger
         : open === "mcp"
-          ? '[aria-haspopup="menu"]:nth-of-type(2)'
-          : "",
-    );
-    btn?.focus();
+          ? mcpTrigger
+          : textarea;
+    if (mentionResults.length) mentionDismissed = true;
+    open = null;
+    trigger?.focus();
   }
 
   // ── File handling ────────────────────────────────────────────
@@ -566,6 +589,7 @@
       {disabled}
       oninput={(e) => {
         text = e.currentTarget.value;
+        mentionDismissed = false;
         autoresize();
       }}
       onkeydown={onKeydown}
@@ -607,6 +631,7 @@
         <button
           type="button"
           class="pk"
+          bind:this={targetTrigger}
           aria-haspopup="menu"
           aria-expanded={open === "target"}
           onclick={() => {
@@ -640,6 +665,7 @@
         <button
           type="button"
           class="pk"
+          bind:this={mcpTrigger}
           aria-haspopup="menu"
           aria-expanded={open === "mcp"}
           onclick={() => {
@@ -769,9 +795,7 @@
       type="button"
       class="scrim"
       aria-label="Close picker"
-      onclick={() => {
-        open = null;
-      }}
+      onclick={closePicker}
     ></button>
     <div
       role="dialog"
