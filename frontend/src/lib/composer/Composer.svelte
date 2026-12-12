@@ -118,12 +118,15 @@
       isPhone = window.innerWidth < 640;
     };
     const outside = (e: MouseEvent) => {
+      if (!(open || mentionOpen) || !(e.target instanceof Node)) return;
+      const picker = container?.querySelector(isPhone ? ".sheet" : ".popover");
       if (
-        (open || mentionOpen) &&
-        e.target instanceof Node &&
-        !container?.contains(e.target)
+        picker?.contains(e.target) ||
+        targetTrigger?.contains(e.target) ||
+        mcpTrigger?.contains(e.target)
       )
-        closePicker();
+        return;
+      closePicker();
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && (open || mentionOpen)) {
@@ -379,7 +382,11 @@
   let ready = $derived(models.length > 0 || agents.length > 0);
 </script>
 
-<div bind:this={container} class="composer-outer">
+<div
+  bind:this={container}
+  class="composer-outer"
+  class:chat-mode={mode === "chat"}
+>
   <!-- Mention picker -->
   {#if mentionOpen && !isPhone}
     <div
@@ -969,6 +976,10 @@
   .picker-mcp {
     top: calc(100% + 8px);
     left: 160px;
+  }
+  .chat-mode .popover {
+    top: auto;
+    bottom: calc(100% + 8px);
   }
   .picker-mention {
     top: calc(100% + 8px);
