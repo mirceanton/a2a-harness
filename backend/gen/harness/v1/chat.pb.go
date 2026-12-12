@@ -1353,7 +1353,10 @@ type ChatError struct {
 	// Set for NOT_CONNECTED and UPSTREAM_UNAUTHORIZED from an MCP server to identify the app.
 	AppId string `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
 	// Set for NOT_CONNECTED when the credential service gave a URL to connect the app.
-	ConnectUrl    string `protobuf:"bytes,4,opt,name=connect_url,json=connectUrl,proto3" json:"connect_url,omitempty"`
+	ConnectUrl string `protobuf:"bytes,4,opt,name=connect_url,json=connectUrl,proto3" json:"connect_url,omitempty"`
+	// The MCP server behind the error, when known (the pre-flight check and the credential hook set it). Older
+	// events carry the server name in app_id instead, so clients match an app by app_id first and by server second.
+	ServerId      string `protobuf:"bytes,5,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1412,6 +1415,13 @@ func (x *ChatError) GetAppId() string {
 func (x *ChatError) GetConnectUrl() string {
 	if x != nil {
 		return x.ConnectUrl
+	}
+	return ""
+}
+
+func (x *ChatError) GetServerId() string {
+	if x != nil {
+		return x.ServerId
 	}
 	return ""
 }
@@ -1732,13 +1742,14 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x05error\x18\t \x01(\tR\x05error\"W\n" +
 	"\x0fTaskStateChange\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12+\n" +
-	"\x05state\x18\x02 \x01(\x0e2\x15.harness.v1.TaskStateR\x05state\"\x8c\x01\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x15.harness.v1.TaskStateR\x05state\"\xa9\x01\n" +
 	"\tChatError\x12-\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x19.harness.v1.ChatErrorCodeR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x15\n" +
 	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12\x1f\n" +
 	"\vconnect_url\x18\x04 \x01(\tR\n" +
-	"connectUrl\"\x8d\x06\n" +
+	"connectUrl\x12\x1b\n" +
+	"\tserver_id\x18\x05 \x01(\tR\bserverId\"\x8d\x06\n" +
 	"\tChatEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
 	"\n" +

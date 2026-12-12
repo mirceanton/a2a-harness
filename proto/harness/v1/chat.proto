@@ -196,6 +196,9 @@ message ChatError {
   string app_id = 3;
   // Set for NOT_CONNECTED when the credential service gave a URL to connect the app.
   string connect_url = 4;
+  // The MCP server behind the error, when known (the pre-flight check and the credential hook set it). Older
+  // events carry the server name in app_id instead, so clients match an app by app_id first and by server second.
+  string server_id = 5;
 }
 
 // ChatEvent is a server-issued durable event; exactly one payload is set.
