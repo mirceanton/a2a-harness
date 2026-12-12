@@ -14,7 +14,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (keycloak_subject, username, display_name, email) VALUES ($1,$2,$3,$4)
 ON CONFLICT (keycloak_subject) DO UPDATE SET username=EXCLUDED.username,display_name=EXCLUDED.display_name,email=EXCLUDED.email,updated_at=now()
-RETURNING id, keycloak_subject, display_name, email, preferences, created_at, updated_at, username
+RETURNING id, keycloak_subject, display_name, email, preferences, created_at, updated_at, username, is_admin
 `
 
 type CreateUserParams struct {
@@ -41,6 +41,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Username,
+		&i.IsAdmin,
 	)
 	return i, err
 }
@@ -55,7 +56,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, keycloak_subject, display_name, email, preferences, created_at, updated_at, username FROM users WHERE id=$1
+SELECT id, keycloak_subject, display_name, email, preferences, created_at, updated_at, username, is_admin FROM users WHERE id=$1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (User, error) {
@@ -70,6 +71,21 @@ func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Username,
+		&i.IsAdmin,
 	)
 	return i, err
+}
+
+const setUserAdmin = `-- name: SetUserAdmin :exec
+UPDATE users SET is_admin=$2 WHERE id=$1
+`
+
+type SetUserAdminParams struct {
+	ID      pgtype.UUID `json:"id"`
+	IsAdmin bool        `json:"is_admin"`
+}
+
+func (q *Queries) SetUserAdmin(ctx context.Context, arg SetUserAdminParams) error {
+	_, err := q.db.Exec(ctx, setUserAdmin, arg.ID, arg.IsAdmin)
+	return err
 }

@@ -62,6 +62,9 @@ func (h profileHandler) TestNotification(ctx context.Context, req *connect.Reque
 	if req.Msg.Channel == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY {
 		channel = "ntfy"
 	}
+	if req.Msg.Channel == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER {
+		channel = "pushover"
+	}
 	if err := h.notifications.Test(ctx, id, channel); err != nil {
 		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: "Notification delivery failed"}), nil
 	}
