@@ -27,6 +27,7 @@ type Module struct {
 	identity  IdentityFunc
 	notifier  Notifier
 	handlers  []connect.HandlerOption
+	runs      func() Runs
 	svc       atomic.Pointer[Service]
 }
 
@@ -46,6 +47,12 @@ func WithNotifier(n Notifier) Option { return func(m *Module) { m.notifier = n }
 func WithHandlerOptions(o ...connect.HandlerOption) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
+
+// WithRuns serves InboxService's ListRuns and CancelRun through the automations module (T22); resolved per call.
+func WithRuns(f func() Runs) Option { return func(m *Module) { m.runs = f } }
+
+// Service returns the approval service once the module is registered, for the automations' read-only policy.
+func (m *Module) Service() *Service { return m.svc.Load() }
 
 // NewModule creates the module.
 func NewModule(opts ...Option) *Module {
@@ -86,6 +93,6 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		return err
 	}
 	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
-	path, handler := harnessv1connect.NewInboxServiceHandler(&handler{svc: svc, identity: m.identity}, opts...)
+	path, handler := harnessv1connect.NewInboxServiceHandler(&handler{svc: svc, identity: m.identity, runs: m.runs}, opts...)
 	return r.Service(path, handler)
 }

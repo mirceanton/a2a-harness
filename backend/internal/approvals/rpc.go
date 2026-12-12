@@ -19,11 +19,37 @@ const (
 	maxPage     = 200
 )
 
-// handler serves the approval RPCs of InboxService. ListRuns and CancelRun belong to automations (T22).
+// Runs serves the run half of InboxService (automations, T22). A service can be registered only once, so
+// the approvals handler delegates ListRuns and CancelRun to it.
+type Runs interface {
+	ListRuns(context.Context, *connect.Request[harnessv1.ListRunsRequest]) (*connect.Response[harnessv1.ListRunsResponse], error)
+	CancelRun(context.Context, *connect.Request[harnessv1.CancelRunRequest]) (*connect.Response[harnessv1.CancelRunResponse], error)
+}
+
+// handler serves InboxService: the approval RPCs itself and the run RPCs through Runs.
 type handler struct {
 	harnessv1connect.UnimplementedInboxServiceHandler
 	svc      *Service
 	identity IdentityFunc
+	runs     func() Runs
+}
+
+func (h *handler) ListRuns(ctx context.Context, req *connect.Request[harnessv1.ListRunsRequest]) (*connect.Response[harnessv1.ListRunsResponse], error) {
+	if h.runs != nil {
+		if r := h.runs(); r != nil {
+			return r.ListRuns(ctx, req)
+		}
+	}
+	return h.UnimplementedInboxServiceHandler.ListRuns(ctx, req)
+}
+
+func (h *handler) CancelRun(ctx context.Context, req *connect.Request[harnessv1.CancelRunRequest]) (*connect.Response[harnessv1.CancelRunResponse], error) {
+	if h.runs != nil {
+		if r := h.runs(); r != nil {
+			return r.CancelRun(ctx, req)
+		}
+	}
+	return h.UnimplementedInboxServiceHandler.CancelRun(ctx, req)
 }
 
 func (h *handler) who(ctx context.Context) (Identity, error) {
