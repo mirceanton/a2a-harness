@@ -157,6 +157,7 @@
     busy = true;
     try {
       const a = create(AutomationSchema, {
+        ...selected,
         id: selected?.id ?? "",
         name: name.trim(),
         trigger:
@@ -327,6 +328,7 @@
         <label>Name<input bind:value={name} required /></label><label
           >Trigger<select
             bind:value={trigger}
+            disabled={!!selected}
             onchange={() => (sample = trigger === "webhook" ? example : "")}
             ><option value="schedule">Schedule</option><option value="webhook"
               >Webhook</option
