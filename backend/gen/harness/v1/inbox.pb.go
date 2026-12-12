@@ -32,8 +32,10 @@ type ListApprovalsRequest struct {
 	ChatId string `protobuf:"bytes,3,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// Also return decided and expired approvals, after the pending ones.
 	IncludeDecided bool `protobuf:"varint,4,opt,name=include_decided,json=includeDecided,proto3" json:"include_decided,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Administrator-only: list pending approvals across all owners.
+	AllUsers      bool `protobuf:"varint,5,opt,name=all_users,json=allUsers,proto3" json:"all_users,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListApprovalsRequest) Reset() {
@@ -90,6 +92,13 @@ func (x *ListApprovalsRequest) GetChatId() string {
 func (x *ListApprovalsRequest) GetIncludeDecided() bool {
 	if x != nil {
 		return x.IncludeDecided
+	}
+	return false
+}
+
+func (x *ListApprovalsRequest) GetAllUsers() bool {
+	if x != nil {
+		return x.AllUsers
 	}
 	return false
 }
@@ -882,13 +891,14 @@ var File_harness_v1_inbox_proto protoreflect.FileDescriptor
 const file_harness_v1_inbox_proto_rawDesc = "" +
 	"\n" +
 	"\x16harness/v1/inbox.proto\x12\n" +
-	"harness.v1\x1a\x17harness/v1/common.proto\"\x94\x01\n" +
+	"harness.v1\x1a\x17harness/v1/common.proto\"\xb1\x01\n" +
 	"\x14ListApprovalsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x17\n" +
 	"\achat_id\x18\x03 \x01(\tR\x06chatId\x12'\n" +
-	"\x0finclude_decided\x18\x04 \x01(\bR\x0eincludeDecided\"\x98\x01\n" +
+	"\x0finclude_decided\x18\x04 \x01(\bR\x0eincludeDecided\x12\x1b\n" +
+	"\tall_users\x18\x05 \x01(\bR\ballUsers\"\x98\x01\n" +
 	"\x15ListApprovalsResponse\x122\n" +
 	"\tapprovals\x18\x01 \x03(\v2\x14.harness.v1.ApprovalR\tapprovals\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12#\n" +

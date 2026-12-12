@@ -72,7 +72,7 @@ func (h *handler) ListApprovals(ctx context.Context, req *connect.Request[harnes
 	if err != nil {
 		return nil, err
 	}
-	o := ListOptions{IncludeDecided: req.Msg.GetIncludeDecided(), Limit: req.Msg.GetPageSize()}
+	o := ListOptions{IncludeDecided: req.Msg.GetIncludeDecided(), AllUsers: req.Msg.GetAllUsers(), Limit: req.Msg.GetPageSize()}
 	if o.Limit <= 0 {
 		o.Limit = defaultPage
 	}

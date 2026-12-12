@@ -79,6 +79,14 @@ func questionsOf(b []byte) ([]*harnessv1.ApprovalQuestion, error) {
 	return out, nil
 }
 
+// redactArgs hides the owner's tool arguments from other callers: an admin cancelling someone else's
+// approval needs the tool name, not the payload, which can carry the owner's private data.
+func redactArgs(a *harnessv1.Approval) {
+	for _, t := range a.Tools {
+		t.Args = nil
+	}
+}
+
 // toProto renders an approval for the API. The agent shown is the team member that asked, else the chat's agent.
 func toProto(r record) (*harnessv1.Approval, error) {
 	tools, err := toolsOf(r.Tools)

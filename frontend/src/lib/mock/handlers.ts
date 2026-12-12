@@ -8,6 +8,7 @@ import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
 import {
   AgentKind,
+  ApprovalState,
   MessageAuthor,
   PartSchema,
 } from "../gen/harness/v1/common_pb";
@@ -16,6 +17,7 @@ import { ConfigService } from "../gen/harness/v1/config_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
 import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+import { mockApprovals, mockGet, mockDecide } from "./approvals";
 import { mockAttachment } from "./attachments";
 
 let created = 0;
@@ -54,11 +56,38 @@ export function createMockTransport(): Transport {
         username: "mircea",
         email: "mircea@example.com",
         realm: "homelab",
-        roles: ["user"],
+        roles: ["user", "admin"],
+        isAdmin: true,
       }),
     });
     service(InboxService, {
-      listApprovals: () => ({ approvals: [], totalPending: 2 }),
+      listApprovals: (req) => ({
+        approvals: mockApprovals.filter(
+          (a) =>
+            (req.allUsers || a.isOwn) &&
+            (!req.chatId || a.chatId === req.chatId) &&
+            ((!req.allUsers && req.includeDecided) ||
+              a.state === ApprovalState.PENDING),
+        ),
+        totalPending: mockApprovals.filter(
+          (a) =>
+            a.state === ApprovalState.PENDING &&
+            (req.allUsers || a.isOwn) &&
+            (!req.chatId || a.chatId === req.chatId),
+        ).length,
+      }),
+      getApproval: (req) => {
+        const approval = mockGet(req.approvalId);
+        if (!approval.isOwn)
+          throw new ConnectError("approval not found", Code.NotFound);
+        return { approval };
+      },
+      approve: (req) => mockDecide(req.approvalId, ApprovalState.APPROVED),
+      reject: (req) => mockDecide(req.approvalId, ApprovalState.REJECTED),
+      answerApproval: (req) =>
+        mockDecide(req.approvalId, ApprovalState.APPROVED),
+      cancelApproval: (req) =>
+        mockDecide(req.approvalId, ApprovalState.CANCELED),
     });
     service(ChatService, {
       listChats: (req) => {
@@ -75,7 +104,9 @@ export function createMockTransport(): Transport {
               .map((r) => ({
                 id: r.id,
                 title: r.title,
-                waitingForApproval: !!r.waiting,
+                waitingForApproval: mockApprovals.some(
+                  (a) => a.chatId === r.id && a.state === ApprovalState.PENDING,
+                ),
                 targetLocked: true,
                 target: r.agent
                   ? {

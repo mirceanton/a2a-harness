@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -98,5 +99,50 @@ func TestRPCsEnforceOwnershipAndMapErrors(t *testing.T) {
 	}
 	if g, err := client.GetApproval(ctx, as(owner, false, &harnessv1.GetApprovalRequest{ApprovalId: id})); err != nil || g.Msg.Approval.GetState() != harnessv1.ApprovalState_APPROVAL_STATE_APPROVED {
 		t.Fatalf("get: %v %v", g, err)
+	}
+}
+
+func TestAdminListsAndCancelsOtherOwnersApproval(t *testing.T) {
+	e := newEnv(t, nil)
+	toolPause(e)
+	e.k.unary = func(call) any {
+		return &a2a.Task{ID: "task-a", ContextID: "ctx-a", Status: a2a.TaskStatus{State: a2a.TaskStateCanceled}}
+	}
+	owner, boss := e.user("alice"), e.user("root")
+	thread := e.thread(owner, "gitops-fixer")
+	ap := e.pause(owner, thread, "gitops-fixer")
+	id := fromPG(ap.ID).String()
+	client := rpcEnv(t, e)
+	ctx := context.Background()
+	if _, err := client.ListApprovals(ctx, as(owner, false, &harnessv1.ListApprovalsRequest{AllUsers: true})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("non-admin list all: %v", err)
+	}
+	own, err := client.ListApprovals(ctx, as(owner, false, &harnessv1.ListApprovalsRequest{}))
+	if err != nil || own.Msg.Approvals[0].GetTools()[0].GetArgs() == nil {
+		t.Fatalf("the owner sees the arguments: %v %v", own, err)
+	}
+	list, err := client.ListApprovals(ctx, as(boss, true, &harnessv1.ListApprovalsRequest{AllUsers: true}))
+	if err != nil || len(list.Msg.Approvals) != 1 || list.Msg.TotalPending != 1 {
+		t.Fatalf("admin list: %v %v", list, err)
+	}
+	a := list.Msg.Approvals[0]
+	if a.GetId() != id || a.GetIsOwn() || a.GetOwnerDisplayName() == "" {
+		t.Fatalf("owner metadata: %v", a)
+	}
+	if tools := a.GetTools(); len(tools) != 1 || tools[0].GetName() != "utils_calculate" || tools[0].GetArgs() != nil {
+		t.Fatalf("an admin sees the tool name, not the owner's arguments: %v", tools)
+	}
+	if _, err := client.Approve(ctx, as(boss, true, &harnessv1.ApproveRequest{ApprovalId: id})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("admin approve: %v", err)
+	}
+	cancelled, err := client.CancelApproval(ctx, as(boss, true, &harnessv1.CancelApprovalRequest{ApprovalId: id}))
+	if err != nil || cancelled.Msg.Approval.GetState() != harnessv1.ApprovalState_APPROVAL_STATE_CANCELED || cancelled.Msg.Approval.GetIsOwn() {
+		t.Fatalf("admin cancel: %v %v", cancelled, err)
+	}
+	if cancelled.Msg.Approval.GetTools()[0].GetArgs() != nil {
+		t.Fatalf("the cancel response leaks the owner's arguments: %v", cancelled.Msg.Approval.GetTools())
+	}
+	if len(e.k.callsOf("CancelTask")) != 1 || len(e.k.resumes(t)) != 0 {
+		t.Fatal("cancelling cancels the task and does not approve")
 	}
 }
