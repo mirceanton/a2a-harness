@@ -9,7 +9,6 @@ import { mockAutomation } from "./automations";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
 import {
-  AgentKind,
   ApprovalState,
   MessageAuthor,
   PartSchema,
@@ -19,7 +18,8 @@ import { ConfigService } from "../gen/harness/v1/config_pb";
 import { ConnectedAppService } from "../gen/harness/v1/connected_app_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
-import { AGENTS, FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+import { FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+import { mockAgents } from "./agents";
 import { mockApprovals, mockGet, mockDecide } from "./approvals";
 import { mockAttachment } from "./attachments";
 import { mockConnectedApps } from "./connected-apps";
@@ -205,86 +205,6 @@ export function createMockTransport(): Transport {
       },
       cancelTurn: () => ({}),
     });
-    service(AgentService, {
-      listModels: () => ({
-        models: [
-          {
-            id: "sonnet",
-            displayName: "Sonnet 5.5",
-            description: "Everyday work",
-            route: "anthropic",
-          },
-          {
-            id: "opus",
-            displayName: "Opus 5.5",
-            description: "Hardest problems",
-            route: "anthropic",
-          },
-          {
-            id: "qwen",
-            displayName: "Qwen3 32B",
-            description: "Local GPU node",
-            route: "local",
-          },
-        ],
-      }),
-      listAgents: () => ({
-        attachmentsAvailable: true,
-        agents: [
-          {
-            name: "homelab-team",
-            displayName: "homelab-team",
-            kind: AgentKind.TEAM,
-            description: "Team: lead plus 4 agents",
-            memberNames: AGENTS[0].memberNames,
-          },
-          {
-            name: "rca-agent",
-            displayName: "rca-agent",
-            kind: AgentKind.AGENT,
-            description: "Cluster root-cause analysis",
-          },
-          {
-            name: "gitops-fixer",
-            displayName: "gitops-fixer",
-            kind: AgentKind.AGENT,
-            description: "PRs to homelab-gitops",
-          },
-          {
-            name: "mikrotik-agent",
-            displayName: "mikrotik-agent",
-            kind: AgentKind.AGENT,
-            description: "RouterOS network checks",
-          },
-          {
-            name: "truenas-agent",
-            displayName: "truenas-agent",
-            kind: AgentKind.AGENT,
-            description: "Pools, shares and scrubs",
-          },
-        ],
-      }),
-      listMcpServers: () => ({
-        servers: [
-          {
-            id: "kubernetes",
-            name: "kubernetes",
-            description: "Cluster resources and logs",
-          },
-          {
-            id: "prometheus",
-            name: "prometheus",
-            description: "Metrics and alerts",
-          },
-          {
-            id: "github",
-            name: "github",
-            description: "Repos, PRs and issues",
-          },
-          { id: "mikrotik", name: "mikrotik", description: "RouterOS config" },
-          { id: "truenas", name: "truenas", description: "Pools and shares" },
-        ],
-      }),
-    });
+    service(AgentService, mockAgents);
   });
 }
