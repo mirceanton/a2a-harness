@@ -10,7 +10,8 @@
   import { clients } from "$lib/api/clients";
   import { onMount } from "svelte";
   import { svgPath } from "./icons";
-  import { agentInitials, agentAvatarStyle, agentColors } from "./avatar";
+  import { agentInitials, agentAvatarStyle } from "./avatar";
+  import PickerAvatar from "./PickerAvatar.svelte";
 
   // ── Props ─────────────────────────────────────────────────────
   let {
@@ -365,7 +366,7 @@
             if (e.key === "Enter") applyMention(a);
           }}
         >
-          <span style={agentAvatarStyle(a.name)}>{agentInitials(a.name)}</span>
+          <PickerAvatar name={a.name} iconUrl={a.iconUrl} />
           <span class="item-name">@{a.name}</span>
           <span class="item-desc">{a.description || a.displayName}</span>
         </button>
@@ -429,9 +430,7 @@
             class="picker-item"
             onclick={() => pickAgent(a)}
           >
-            <span aria-hidden="true" style={agentAvatarStyle(a.name)}
-              >{agentInitials(a.name)}</span
-            >
+            <PickerAvatar name={a.name} iconUrl={a.iconUrl} />
             <span class="item-name">{a.displayName || a.name}</span>
             <span class="item-desc">{a.description}</span>
             {#if selectedAgentName === a.name}
@@ -830,13 +829,7 @@
               class:sheet-item-on={selectedAgentName === a.name}
               onclick={() => pickAgent(a)}
             >
-              <span
-                aria-hidden="true"
-                class="sheet-avatar"
-                style="background:{agentColors(a.name)[1]};color:{agentColors(
-                  a.name,
-                )[0]}">{agentInitials(a.name)}</span
-              >
+              <PickerAvatar name={a.name} iconUrl={a.iconUrl} size={34} />
               <span class="sheet-text">
                 <span class="sheet-name">{a.displayName || a.name}</span>
                 <span class="sheet-desc">{a.description}</span>
@@ -899,13 +892,7 @@
             class="sheet-item"
             onclick={() => applyMention(a)}
           >
-            <span
-              aria-hidden="true"
-              class="sheet-avatar"
-              style="background:{agentColors(a.name)[1]};color:{agentColors(
-                a.name,
-              )[0]}">{agentInitials(a.name)}</span
-            >
+            <PickerAvatar name={a.name} iconUrl={a.iconUrl} size={34} />
             <span class="sheet-text">
               <span class="sheet-name">@{a.name}</span>
               <span class="sheet-desc">{a.description || a.displayName}</span>
@@ -1272,18 +1259,6 @@
     justify-content: center;
     color: var(--color-text-subtle);
     flex-shrink: 0;
-  }
-  .sheet-avatar {
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font:
-      600 11px Inter,
-      sans-serif;
   }
   .sheet-text {
     flex-grow: 1;
