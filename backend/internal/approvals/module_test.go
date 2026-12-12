@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/a2aproject/a2a-go/v2/a2a"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
+	a2ahttp "github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker"
@@ -62,5 +65,28 @@ func TestRejectsAnInvalidTTL(t *testing.T) {
 	deps := app.Deps{Mode: "worker", Jobs: worker.NewRegistry(), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	if err := NewModule().Register(context.Background(), deps, nil); err == nil {
 		t.Fatal("an unparsable TTL must fail startup")
+	}
+}
+
+// WithNotifier reaches the service the module registers: a new pause notifies through it.
+func TestWithNotifierReachesApprovalCreation(t *testing.T) {
+	e := newEnv(t, nil)
+	toolPause(e)
+	n := &notifier{}
+	module := NewModule(WithNotifier(n))
+	deps := app.Deps{Mode: "worker", DB: &database.Database{Pool: e.pool}, Jobs: worker.NewRegistry(), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	if err := module.Register(context.Background(), deps, app.NewRegistry(deps)); err != nil {
+		t.Fatal(err)
+	}
+	owner := e.user("alice")
+	thread := e.thread(owner, "gitops-fixer")
+	e.pause(owner, thread, "gitops-fixer") // the env's service observes this pause
+	// A second pause of the same task (a new fingerprint) goes through the module's service only.
+	module.TaskUpdated(context.Background(), a2ahttp.TaskInfo{Owner: owner, Thread: thread, TaskID: "task-a", ContextID: "ctx-a",
+		State: a2a.TaskStateInputRequired, Pause: &a2ahttp.Pause{Kind: harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL,
+			Tools: []*harnessv1.ApprovalTool{{Id: "second-pause", Name: "utils_calculate"}}}})
+	got := n.all()
+	if len(got) != 1 || got[0].owner != owner || got[0].thread != thread || got[0].title != "utils_calculate" {
+		t.Fatalf("notifications = %+v", got)
 	}
 }

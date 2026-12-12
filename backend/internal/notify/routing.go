@@ -1,0 +1,113 @@
+package notify
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// Settings are stored in notification_settings JSON columns. Missing matrix entries
+// use defaults only when the entire matrix is empty.
+type ChannelSettings struct {
+	Enabled     bool   `json:"enabled"`
+	Destination string `json:"destination"`
+}
+type QuietHours struct {
+	Enabled  bool   `json:"enabled"`
+	Start    string `json:"start"`
+	End      string `json:"end"`
+	TimeZone string `json:"time_zone"`
+}
+type Settings struct {
+	Channels map[string]ChannelSettings
+	Matrix   map[Event][]string
+	Quiet    QuietHours
+}
+
+func decodeSettings(channels, matrix, quiet []byte) (Settings, error) {
+	s := Settings{}
+	for _, item := range []struct {
+		b   []byte
+		dst any
+	}{{channels, &s.Channels}, {matrix, &s.Matrix}, {quiet, &s.Quiet}} {
+		if len(item.b) > 0 {
+			if err := json.Unmarshal(item.b, item.dst); err != nil {
+				return s, fmt.Errorf("invalid notification settings: %w", err)
+			}
+		}
+	}
+	return s, nil
+}
+func (s Settings) topic(fallback string) string {
+	if c, ok := s.Channels["ntfy"]; ok {
+		if !c.Enabled {
+			return ""
+		}
+		if c.Destination != "" {
+			return c.Destination
+		}
+	}
+	return fallback
+}
+func (s Settings) routes(event Event, topic string) []string {
+	if len(s.Matrix) == 0 {
+		if topic != "" && (event == ApprovalNeededEvent || event == RunFailedEvent) {
+			return []string{"ntfy"}
+		}
+		return nil
+	}
+	var out []string
+	for _, name := range s.Matrix[event] {
+		if c, ok := s.Channels[name]; ok && c.Enabled {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// quietUntil returns the end of the current quiet period in absolute time.
+func (q QuietHours) quietUntil(now time.Time) (time.Time, error) {
+	if !q.Enabled {
+		return time.Time{}, nil
+	}
+	loc, err := time.LoadLocation(q.TimeZone)
+	if err != nil {
+		return time.Time{}, err
+	}
+	start, err := time.Parse("15:04", q.Start)
+	if err != nil {
+		return time.Time{}, err
+	}
+	end, err := time.Parse("15:04", q.End)
+	if err != nil {
+		return time.Time{}, err
+	}
+	local := now.In(loc)
+	minutes := local.Hour()*60 + local.Minute()
+	a := start.Hour()*60 + start.Minute()
+	b := end.Hour()*60 + end.Minute()
+	if a == b {
+		return time.Time{}, nil
+	}
+	inside := false
+	day := 0
+	if a < b {
+		inside = minutes >= a && minutes < b
+	} else {
+		inside = minutes >= a || minutes < b
+		if minutes >= a {
+			day = 1
+		}
+	}
+	if !inside {
+		return time.Time{}, nil
+	}
+	until := time.Date(local.Year(), local.Month(), local.Day()+day, end.Hour(), end.Minute(), 0, 0, loc)
+	if !until.After(now) || until.Hour() != end.Hour() || until.Minute() != end.Minute() {
+		// DST: the end time can be ambiguous (fall back, time.Date picks the first occurrence) or
+		// nonexistent (spring forward, time.Date shifts the wall clock). Anchor to the offset at now.
+		name, offset := local.Zone()
+		until = time.Date(local.Year(), local.Month(), local.Day()+day, end.Hour(), end.Minute(), 0, 0, time.FixedZone(name, offset))
+	}
+	return until, nil
+}

@@ -56,9 +56,10 @@ type Observer interface {
 
 // Options configure a Tracker. Gateway and Store are required.
 type Options struct {
-	Gateway *Gateway
-	Store   *Store
-	Tokens  UserTokens
+	OnRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
+	Gateway     *Gateway
+	Store       *Store
+	Tokens      UserTokens
 	// PushBaseURL is the public origin the gateway-side Kagent calls back (https), for example https://harness.example.com.
 	PushBaseURL string
 	// MaxRunDuration bounds one followed run; past it the task is cancelled. Default 30m.
@@ -357,6 +358,11 @@ func (t *Tracker) apply(ctx context.Context, rs *runState, u Update) error {
 	}
 	if err := t.o.Store.Commit(sctx, rs.thread, rs.task, state, u.Events); err != nil {
 		return fmt.Errorf("store events: %w", err)
+	}
+	if changed && u.State == a2a.TaskStateFailed && t.o.OnRunFailed != nil {
+		if err := t.o.OnRunFailed(sctx, rs.owner, rs.thread, "Run failed", "The agent run failed."); err != nil {
+			t.o.Logger.Error("enqueue run failure notification", "error", err)
+		}
 	}
 	if rs.task != nil && (changed || len(u.Events) > 0) {
 		t.notify(sctx, rs, u)
