@@ -91,13 +91,28 @@ describe("Agents page", () => {
       name: "Edit",
     }) as HTMLButtonElement;
     expect(fixerEdit.disabled).toBe(true);
-    expect(fixerEdit.title).toMatch(/read-only in the app/);
+    expect(fixerEdit.parentElement?.title).toMatch(/read-only in the app/);
     // A member agent cannot be deleted while a team lists it.
     const rcaDelete = within(card("rca-agent")).getByRole("button", {
       name: "Delete",
     }) as HTMLButtonElement;
     expect(rcaDelete.disabled).toBe(true);
-    expect(rcaDelete.title).toMatch(/Remove it from homelab-team first/);
+    expect(rcaDelete.parentElement?.title).toMatch(
+      /Remove it from homelab-team first/,
+    );
+  });
+
+  it("keeps Edit/Delete off while a change for the agent is in flight", async () => {
+    render(Page);
+    await screen.findByRole("heading", { name: "backup-team", level: 3 });
+    const backup = card("backup-team");
+    for (const name of ["Edit", "Delete"]) {
+      const button = within(backup).getByRole("button", {
+        name,
+      }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(button.parentElement?.title).toMatch(/already in flight/);
+    }
   });
 
   it("disables Edit/Delete for non-admins with a tooltip", async () => {
@@ -117,7 +132,7 @@ describe("Agents page", () => {
     await screen.findByRole("heading", { name: "homelab-team", level: 3 });
     for (const button of screen.getAllByRole("button", { name: "Edit" })) {
       expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect((button as HTMLButtonElement).title).toMatch(/Only admins/);
+      expect(button.parentElement?.title).toMatch(/Only admins/);
     }
     for (const button of screen.getAllByRole("button", { name: "Delete" })) {
       expect((button as HTMLButtonElement).disabled).toBe(true);

@@ -12,7 +12,10 @@
   } = $props();
 
   // One level deep: a team never joins a team (CI enforces it too).
-  const members = $derived(agents.filter((a) => a.kind === AgentKind.AGENT));
+  // An agent that is only a pending PR is not in Git yet, so a team cannot use it.
+  const members = $derived(
+    agents.filter((a) => a.kind === AgentKind.AGENT && a.status !== "pr_open"),
+  );
 
   function toggle(name: string, on: boolean) {
     selected = on ? [...selected, name] : selected.filter((n) => n !== name);
@@ -35,7 +38,10 @@
     </label>
   {/each}
 </div>
-<p class="note">Only specialized agents can join a team.</p>
+<p class="note">
+  Only specialized agents that are in Git can join a team; an agent whose pull
+  request is still open appears once it is merged.
+</p>
 
 <style>
   .members {

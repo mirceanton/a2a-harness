@@ -62,7 +62,9 @@ describe("TeamForm", () => {
       within(group).queryByRole("checkbox", { name: /backup-team/ }),
     ).toBeNull();
     expect(
-      screen.getByText("Only specialized agents can join a team."),
+      screen.getByText(
+        /Only specialized agents that are in Git can join a team/,
+      ),
     ).toBeTruthy();
   });
 

@@ -5,6 +5,8 @@
   import { AgentKind } from "$lib/gen/harness/v1/common_pb";
   import {
     canManage,
+    changePending,
+    httpUrl,
     cardBadge,
     cardState,
     changeTooltip,
@@ -26,16 +28,26 @@
   const team = $derived(agent.kind === AgentKind.TEAM);
   const state = $derived(cardState(agent));
   const pending = $derived(state === "pr_open" || state === "merged");
-  const prUrl = $derived(agent.change?.prUrl ?? "");
-  const manageable = $derived(canManage(agent, isAdmin));
+  const prUrl = $derived(httpUrl(agent.change?.prUrl ?? ""));
+  // One change per agent at a time: while a PR or rollout is in flight the
+  // buttons wait for it (the backend would refuse with "already open").
+  const busyChange = $derived(
+    changePending(agent.change) && agent.change?.state !== "failed",
+  );
+  const manageable = $derived(canManage(agent, isAdmin) && !busyChange);
   // A member agent cannot be deleted while a team still lists it (T28).
   const deleteBlocked = $derived(!team && agent.teamNames.length > 0);
+  const unavailable = $derived(
+    busyChange && canManage(agent, isAdmin)
+      ? "A change for this agent is already in flight; wait for it to finish."
+      : manageTooltip(agent, isAdmin),
+  );
   const editTitle = $derived(
-    manageable ? "Edit through a pull request" : manageTooltip(agent, isAdmin),
+    manageable ? "Edit through a pull request" : unavailable,
   );
   const deleteTitle = $derived(
     !manageable
-      ? manageTooltip(agent, isAdmin)
+      ? unavailable
       : deleteBlocked
         ? `Remove it from ${agent.teamNames.join(", ")} first; a team member cannot be deleted.`
         : "Delete through a pull request",
@@ -83,6 +95,9 @@
       {#if agent.teamNames.length}
         <p>Member of {agent.teamNames.join(", ")}</p>
       {/if}
+      {#if isAdmin && !agent.appManaged}
+        <p class="readonly">Managed in Git: read-only here.</p>
+      {/if}
       {#if agent.modelId}<p class="mono">Model {agent.modelId}</p>{/if}
     </div>
   {/if}
@@ -98,22 +113,25 @@
           : "Chat"}
       </a>
     {/if}
-    <button
-      class="admin"
-      disabled={!manageable}
-      title={editTitle}
-      onclick={() => goto(editHref(agent))}
-    >
-      Edit
-    </button>
-    <button
-      class="admin danger"
-      disabled={!manageable || deleteBlocked}
-      title={deleteTitle}
-      onclick={() => ondelete(agent)}
-    >
-      Delete
-    </button>
+    <!-- A disabled button shows no tooltip, so the wrapper carries the reason. -->
+    <span title={editTitle}>
+      <button
+        class="admin"
+        disabled={!manageable}
+        onclick={() => goto(editHref(agent))}
+      >
+        Edit
+      </button>
+    </span>
+    <span title={deleteTitle}>
+      <button
+        class="admin danger"
+        disabled={!manageable || deleteBlocked}
+        onclick={() => ondelete(agent)}
+      >
+        Delete
+      </button>
+    </span>
   </div>
 </article>
 
@@ -260,5 +278,9 @@
       display: inline-flex;
       align-items: center;
     }
+  }
+  .readonly {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 </style>

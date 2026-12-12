@@ -17,7 +17,13 @@
     type ValidationMessage,
   } from "$lib/gen/harness/v1/agent_pb";
   import { AgentKind } from "$lib/gen/harness/v1/common_pb";
-  import { agentError, agentsApi, chatHref, pollChange } from "./client";
+  import {
+    agentError,
+    agentsApi,
+    chatHref,
+    httpUrl,
+    pollChange,
+  } from "./client";
   import ToolPicker, { type PickerSelection } from "./ToolPicker.svelte";
   import PreviewDialog from "./PreviewDialog.svelte";
 
@@ -53,7 +59,23 @@
 
   const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
   const [fg, bg] = $derived(agentColors(name || "agent"));
-  const blocking = $derived(messages.some((m) => m.severity === "ERROR"));
+  /** The form's content; findings only block Open while they describe it. */
+  const specKey = $derived(
+    JSON.stringify([
+      name,
+      iconUrl,
+      modelId,
+      description,
+      instructions,
+      selections,
+      credentialRef,
+    ]),
+  );
+  let previewedKey = $state("");
+  const iconOk = $derived(httpUrl(iconUrl.trim()));
+  const blocking = $derived(
+    previewedKey === specKey && messages.some((m) => m.severity === "ERROR"),
+  );
 
   onMount(() => {
     void (async () => {
@@ -105,7 +127,7 @@
     if (!instructions.trim())
       errors.instructions =
         "Instructions are required: they become the system prompt.";
-    if (iconUrl && !/^https?:\/\/\S+$/.test(iconUrl))
+    if (iconUrl.trim() && !iconOk)
       errors.iconUrl = "The icon must be an absolute http(s) URL.";
     fieldErrors = errors;
     return Object.keys(errors).length === 0;
@@ -150,6 +172,7 @@
       );
       preview = { files: res.files, token: res.previewToken };
       messages = res.messages;
+      previewedKey = specKey;
       deletedPaths = res.deletedPaths;
       if (show) showPreview = true;
       return res;
@@ -169,6 +192,7 @@
       const change = spec(edit ? ChangeOperation.EDIT : ChangeOperation.CREATE);
       const res = await agentsApi.preview(change);
       messages = res.messages;
+      previewedKey = specKey;
       deletedPaths = res.deletedPaths;
       if (res.messages.some((m) => m.severity === "ERROR")) {
         serverError = "Fix the errors below before opening the pull request.";
@@ -213,7 +237,9 @@
   {#if opened}
     <section class="done" role="status">
       <h2>Pull request #{opened.prNumber} opened</h2>
-      <a href={opened.prUrl} target="_blank" rel="noopener">{opened.prUrl}</a>
+      {#if httpUrl(opened.prUrl)}
+        <a href={opened.prUrl} target="_blank" rel="noopener">{opened.prUrl}</a>
+      {/if}
       <p class="state {opened.state}">{stateText}</p>
       {#if opened.message}<p class="detail">{opened.message}</p>{/if}
       {#if opened.state === "ready"}
@@ -251,10 +277,12 @@
               style:color={fg}
               aria-hidden="true"
             >
-              {#if iconUrl && !iconBroken}
+              {#if iconOk && !iconBroken}
                 <img
-                  src={iconUrl}
+                  src={iconOk}
                   alt=""
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
                   onerror={() => (iconBroken = true)}
                   onload={() => (iconBroken = false)}
                 />
@@ -274,7 +302,7 @@
               >{fieldErrors.iconUrl}</small
             >{/if}
           {#if edit && !iconUrl}<small
-              >Leave blank to keep the current icon.</small
+              >Blank removes the icon; initials are shown.</small
             >{/if}
         </label>
         <label>
@@ -289,11 +317,7 @@
         <label>
           Model
           <select bind:value={modelId}>
-            <option value="">
-              {edit
-                ? "Keep current model"
-                : "Default — deepseek-v4.1-flash (cheapest)"}
-            </option>
+            <option value=""> Default — deepseek-v4.1-flash (cheapest) </option>
             {#each models as model (model.id)}
               <option value={model.id}>{model.displayName}</option>
             {/each}
@@ -322,13 +346,17 @@
           >Tools · from MCP servers registered in Git</span
         >
         <ToolPicker {servers} bind:selections />
-        <small>Tools that change things always ask for your approval.</small>
+        <small
+          >Tools whose names look like they change things are preselected for
+          approval; review the list. Only the tools you tick are given to the
+          agent.</small
+        >
       </div>
 
       <label>
         Credentials
         <select bind:value={credentialRef}>
-          <option value="">{edit ? "Keep current credential" : "None"}</option>
+          <option value="">None</option>
           {#each references as ref (ref)}
             <option value={ref}>{ref}</option>
           {/each}

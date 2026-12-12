@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { McpServer } from "$lib/gen/harness/v1/agent_pb";
+  import { looksMutating } from "./client";
 
   /** One checked server: its selected tools and the approval-gated subset. */
   export interface PickerSelection {
@@ -31,7 +32,7 @@
         serverId: server.id,
         toolNames: server.tools.map((t) => t.name),
         approvalNames: server.tools
-          .filter((t) => t.requiresApproval)
+          .filter((t) => t.requiresApproval || looksMutating(t.name))
           .map((t) => t.name),
       },
     ];
@@ -55,7 +56,10 @@
             ...s,
             toolNames,
             approvalNames: on
-              ? s.approvalNames
+              ? server.tools.find((t) => t.name === tool)?.requiresApproval ||
+                looksMutating(tool)
+                ? [...new Set([...s.approvalNames, tool])]
+                : s.approvalNames
               : s.approvalNames.filter((t) => t !== tool),
           }
         : s,
@@ -116,7 +120,7 @@
                   type="button"
                   class="tag"
                   class:gated
-                  class:quiet={!gated && !tool.requiresApproval}
+                  class:quiet={!gated}
                   aria-pressed={gated}
                   aria-label={`Require approval for ${tool.name}`}
                   title={gated

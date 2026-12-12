@@ -11,3 +11,4 @@ backend/harness
 tests/.output
 tests/screenshots
 frontend/tests/screenshots/
+frontend/src/node_modules/

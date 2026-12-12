@@ -180,36 +180,84 @@ export function editHref(agent: Agent): string {
   return `${base}?edit=${encodeURIComponent(agent.name)}`;
 }
 
-/** Poll cadence; tests shrink it instead of waiting 5s per tick. */
-export const pollingConfig = { intervalMs: 5000 };
+/**
+ * Poll cadence; tests shrink it instead of waiting 5s per tick. A failed change
+ * is still tracked by the backend (it may recover) but is not worth 5-second
+ * polling: it is checked at failedIntervalMs.
+ */
+export const pollingConfig = { intervalMs: 5000, failedIntervalMs: 30000 };
+
+/** Consecutive transient errors tolerated before a poll gives up. */
+const MAX_POLL_ERRORS = 5;
 
 /**
- * Poll GetAgentChange until the rollout settles (ready or closed); failed is
- * still tracked and may turn ready, so it keeps polling. Returns a stop fn.
+ * Poll GetAgentChange until the rollout settles (ready or closed). Failed keeps
+ * polling, slowly, and only reports a changed state. Calls never overlap, a
+ * transient error backs off instead of ending the poll, and NotFound stops it.
+ * Returns a stop function.
  */
 export function pollChange(
   changeId: string,
   onUpdate: (change: AgentChange) => void,
   intervalMs = pollingConfig.intervalMs,
+  failedIntervalMs = pollingConfig.failedIntervalMs,
 ): () => void {
   let stopped = false;
-  const timer = setInterval(async () => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let errors = 0;
+  let last = "";
+  const stop = () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+  };
+  const schedule = (ms: number) => {
+    if (!stopped) timer = setTimeout(tick, ms);
+  };
+  async function tick() {
     if (stopped) return;
     try {
       const { change } = await agentsApi.change(changeId);
       if (stopped) return;
-      if (change) onUpdate(change);
-      if (change?.state === CHANGE_READY || change?.state === CHANGE_CLOSED)
-        stop();
-    } catch {
-      stop(); // a vanished change stops the poll; the list refresh shows it
+      errors = 0;
+      if (!change) return stop();
+      if (change.state !== last || change.message !== lastMessage) {
+        last = change.state;
+        lastMessage = change.message;
+        onUpdate(change);
+      }
+      if (change.state === CHANGE_READY || change.state === CHANGE_CLOSED)
+        return stop();
+      schedule(change.state === CHANGE_FAILED ? failedIntervalMs : intervalMs);
+    } catch (e) {
+      if (stopped) return;
+      if (
+        ConnectError.from(e).code === Code.NotFound ||
+        ++errors >= MAX_POLL_ERRORS
+      )
+        return stop(); // the list refresh shows what became of it
+      schedule(Math.min(intervalMs * 2 ** errors, 60000));
     }
-  }, intervalMs);
-  function stop() {
-    stopped = true;
-    clearInterval(timer);
   }
+  let lastMessage = "";
+  schedule(intervalMs);
   return stop;
+}
+
+/** Only http(s) URLs are ever loaded as images or opened as links. */
+export function httpUrl(value: string): string {
+  return /^https?:\/\/[^\s<>"']+$/i.test(value) ? value : "";
+}
+
+const MUTATING =
+  /(^|_)(create|update|delete|remove|add|set|write|put|post|patch|apply|run|exec|execute|call|trigger|restart|reboot|scale|start|stop|kill|move|rename|replace|merge|push|send|reorder|clear|reset|drop|edit|bulk|upload|install|uninstall|enable|disable|revoke|grant|approve|reject|cancel|rollout|rollback|patch|mutate)(_|$)/i;
+
+/**
+ * Catalog tools carry no approval metadata, so the form preselects approval
+ * for tools whose names look like they change things. A hint, not a guarantee:
+ * the owner reviews the list, and the PR shows exactly what was chosen.
+ */
+export function looksMutating(tool: string): boolean {
+  return MUTATING.test(tool);
 }
 
 /** Edit/Delete gating: admins only, and only app-managed entries. */

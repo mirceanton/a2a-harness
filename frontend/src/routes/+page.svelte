@@ -24,7 +24,12 @@
     const wanted = page.url?.searchParams.get("agent");
     if (wanted) {
       const { agents } = await clients.agent.listAgents({ pageSize: 200 });
-      const hit = agents.find((a) => a.name === wanted);
+      // Only an agent that exists and is not a pending PR can be chatted with.
+      const hit = agents.find(
+        (a) =>
+          a.name === wanted &&
+          !["pr_open", "merged", "failed", "closed"].includes(a.status),
+      );
       if (hit)
         initialTarget = create(TargetSchema, {
           target: {

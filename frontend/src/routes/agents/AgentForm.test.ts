@@ -210,4 +210,96 @@ describe("AgentForm", () => {
     ).toBe(true);
     expect(screen.getByText("4 of 6 tools")).toBeTruthy();
   });
+
+  it("lets Open through again once the form changed after an ERROR preview", async () => {
+    await start();
+    await fill("error-agent");
+    vi.spyOn(agentsApi, "preview").mockResolvedValue(
+      create(PreviewAgentChangeResponseSchema, {
+        previewToken: "t",
+        messages: [
+          create(ValidationMessageSchema, {
+            severity: "ERROR",
+            file: "x",
+            message: "unknown server",
+          }),
+        ],
+      }),
+    );
+    const button = () =>
+      screen.getByRole("button", {
+        name: "Open pull request",
+      }) as HTMLButtonElement;
+    await fireEvent.click(button());
+    await screen.findByText("unknown server");
+    expect(button().disabled).toBe(true);
+    // The findings described the old content: editing it re-enables Open (it
+    // previews again and the server decides).
+    await fireEvent.input(screen.getByLabelText("Instructions"), {
+      target: { value: "A different prompt." },
+    });
+    expect(button().disabled).toBe(false);
+  });
+
+  it("only previews http(s) icons, without a referrer", async () => {
+    await start();
+    await fill("icon-agent");
+    const icon = screen.getByLabelText("Icon URL");
+    const chip = () => document.querySelector(".previewchip");
+    await fireEvent.input(icon, {
+      target: { value: "https://icons.example/a.png" },
+    });
+    const img = chip()?.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://icons.example/a.png");
+    expect(img?.getAttribute("referrerpolicy")).toBe("no-referrer");
+    for (const bad of [
+      "javascript:alert(1)",
+      "data:image/svg+xml,<svg onload=alert(1)>",
+      "ftp://icons.example/a.png",
+      "//icons.example/a.png",
+    ]) {
+      await fireEvent.input(icon, { target: { value: bad } });
+      expect(chip()?.querySelector("img"), bad).toBeNull();
+    }
+    // And submitting such a URL is refused client-side too.
+    await fireEvent.input(icon, { target: { value: "javascript:alert(1)" } });
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Open pull request" }),
+    );
+    expect(await screen.findByText(/absolute http\(s\) URL/)).toBeTruthy();
+  });
+
+  it("preselects approval for tools that look like they change things", async () => {
+    await start();
+    await fireEvent.click(screen.getByRole("checkbox", { name: /truenas/ }));
+    const gated = screen
+      .getAllByRole("button", { name: /Require approval for/ })
+      .filter((b) => b.getAttribute("aria-pressed") === "true")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(gated).toContain("Require approval for create_snapshot");
+    expect(gated).not.toContain("Require approval for list_shares");
+  });
+
+  it("renders user-supplied text escaped in the preview", async () => {
+    await start();
+    await fill("xss-agent");
+    await fireEvent.input(screen.getByLabelText("Instructions"), {
+      target: { value: "<img src=x onerror=alert(1)>" },
+    });
+    vi.spyOn(agentsApi, "preview").mockResolvedValue(
+      create(PreviewAgentChangeResponseSchema, {
+        previewToken: "t",
+        files: [
+          {
+            path: "agents/xss-agent/app/prompt.configmap.yaml",
+            yaml: "prompt.md: <img src=x onerror=alert(1)>",
+          },
+        ],
+      }),
+    );
+    await fireEvent.click(screen.getByRole("button", { name: "Preview YAML" }));
+    const dialog = await screen.findByRole("dialog", { name: "Preview YAML" });
+    expect(dialog.querySelector("pre")?.textContent).toContain("<img src=x");
+    expect(dialog.querySelector("img")).toBeNull();
+  });
 });

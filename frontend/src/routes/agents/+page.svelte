@@ -18,7 +18,13 @@
   } from "$lib/gen/harness/v1/agent_pb";
   import { AgentKind } from "$lib/gen/harness/v1/common_pb";
   import AgentCard from "./AgentCard.svelte";
-  import { agentError, agentsApi, changePending, pollChange } from "./client";
+  import {
+    agentError,
+    agentsApi,
+    changePending,
+    httpUrl,
+    pollChange,
+  } from "./client";
 
   let agents: Agent[] = $state([]);
   let isAdmin = $state(false);
@@ -65,7 +71,10 @@
           agents = agents.map((a) =>
             a.change?.id === updated.id ? { ...a, change: updated } : a,
           );
-          if (updated.state === "ready" || updated.state === "failed") {
+          // Ready and closed settle the change: stop and refresh the catalogue
+          // once. A failed change keeps its slow poll and updates in place, so
+          // a refresh here can never restart the poll in a loop.
+          if (updated.state === "ready" || updated.state === "closed") {
             polls.get(updated.id)?.();
             polls.delete(updated.id);
             void load();
@@ -136,13 +145,21 @@
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}<p class="muted">Loading the catalogue…</p>{/if}
+  {#if !loading && !isAdmin && agents.length}
+    <p class="muted">
+      Anyone can propose a new agent or team. Editing or deleting one is for
+      admins, and only for agents created here; the others are managed in Git.
+    </p>
+  {/if}
 
   {#if deleted}
     <p class="banner" role="status">
       Pull request
-      <a href={deleted.prUrl} target="_blank" rel="noopener"
-        >#{deleted.prNumber}</a
-      >
+      {#if httpUrl(deleted.prUrl)}
+        <a href={deleted.prUrl} target="_blank" rel="noopener"
+          >#{deleted.prNumber}</a
+        >
+      {:else}#{deleted.prNumber}{/if}
       opened to delete {deleted.agent.name}. It disappears once the PR merges
       and Flux applies it.
       <button type="button" onclick={() => (deleted = undefined)}
