@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"strconv"
@@ -11,11 +12,18 @@ import (
 )
 
 type Config struct {
-	DatabaseURL   string `yaml:"database_url"`
-	APIAddress    string `yaml:"api_address"`
-	WorkerAddress string `yaml:"worker_address"`
-	Environment   string `yaml:"environment"`
-	AutoMigrate   *bool  `yaml:"auto_migrate"`
+	DatabaseURL      string                `yaml:"database_url"`
+	APIAddress       string                `yaml:"api_address"`
+	WorkerAddress    string                `yaml:"worker_address"`
+	Environment      string                `yaml:"environment"`
+	AutoMigrate      *bool                 `yaml:"auto_migrate"`
+	UsageModelPrices map[string]ModelPrice `yaml:"usage_model_prices"`
+}
+
+// ModelPrice is the USD rate per million tokens of a gateway model alias.
+type ModelPrice struct {
+	Input  float64 `yaml:"input_per_million"`
+	Output float64 `yaml:"output_per_million"`
 }
 
 // Load applies defaults, YAML, then environment. A _FILE value overrides its direct counterpart.
@@ -67,7 +75,16 @@ func Load(path string) (Config, error) {
 	if c.Environment != "development" && c.Environment != "production" {
 		return c, fmt.Errorf("HARNESS_ENVIRONMENT must be development or production")
 	}
+	for model, price := range c.UsageModelPrices {
+		if strings.TrimSpace(model) == "" || !validPrice(price.Input) || !validPrice(price.Output) {
+			return c, fmt.Errorf("usage_model_prices must have model aliases and finite, nonnegative rates")
+		}
+	}
 	return c, nil
+}
+
+func validPrice(rate float64) bool {
+	return rate >= 0 && !math.IsInf(rate, 0)
 }
 func (c Config) MigrateOnStart(mode string) bool {
 	if c.AutoMigrate != nil {
