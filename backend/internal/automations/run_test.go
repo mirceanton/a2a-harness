@@ -609,6 +609,81 @@ func TestAutoApprovePolicyCancelsAskUserPauses(t *testing.T) {
 	if got := p.approvalStates(thread, owner); len(got) != 1 || got[0] != harnessv1.ApprovalState_APPROVAL_STATE_CANCELED || p.responder.cancels != 1 || len(p.responder.decisions) != 0 {
 		t.Fatalf("approvals = %v, cancels = %d", got, p.responder.cancels)
 	}
+	// The cancellation is the policy's doing too, and the audit says so.
+	var details string
+	err := p.pool.QueryRow(context.Background(), `SELECT details::text FROM audit_log WHERE action='approval.cancel'`).Scan(&details)
+	if err != nil || !strings.Contains(details, `"via": "automation:`+a.Id+` auto-approve"`) {
+		t.Fatalf("audit = %q %v", details, err)
+	}
+}
+
+func TestPolicyJobQueuesOnlyForPausesOfGoingRuns(t *testing.T) {
+	p := newPolicyEnv(t)
+	owner := p.user("owner")
+	a, _ := p.create(owner, autoApprove("yolo"))
+	thread := p.pause(owner, a, harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL)
+	if n := p.jobCount("automations.read_only"); n != 1 {
+		t.Fatalf("policy jobs after the pause = %d", n)
+	}
+	// Later task updates of the run are not pauses and queue no policy work.
+	for _, s := range []sdk.TaskState{sdk.TaskStateWorking, sdk.TaskStateCompleted} {
+		p.svc.TaskUpdated(context.Background(), a2a.TaskInfo{Owner: owner.UserID, Thread: thread, State: s})
+	}
+	if n := p.jobCount("automations.read_only"); n != 1 {
+		t.Fatalf("policy jobs after later updates = %d", n)
+	}
+}
+
+func TestAutoApproveStopsWhenTheOwnerContinuesTheChat(t *testing.T) {
+	p := newPolicyEnv(t)
+	owner := p.user("owner")
+	a, _ := p.create(owner, autoApprove("yolo"))
+	thread := p.pause(owner, a, harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL)
+	if !p.svc.AutoDecidedThread(context.Background(), thread) {
+		t.Fatal("a waiting auto-approve run decides its own approvals")
+	}
+	if _, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock()); err != nil {
+		t.Fatal(err)
+	}
+	p.svc.TaskUpdated(context.Background(), a2a.TaskInfo{Owner: owner.UserID, Thread: thread, State: sdk.TaskStateCompleted})
+	if p.svc.AutoDecidedThread(context.Background(), thread) {
+		t.Fatal("an ended run no longer decides approvals")
+	}
+
+	// The owner continues the chat by hand and the agent pauses again: this approval is the owner's to decide.
+	ctx := context.Background()
+	taskID := "task-" + uuid.NewString()
+	if _, err := p.q.CreateTask(ctx, db.CreateTaskParams{OwnerID: pg(owner.UserID), ThreadID: pg(thread), A2aTaskID: taskID, A2aContextID: "ctx", State: "WORKING"}); err != nil {
+		t.Fatal(err)
+	}
+	p.approvals.TaskUpdated(ctx, a2a.TaskInfo{Owner: owner.UserID, Thread: thread, TaskID: taskID, ContextID: "ctx", State: sdk.TaskStateInputRequired, Agent: a2a.AgentRef{Name: "sre-team"},
+		Pause: &a2a.Pause{Kind: harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL, Tools: []*harnessv1.ApprovalTool{{Id: "t2", Name: "kubectl_delete"}}, RequestID: "req2"}})
+	p.svc.TaskUpdated(ctx, a2a.TaskInfo{Owner: owner.UserID, Thread: thread, State: sdk.TaskStateInputRequired})
+	if n := p.jobCount("automations.read_only"); n != 1 {
+		t.Fatalf("policy jobs = %d, the manual turn must not queue policy work", n)
+	}
+	if again, err := p.svc.enforcePolicy(ctx, owner.UserID, thread, p.clock()); err != nil || again {
+		t.Fatalf("enforce after the run ended: %v %v", again, err)
+	}
+	states := p.approvalStates(thread, owner)
+	var pending, approved int
+	for _, s := range states {
+		switch s {
+		case harnessv1.ApprovalState_APPROVAL_STATE_PENDING:
+			pending++
+		case harnessv1.ApprovalState_APPROVAL_STATE_APPROVED:
+			approved++
+		}
+	}
+	if len(states) != 2 || pending != 1 || approved != 1 {
+		t.Fatalf("approvals = %v, the manual turn's approval must stay pending", states)
+	}
+	// And its notification reaches the owner: the policy is no longer deciding for them.
+	p.notified.mu.Lock()
+	defer p.notified.mu.Unlock()
+	if len(p.notified.owner) != 1 {
+		t.Fatalf("owner notifications = %d, want the manual turn's approval to wake them", len(p.notified.owner))
+	}
 }
 
 func TestPolicyJobLeavesApprovalRequiredRunsAlone(t *testing.T) {

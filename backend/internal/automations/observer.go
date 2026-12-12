@@ -72,7 +72,7 @@ func (s *Service) TaskUpdated(ctx context.Context, info a2ahttp.TaskInfo) {
 	if aerr != nil {
 		return
 	}
-	if info.State == a2a.TaskStateInputRequired && info.Pause != nil && a.Policy == policyReadOnly || a.Policy == policyAutoApprove {
+	if !finalState(run.State) && info.State == a2a.TaskStateInputRequired && info.Pause != nil && (a.Policy == policyReadOnly || a.Policy == policyAutoApprove) {
 		if _, err := s.cfg.Jobs.Insert(ctx, PolicyArgs{Thread: info.Thread.String(), Owner: info.Owner.String()}, nil); err != nil {
 			s.cfg.Logger.Error("queue policy enforcement", "run", fromPG(run.ID), "error", err)
 		}
@@ -93,16 +93,17 @@ func (s *Service) TaskUpdated(ctx context.Context, info a2ahttp.TaskInfo) {
 	}
 }
 
-// AutoDecidedThread reports whether the chat belongs to a run of an automation whose policy decides approvals
-// itself (read-only, auto-approve). The approvals notifier asks it so that an approval that is settled at once
-// does not wake its owner.
+// AutoDecidedThread reports whether the chat belongs to a still-going run of an automation whose policy decides
+// approvals itself (read-only, auto-approve). The approvals notifier asks it so that an approval that is settled
+// at once does not wake its owner. Once the run has ended the policy no longer decides (enforcePolicy only acts
+// on a waiting run), so an approval raised in a chat the owner continues by hand is theirs again — and wakes them.
 func (s *Service) AutoDecidedThread(ctx context.Context, thread uuid.UUID) bool {
 	run, err := s.q.GetRunByThread(ctx, pg(thread))
 	if err != nil {
 		return false
 	}
 	a, err := s.q.GetAutomation(ctx, run.AutomationID)
-	return err == nil && (a.Policy == policyReadOnly || a.Policy == policyAutoApprove)
+	return err == nil && !finalState(run.State) && (a.Policy == policyReadOnly || a.Policy == policyAutoApprove)
 }
 
 // ---- read-only and auto-approve policies ------------------------------------------------------------------------------------

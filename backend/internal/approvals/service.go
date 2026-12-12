@@ -339,7 +339,7 @@ func (s *Service) Cancel(ctx context.Context, who Identity, id uuid.UUID) (*harn
 	if rec.State != "PENDING" {
 		return nil, &StateError{State: stateOf(rec.State)}
 	}
-	return s.settle(ctx, rec, outcome{to: "CANCELED", action: "cancel", actor: who.UserID, send: func(ctx context.Context, r Responder) error {
+	return s.settle(ctx, rec, outcome{to: "CANCELED", action: "cancel", actor: who.UserID, via: who.Via, send: func(ctx context.Context, r Responder) error {
 		token, err := who.token()
 		if err != nil {
 			return err
