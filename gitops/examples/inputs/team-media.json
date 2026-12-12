@@ -4,7 +4,6 @@
   "description": "Media stack team: investigates playback, import and storage issues across the media namespace",
   "iconUrl": "https://icons.home.mirceanton.com/media-team.png",
   "model": "deepseek-v4.1-flash",
-  "style": "parallel",
   "instructions": "Report what you checked, what you found and what you would change. Never restart a pod while a transcode is running.",
   "members": [
     {

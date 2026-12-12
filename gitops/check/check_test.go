@@ -67,6 +67,8 @@ func TestInvalidExamplesFail(t *testing.T) {
 		{"not-in-aggregator", "is not listed in the aggregator"},
 		{"file-not-listed", "not listed in kustomization.yaml"},
 		{"missing-bundle-kustomization", "list the bundle's YAML files here"},
+		{"passthrough-foreign-host", "which is not a model gateway host"},
+		{"passthrough-no-baseurl", "no baseUrl names the model gateway"},
 	}
 	catalog := loadTestCatalog(t)
 	for _, tc := range cases {
@@ -121,4 +123,17 @@ func formatIssues(issues []Issue) string {
 		b.WriteString(i.Severity + " " + i.File + ": " + i.Message + "\n")
 	}
 	return b.String()
+}
+
+// The gateway allowlist is configurable: a passthrough ModelConfig on another gateway host passes when listed.
+func TestGatewayHostsAreConfigurable(t *testing.T) {
+	issues, err := Run(Options{Repo: "../examples/invalid/passthrough-foreign-host", Catalog: loadTestCatalog(t), GatewayHosts: []string{"api.example.com"}})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	for _, i := range issues {
+		if strings.Contains(i.Message, "model gateway") {
+			t.Errorf("a listed gateway host must pass: %s: %s", i.File, i.Message)
+		}
+	}
 }

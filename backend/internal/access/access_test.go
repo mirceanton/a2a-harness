@@ -150,6 +150,38 @@ func TestAccessMatchesGateway(t *testing.T) {
 	})
 }
 
+// S8: agents call models with the caller's own token, so an agent the user may call but whose model role they lack
+// is flagged (the turn would be refused mid-run); a team is flagged for its members' models too.
+func TestAgentWithoutItsModelRoleIsFlagged(t *testing.T) {
+	flagged := func(entries map[string]*harnessv1.AccessEntry, key string) []string {
+		t.Helper()
+		e, ok := entries[key]
+		if !ok {
+			t.Fatalf("%s missing", key)
+		}
+		return e.GetUnavailableModelIds()
+	}
+	// alice may call cluster-doctor (deepseek) but has only the example model.
+	alice := listAll(t, newTestService(t, []string{"agent.ai-agents.cluster-doctor", "model.example-model"}))
+	if got := flagged(alice, kindAgent+"cluster-doctor"); len(got) != 1 || got[0] != "deepseek-v4.1-flash" {
+		t.Errorf("cluster-doctor unavailable models = %v", got)
+	}
+	// With the role it is clean.
+	ok := listAll(t, newTestService(t, []string{"agent.ai-agents.cluster-doctor", "model.deepseek-v4.1-flash"}))
+	if got := flagged(ok, kindAgent+"cluster-doctor"); len(got) != 0 {
+		t.Errorf("cluster-doctor flagged with its model role: %v", got)
+	}
+	// The team's own model is granted, its member's is not.
+	bob := listAll(t, newTestService(t, []string{"agent.ai-agents.infra-team", "model.example-model"}))
+	if got := flagged(bob, kindAgent+"infra-team"); len(got) != 1 || got[0] != "deepseek-v4.1-flash" {
+		t.Errorf("infra-team unavailable models = %v, want the member's", got)
+	}
+	// A user with no model role at all is flagged too.
+	if got := flagged(listAll(t, newTestService(t, []string{"agent.ai-agents.cluster-doctor"})), kindAgent+"cluster-doctor"); len(got) != 1 {
+		t.Errorf("a plainly missing role is flagged: %v", got)
+	}
+}
+
 func TestUnauthenticated(t *testing.T) {
 	svc, err := NewService(testReader(t), func(context.Context) ([]string, bool) { return nil, false })
 	if err != nil {

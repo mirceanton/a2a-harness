@@ -1,3 +1,6 @@
+# The lead's own model, routed to by name only: members bring their own
+# ModelConfig, RemoteMCPServers and credentials (members.yaml). S8: the lead
+# holds no credential at all, so no identity.yaml is rendered for a team.
 apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
@@ -8,71 +11,14 @@ metadata:
 spec:
   provider: OpenAI
   model: deepseek-v4.1-flash
-  apiKeySecret: kagent-media-team-token
-  apiKeySecretKey: token
+  # S8: the caller's bearer (the user's gateway token) is the model API key on
+  # every call of the whole tree, lead and members alike (members run in the
+  # lead's runtime and share its invocation context). The token goes only to
+  # baseUrl: check.Run rejects any other host.
+  tokenPassthrough: true
   openAI:
     baseUrl: https://llm-gw.home.mirceanton.com/v1
     apiFormat: chatCompletions
----
-# One RemoteMCPServer per distinct member server, under the LEAD's identity:
-# compiled subagents run inside the lead's Actor (S2).
-apiVersion: api.kagent.dev/v1alpha3
-kind: RemoteMCPServer
-metadata:
-  name: media-team-utils
-  namespace: ai-agents
-  labels:
-    app.kubernetes.io/part-of: harness
-spec:
-  description: Date/time and exact decimal calculator via AgentGateway
-  protocol: STREAMABLE_HTTP
-  url: https://mcp-gw.home.mirceanton.com/mcp/utils
-  headersFrom:
-    - name: Authorization
-      valueFrom:
-        type: Secret
-        name: kagent-media-team-token
-        key: authorization
----
-# One RemoteMCPServer per distinct member server, under the LEAD's identity:
-# compiled subagents run inside the lead's Actor (S2).
-apiVersion: api.kagent.dev/v1alpha3
-kind: RemoteMCPServer
-metadata:
-  name: media-team-loki
-  namespace: ai-agents
-  labels:
-    app.kubernetes.io/part-of: harness
-spec:
-  description: Log queries over Loki via AgentGateway
-  protocol: STREAMABLE_HTTP
-  url: https://mcp-gw.home.mirceanton.com/mcp/loki
-  headersFrom:
-    - name: Authorization
-      valueFrom:
-        type: Secret
-        name: kagent-media-team-token
-        key: authorization
----
-# One RemoteMCPServer per distinct member server, under the LEAD's identity:
-# compiled subagents run inside the lead's Actor (S2).
-apiVersion: api.kagent.dev/v1alpha3
-kind: RemoteMCPServer
-metadata:
-  name: media-team-truenas
-  namespace: ai-agents
-  labels:
-    app.kubernetes.io/part-of: harness
-spec:
-  description: TrueNAS MCP via AgentGateway (read-only server)
-  protocol: STREAMABLE_HTTP
-  url: https://mcp-gw.home.mirceanton.com/mcp/truenas
-  headersFrom:
-    - name: Authorization
-      valueFrom:
-        type: Secret
-        name: kagent-media-team-token
-        key: authorization
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
@@ -97,15 +43,21 @@ spec:
         name: kagent-media-team-prompt
         key: prompt.md
       tools:
-        # S2: native subAgent binding — member pauses propagate to the lead's
-        # task as a flat tool_approval_request. Never controller-MCP invoke_agent.
+        # S2: native subAgent binding (never controller-MCP invoke_agent, which
+        # drops the caller's token). Kagent 1.0.2 runs it as a handoff: the lead
+        # transfers the conversation to the member, who answers the user directly
+        # and may transfer back. Member pauses reach the lead's task as a flat
+        # tool_approval_request.
         - subAgent:
             name: media-agent
             description: 'Troubleshoots Jellyfin, Sonarr and Radarr: playback, imports and storage paths. The calculator tool requires human approval.'
             templateRef:
               name: media-team-media-agent
-        # S2: native subAgent binding — member pauses propagate to the lead's
-        # task as a flat tool_approval_request. Never controller-MCP invoke_agent.
+        # S2: native subAgent binding (never controller-MCP invoke_agent, which
+        # drops the caller's token). Kagent 1.0.2 runs it as a handoff: the lead
+        # transfers the conversation to the member, who answers the user directly
+        # and may transfer back. Member pauses reach the lead's task as a flat
+        # tool_approval_request.
         - subAgent:
             name: storage-agent
             description: 'Read-only storage investigator: pools, datasets, shares and capacity.'

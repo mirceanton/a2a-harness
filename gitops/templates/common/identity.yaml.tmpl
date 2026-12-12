@@ -127,6 +127,10 @@ spec:
       secretRef:
         name: {{ .OidcName }}
 ---
+# S8: no model role mapping. Model calls carry the user's own token
+# (ModelConfig.tokenPassthrough); this client's token authenticates only the
+# agent's MCP routes (RemoteMCPServer headersFrom below).
+#
 # S3 token race: the first token can sync before Keycloak finishes applying
 # scopes/role mappings (aud missing agentgateway -> llm-gw 401 -> task
 # FAILED). After the Keycloak CRs are Ready, force-sync once:
@@ -157,21 +161,6 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: Webhook
           name: {{ .TokenName }}
----
-apiVersion: keycloak.hostzero.com/v1beta1
-kind: KeycloakRoleMapping
-metadata:
-  name: {{ .KName }}-model
-  namespace: {{ .Namespace }}
-  labels:
-    app.kubernetes.io/part-of: {{ .Cfg.PartOf }}
-spec:
-  subject:
-    serviceAccountRef:
-      name: {{ .KName }}
-  role:
-    name: model.{{ .Model }}
-    clientId: agentgateway
 {{- range .Servers }}
 {{- if .Role }}
 ---

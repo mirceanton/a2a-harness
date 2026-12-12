@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -213,10 +214,16 @@ func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) [
 		entries = append(entries, e)
 	}
 
+	// modelAllowed holds the gateway's verdict per known model; unknown verdicts are left out so an agent is never
+	// flagged for a policy that could not be evaluated.
+	modelAllowed := map[string]bool{}
 	for _, m := range snap.models {
 		d := decide(m.rules.allow, m.rules.deny, itemContext{path: "/v1/chat/completions", model: m.name}, roles)
 		if m.rules.err != "" {
 			d = decision{unknown: m.rules.err}
+		}
+		if d.unknown == "" {
+			modelAllowed[m.name] = d.allowed
 		}
 		provider := m.provider
 		add(harnessv1.AccessKind_ACCESS_KIND_MODEL, m.name, d, func(e *harnessv1.AccessEntry) {
@@ -257,7 +264,12 @@ func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) [
 			}
 		}
 		info := a.Info
+		var unavailable []string
+		if d.allowed {
+			unavailable = unavailableModels(a, agents, modelAllowed)
+		}
 		add(harnessv1.AccessKind_ACCESS_KIND_AGENT, a.Name, d, func(e *harnessv1.AccessEntry) {
+			e.UnavailableModelIds = unavailable
 			if info != nil {
 				e.Agent = info
 				if info.GetDisplayName() != "" {
@@ -269,4 +281,28 @@ func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) [
 		})
 	}
 	return entries
+}
+
+// unavailableModels lists the models an agent (or, for a team, its members) calls that the user's token is refused
+// on. Agents call models with the caller's token (S8), so being allowed to call the agent is not enough.
+func unavailableModels(a CatalogAgent, all []CatalogAgent, allowed map[string]bool) []string {
+	var wanted []string
+	if a.Info != nil {
+		wanted = append(wanted, a.Info.GetModelId())
+		for _, member := range a.Info.GetMemberNames() {
+			for _, other := range all {
+				if other.Name == member && other.Info != nil {
+					wanted = append(wanted, other.Info.GetModelId())
+				}
+			}
+		}
+	}
+	var out []string
+	for _, id := range wanted {
+		if ok, known := allowed[id]; id != "" && known && !ok && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	sort.Strings(out)
+	return out
 }

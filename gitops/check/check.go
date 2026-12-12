@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -69,7 +70,13 @@ type Options struct {
 	Repo    string   // repo root: secret scan + relative issue paths
 	Paths   []string // manifest roots relative to Repo (default: agents, teams)
 	Catalog *Catalog // optional; without it tool checks are skipped with a warning
+	// GatewayHosts are the hosts a ModelConfig with tokenPassthrough may send the caller's token to (the model
+	// gateway). Default: DefaultGatewayHosts.
+	GatewayHosts []string
 }
+
+// DefaultGatewayHosts is the homelab's model gateway.
+var DefaultGatewayHosts = []string{"llm-gw.home.mirceanton.com"}
 
 // Issue is one finding. Severity is ERROR (fails the run) or WARN.
 type Issue struct {
@@ -95,6 +102,7 @@ type index struct {
 	templates    map[string]*object
 	mcpServers   map[string]*object
 	modelConfigs map[string]bool
+	modelObjects []*object
 	harnesses    map[string]bool
 	secrets      map[string]bool
 }
@@ -122,6 +130,9 @@ func Run(opts Options) ([]Issue, error) {
 	}
 	if len(opts.Paths) == 0 {
 		opts.Paths = []string{"agents", "teams"}
+	}
+	if len(opts.GatewayHosts) == 0 {
+		opts.GatewayHosts = DefaultGatewayHosts
 	}
 	r := &runner{
 		opts: opts,
@@ -263,6 +274,7 @@ func (r *runner) add(o *object) {
 		r.idx.mcpServers[o.key()] = o
 	case o.kind == "ModelConfig" && strings.HasPrefix(o.apiVersion, "api.kagent.dev/"):
 		r.idx.modelConfigs[o.key()] = true
+		r.idx.modelObjects = append(r.idx.modelObjects, o)
 	case o.kind == "Harness" && strings.HasPrefix(o.apiVersion, "api.kagent.dev/"):
 		r.idx.harnesses[o.key()] = true
 	case o.kind == "Secret":
@@ -318,11 +330,43 @@ func (r *runner) scanSecrets() error {
 }
 
 func (r *runner) checkObjects() {
+	for _, o := range r.idx.modelObjects {
+		r.checkModelConfig(o)
+	}
 	for _, key := range sortedKeys(r.idx.agents) {
 		r.checkAgent(r.idx.agents[key])
 	}
 	for _, key := range sortedKeys(r.idx.templates) {
 		r.checkTemplate(r.idx.templates[key])
+	}
+}
+
+// checkModelConfig guards tokenPassthrough: it sends the caller's gateway token as the model API key, so it may only
+// go to the model gateway. Every baseUrl in the spec must be on the allowlist, and a spec without one would send it
+// to the provider's default endpoint.
+func (r *runner) checkModelConfig(o *object) {
+	spec, _ := o.raw["spec"].(map[string]any)
+	if pass, _ := spec["tokenPassthrough"].(bool); !pass {
+		return
+	}
+	var urls []string
+	for _, v := range spec {
+		if sub, ok := v.(map[string]any); ok {
+			for _, key := range []string{"baseUrl", "baseURL"} {
+				if u, ok := sub[key].(string); ok && u != "" {
+					urls = append(urls, u)
+				}
+			}
+		}
+	}
+	if len(urls) == 0 {
+		r.errorf(o.file, "ModelConfig %s: tokenPassthrough is set but no baseUrl names the model gateway; the caller's token would go to the provider's default endpoint", o.name)
+	}
+	for _, raw := range urls {
+		u, err := url.Parse(raw)
+		if err != nil || u.Hostname() == "" || !slices.Contains(r.opts.GatewayHosts, u.Hostname()) {
+			r.errorf(o.file, "ModelConfig %s: tokenPassthrough sends the caller's token to %q, which is not a model gateway host (%s)", o.name, raw, strings.Join(r.opts.GatewayHosts, ", "))
+		}
 	}
 }
 
@@ -502,7 +546,7 @@ func (r *runner) checkTemplate(o *object) {
 		name, _ := mc["name"].(string)
 		ns := refNS(mc, o.namespace)
 		if !r.idx.modelConfigs[ns+"/"+name] {
-			r.errorf(o.file, "AgentTemplate %s: modelConfig %q not found in the repo (compiled members reference the lead's ModelConfig)", o.name, ns+"/"+name)
+			r.errorf(o.file, "AgentTemplate %s: modelConfig %q not found in the repo ", o.name, ns+"/"+name)
 		}
 	}
 	tools, _ := spec["tools"].([]any)
