@@ -219,3 +219,55 @@ it("does not suppress a separate identical message without a matching event", ()
   );
   expect(store.items.filter((i) => i.kind === "agent")).toHaveLength(2);
 });
+
+it("keeps both copies of a repeated identical reply within one task", () => {
+  const store = new ChatStore();
+  const reply = { taskId: "task-1", agentName: "agent", parts: text("Same.") };
+  store.load(
+    snapshot({
+      messages: [
+        { ...reply, id: "db-1", author: MessageAuthor.AGENT },
+        { ...reply, id: "db-2", author: MessageAuthor.AGENT },
+      ],
+      events: [
+        event(1, {
+          case: "messageCompleted",
+          value: { message: { ...reply, id: "artifact-1" } },
+        }),
+        event(2, {
+          case: "messageCompleted",
+          value: { message: { ...reply, id: "artifact-2" } },
+        }),
+      ],
+    }),
+  );
+  // Counting (not a set) pairs each persisted copy with one distinct artifact:
+  // two identical replies in two turns both survive, neither hidden nor doubled.
+  expect(
+    store.items
+      .filter((i) => i.kind === "agent")
+      .map((i) => i.kind === "agent" && i.text),
+  ).toEqual(["Same.", "Same."]);
+});
+
+it("does not let one task's event hide an identical reply persisted in another task", () => {
+  const store = new ChatStore();
+  const reply = { agentName: "agent", parts: text("Hi.") };
+  store.load(
+    snapshot({
+      messages: [
+        { ...reply, taskId: "task-1", id: "db-1", author: MessageAuthor.AGENT },
+        { ...reply, taskId: "task-2", id: "db-2", author: MessageAuthor.AGENT },
+      ],
+      events: [
+        event(1, {
+          case: "messageCompleted",
+          value: { message: { ...reply, taskId: "task-1", id: "artifact-1" } },
+        }),
+      ],
+    }),
+  );
+  // task-2's reply has no event of its own; the task id in the key keeps task-1's
+  // event from consuming it, so it is still shown.
+  expect(store.items.filter((i) => i.kind === "agent")).toHaveLength(2);
+});
