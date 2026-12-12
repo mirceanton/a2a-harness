@@ -107,6 +107,26 @@ func (q *Queries) GetMessageByRequestID(ctx context.Context, arg GetMessageByReq
 	return i, err
 }
 
+const lastAgentMessage = `-- name: LastAgentMessage :one
+SELECT id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at, request_id FROM messages WHERE thread_id=$1 AND author='AGENT' ORDER BY created_at DESC,id DESC LIMIT 1
+`
+
+func (q *Queries) LastAgentMessage(ctx context.Context, threadID pgtype.UUID) (Message, error) {
+	row := q.db.QueryRow(ctx, lastAgentMessage, threadID)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.ThreadID,
+		&i.Author,
+		&i.AgentName,
+		&i.ContentParts,
+		&i.A2aTaskID,
+		&i.CreatedAt,
+		&i.RequestID,
+	)
+	return i, err
+}
+
 const listThreadMessages = `-- name: ListThreadMessages :many
 SELECT id, thread_id, author, agent_name, content_parts, a2a_task_id, created_at, request_id FROM messages WHERE thread_id=$1 ORDER BY created_at,id
 `

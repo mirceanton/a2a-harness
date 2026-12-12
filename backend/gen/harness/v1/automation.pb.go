@@ -372,8 +372,10 @@ func (x *CreateAutomationRequest) GetAutomation() *Automation {
 
 // CreateAutomationResponse returns the created automation.
 type CreateAutomationResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Automation *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
+	// Webhook automations only: the signing secret, shown exactly once (like RotateWebhookSecret). Empty for schedules.
+	WebhookSecret string `protobuf:"bytes,2,opt,name=webhook_secret,json=webhookSecret,proto3" json:"webhook_secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -413,6 +415,13 @@ func (x *CreateAutomationResponse) GetAutomation() *Automation {
 		return x.Automation
 	}
 	return nil
+}
+
+func (x *CreateAutomationResponse) GetWebhookSecret() string {
+	if x != nil {
+		return x.WebhookSecret
+	}
+	return ""
 }
 
 // ListAutomationsRequest requests a page of the caller's automations.
@@ -1214,11 +1223,12 @@ const file_harness_v1_automation_proto_rawDesc = "" +
 	"\x17CreateAutomationRequest\x126\n" +
 	"\n" +
 	"automation\x18\x01 \x01(\v2\x16.harness.v1.AutomationR\n" +
-	"automation\"R\n" +
+	"automation\"y\n" +
 	"\x18CreateAutomationResponse\x126\n" +
 	"\n" +
 	"automation\x18\x01 \x01(\v2\x16.harness.v1.AutomationR\n" +
-	"automation\"T\n" +
+	"automation\x12%\n" +
+	"\x0ewebhook_secret\x18\x02 \x01(\tR\rwebhookSecret\"T\n" +
 	"\x16ListAutomationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +

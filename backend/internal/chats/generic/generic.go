@@ -52,9 +52,6 @@ func NewWithConfig(runner func() Runner, cfg Config) *Generic {
 func (*Generic) Name() string { return "generic-chat" }
 
 func (g *Generic) Register(_ context.Context, d app.Deps, _ *app.Registry) error {
-	if d.Mode != "api" {
-		return nil
-	}
 	cfg, err := LoadConfig()
 	if err != nil {
 		return err

@@ -187,5 +187,18 @@ func (s *Service) ApprovalNeeded(ctx context.Context, ownerID, approvalID, threa
 	return s.Notify(ctx, ownerID, ApprovalNeededEvent, msg)
 }
 func (s *Service) RunFailed(ctx context.Context, ownerID, threadID uuid.UUID, title, reason string) error {
-	return s.Notify(ctx, ownerID, RunFailedEvent, Message{Title: title, Body: reason, Priority: 4, ClickURL: s.link("/chat/" + threadID.String()), Tags: []string{"warning"}})
+	return s.Notify(ctx, ownerID, RunFailedEvent, Message{Title: title, Body: reason, Priority: 4, ClickURL: s.chatLink(threadID), Tags: []string{"warning"}})
+}
+
+// RunFinished tells the owner an automation run ended well.
+func (s *Service) RunFinished(ctx context.Context, ownerID, threadID uuid.UUID, title, body string) error {
+	return s.Notify(ctx, ownerID, RunFinishedEvent, Message{Title: title, Body: body, ClickURL: s.chatLink(threadID), Tags: []string{"white_check_mark"}})
+}
+
+// chatLink opens the chat, or the inbox for a run that never got one.
+func (s *Service) chatLink(threadID uuid.UUID) string {
+	if threadID == uuid.Nil {
+		return s.link("/inbox")
+	}
+	return s.link("/chat/" + threadID.String())
 }

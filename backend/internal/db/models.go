@@ -141,6 +141,7 @@ type Run struct {
 	TriggerDescription string             `json:"trigger_description"`
 	StartedAt          pgtype.Timestamptz `json:"started_at"`
 	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	Error              string             `json:"error"`
 }
 
 type Session struct {

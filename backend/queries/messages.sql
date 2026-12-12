@@ -14,3 +14,6 @@ SELECT * FROM messages WHERE thread_id=$1 AND request_id=$2;
 
 -- name: DeleteMessage :exec
 DELETE FROM messages WHERE id=$1;
+
+-- name: LastAgentMessage :one
+SELECT * FROM messages WHERE thread_id=$1 AND author='AGENT' ORDER BY created_at DESC,id DESC LIMIT 1;

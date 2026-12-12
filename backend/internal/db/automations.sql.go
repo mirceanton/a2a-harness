@@ -81,6 +81,33 @@ func (q *Queries) DeleteOwnedAutomation(ctx context.Context, arg DeleteOwnedAuto
 	return result.RowsAffected(), nil
 }
 
+const getAutomation = `-- name: GetAutomation :one
+SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE id=$1
+`
+
+func (q *Queries) GetAutomation(ctx context.Context, id pgtype.UUID) (Automation, error) {
+	row := q.db.QueryRow(ctx, getAutomation, id)
+	var i Automation
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.TriggerKind,
+		&i.CronExpression,
+		&i.TimeZone,
+		&i.WebhookSecretEncrypted,
+		&i.Target,
+		&i.PromptTemplate,
+		&i.Policy,
+		&i.NotificationSettings,
+		&i.Continuity,
+		&i.Paused,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getOwnedAutomation = `-- name: GetOwnedAutomation :one
 SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE id=$1 AND owner_id=$2
 `
@@ -157,4 +184,150 @@ func (q *Queries) ListOwnedAutomations(ctx context.Context, arg ListOwnedAutomat
 		return nil, err
 	}
 	return items, nil
+}
+
+const listScheduledAutomations = `-- name: ListScheduledAutomations :many
+SELECT id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at FROM automations WHERE trigger_kind='CRON' AND NOT paused ORDER BY created_at,id
+`
+
+func (q *Queries) ListScheduledAutomations(ctx context.Context) ([]Automation, error) {
+	rows, err := q.db.Query(ctx, listScheduledAutomations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Automation
+	for rows.Next() {
+		var i Automation
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Name,
+			&i.TriggerKind,
+			&i.CronExpression,
+			&i.TimeZone,
+			&i.WebhookSecretEncrypted,
+			&i.Target,
+			&i.PromptTemplate,
+			&i.Policy,
+			&i.NotificationSettings,
+			&i.Continuity,
+			&i.Paused,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setOwnedAutomationPaused = `-- name: SetOwnedAutomationPaused :one
+UPDATE automations SET paused=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at
+`
+
+type SetOwnedAutomationPausedParams struct {
+	ID      pgtype.UUID `json:"id"`
+	OwnerID pgtype.UUID `json:"owner_id"`
+	Paused  bool        `json:"paused"`
+}
+
+func (q *Queries) SetOwnedAutomationPaused(ctx context.Context, arg SetOwnedAutomationPausedParams) (Automation, error) {
+	row := q.db.QueryRow(ctx, setOwnedAutomationPaused, arg.ID, arg.OwnerID, arg.Paused)
+	var i Automation
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.TriggerKind,
+		&i.CronExpression,
+		&i.TimeZone,
+		&i.WebhookSecretEncrypted,
+		&i.Target,
+		&i.PromptTemplate,
+		&i.Policy,
+		&i.NotificationSettings,
+		&i.Continuity,
+		&i.Paused,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setOwnedWebhookSecret = `-- name: SetOwnedWebhookSecret :execrows
+UPDATE automations SET webhook_secret_encrypted=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 AND trigger_kind='WEBHOOK'
+`
+
+type SetOwnedWebhookSecretParams struct {
+	ID                     pgtype.UUID `json:"id"`
+	OwnerID                pgtype.UUID `json:"owner_id"`
+	WebhookSecretEncrypted []byte      `json:"webhook_secret_encrypted"`
+}
+
+func (q *Queries) SetOwnedWebhookSecret(ctx context.Context, arg SetOwnedWebhookSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setOwnedWebhookSecret, arg.ID, arg.OwnerID, arg.WebhookSecretEncrypted)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateOwnedAutomation = `-- name: UpdateOwnedAutomation :one
+UPDATE automations SET name=$3,cron_expression=$4,time_zone=$5,target=$6,prompt_template=$7,policy=$8,
+  notification_settings=$9,continuity=$10,paused=$11,updated_at=now()
+WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at
+`
+
+type UpdateOwnedAutomationParams struct {
+	ID                   pgtype.UUID `json:"id"`
+	OwnerID              pgtype.UUID `json:"owner_id"`
+	Name                 string      `json:"name"`
+	CronExpression       pgtype.Text `json:"cron_expression"`
+	TimeZone             pgtype.Text `json:"time_zone"`
+	Target               []byte      `json:"target"`
+	PromptTemplate       string      `json:"prompt_template"`
+	Policy               string      `json:"policy"`
+	NotificationSettings []byte      `json:"notification_settings"`
+	Continuity           bool        `json:"continuity"`
+	Paused               bool        `json:"paused"`
+}
+
+func (q *Queries) UpdateOwnedAutomation(ctx context.Context, arg UpdateOwnedAutomationParams) (Automation, error) {
+	row := q.db.QueryRow(ctx, updateOwnedAutomation,
+		arg.ID,
+		arg.OwnerID,
+		arg.Name,
+		arg.CronExpression,
+		arg.TimeZone,
+		arg.Target,
+		arg.PromptTemplate,
+		arg.Policy,
+		arg.NotificationSettings,
+		arg.Continuity,
+		arg.Paused,
+	)
+	var i Automation
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.TriggerKind,
+		&i.CronExpression,
+		&i.TimeZone,
+		&i.WebhookSecretEncrypted,
+		&i.Target,
+		&i.PromptTemplate,
+		&i.Policy,
+		&i.NotificationSettings,
+		&i.Continuity,
+		&i.Paused,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

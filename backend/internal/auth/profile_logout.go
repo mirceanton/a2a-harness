@@ -141,6 +141,9 @@ func CleanupRunner(store *Store, interval time.Duration) func(context.Context) e
 	}
 }
 
+// ConfiguredKeyring is the keyring built from HARNESS_SESSION_KEY(S_OLD), for modules that store reusable secrets.
+func ConfiguredKeyring() (*Keyring, error) { return configuredKeyring() }
+
 func configuredKeyring() (*Keyring, error) {
 	key, err := config.String("SESSION_KEY")
 	if err != nil {

@@ -9,3 +9,20 @@ SELECT * FROM automations WHERE owner_id=$1 ORDER BY created_at DESC,id LIMIT $2
 
 -- name: DeleteOwnedAutomation :execrows
 DELETE FROM automations WHERE id=$1 AND owner_id=$2;
+
+-- name: GetAutomation :one
+SELECT * FROM automations WHERE id=$1;
+
+-- name: UpdateOwnedAutomation :one
+UPDATE automations SET name=$3,cron_expression=$4,time_zone=$5,target=$6,prompt_template=$7,policy=$8,
+  notification_settings=$9,continuity=$10,paused=$11,updated_at=now()
+WHERE id=$1 AND owner_id=$2 RETURNING *;
+
+-- name: SetOwnedAutomationPaused :one
+UPDATE automations SET paused=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 RETURNING *;
+
+-- name: SetOwnedWebhookSecret :execrows
+UPDATE automations SET webhook_secret_encrypted=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 AND trigger_kind='WEBHOOK';
+
+-- name: ListScheduledAutomations :many
+SELECT * FROM automations WHERE trigger_kind='CRON' AND NOT paused ORDER BY created_at,id;

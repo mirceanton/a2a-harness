@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -69,24 +70,32 @@ func (*Module) Name() string { return "agent-catalog" }
 // Catalog returns the catalog after Register (nil if the module is disabled), for chats to resolve agent names.
 func (m *Module) Catalog() *Catalog { return m.catalog }
 
+// Register builds the catalog in every mode (the worker resolves automation targets) and serves it in api mode.
+// The worker is best-effort: without a gateway URL or Kubernetes access it runs without a catalog (automation runs
+// then fail as "agents not available") instead of refusing to start.
 func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error {
-	if d.Mode != "api" {
-		return nil
+	logger := d.Logger
+	if logger == nil {
+		logger = slog.Default()
 	}
 	gwURL, err := config.String("GATEWAY_A2A_URL")
 	if err != nil {
 		return err
 	}
 	if gwURL == "" && d.Config.Environment == "production" {
+		if d.Mode != "api" {
+			logger.Warn("agent catalog disabled in the worker: HARNESS_GATEWAY_A2A_URL is not set")
+			return nil
+		}
 		return errors.New("HARNESS_GATEWAY_A2A_URL is required")
 	}
 	dyn := m.dynamic
 	if dyn == nil {
 		if dyn, err = kubeClient(); err != nil {
-			if d.Config.Environment == "production" {
+			if d.Config.Environment == "production" && d.Mode == "api" {
 				return fmt.Errorf("kubernetes client: %w", err)
 			}
-			d.Logger.Warn("agent catalog disabled: no Kubernetes configuration", "error", err)
+			logger.Warn("agent catalog disabled: no Kubernetes configuration", "error", err)
 			return nil
 		}
 	}
@@ -117,6 +126,9 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		cards = gw
 	}
 	m.catalog = New(dyn, cards, cfg)
+	if d.Mode != "api" {
+		return nil
+	}
 	interceptor, err := otelconnect.NewInterceptor()
 	if err != nil {
 		return err
