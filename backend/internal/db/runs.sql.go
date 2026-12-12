@@ -11,8 +11,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const attachRunThread = `-- name: AttachRunThread :one
+UPDATE runs SET thread_id=$2,state='RUNNING' WHERE id=$1 AND state='QUEUED' AND thread_id IS NULL RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error
+`
+
+type AttachRunThreadParams struct {
+	ID       pgtype.UUID `json:"id"`
+	ThreadID pgtype.UUID `json:"thread_id"`
+}
+
+// The worker claims a queued run by giving it its chat; a run that was canceled or already started matches nothing.
+func (q *Queries) AttachRunThread(ctx context.Context, arg AttachRunThreadParams) (Run, error) {
+	row := q.db.QueryRow(ctx, attachRunThread, arg.ID, arg.ThreadID)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AutomationID,
+		&i.TriggerKey,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.State,
+		&i.TriggerDescription,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Error,
+	)
+	return i, err
+}
+
 const createRun = `-- name: CreateRun :one
-INSERT INTO runs (automation_id,trigger_key,owner_id,state,trigger_description) VALUES ($1,$2,$3,$4,$5) RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at
+INSERT INTO runs (automation_id,trigger_key,owner_id,state,trigger_description) VALUES ($1,$2,$3,$4,$5) RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error
 `
 
 type CreateRunParams struct {
@@ -42,6 +70,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (Run, erro
 		&i.TriggerDescription,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Error,
 	)
 	return i, err
 }
@@ -50,7 +79,7 @@ const createRunIfAbsent = `-- name: CreateRunIfAbsent :one
 INSERT INTO runs (automation_id,trigger_key,owner_id,state,trigger_description)
 VALUES ($1,$2,$3,$4,$5)
 ON CONFLICT (automation_id,trigger_key) DO NOTHING
-RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at
+RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error
 `
 
 type CreateRunIfAbsentParams struct {
@@ -80,12 +109,85 @@ func (q *Queries) CreateRunIfAbsent(ctx context.Context, arg CreateRunIfAbsentPa
 		&i.TriggerDescription,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Error,
+	)
+	return i, err
+}
+
+const finishRun = `-- name: FinishRun :one
+UPDATE runs SET state=$2::text,error=$3::text,finished_at=now() WHERE id=$1 AND state NOT IN ('SUCCEEDED','FAILED','CANCELED') RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error
+`
+
+type FinishRunParams struct {
+	ID    pgtype.UUID `json:"id"`
+	State string      `json:"state"`
+	Error string      `json:"error"`
+}
+
+func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (Run, error) {
+	row := q.db.QueryRow(ctx, finishRun, arg.ID, arg.State, arg.Error)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AutomationID,
+		&i.TriggerKey,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.State,
+		&i.TriggerDescription,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Error,
+	)
+	return i, err
+}
+
+const getRun = `-- name: GetRun :one
+SELECT id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error FROM runs WHERE id=$1
+`
+
+func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (Run, error) {
+	row := q.db.QueryRow(ctx, getRun, id)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AutomationID,
+		&i.TriggerKey,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.State,
+		&i.TriggerDescription,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Error,
+	)
+	return i, err
+}
+
+const getRunByThread = `-- name: GetRunByThread :one
+SELECT id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error FROM runs WHERE thread_id=$1
+`
+
+func (q *Queries) GetRunByThread(ctx context.Context, threadID pgtype.UUID) (Run, error) {
+	row := q.db.QueryRow(ctx, getRunByThread, threadID)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AutomationID,
+		&i.TriggerKey,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.State,
+		&i.TriggerDescription,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Error,
 	)
 	return i, err
 }
 
 const listAutomationRuns = `-- name: ListAutomationRuns :many
-SELECT id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at FROM runs WHERE automation_id=$1 ORDER BY started_at DESC,id LIMIT $2 OFFSET $3
+SELECT id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error FROM runs WHERE automation_id=$1 ORDER BY started_at DESC,id LIMIT $2 OFFSET $3
 `
 
 type ListAutomationRunsParams struct {
@@ -113,6 +215,7 @@ func (q *Queries) ListAutomationRuns(ctx context.Context, arg ListAutomationRuns
 			&i.TriggerDescription,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Error,
 		); err != nil {
 			return nil, err
 		}
@@ -122,4 +225,180 @@ func (q *Queries) ListAutomationRuns(ctx context.Context, arg ListAutomationRuns
 		return nil, err
 	}
 	return items, nil
+}
+
+const listLastRuns = `-- name: ListLastRuns :many
+SELECT DISTINCT ON (r.automation_id) r.id,r.automation_id,r.thread_id,r.state,r.trigger_description,r.error,r.started_at,r.finished_at,
+  COALESCE(t.title,'')::text AS title
+FROM runs r LEFT JOIN threads t ON t.id=r.thread_id
+WHERE r.automation_id=ANY($1::uuid[])
+ORDER BY r.automation_id,r.started_at DESC,r.id
+`
+
+type ListLastRunsRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	AutomationID       pgtype.UUID        `json:"automation_id"`
+	ThreadID           pgtype.UUID        `json:"thread_id"`
+	State              string             `json:"state"`
+	TriggerDescription string             `json:"trigger_description"`
+	Error              string             `json:"error"`
+	StartedAt          pgtype.Timestamptz `json:"started_at"`
+	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	Title              string             `json:"title"`
+}
+
+func (q *Queries) ListLastRuns(ctx context.Context, ids []pgtype.UUID) ([]ListLastRunsRow, error) {
+	rows, err := q.db.Query(ctx, listLastRuns, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastRunsRow
+	for rows.Next() {
+		var i ListLastRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AutomationID,
+			&i.ThreadID,
+			&i.State,
+			&i.TriggerDescription,
+			&i.Error,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.Title,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunViews = `-- name: ListRunViews :many
+SELECT r.id,r.automation_id,r.thread_id,r.state,r.trigger_description,r.error,r.started_at,r.finished_at,
+  COALESCE(t.title,'')::text AS title,a.name AS automation_name,a.target
+FROM runs r JOIN automations a ON a.id=r.automation_id LEFT JOIN threads t ON t.id=r.thread_id
+WHERE ($1::uuid IS NULL OR r.owner_id=$1::uuid)
+  AND ($2::uuid IS NULL OR r.automation_id=$2::uuid)
+  AND ($3::uuid IS NULL OR r.id=$3::uuid)
+  AND (cardinality($4::text[])=0 OR r.state=ANY($4::text[]))
+ORDER BY r.started_at DESC,r.id
+LIMIT $6 OFFSET $5
+`
+
+type ListRunViewsParams struct {
+	OwnerID      pgtype.UUID `json:"owner_id"`
+	AutomationID pgtype.UUID `json:"automation_id"`
+	ID           pgtype.UUID `json:"id"`
+	States       []string    `json:"states"`
+	PageOffset   int32       `json:"page_offset"`
+	PageSize     int32       `json:"page_size"`
+}
+
+type ListRunViewsRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	AutomationID       pgtype.UUID        `json:"automation_id"`
+	ThreadID           pgtype.UUID        `json:"thread_id"`
+	State              string             `json:"state"`
+	TriggerDescription string             `json:"trigger_description"`
+	Error              string             `json:"error"`
+	StartedAt          pgtype.Timestamptz `json:"started_at"`
+	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	Title              string             `json:"title"`
+	AutomationName     string             `json:"automation_name"`
+	Target             []byte             `json:"target"`
+}
+
+// Runs with their chat title and the automation's target. owner_id narrows to one owner and automation_id to one automation (both optional).
+func (q *Queries) ListRunViews(ctx context.Context, arg ListRunViewsParams) ([]ListRunViewsRow, error) {
+	rows, err := q.db.Query(ctx, listRunViews,
+		arg.OwnerID,
+		arg.AutomationID,
+		arg.ID,
+		arg.States,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRunViewsRow
+	for rows.Next() {
+		var i ListRunViewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AutomationID,
+			&i.ThreadID,
+			&i.State,
+			&i.TriggerDescription,
+			&i.Error,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.Title,
+			&i.AutomationName,
+			&i.Target,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const previousRunThread = `-- name: PreviousRunThread :one
+SELECT r.thread_id FROM runs r
+WHERE r.automation_id=$1 AND r.id<>$2 AND r.thread_id IS NOT NULL AND r.trigger_key NOT LIKE 'test:%'
+  AND r.state IN ('SUCCEEDED','FAILED','CANCELED') AND r.started_at<=(SELECT s.started_at FROM runs s WHERE s.id=$2)
+ORDER BY r.started_at DESC,r.id DESC LIMIT 1
+`
+
+type PreviousRunThreadParams struct {
+	AutomationID pgtype.UUID `json:"automation_id"`
+	ID           pgtype.UUID `json:"id"`
+}
+
+// The newest finished, non-test run before this one that has a chat: the source of the continuity summary.
+func (q *Queries) PreviousRunThread(ctx context.Context, arg PreviousRunThreadParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, previousRunThread, arg.AutomationID, arg.ID)
+	var thread_id pgtype.UUID
+	err := row.Scan(&thread_id)
+	return thread_id, err
+}
+
+const setRunStateByThread = `-- name: SetRunStateByThread :one
+UPDATE runs SET state=$2::text,error=$3::text,
+  finished_at=CASE WHEN $2::text IN ('SUCCEEDED','FAILED','CANCELED') THEN now() ELSE NULL END
+WHERE thread_id=$1 AND state<>$2::text AND state NOT IN ('SUCCEEDED','FAILED','CANCELED') RETURNING id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error
+`
+
+type SetRunStateByThreadParams struct {
+	ThreadID pgtype.UUID `json:"thread_id"`
+	State    string      `json:"state"`
+	Error    string      `json:"error"`
+}
+
+// Follows the chat's task. A run that already ended (including one the owner canceled) never changes again.
+func (q *Queries) SetRunStateByThread(ctx context.Context, arg SetRunStateByThreadParams) (Run, error) {
+	row := q.db.QueryRow(ctx, setRunStateByThread, arg.ThreadID, arg.State, arg.Error)
+	var i Run
+	err := row.Scan(
+		&i.ID,
+		&i.AutomationID,
+		&i.TriggerKey,
+		&i.OwnerID,
+		&i.ThreadID,
+		&i.State,
+		&i.TriggerDescription,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.Error,
+	)
+	return i, err
 }

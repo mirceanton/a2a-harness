@@ -15,6 +15,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/approvals"
 	"github.com/mirceanton/a2a-harness/backend/internal/attachments"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
+	"github.com/mirceanton/a2a-harness/backend/internal/automations"
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats/generic"
@@ -31,7 +32,28 @@ func All() []app.Module {
 	userTokens := auth.NewUserTokenProvider()
 	// Approvals watch the tracker for pauses, so they are built first and registered before a2a.
 	var a2aModule *a2a.Module
-	approvalModule := approvals.NewModule(
+	var catalogModule *catalog.Module
+	var genericChat *generic.Generic
+	var approvalModule *approvals.Module
+	// Automations are built first: the approvals module serves their run RPCs on InboxService and asks them
+	// to keep a read-only run's approvals quiet.
+	automationModule := automations.NewModule(
+		automations.WithIdentity(automationIdentity),
+		automations.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		automations.WithTracker(func() *a2a.Tracker { return a2aModule.Tracker() }),
+		automations.WithAgents(func() automations.Agents {
+			if c := catalogModule.Catalog(); c != nil {
+				return c
+			}
+			return nil
+		}),
+		automations.WithApprovals(func() *approvals.Service { return approvalModule.Service() }),
+		automations.WithTokens(userTokens),
+		automations.WithNotifier(notifications.Service),
+		automations.WithKeyring(func() (automations.Sealer, error) { return auth.ConfiguredKeyring() }),
+		automations.WithTargetCheck(func(namespace, name string) error { return genericChat.CheckAutomationTarget(namespace, name) }),
+	)
+	approvalModule = approvals.NewModule(
 		approvals.WithResponder(func() approvals.Responder {
 			if t := a2aModule.Tracker(); t != nil {
 				return t
@@ -39,17 +61,18 @@ func All() []app.Module {
 			return nil
 		}),
 		approvals.WithIdentity(approvalIdentity),
-		approvals.WithNotifier(notifications.Service),
+		approvals.WithNotifier(automationModule.ApprovalNotifier(notifications.Service)),
+		approvals.WithRuns(automationModule.Runs),
 		approvals.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
 	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
-	genericChat := generic.New(func() generic.Runner {
+	genericChat = generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
 		}
 		return nil
 	})
-	catalogModule := catalog.NewModule(
+	catalogModule = catalog.NewModule(
 		catalog.WithPickers(genericChat),
 		catalog.WithTokenSource(auth.AccessToken),
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
@@ -64,6 +87,7 @@ func All() []app.Module {
 		catalogModule,
 		attachmentModule,
 		genericChat,
+		automationModule,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		workermodule.Module{},
@@ -101,4 +125,16 @@ func approvalIdentity(ctx context.Context) (approvals.Identity, error) {
 		return approvals.Identity{}, err
 	}
 	return approvals.Identity{UserID: id, IsAdmin: user.IsAdmin, Token: func() (string, error) { return auth.AccessToken(ctx) }}, nil
+}
+
+func automationIdentity(ctx context.Context) (automations.Identity, error) {
+	user, ok := auth.FromContext(ctx)
+	if !ok {
+		return automations.Identity{}, errors.New("no authenticated user")
+	}
+	id, err := uuid.Parse(user.ID)
+	if err != nil {
+		return automations.Identity{}, err
+	}
+	return automations.Identity{UserID: id, IsAdmin: user.IsAdmin, Token: func() (string, error) { return auth.AccessToken(ctx) }}, nil
 }
