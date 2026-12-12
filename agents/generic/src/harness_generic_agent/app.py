@@ -19,6 +19,7 @@ from .agent import agent_factory
 from .exchange import TokenExchanger
 from .executor import GenericAgentExecutor
 from .settings import Settings
+from .startup import BootstrapPrefetch, mark
 
 
 async def _no_lifespan(_app: FastAPI):
@@ -40,7 +41,16 @@ class GenericKAgentApp(KAgentApp):
         the fixed port would stop two local apps (or a privileged-port-free CI runner) from coexisting."""
         if self._local:
             return contextlib.asynccontextmanager(_no_lifespan)
-        return super()._readiness_lifespan()
+        readiness = super()._readiness_lifespan()
+
+        @contextlib.asynccontextmanager
+        async def lifespan(app: FastAPI):
+            mark("opening the readiness listener")
+            async with readiness(app):
+                mark("readiness listener open")
+                yield
+
+        return lifespan
 
     def build(self, local: bool = False) -> FastAPI:
         self._local = local
@@ -84,13 +94,20 @@ def build_local_app(settings: Settings, exchanger: TokenExchanger) -> FastAPI:
     return app.build(local=True)
 
 
-def serve_byo(settings: Settings, host: str, port: int, config_dir: str) -> None:
-    """Start as a Kagent BYO harness, the way `kagent-adk static` does (the config is compiled by the controller)."""
+def serve_byo(
+    settings: Settings, host: str, port: int, config_dir: str, prefetch: BootstrapPrefetch | None = None
+) -> None:
+    """Start as a Kagent BYO harness, the way `kagent-adk static` does (the config is compiled by the controller).
+    `prefetch` is the revision fetch `__main__` started before the imports; without one it runs here."""
     from kagent.adk.types import parse_config
     from kagent.core import KAgentConfig, bootstrap, configure_logging, instrument_app, materialize_from_bootstrap
     from kagent.core.telemetry import conv
 
-    materialize_from_bootstrap(config_dir)
+    if prefetch is not None:
+        prefetch.wait()
+    else:
+        materialize_from_bootstrap(config_dir)
+    mark("revision ready")
     with open(os.path.join(config_dir, "config.json")) as f:
         config = parse_config(json.load(f))
     runtime = config.runtime
@@ -108,6 +125,8 @@ def serve_byo(settings: Settings, host: str, port: int, config_dir: str) -> None
         stream=True,
         config=config,
     ).build()
+    mark("app built")
     bootstrap(conv.KagentRuntimeValues.BYO, fallback_name=card.name, config=runtime)
     instrument_app(app)
+    mark("telemetry ready; starting the server")
     uvicorn.run(app, host=host, port=port, log_level=runtime.log_level or "info", log_config=None)
