@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { AgentKind } from "./common_pb";
 import { file_harness_v1_common } from "./common_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/agent.proto.
  */
 export const file_harness_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("ChZoYXJuZXNzL3YxL2FnZW50LnByb3RvEgpoYXJuZXNzLnYxIk0KBU1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRINCgVyb3V0ZRgEIAEoCSJECgRUb29sEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGQoRcmVxdWlyZXNfYXBwcm92YWwYAyABKAgidAoJTWNwU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSHwoFdG9vbHMYBCADKAsyEC5oYXJuZXNzLnYxLlRvb2wSFwoPY3JlZGVudGlhbF9tb2RlGAUgASgJItoCCgVBZ2VudBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZBITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghpY29uX3VybBgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFgoObWNwX3NlcnZlcl9pZHMYBiADKAkSFAoMbWVtYmVyX25hbWVzGAcgAygJEhIKCnRlYW1fbmFtZXMYCCADKAkSHgoWY3JlZGVudGlhbF9kZXNjcmlwdGlvbhgJIAEoCRInCgZjaGFuZ2UYCiABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlEhwKFGFjY2VwdGVkX2lucHV0X3R5cGVzGAsgAygJEhQKDGRpc3BsYXlfbmFtZRgMIAEoCRIoCgV0b29scxgNIAMoCzIZLmhhcm5lc3MudjEuVG9vbFNlbGVjdGlvbiI6ChFMaXN0TW9kZWxzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJQChJMaXN0TW9kZWxzUmVzcG9uc2USIQoGbW9kZWxzGAEgAygLMhEuaGFybmVzcy52MS5Nb2RlbBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiOgoRTGlzdEFnZW50c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoSTGlzdEFnZW50c1Jlc3BvbnNlEiEKBmFnZW50cxgBIAMoCzIRLmhhcm5lc3MudjEuQWdlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEh0KFWF0dGFjaG1lbnRzX2F2YWlsYWJsZRgDIAEoCCI+ChVMaXN0TWNwU2VydmVyc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiWQoWTGlzdE1jcFNlcnZlcnNSZXNwb25zZRImCgdzZXJ2ZXJzGAEgAygLMhUuaGFybmVzcy52MS5NY3BTZXJ2ZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkgKH0xpc3RDcmVkZW50aWFsUmVmZXJlbmNlc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiTwogTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVzcG9uc2USEgoKcmVmZXJlbmNlcxgBIAMoCRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiNgoNVG9vbFNlbGVjdGlvbhIRCglzZXJ2ZXJfaWQYASABKAkSEgoKdG9vbF9uYW1lcxgCIAMoCSKjAgoPQWdlbnREZWZpbml0aW9uEgwKBG5hbWUYASABKAkSIwoEa2luZBgCIAEoDjIVLmhhcm5lc3MudjEuQWdlbnRLaW5kEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhAKCGljb25fdXJsGAQgASgJEhAKCG1vZGVsX2lkGAUgASgJEhQKDGluc3RydWN0aW9ucxgGIAEoCRIoCgV0b29scxgHIAMoCzIZLmhhcm5lc3MudjEuVG9vbFNlbGVjdGlvbhIdChVjcmVkZW50aWFsX3JlZmVyZW5jZXMYCCADKAkSFAoMbWVtYmVyX25hbWVzGAkgAygJEi8KDXRlYW1fc3RyYXRlZ3kYCiABKA4yGC5oYXJuZXNzLnYxLlRlYW1TdHJhdGVneSJyCg9BZ2VudENoYW5nZVNwZWMSLgoJb3BlcmF0aW9uGAEgASgOMhsuaGFybmVzcy52MS5DaGFuZ2VPcGVyYXRpb24SLwoKZGVmaW5pdGlvbhgCIAEoCzIbLmhhcm5lc3MudjEuQWdlbnREZWZpbml0aW9uIikKC1ByZXZpZXdGaWxlEgwKBHBhdGgYASABKAkSDAoEeWFtbBgCIAEoCSJIChlQcmV2aWV3QWdlbnRDaGFuZ2VSZXF1ZXN0EisKBmNoYW5nZRgBIAEoCzIbLmhhcm5lc3MudjEuQWdlbnRDaGFuZ2VTcGVjIlsKGlByZXZpZXdBZ2VudENoYW5nZVJlc3BvbnNlEiYKBWZpbGVzGAEgAygLMhcuaGFybmVzcy52MS5QcmV2aWV3RmlsZRIVCg1wcmV2aWV3X3Rva2VuGAIgASgJIlwKFk9wZW5BZ2VudENoYW5nZVJlcXVlc3QSKwoGY2hhbmdlGAEgASgLMhsuaGFybmVzcy52MS5BZ2VudENoYW5nZVNwZWMSFQoNcHJldmlld190b2tlbhgCIAEoCSJCChdPcGVuQWdlbnRDaGFuZ2VSZXNwb25zZRInCgZjaGFuZ2UYASABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlIioKFUdldEFnZW50Q2hhbmdlUmVxdWVzdBIRCgljaGFuZ2VfaWQYASABKAkiQQoWR2V0QWdlbnRDaGFuZ2VSZXNwb25zZRInCgZjaGFuZ2UYASABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlIoQBCgtBZ2VudENoYW5nZRIKCgJpZBgBIAEoCRIRCglwcl9udW1iZXIYAiABKAMSDgoGcHJfdXJsGAMgASgJEg0KBXN0YXRlGAQgASgJEhIKCmFnZW50X25hbWUYBSABKAkSIwoEa2luZBgGIAEoDjIVLmhhcm5lc3MudjEuQWdlbnRLaW5kKmcKDFRlYW1TdHJhdGVneRIdChlURUFNX1NUUkFURUdZX1VOU1BFQ0lGSUVEEAASGgoWVEVBTV9TVFJBVEVHWV9QQVJBTExFTBABEhwKGFRFQU1fU1RSQVRFR1lfU0VRVUVOVElBTBACKogBCg9DaGFuZ2VPcGVyYXRpb24SIAocQ0hBTkdFX09QRVJBVElPTl9VTlNQRUNJRklFRBAAEhsKF0NIQU5HRV9PUEVSQVRJT05fQ1JFQVRFEAESGQoVQ0hBTkdFX09QRVJBVElPTl9FRElUEAISGwoXQ0hBTkdFX09QRVJBVElPTl9ERUxFVEUQAzKSBQoMQWdlbnRTZXJ2aWNlEksKCkxpc3RNb2RlbHMSHS5oYXJuZXNzLnYxLkxpc3RNb2RlbHNSZXF1ZXN0Gh4uaGFybmVzcy52MS5MaXN0TW9kZWxzUmVzcG9uc2USSwoKTGlzdEFnZW50cxIdLmhhcm5lc3MudjEuTGlzdEFnZW50c1JlcXVlc3QaHi5oYXJuZXNzLnYxLkxpc3RBZ2VudHNSZXNwb25zZRJXCg5MaXN0TWNwU2VydmVycxIhLmhhcm5lc3MudjEuTGlzdE1jcFNlcnZlcnNSZXF1ZXN0GiIuaGFybmVzcy52MS5MaXN0TWNwU2VydmVyc1Jlc3BvbnNlEnUKGExpc3RDcmVkZW50aWFsUmVmZXJlbmNlcxIrLmhhcm5lc3MudjEuTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVxdWVzdBosLmhhcm5lc3MudjEuTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVzcG9uc2USYwoSUHJldmlld0FnZW50Q2hhbmdlEiUuaGFybmVzcy52MS5QcmV2aWV3QWdlbnRDaGFuZ2VSZXF1ZXN0GiYuaGFybmVzcy52MS5QcmV2aWV3QWdlbnRDaGFuZ2VSZXNwb25zZRJaCg9PcGVuQWdlbnRDaGFuZ2USIi5oYXJuZXNzLnYxLk9wZW5BZ2VudENoYW5nZVJlcXVlc3QaIy5oYXJuZXNzLnYxLk9wZW5BZ2VudENoYW5nZVJlc3BvbnNlElcKDkdldEFnZW50Q2hhbmdlEiEuaGFybmVzcy52MS5HZXRBZ2VudENoYW5nZVJlcXVlc3QaIi5oYXJuZXNzLnYxLkdldEFnZW50Q2hhbmdlUmVzcG9uc2VCRFpCZ2l0aHViLmNvbS9taXJjZWFudG9uL2EyYS1oYXJuZXNzL2JhY2tlbmQvZ2VuL2hhcm5lc3MvdjE7aGFybmVzc3YxYgZwcm90bzM", [file_harness_v1_common]);
+  fileDesc("ChZoYXJuZXNzL3YxL2FnZW50LnByb3RvEgpoYXJuZXNzLnYxIk0KBU1vZGVsEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRINCgVyb3V0ZRgEIAEoCSJECgRUb29sEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGQoRcmVxdWlyZXNfYXBwcm92YWwYAyABKAgidAoJTWNwU2VydmVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSHwoFdG9vbHMYBCADKAsyEC5oYXJuZXNzLnYxLlRvb2wSFwoPY3JlZGVudGlhbF9tb2RlGAUgASgJIoEDCgVBZ2VudBIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZBITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghpY29uX3VybBgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFgoObWNwX3NlcnZlcl9pZHMYBiADKAkSFAoMbWVtYmVyX25hbWVzGAcgAygJEhIKCnRlYW1fbmFtZXMYCCADKAkSHgoWY3JlZGVudGlhbF9kZXNjcmlwdGlvbhgJIAEoCRInCgZjaGFuZ2UYCiABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlEhwKFGFjY2VwdGVkX2lucHV0X3R5cGVzGAsgAygJEhQKDGRpc3BsYXlfbmFtZRgMIAEoCRIoCgV0b29scxgNIAMoCzIZLmhhcm5lc3MudjEuVG9vbFNlbGVjdGlvbhIQCghtb2RlbF9pZBgOIAEoCRITCgthcHBfbWFuYWdlZBgPIAEoCCI6ChFMaXN0TW9kZWxzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJQChJMaXN0TW9kZWxzUmVzcG9uc2USIQoGbW9kZWxzGAEgAygLMhEuaGFybmVzcy52MS5Nb2RlbBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiOgoRTGlzdEFnZW50c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoSTGlzdEFnZW50c1Jlc3BvbnNlEiEKBmFnZW50cxgBIAMoCzIRLmhhcm5lc3MudjEuQWdlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEh0KFWF0dGFjaG1lbnRzX2F2YWlsYWJsZRgDIAEoCCJPChVMaXN0TWNwU2VydmVyc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSDwoHY2F0YWxvZxgDIAEoCCJZChZMaXN0TWNwU2VydmVyc1Jlc3BvbnNlEiYKB3NlcnZlcnMYASADKAsyFS5oYXJuZXNzLnYxLk1jcFNlcnZlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiSAofTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJPCiBMaXN0Q3JlZGVudGlhbFJlZmVyZW5jZXNSZXNwb25zZRISCgpyZWZlcmVuY2VzGAEgAygJEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJTCg1Ub29sU2VsZWN0aW9uEhEKCXNlcnZlcl9pZBgBIAEoCRISCgp0b29sX25hbWVzGAIgAygJEhsKE2FwcHJvdmFsX3Rvb2xfbmFtZXMYAyADKAkiowIKD0FnZW50RGVmaW5pdGlvbhIMCgRuYW1lGAEgASgJEiMKBGtpbmQYAiABKA4yFS5oYXJuZXNzLnYxLkFnZW50S2luZBITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghpY29uX3VybBgEIAEoCRIQCghtb2RlbF9pZBgFIAEoCRIUCgxpbnN0cnVjdGlvbnMYBiABKAkSKAoFdG9vbHMYByADKAsyGS5oYXJuZXNzLnYxLlRvb2xTZWxlY3Rpb24SHQoVY3JlZGVudGlhbF9yZWZlcmVuY2VzGAggAygJEhQKDG1lbWJlcl9uYW1lcxgJIAMoCRIvCg10ZWFtX3N0cmF0ZWd5GAogASgOMhguaGFybmVzcy52MS5UZWFtU3RyYXRlZ3kicgoPQWdlbnRDaGFuZ2VTcGVjEi4KCW9wZXJhdGlvbhgBIAEoDjIbLmhhcm5lc3MudjEuQ2hhbmdlT3BlcmF0aW9uEi8KCmRlZmluaXRpb24YAiABKAsyGy5oYXJuZXNzLnYxLkFnZW50RGVmaW5pdGlvbiIpCgtQcmV2aWV3RmlsZRIMCgRwYXRoGAEgASgJEgwKBHlhbWwYAiABKAkiSAoZUHJldmlld0FnZW50Q2hhbmdlUmVxdWVzdBIrCgZjaGFuZ2UYASABKAsyGy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlU3BlYyKjAQoaUHJldmlld0FnZW50Q2hhbmdlUmVzcG9uc2USJgoFZmlsZXMYASADKAsyFy5oYXJuZXNzLnYxLlByZXZpZXdGaWxlEhUKDXByZXZpZXdfdG9rZW4YAiABKAkSLwoIbWVzc2FnZXMYAyADKAsyHS5oYXJuZXNzLnYxLlZhbGlkYXRpb25NZXNzYWdlEhUKDWRlbGV0ZWRfcGF0aHMYBCADKAkiRAoRVmFsaWRhdGlvbk1lc3NhZ2USEAoIc2V2ZXJpdHkYASABKAkSDAoEZmlsZRgCIAEoCRIPCgdtZXNzYWdlGAMgASgJIlwKFk9wZW5BZ2VudENoYW5nZVJlcXVlc3QSKwoGY2hhbmdlGAEgASgLMhsuaGFybmVzcy52MS5BZ2VudENoYW5nZVNwZWMSFQoNcHJldmlld190b2tlbhgCIAEoCSJCChdPcGVuQWdlbnRDaGFuZ2VSZXNwb25zZRInCgZjaGFuZ2UYASABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlIioKFUdldEFnZW50Q2hhbmdlUmVxdWVzdBIRCgljaGFuZ2VfaWQYASABKAkiQQoWR2V0QWdlbnRDaGFuZ2VSZXNwb25zZRInCgZjaGFuZ2UYASABKAsyFy5oYXJuZXNzLnYxLkFnZW50Q2hhbmdlIvsCCgtBZ2VudENoYW5nZRIKCgJpZBgBIAEoCRIRCglwcl9udW1iZXIYAiABKAMSDgoGcHJfdXJsGAMgASgJEg0KBXN0YXRlGAQgASgJEhIKCmFnZW50X25hbWUYBSABKAkSIwoEa2luZBgGIAEoDjIVLmhhcm5lc3MudjEuQWdlbnRLaW5kEhQKDHJlcXVlc3RlZF9ieRgHIAEoCRIuCglvcGVyYXRpb24YCCABKA4yGy5oYXJuZXNzLnYxLkNoYW5nZU9wZXJhdGlvbhIPCgdtZXNzYWdlGAkgASgJEg4KBmJyYW5jaBgKIAEoCRIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjb25kaXRpb25zGA0gAygLMhouaGFybmVzcy52MS5BZ2VudENvbmRpdGlvbiJPCg5BZ2VudENvbmRpdGlvbhIMCgR0eXBlGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIOCgZyZWFzb24YAyABKAkSDwoHbWVzc2FnZRgEIAEoCSIpChlHZXRBZ2VudERlZmluaXRpb25SZXF1ZXN0EgwKBG5hbWUYASABKAkiYgoaR2V0QWdlbnREZWZpbml0aW9uUmVzcG9uc2USLwoKZGVmaW5pdGlvbhgBIAEoCzIbLmhhcm5lc3MudjEuQWdlbnREZWZpbml0aW9uEhMKC2FwcF9tYW5hZ2VkGAIgASgIKmcKDFRlYW1TdHJhdGVneRIdChlURUFNX1NUUkFURUdZX1VOU1BFQ0lGSUVEEAASGgoWVEVBTV9TVFJBVEVHWV9QQVJBTExFTBABEhwKGFRFQU1fU1RSQVRFR1lfU0VRVUVOVElBTBACKogBCg9DaGFuZ2VPcGVyYXRpb24SIAocQ0hBTkdFX09QRVJBVElPTl9VTlNQRUNJRklFRBAAEhsKF0NIQU5HRV9PUEVSQVRJT05fQ1JFQVRFEAESGQoVQ0hBTkdFX09QRVJBVElPTl9FRElUEAISGwoXQ0hBTkdFX09QRVJBVElPTl9ERUxFVEUQAzL3BQoMQWdlbnRTZXJ2aWNlEksKCkxpc3RNb2RlbHMSHS5oYXJuZXNzLnYxLkxpc3RNb2RlbHNSZXF1ZXN0Gh4uaGFybmVzcy52MS5MaXN0TW9kZWxzUmVzcG9uc2USSwoKTGlzdEFnZW50cxIdLmhhcm5lc3MudjEuTGlzdEFnZW50c1JlcXVlc3QaHi5oYXJuZXNzLnYxLkxpc3RBZ2VudHNSZXNwb25zZRJXCg5MaXN0TWNwU2VydmVycxIhLmhhcm5lc3MudjEuTGlzdE1jcFNlcnZlcnNSZXF1ZXN0GiIuaGFybmVzcy52MS5MaXN0TWNwU2VydmVyc1Jlc3BvbnNlEnUKGExpc3RDcmVkZW50aWFsUmVmZXJlbmNlcxIrLmhhcm5lc3MudjEuTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVxdWVzdBosLmhhcm5lc3MudjEuTGlzdENyZWRlbnRpYWxSZWZlcmVuY2VzUmVzcG9uc2USYwoSUHJldmlld0FnZW50Q2hhbmdlEiUuaGFybmVzcy52MS5QcmV2aWV3QWdlbnRDaGFuZ2VSZXF1ZXN0GiYuaGFybmVzcy52MS5QcmV2aWV3QWdlbnRDaGFuZ2VSZXNwb25zZRJaCg9PcGVuQWdlbnRDaGFuZ2USIi5oYXJuZXNzLnYxLk9wZW5BZ2VudENoYW5nZVJlcXVlc3QaIy5oYXJuZXNzLnYxLk9wZW5BZ2VudENoYW5nZVJlc3BvbnNlElcKDkdldEFnZW50Q2hhbmdlEiEuaGFybmVzcy52MS5HZXRBZ2VudENoYW5nZVJlcXVlc3QaIi5oYXJuZXNzLnYxLkdldEFnZW50Q2hhbmdlUmVzcG9uc2USYwoSR2V0QWdlbnREZWZpbml0aW9uEiUuaGFybmVzcy52MS5HZXRBZ2VudERlZmluaXRpb25SZXF1ZXN0GiYuaGFybmVzcy52MS5HZXRBZ2VudERlZmluaXRpb25SZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_harness_v1_common]);
 
 /**
  * Model describes an allowlisted model in the picker.
@@ -196,6 +198,20 @@ export type Agent = Message<"harness.v1.Agent"> & {
    * @generated from field: repeated harness.v1.ToolSelection tools = 13;
    */
   tools: ToolSelection[];
+
+  /**
+   * Output-only model id of the agent's ModelConfig (empty for teams that delegate everything).
+   *
+   * @generated from field: string model_id = 14;
+   */
+  modelId: string;
+
+  /**
+   * Output-only: true when the app created the agent, so the app may edit or delete it (admins only).
+   *
+   * @generated from field: bool app_managed = 15;
+   */
+  appManaged: boolean;
 };
 
 /**
@@ -323,6 +339,14 @@ export type ListMcpServersRequest = Message<"harness.v1.ListMcpServersRequest"> 
    * @generated from field: string page_token = 2;
    */
   pageToken: string;
+
+  /**
+   * When true, returns the cluster's catalog of MCP servers and their tools for building an agent (New agent
+   * form). When false, returns the servers a model chat may use.
+   *
+   * @generated from field: bool catalog = 3;
+   */
+  catalog: boolean;
 };
 
 /**
@@ -419,6 +443,13 @@ export type ToolSelection = Message<"harness.v1.ToolSelection"> & {
    * @generated from field: repeated string tool_names = 2;
    */
   toolNames: string[];
+
+  /**
+   * The subset of tool_names that pauses for human approval before it runs.
+   *
+   * @generated from field: repeated string approval_tool_names = 3;
+   */
+  approvalToolNames: string[];
 };
 
 /**
@@ -574,6 +605,20 @@ export type PreviewAgentChangeResponse = Message<"harness.v1.PreviewAgentChangeR
    * @generated from field: string preview_token = 2;
    */
   previewToken: string;
+
+  /**
+   * Findings of the GitOps checks on the proposed files. A change with an ERROR cannot be opened.
+   *
+   * @generated from field: repeated harness.v1.ValidationMessage messages = 3;
+   */
+  messages: ValidationMessage[];
+
+  /**
+   * Paths the change would delete (delete operations and replaced files).
+   *
+   * @generated from field: repeated string deleted_paths = 4;
+   */
+  deletedPaths: string[];
 };
 
 /**
@@ -582,6 +627,37 @@ export type PreviewAgentChangeResponse = Message<"harness.v1.PreviewAgentChangeR
  */
 export const PreviewAgentChangeResponseSchema: GenMessage<PreviewAgentChangeResponse> = /*@__PURE__*/
   messageDesc(file_harness_v1_agent, 17);
+
+/**
+ * ValidationMessage is one finding of the GitOps checks.
+ *
+ * @generated from message harness.v1.ValidationMessage
+ */
+export type ValidationMessage = Message<"harness.v1.ValidationMessage"> & {
+  /**
+   * ERROR or WARN.
+   *
+   * @generated from field: string severity = 1;
+   */
+  severity: string;
+
+  /**
+   * @generated from field: string file = 2;
+   */
+  file: string;
+
+  /**
+   * @generated from field: string message = 3;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message harness.v1.ValidationMessage.
+ * Use `create(ValidationMessageSchema)` to create a new message.
+ */
+export const ValidationMessageSchema: GenMessage<ValidationMessage> = /*@__PURE__*/
+  messageDesc(file_harness_v1_agent, 18);
 
 /**
  * OpenAgentChangeRequest opens a PR for the previewed change.
@@ -605,7 +681,7 @@ export type OpenAgentChangeRequest = Message<"harness.v1.OpenAgentChangeRequest"
  * Use `create(OpenAgentChangeRequestSchema)` to create a new message.
  */
 export const OpenAgentChangeRequestSchema: GenMessage<OpenAgentChangeRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_agent, 18);
+  messageDesc(file_harness_v1_agent, 19);
 
 /**
  * OpenAgentChangeResponse identifies the newly opened PR.
@@ -624,7 +700,7 @@ export type OpenAgentChangeResponse = Message<"harness.v1.OpenAgentChangeRespons
  * Use `create(OpenAgentChangeResponseSchema)` to create a new message.
  */
 export const OpenAgentChangeResponseSchema: GenMessage<OpenAgentChangeResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_agent, 19);
+  messageDesc(file_harness_v1_agent, 20);
 
 /**
  * GetAgentChangeRequest identifies an agent change.
@@ -643,7 +719,7 @@ export type GetAgentChangeRequest = Message<"harness.v1.GetAgentChangeRequest"> 
  * Use `create(GetAgentChangeRequestSchema)` to create a new message.
  */
 export const GetAgentChangeRequestSchema: GenMessage<GetAgentChangeRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_agent, 20);
+  messageDesc(file_harness_v1_agent, 21);
 
 /**
  * GetAgentChangeResponse returns tracked PR and readiness state.
@@ -662,7 +738,7 @@ export type GetAgentChangeResponse = Message<"harness.v1.GetAgentChangeResponse"
  * Use `create(GetAgentChangeResponseSchema)` to create a new message.
  */
 export const GetAgentChangeResponseSchema: GenMessage<GetAgentChangeResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_agent, 21);
+  messageDesc(file_harness_v1_agent, 22);
 
 /**
  * AgentChange is output-only Git PR and rollout state.
@@ -686,6 +762,10 @@ export type AgentChange = Message<"harness.v1.AgentChange"> & {
   prUrl: string;
 
   /**
+   * pr_open (PR waiting for merge), merged (merged, Flux has not made the agent Ready yet), ready (Agent Ready with
+   * a current observedGeneration, or removed for a delete), failed (merged but not Ready after 30 minutes; still
+   * tracked and may turn ready), closed (PR closed without merging).
+   *
    * @generated from field: string state = 4;
    */
   state: string;
@@ -699,6 +779,48 @@ export type AgentChange = Message<"harness.v1.AgentChange"> & {
    * @generated from field: harness.v1.AgentKind kind = 6;
    */
   kind: AgentKind;
+
+  /**
+   * Harness username that requested the change.
+   *
+   * @generated from field: string requested_by = 7;
+   */
+  requestedBy: string;
+
+  /**
+   * @generated from field: harness.v1.ChangeOperation operation = 8;
+   */
+  operation: ChangeOperation;
+
+  /**
+   * Why the change is not ready yet: the first failing condition message of the live Agent (for example the
+   * ResolvedRefs message), or the failure reason. Shown in the PR-open card tooltip.
+   *
+   * @generated from field: string message = 9;
+   */
+  message: string;
+
+  /**
+   * @generated from field: string branch = 10;
+   */
+  branch: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 11;
+   */
+  createdAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 12;
+   */
+  updatedAt?: Timestamp;
+
+  /**
+   * The live Agent's conditions once it exists (Accepted, ResolvedRefs, Compatible, Ready).
+   *
+   * @generated from field: repeated harness.v1.AgentCondition conditions = 13;
+   */
+  conditions: AgentCondition[];
 };
 
 /**
@@ -706,7 +828,86 @@ export type AgentChange = Message<"harness.v1.AgentChange"> & {
  * Use `create(AgentChangeSchema)` to create a new message.
  */
 export const AgentChangeSchema: GenMessage<AgentChange> = /*@__PURE__*/
-  messageDesc(file_harness_v1_agent, 22);
+  messageDesc(file_harness_v1_agent, 23);
+
+/**
+ * AgentCondition is one status condition of the Kagent Agent resource.
+ *
+ * @generated from message harness.v1.AgentCondition
+ */
+export type AgentCondition = Message<"harness.v1.AgentCondition"> & {
+  /**
+   * @generated from field: string type = 1;
+   */
+  type: string;
+
+  /**
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string message = 4;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message harness.v1.AgentCondition.
+ * Use `create(AgentConditionSchema)` to create a new message.
+ */
+export const AgentConditionSchema: GenMessage<AgentCondition> = /*@__PURE__*/
+  messageDesc(file_harness_v1_agent, 24);
+
+/**
+ * GetAgentDefinitionRequest names an agent or team.
+ *
+ * @generated from message harness.v1.GetAgentDefinitionRequest
+ */
+export type GetAgentDefinitionRequest = Message<"harness.v1.GetAgentDefinitionRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message harness.v1.GetAgentDefinitionRequest.
+ * Use `create(GetAgentDefinitionRequestSchema)` to create a new message.
+ */
+export const GetAgentDefinitionRequestSchema: GenMessage<GetAgentDefinitionRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_agent, 25);
+
+/**
+ * GetAgentDefinitionResponse is the agent or team as defined in Git.
+ *
+ * @generated from message harness.v1.GetAgentDefinitionResponse
+ */
+export type GetAgentDefinitionResponse = Message<"harness.v1.GetAgentDefinitionResponse"> & {
+  /**
+   * @generated from field: harness.v1.AgentDefinition definition = 1;
+   */
+  definition?: AgentDefinition;
+
+  /**
+   * Whether the app created it and may change it.
+   *
+   * @generated from field: bool app_managed = 2;
+   */
+  appManaged: boolean;
+};
+
+/**
+ * Describes the message harness.v1.GetAgentDefinitionResponse.
+ * Use `create(GetAgentDefinitionResponseSchema)` to create a new message.
+ */
+export const GetAgentDefinitionResponseSchema: GenMessage<GetAgentDefinitionResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_agent, 26);
 
 /**
  * @generated from enum harness.v1.TeamStrategy
@@ -824,6 +1025,16 @@ export const AgentService: GenService<{
     methodKind: "unary";
     input: typeof GetAgentChangeRequestSchema;
     output: typeof GetAgentChangeResponseSchema;
+  },
+  /**
+   * GetAgentDefinition returns the definition of an agent or team as it is in Git, to prefill the edit form.
+   *
+   * @generated from rpc harness.v1.AgentService.GetAgentDefinition
+   */
+  getAgentDefinition: {
+    methodKind: "unary";
+    input: typeof GetAgentDefinitionRequestSchema;
+    output: typeof GetAgentDefinitionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_harness_v1_agent, 0);

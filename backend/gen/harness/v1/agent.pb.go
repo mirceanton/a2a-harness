@@ -9,6 +9,7 @@ package harnessv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -349,7 +350,11 @@ type Agent struct {
 	// Output-only user-facing name; name remains the stable catalog identifier.
 	DisplayName string `protobuf:"bytes,12,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Output-only per-server tools made available to this agent.
-	Tools         []*ToolSelection `protobuf:"bytes,13,rep,name=tools,proto3" json:"tools,omitempty"`
+	Tools []*ToolSelection `protobuf:"bytes,13,rep,name=tools,proto3" json:"tools,omitempty"`
+	// Output-only model id of the agent's ModelConfig (empty for teams that delegate everything).
+	ModelId string `protobuf:"bytes,14,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	// Output-only: true when the app created the agent, so the app may edit or delete it (admins only).
+	AppManaged    bool `protobuf:"varint,15,opt,name=app_managed,json=appManaged,proto3" json:"app_managed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -473,6 +478,20 @@ func (x *Agent) GetTools() []*ToolSelection {
 		return x.Tools
 	}
 	return nil
+}
+
+func (x *Agent) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *Agent) GetAppManaged() bool {
+	if x != nil {
+		return x.AppManaged
+	}
+	return false
 }
 
 // ListModelsRequest requests a page of allowlisted models.
@@ -698,9 +717,12 @@ func (x *ListAgentsResponse) GetAttachmentsAvailable() bool {
 
 // ListMcpServersRequest requests a page of MCP servers.
 type ListMcpServersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PageSize  int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// When true, returns the cluster's catalog of MCP servers and their tools for building an agent (New agent
+	// form). When false, returns the servers a model chat may use.
+	Catalog       bool `protobuf:"varint,3,opt,name=catalog,proto3" json:"catalog,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -747,6 +769,13 @@ func (x *ListMcpServersRequest) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *ListMcpServersRequest) GetCatalog() bool {
+	if x != nil {
+		return x.Catalog
+	}
+	return false
 }
 
 // ListMcpServersResponse returns servers and their tools.
@@ -910,11 +939,13 @@ func (x *ListCredentialReferencesResponse) GetNextPageToken() string {
 
 // ToolSelection identifies tools enabled on one server.
 type ToolSelection struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ServerId      string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	ToolNames     []string               `protobuf:"bytes,2,rep,name=tool_names,json=toolNames,proto3" json:"tool_names,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ServerId  string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	ToolNames []string               `protobuf:"bytes,2,rep,name=tool_names,json=toolNames,proto3" json:"tool_names,omitempty"`
+	// The subset of tool_names that pauses for human approval before it runs.
+	ApprovalToolNames []string `protobuf:"bytes,3,rep,name=approval_tool_names,json=approvalToolNames,proto3" json:"approval_tool_names,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ToolSelection) Reset() {
@@ -957,6 +988,13 @@ func (x *ToolSelection) GetServerId() string {
 func (x *ToolSelection) GetToolNames() []string {
 	if x != nil {
 		return x.ToolNames
+	}
+	return nil
+}
+
+func (x *ToolSelection) GetApprovalToolNames() []string {
+	if x != nil {
+		return x.ApprovalToolNames
 	}
 	return nil
 }
@@ -1231,9 +1269,13 @@ func (x *PreviewAgentChangeRequest) GetChange() *AgentChangeSpec {
 
 // PreviewAgentChangeResponse includes files and a token binding the preview.
 type PreviewAgentChangeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Files         []*PreviewFile         `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
-	PreviewToken  string                 `protobuf:"bytes,2,opt,name=preview_token,json=previewToken,proto3" json:"preview_token,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Files        []*PreviewFile         `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	PreviewToken string                 `protobuf:"bytes,2,opt,name=preview_token,json=previewToken,proto3" json:"preview_token,omitempty"`
+	// Findings of the GitOps checks on the proposed files. A change with an ERROR cannot be opened.
+	Messages []*ValidationMessage `protobuf:"bytes,3,rep,name=messages,proto3" json:"messages,omitempty"`
+	// Paths the change would delete (delete operations and replaced files).
+	DeletedPaths  []string `protobuf:"bytes,4,rep,name=deleted_paths,json=deletedPaths,proto3" json:"deleted_paths,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1282,6 +1324,82 @@ func (x *PreviewAgentChangeResponse) GetPreviewToken() string {
 	return ""
 }
 
+func (x *PreviewAgentChangeResponse) GetMessages() []*ValidationMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+func (x *PreviewAgentChangeResponse) GetDeletedPaths() []string {
+	if x != nil {
+		return x.DeletedPaths
+	}
+	return nil
+}
+
+// ValidationMessage is one finding of the GitOps checks.
+type ValidationMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ERROR or WARN.
+	Severity      string `protobuf:"bytes,1,opt,name=severity,proto3" json:"severity,omitempty"`
+	File          string `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	Message       string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidationMessage) Reset() {
+	*x = ValidationMessage{}
+	mi := &file_harness_v1_agent_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidationMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidationMessage) ProtoMessage() {}
+
+func (x *ValidationMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_agent_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidationMessage.ProtoReflect.Descriptor instead.
+func (*ValidationMessage) Descriptor() ([]byte, []int) {
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ValidationMessage) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *ValidationMessage) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *ValidationMessage) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 // OpenAgentChangeRequest opens a PR for the previewed change.
 type OpenAgentChangeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1293,7 +1411,7 @@ type OpenAgentChangeRequest struct {
 
 func (x *OpenAgentChangeRequest) Reset() {
 	*x = OpenAgentChangeRequest{}
-	mi := &file_harness_v1_agent_proto_msgTypes[18]
+	mi := &file_harness_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1305,7 +1423,7 @@ func (x *OpenAgentChangeRequest) String() string {
 func (*OpenAgentChangeRequest) ProtoMessage() {}
 
 func (x *OpenAgentChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_agent_proto_msgTypes[18]
+	mi := &file_harness_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1318,7 +1436,7 @@ func (x *OpenAgentChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenAgentChangeRequest.ProtoReflect.Descriptor instead.
 func (*OpenAgentChangeRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *OpenAgentChangeRequest) GetChange() *AgentChangeSpec {
@@ -1345,7 +1463,7 @@ type OpenAgentChangeResponse struct {
 
 func (x *OpenAgentChangeResponse) Reset() {
 	*x = OpenAgentChangeResponse{}
-	mi := &file_harness_v1_agent_proto_msgTypes[19]
+	mi := &file_harness_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1357,7 +1475,7 @@ func (x *OpenAgentChangeResponse) String() string {
 func (*OpenAgentChangeResponse) ProtoMessage() {}
 
 func (x *OpenAgentChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_agent_proto_msgTypes[19]
+	mi := &file_harness_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1370,7 +1488,7 @@ func (x *OpenAgentChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenAgentChangeResponse.ProtoReflect.Descriptor instead.
 func (*OpenAgentChangeResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *OpenAgentChangeResponse) GetChange() *AgentChange {
@@ -1390,7 +1508,7 @@ type GetAgentChangeRequest struct {
 
 func (x *GetAgentChangeRequest) Reset() {
 	*x = GetAgentChangeRequest{}
-	mi := &file_harness_v1_agent_proto_msgTypes[20]
+	mi := &file_harness_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1402,7 +1520,7 @@ func (x *GetAgentChangeRequest) String() string {
 func (*GetAgentChangeRequest) ProtoMessage() {}
 
 func (x *GetAgentChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_agent_proto_msgTypes[20]
+	mi := &file_harness_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1415,7 +1533,7 @@ func (x *GetAgentChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAgentChangeRequest.ProtoReflect.Descriptor instead.
 func (*GetAgentChangeRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetAgentChangeRequest) GetChangeId() string {
@@ -1435,7 +1553,7 @@ type GetAgentChangeResponse struct {
 
 func (x *GetAgentChangeResponse) Reset() {
 	*x = GetAgentChangeResponse{}
-	mi := &file_harness_v1_agent_proto_msgTypes[21]
+	mi := &file_harness_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1447,7 +1565,7 @@ func (x *GetAgentChangeResponse) String() string {
 func (*GetAgentChangeResponse) ProtoMessage() {}
 
 func (x *GetAgentChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_agent_proto_msgTypes[21]
+	mi := &file_harness_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1460,7 +1578,7 @@ func (x *GetAgentChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAgentChangeResponse.ProtoReflect.Descriptor instead.
 func (*GetAgentChangeResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetAgentChangeResponse) GetChange() *AgentChange {
@@ -1472,20 +1590,34 @@ func (x *GetAgentChangeResponse) GetChange() *AgentChange {
 
 // AgentChange is output-only Git PR and rollout state.
 type AgentChange struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	PrNumber      int64                  `protobuf:"varint,2,opt,name=pr_number,json=prNumber,proto3" json:"pr_number,omitempty"`
-	PrUrl         string                 `protobuf:"bytes,3,opt,name=pr_url,json=prUrl,proto3" json:"pr_url,omitempty"`
-	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
-	AgentName     string                 `protobuf:"bytes,5,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
-	Kind          AgentKind              `protobuf:"varint,6,opt,name=kind,proto3,enum=harness.v1.AgentKind" json:"kind,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	PrNumber int64                  `protobuf:"varint,2,opt,name=pr_number,json=prNumber,proto3" json:"pr_number,omitempty"`
+	PrUrl    string                 `protobuf:"bytes,3,opt,name=pr_url,json=prUrl,proto3" json:"pr_url,omitempty"`
+	// pr_open (PR waiting for merge), merged (merged, Flux has not made the agent Ready yet), ready (Agent Ready with
+	// a current observedGeneration, or removed for a delete), failed (merged but not Ready after 30 minutes; still
+	// tracked and may turn ready), closed (PR closed without merging).
+	State     string    `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	AgentName string    `protobuf:"bytes,5,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
+	Kind      AgentKind `protobuf:"varint,6,opt,name=kind,proto3,enum=harness.v1.AgentKind" json:"kind,omitempty"`
+	// Harness username that requested the change.
+	RequestedBy string          `protobuf:"bytes,7,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	Operation   ChangeOperation `protobuf:"varint,8,opt,name=operation,proto3,enum=harness.v1.ChangeOperation" json:"operation,omitempty"`
+	// Why the change is not ready yet: the first failing condition message of the live Agent (for example the
+	// ResolvedRefs message), or the failure reason. Shown in the PR-open card tooltip.
+	Message   string                 `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	Branch    string                 `protobuf:"bytes,10,opt,name=branch,proto3" json:"branch,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The live Agent's conditions once it exists (Accepted, ResolvedRefs, Compatible, Ready).
+	Conditions    []*AgentCondition `protobuf:"bytes,13,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentChange) Reset() {
 	*x = AgentChange{}
-	mi := &file_harness_v1_agent_proto_msgTypes[22]
+	mi := &file_harness_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1629,7 @@ func (x *AgentChange) String() string {
 func (*AgentChange) ProtoMessage() {}
 
 func (x *AgentChange) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_agent_proto_msgTypes[22]
+	mi := &file_harness_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1642,7 @@ func (x *AgentChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentChange.ProtoReflect.Descriptor instead.
 func (*AgentChange) Descriptor() ([]byte, []int) {
-	return file_harness_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AgentChange) GetId() string {
@@ -1555,12 +1687,229 @@ func (x *AgentChange) GetKind() AgentKind {
 	return AgentKind_AGENT_KIND_UNSPECIFIED
 }
 
+func (x *AgentChange) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
+}
+
+func (x *AgentChange) GetOperation() ChangeOperation {
+	if x != nil {
+		return x.Operation
+	}
+	return ChangeOperation_CHANGE_OPERATION_UNSPECIFIED
+}
+
+func (x *AgentChange) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *AgentChange) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *AgentChange) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *AgentChange) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *AgentChange) GetConditions() []*AgentCondition {
+	if x != nil {
+		return x.Conditions
+	}
+	return nil
+}
+
+// AgentCondition is one status condition of the Kagent Agent resource.
+type AgentCondition struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Message       string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentCondition) Reset() {
+	*x = AgentCondition{}
+	mi := &file_harness_v1_agent_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentCondition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentCondition) ProtoMessage() {}
+
+func (x *AgentCondition) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_agent_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentCondition.ProtoReflect.Descriptor instead.
+func (*AgentCondition) Descriptor() ([]byte, []int) {
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *AgentCondition) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *AgentCondition) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *AgentCondition) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AgentCondition) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+// GetAgentDefinitionRequest names an agent or team.
+type GetAgentDefinitionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentDefinitionRequest) Reset() {
+	*x = GetAgentDefinitionRequest{}
+	mi := &file_harness_v1_agent_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentDefinitionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentDefinitionRequest) ProtoMessage() {}
+
+func (x *GetAgentDefinitionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_agent_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentDefinitionRequest.ProtoReflect.Descriptor instead.
+func (*GetAgentDefinitionRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetAgentDefinitionRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// GetAgentDefinitionResponse is the agent or team as defined in Git.
+type GetAgentDefinitionResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Definition *AgentDefinition       `protobuf:"bytes,1,opt,name=definition,proto3" json:"definition,omitempty"`
+	// Whether the app created it and may change it.
+	AppManaged    bool `protobuf:"varint,2,opt,name=app_managed,json=appManaged,proto3" json:"app_managed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentDefinitionResponse) Reset() {
+	*x = GetAgentDefinitionResponse{}
+	mi := &file_harness_v1_agent_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentDefinitionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentDefinitionResponse) ProtoMessage() {}
+
+func (x *GetAgentDefinitionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_agent_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentDefinitionResponse.ProtoReflect.Descriptor instead.
+func (*GetAgentDefinitionResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_agent_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetAgentDefinitionResponse) GetDefinition() *AgentDefinition {
+	if x != nil {
+		return x.Definition
+	}
+	return nil
+}
+
+func (x *GetAgentDefinitionResponse) GetAppManaged() bool {
+	if x != nil {
+		return x.AppManaged
+	}
+	return false
+}
+
 var File_harness_v1_agent_proto protoreflect.FileDescriptor
 
 const file_harness_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"\x16harness/v1/agent.proto\x12\n" +
-	"harness.v1\x1a\x17harness/v1/common.proto\"r\n" +
+	"harness.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17harness/v1/common.proto\"r\n" +
 	"\x05Model\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
@@ -1575,7 +1924,7 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12&\n" +
 	"\x05tools\x18\x04 \x03(\v2\x10.harness.v1.ToolR\x05tools\x12'\n" +
-	"\x0fcredential_mode\x18\x05 \x01(\tR\x0ecredentialMode\"\xf1\x03\n" +
+	"\x0fcredential_mode\x18\x05 \x01(\tR\x0ecredentialMode\"\xad\x04\n" +
 	"\x05Agent\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12)\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x15.harness.v1.AgentKindR\x04kind\x12 \n" +
@@ -1591,7 +1940,10 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	" \x01(\v2\x17.harness.v1.AgentChangeR\x06change\x120\n" +
 	"\x14accepted_input_types\x18\v \x03(\tR\x12acceptedInputTypes\x12!\n" +
 	"\fdisplay_name\x18\f \x01(\tR\vdisplayName\x12/\n" +
-	"\x05tools\x18\r \x03(\v2\x19.harness.v1.ToolSelectionR\x05tools\"O\n" +
+	"\x05tools\x18\r \x03(\v2\x19.harness.v1.ToolSelectionR\x05tools\x12\x19\n" +
+	"\bmodel_id\x18\x0e \x01(\tR\amodelId\x12\x1f\n" +
+	"\vapp_managed\x18\x0f \x01(\bR\n" +
+	"appManaged\"O\n" +
 	"\x11ListModelsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1606,11 +1958,12 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x12ListAgentsResponse\x12)\n" +
 	"\x06agents\x18\x01 \x03(\v2\x11.harness.v1.AgentR\x06agents\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x123\n" +
-	"\x15attachments_available\x18\x03 \x01(\bR\x14attachmentsAvailable\"S\n" +
+	"\x15attachments_available\x18\x03 \x01(\bR\x14attachmentsAvailable\"m\n" +
 	"\x15ListMcpServersRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"q\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x18\n" +
+	"\acatalog\x18\x03 \x01(\bR\acatalog\"q\n" +
 	"\x16ListMcpServersResponse\x12/\n" +
 	"\aservers\x18\x01 \x03(\v2\x15.harness.v1.McpServerR\aservers\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"]\n" +
@@ -1622,11 +1975,12 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"references\x18\x01 \x03(\tR\n" +
 	"references\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"K\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"{\n" +
 	"\rToolSelection\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x1d\n" +
 	"\n" +
-	"tool_names\x18\x02 \x03(\tR\ttoolNames\"\x94\x03\n" +
+	"tool_names\x18\x02 \x03(\tR\ttoolNames\x12.\n" +
+	"\x13approval_tool_names\x18\x03 \x03(\tR\x11approvalToolNames\"\x94\x03\n" +
 	"\x0fAgentDefinition\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12)\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x15.harness.v1.AgentKindR\x04kind\x12 \n" +
@@ -1648,10 +2002,16 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04yaml\x18\x02 \x01(\tR\x04yaml\"P\n" +
 	"\x19PreviewAgentChangeRequest\x123\n" +
-	"\x06change\x18\x01 \x01(\v2\x1b.harness.v1.AgentChangeSpecR\x06change\"p\n" +
+	"\x06change\x18\x01 \x01(\v2\x1b.harness.v1.AgentChangeSpecR\x06change\"\xd0\x01\n" +
 	"\x1aPreviewAgentChangeResponse\x12-\n" +
 	"\x05files\x18\x01 \x03(\v2\x17.harness.v1.PreviewFileR\x05files\x12#\n" +
-	"\rpreview_token\x18\x02 \x01(\tR\fpreviewToken\"r\n" +
+	"\rpreview_token\x18\x02 \x01(\tR\fpreviewToken\x129\n" +
+	"\bmessages\x18\x03 \x03(\v2\x1d.harness.v1.ValidationMessageR\bmessages\x12#\n" +
+	"\rdeleted_paths\x18\x04 \x03(\tR\fdeletedPaths\"]\n" +
+	"\x11ValidationMessage\x12\x1a\n" +
+	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x12\n" +
+	"\x04file\x18\x02 \x01(\tR\x04file\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"r\n" +
 	"\x16OpenAgentChangeRequest\x123\n" +
 	"\x06change\x18\x01 \x01(\v2\x1b.harness.v1.AgentChangeSpecR\x06change\x12#\n" +
 	"\rpreview_token\x18\x02 \x01(\tR\fpreviewToken\"J\n" +
@@ -1660,7 +2020,7 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x15GetAgentChangeRequest\x12\x1b\n" +
 	"\tchange_id\x18\x01 \x01(\tR\bchangeId\"I\n" +
 	"\x16GetAgentChangeResponse\x12/\n" +
-	"\x06change\x18\x01 \x01(\v2\x17.harness.v1.AgentChangeR\x06change\"\xb1\x01\n" +
+	"\x06change\x18\x01 \x01(\v2\x17.harness.v1.AgentChangeR\x06change\"\xf3\x03\n" +
 	"\vAgentChange\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tpr_number\x18\x02 \x01(\x03R\bprNumber\x12\x15\n" +
@@ -1668,7 +2028,32 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x05state\x18\x04 \x01(\tR\x05state\x12\x1d\n" +
 	"\n" +
 	"agent_name\x18\x05 \x01(\tR\tagentName\x12)\n" +
-	"\x04kind\x18\x06 \x01(\x0e2\x15.harness.v1.AgentKindR\x04kind*g\n" +
+	"\x04kind\x18\x06 \x01(\x0e2\x15.harness.v1.AgentKindR\x04kind\x12!\n" +
+	"\frequested_by\x18\a \x01(\tR\vrequestedBy\x129\n" +
+	"\toperation\x18\b \x01(\x0e2\x1b.harness.v1.ChangeOperationR\toperation\x12\x18\n" +
+	"\amessage\x18\t \x01(\tR\amessage\x12\x16\n" +
+	"\x06branch\x18\n" +
+	" \x01(\tR\x06branch\x129\n" +
+	"\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
+	"\n" +
+	"conditions\x18\r \x03(\v2\x1a.harness.v1.AgentConditionR\n" +
+	"conditions\"n\n" +
+	"\x0eAgentCondition\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"/\n" +
+	"\x19GetAgentDefinitionRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"z\n" +
+	"\x1aGetAgentDefinitionResponse\x12;\n" +
+	"\n" +
+	"definition\x18\x01 \x01(\v2\x1b.harness.v1.AgentDefinitionR\n" +
+	"definition\x12\x1f\n" +
+	"\vapp_managed\x18\x02 \x01(\bR\n" +
+	"appManaged*g\n" +
 	"\fTeamStrategy\x12\x1d\n" +
 	"\x19TEAM_STRATEGY_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16TEAM_STRATEGY_PARALLEL\x10\x01\x12\x1c\n" +
@@ -1677,7 +2062,7 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x1cCHANGE_OPERATION_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17CHANGE_OPERATION_CREATE\x10\x01\x12\x19\n" +
 	"\x15CHANGE_OPERATION_EDIT\x10\x02\x12\x1b\n" +
-	"\x17CHANGE_OPERATION_DELETE\x10\x032\x92\x05\n" +
+	"\x17CHANGE_OPERATION_DELETE\x10\x032\xf7\x05\n" +
 	"\fAgentService\x12K\n" +
 	"\n" +
 	"ListModels\x12\x1d.harness.v1.ListModelsRequest\x1a\x1e.harness.v1.ListModelsResponse\x12K\n" +
@@ -1687,7 +2072,8 @@ const file_harness_v1_agent_proto_rawDesc = "" +
 	"\x18ListCredentialReferences\x12+.harness.v1.ListCredentialReferencesRequest\x1a,.harness.v1.ListCredentialReferencesResponse\x12c\n" +
 	"\x12PreviewAgentChange\x12%.harness.v1.PreviewAgentChangeRequest\x1a&.harness.v1.PreviewAgentChangeResponse\x12Z\n" +
 	"\x0fOpenAgentChange\x12\".harness.v1.OpenAgentChangeRequest\x1a#.harness.v1.OpenAgentChangeResponse\x12W\n" +
-	"\x0eGetAgentChange\x12!.harness.v1.GetAgentChangeRequest\x1a\".harness.v1.GetAgentChangeResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
+	"\x0eGetAgentChange\x12!.harness.v1.GetAgentChangeRequest\x1a\".harness.v1.GetAgentChangeResponse\x12c\n" +
+	"\x12GetAgentDefinition\x12%.harness.v1.GetAgentDefinitionRequest\x1a&.harness.v1.GetAgentDefinitionResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
 
 var (
 	file_harness_v1_agent_proto_rawDescOnce sync.Once
@@ -1702,7 +2088,7 @@ func file_harness_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_harness_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_harness_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_harness_v1_agent_proto_goTypes = []any{
 	(TeamStrategy)(0),                        // 0: harness.v1.TeamStrategy
 	(ChangeOperation)(0),                     // 1: harness.v1.ChangeOperation
@@ -1724,51 +2110,64 @@ var file_harness_v1_agent_proto_goTypes = []any{
 	(*PreviewFile)(nil),                      // 17: harness.v1.PreviewFile
 	(*PreviewAgentChangeRequest)(nil),        // 18: harness.v1.PreviewAgentChangeRequest
 	(*PreviewAgentChangeResponse)(nil),       // 19: harness.v1.PreviewAgentChangeResponse
-	(*OpenAgentChangeRequest)(nil),           // 20: harness.v1.OpenAgentChangeRequest
-	(*OpenAgentChangeResponse)(nil),          // 21: harness.v1.OpenAgentChangeResponse
-	(*GetAgentChangeRequest)(nil),            // 22: harness.v1.GetAgentChangeRequest
-	(*GetAgentChangeResponse)(nil),           // 23: harness.v1.GetAgentChangeResponse
-	(*AgentChange)(nil),                      // 24: harness.v1.AgentChange
-	(AgentKind)(0),                           // 25: harness.v1.AgentKind
+	(*ValidationMessage)(nil),                // 20: harness.v1.ValidationMessage
+	(*OpenAgentChangeRequest)(nil),           // 21: harness.v1.OpenAgentChangeRequest
+	(*OpenAgentChangeResponse)(nil),          // 22: harness.v1.OpenAgentChangeResponse
+	(*GetAgentChangeRequest)(nil),            // 23: harness.v1.GetAgentChangeRequest
+	(*GetAgentChangeResponse)(nil),           // 24: harness.v1.GetAgentChangeResponse
+	(*AgentChange)(nil),                      // 25: harness.v1.AgentChange
+	(*AgentCondition)(nil),                   // 26: harness.v1.AgentCondition
+	(*GetAgentDefinitionRequest)(nil),        // 27: harness.v1.GetAgentDefinitionRequest
+	(*GetAgentDefinitionResponse)(nil),       // 28: harness.v1.GetAgentDefinitionResponse
+	(AgentKind)(0),                           // 29: harness.v1.AgentKind
+	(*timestamppb.Timestamp)(nil),            // 30: google.protobuf.Timestamp
 }
 var file_harness_v1_agent_proto_depIdxs = []int32{
 	3,  // 0: harness.v1.McpServer.tools:type_name -> harness.v1.Tool
-	25, // 1: harness.v1.Agent.kind:type_name -> harness.v1.AgentKind
-	24, // 2: harness.v1.Agent.change:type_name -> harness.v1.AgentChange
+	29, // 1: harness.v1.Agent.kind:type_name -> harness.v1.AgentKind
+	25, // 2: harness.v1.Agent.change:type_name -> harness.v1.AgentChange
 	14, // 3: harness.v1.Agent.tools:type_name -> harness.v1.ToolSelection
 	2,  // 4: harness.v1.ListModelsResponse.models:type_name -> harness.v1.Model
 	5,  // 5: harness.v1.ListAgentsResponse.agents:type_name -> harness.v1.Agent
 	4,  // 6: harness.v1.ListMcpServersResponse.servers:type_name -> harness.v1.McpServer
-	25, // 7: harness.v1.AgentDefinition.kind:type_name -> harness.v1.AgentKind
+	29, // 7: harness.v1.AgentDefinition.kind:type_name -> harness.v1.AgentKind
 	14, // 8: harness.v1.AgentDefinition.tools:type_name -> harness.v1.ToolSelection
 	0,  // 9: harness.v1.AgentDefinition.team_strategy:type_name -> harness.v1.TeamStrategy
 	1,  // 10: harness.v1.AgentChangeSpec.operation:type_name -> harness.v1.ChangeOperation
 	15, // 11: harness.v1.AgentChangeSpec.definition:type_name -> harness.v1.AgentDefinition
 	16, // 12: harness.v1.PreviewAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
 	17, // 13: harness.v1.PreviewAgentChangeResponse.files:type_name -> harness.v1.PreviewFile
-	16, // 14: harness.v1.OpenAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
-	24, // 15: harness.v1.OpenAgentChangeResponse.change:type_name -> harness.v1.AgentChange
-	24, // 16: harness.v1.GetAgentChangeResponse.change:type_name -> harness.v1.AgentChange
-	25, // 17: harness.v1.AgentChange.kind:type_name -> harness.v1.AgentKind
-	6,  // 18: harness.v1.AgentService.ListModels:input_type -> harness.v1.ListModelsRequest
-	8,  // 19: harness.v1.AgentService.ListAgents:input_type -> harness.v1.ListAgentsRequest
-	10, // 20: harness.v1.AgentService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
-	12, // 21: harness.v1.AgentService.ListCredentialReferences:input_type -> harness.v1.ListCredentialReferencesRequest
-	18, // 22: harness.v1.AgentService.PreviewAgentChange:input_type -> harness.v1.PreviewAgentChangeRequest
-	20, // 23: harness.v1.AgentService.OpenAgentChange:input_type -> harness.v1.OpenAgentChangeRequest
-	22, // 24: harness.v1.AgentService.GetAgentChange:input_type -> harness.v1.GetAgentChangeRequest
-	7,  // 25: harness.v1.AgentService.ListModels:output_type -> harness.v1.ListModelsResponse
-	9,  // 26: harness.v1.AgentService.ListAgents:output_type -> harness.v1.ListAgentsResponse
-	11, // 27: harness.v1.AgentService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
-	13, // 28: harness.v1.AgentService.ListCredentialReferences:output_type -> harness.v1.ListCredentialReferencesResponse
-	19, // 29: harness.v1.AgentService.PreviewAgentChange:output_type -> harness.v1.PreviewAgentChangeResponse
-	21, // 30: harness.v1.AgentService.OpenAgentChange:output_type -> harness.v1.OpenAgentChangeResponse
-	23, // 31: harness.v1.AgentService.GetAgentChange:output_type -> harness.v1.GetAgentChangeResponse
-	25, // [25:32] is the sub-list for method output_type
-	18, // [18:25] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	20, // 14: harness.v1.PreviewAgentChangeResponse.messages:type_name -> harness.v1.ValidationMessage
+	16, // 15: harness.v1.OpenAgentChangeRequest.change:type_name -> harness.v1.AgentChangeSpec
+	25, // 16: harness.v1.OpenAgentChangeResponse.change:type_name -> harness.v1.AgentChange
+	25, // 17: harness.v1.GetAgentChangeResponse.change:type_name -> harness.v1.AgentChange
+	29, // 18: harness.v1.AgentChange.kind:type_name -> harness.v1.AgentKind
+	1,  // 19: harness.v1.AgentChange.operation:type_name -> harness.v1.ChangeOperation
+	30, // 20: harness.v1.AgentChange.created_at:type_name -> google.protobuf.Timestamp
+	30, // 21: harness.v1.AgentChange.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 22: harness.v1.AgentChange.conditions:type_name -> harness.v1.AgentCondition
+	15, // 23: harness.v1.GetAgentDefinitionResponse.definition:type_name -> harness.v1.AgentDefinition
+	6,  // 24: harness.v1.AgentService.ListModels:input_type -> harness.v1.ListModelsRequest
+	8,  // 25: harness.v1.AgentService.ListAgents:input_type -> harness.v1.ListAgentsRequest
+	10, // 26: harness.v1.AgentService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
+	12, // 27: harness.v1.AgentService.ListCredentialReferences:input_type -> harness.v1.ListCredentialReferencesRequest
+	18, // 28: harness.v1.AgentService.PreviewAgentChange:input_type -> harness.v1.PreviewAgentChangeRequest
+	21, // 29: harness.v1.AgentService.OpenAgentChange:input_type -> harness.v1.OpenAgentChangeRequest
+	23, // 30: harness.v1.AgentService.GetAgentChange:input_type -> harness.v1.GetAgentChangeRequest
+	27, // 31: harness.v1.AgentService.GetAgentDefinition:input_type -> harness.v1.GetAgentDefinitionRequest
+	7,  // 32: harness.v1.AgentService.ListModels:output_type -> harness.v1.ListModelsResponse
+	9,  // 33: harness.v1.AgentService.ListAgents:output_type -> harness.v1.ListAgentsResponse
+	11, // 34: harness.v1.AgentService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
+	13, // 35: harness.v1.AgentService.ListCredentialReferences:output_type -> harness.v1.ListCredentialReferencesResponse
+	19, // 36: harness.v1.AgentService.PreviewAgentChange:output_type -> harness.v1.PreviewAgentChangeResponse
+	22, // 37: harness.v1.AgentService.OpenAgentChange:output_type -> harness.v1.OpenAgentChangeResponse
+	24, // 38: harness.v1.AgentService.GetAgentChange:output_type -> harness.v1.GetAgentChangeResponse
+	28, // 39: harness.v1.AgentService.GetAgentDefinition:output_type -> harness.v1.GetAgentDefinitionResponse
+	32, // [32:40] is the sub-list for method output_type
+	24, // [24:32] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_agent_proto_init() }
@@ -1783,7 +2182,7 @@ func file_harness_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_agent_proto_rawDesc), len(file_harness_v1_agent_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   23,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

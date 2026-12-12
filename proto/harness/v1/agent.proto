@@ -1,6 +1,7 @@
 syntax = "proto3";
 package harness.v1;
 
+import "google/protobuf/timestamp.proto";
 import "harness/v1/common.proto";
 
 option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
@@ -12,6 +13,8 @@ service AgentService {
   rpc PreviewAgentChange(PreviewAgentChangeRequest) returns (PreviewAgentChangeResponse);
   rpc OpenAgentChange(OpenAgentChangeRequest) returns (OpenAgentChangeResponse);
   rpc GetAgentChange(GetAgentChangeRequest) returns (GetAgentChangeResponse);
+  // GetAgentDefinition returns the definition of an agent or team as it is in Git, to prefill the edit form.
+  rpc GetAgentDefinition(GetAgentDefinitionRequest) returns (GetAgentDefinitionResponse);
 }
 
 // Model describes an allowlisted model in the picker.
@@ -58,6 +61,10 @@ message Agent {
   string display_name = 12;
   // Output-only per-server tools made available to this agent.
   repeated ToolSelection tools = 13;
+  // Output-only model id of the agent's ModelConfig (empty for teams that delegate everything).
+  string model_id = 14;
+  // Output-only: true when the app created the agent, so the app may edit or delete it (admins only).
+  bool app_managed = 15;
 }
 
 // ListModelsRequest requests a page of allowlisted models.
@@ -90,6 +97,9 @@ message ListAgentsResponse {
 message ListMcpServersRequest {
   int32 page_size = 1;
   string page_token = 2;
+  // When true, returns the cluster's catalog of MCP servers and their tools for building an agent (New agent
+  // form). When false, returns the servers a model chat may use.
+  bool catalog = 3;
 }
 
 // ListMcpServersResponse returns servers and their tools.
@@ -114,6 +124,8 @@ message ListCredentialReferencesResponse {
 message ToolSelection {
   string server_id = 1;
   repeated string tool_names = 2;
+  // The subset of tool_names that pauses for human approval before it runs.
+  repeated string approval_tool_names = 3;
 }
 enum TeamStrategy {
   TEAM_STRATEGY_UNSPECIFIED = 0;
@@ -162,6 +174,18 @@ message PreviewAgentChangeRequest {
 message PreviewAgentChangeResponse {
   repeated PreviewFile files = 1;
   string preview_token = 2;
+  // Findings of the GitOps checks on the proposed files. A change with an ERROR cannot be opened.
+  repeated ValidationMessage messages = 3;
+  // Paths the change would delete (delete operations and replaced files).
+  repeated string deleted_paths = 4;
+}
+
+// ValidationMessage is one finding of the GitOps checks.
+message ValidationMessage {
+  // ERROR or WARN.
+  string severity = 1;
+  string file = 2;
+  string message = 3;
 }
 
 // OpenAgentChangeRequest opens a PR for the previewed change.
@@ -190,7 +214,41 @@ message AgentChange {
   string id = 1;
   int64 pr_number = 2;
   string pr_url = 3;
+  // pr_open (PR waiting for merge), merged (merged, Flux has not made the agent Ready yet), ready (Agent Ready with
+  // a current observedGeneration, or removed for a delete), failed (merged but not Ready after 30 minutes; still
+  // tracked and may turn ready), closed (PR closed without merging).
   string state = 4;
   string agent_name = 5;
   AgentKind kind = 6;
+  // Harness username that requested the change.
+  string requested_by = 7;
+  ChangeOperation operation = 8;
+  // Why the change is not ready yet: the first failing condition message of the live Agent (for example the
+  // ResolvedRefs message), or the failure reason. Shown in the PR-open card tooltip.
+  string message = 9;
+  string branch = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  // The live Agent's conditions once it exists (Accepted, ResolvedRefs, Compatible, Ready).
+  repeated AgentCondition conditions = 13;
+}
+
+// AgentCondition is one status condition of the Kagent Agent resource.
+message AgentCondition {
+  string type = 1;
+  string status = 2;
+  string reason = 3;
+  string message = 4;
+}
+
+// GetAgentDefinitionRequest names an agent or team.
+message GetAgentDefinitionRequest {
+  string name = 1;
+}
+
+// GetAgentDefinitionResponse is the agent or team as defined in Git.
+message GetAgentDefinitionResponse {
+  AgentDefinition definition = 1;
+  // Whether the app created it and may change it.
+  bool app_managed = 2;
 }

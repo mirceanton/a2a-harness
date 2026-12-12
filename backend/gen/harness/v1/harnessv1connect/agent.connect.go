@@ -52,6 +52,9 @@ const (
 	// AgentServiceGetAgentChangeProcedure is the fully-qualified name of the AgentService's
 	// GetAgentChange RPC.
 	AgentServiceGetAgentChangeProcedure = "/harness.v1.AgentService/GetAgentChange"
+	// AgentServiceGetAgentDefinitionProcedure is the fully-qualified name of the AgentService's
+	// GetAgentDefinition RPC.
+	AgentServiceGetAgentDefinitionProcedure = "/harness.v1.AgentService/GetAgentDefinition"
 )
 
 // AgentServiceClient is a client for the harness.v1.AgentService service.
@@ -63,6 +66,8 @@ type AgentServiceClient interface {
 	PreviewAgentChange(context.Context, *connect.Request[v1.PreviewAgentChangeRequest]) (*connect.Response[v1.PreviewAgentChangeResponse], error)
 	OpenAgentChange(context.Context, *connect.Request[v1.OpenAgentChangeRequest]) (*connect.Response[v1.OpenAgentChangeResponse], error)
 	GetAgentChange(context.Context, *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error)
+	// GetAgentDefinition returns the definition of an agent or team as it is in Git, to prefill the edit form.
+	GetAgentDefinition(context.Context, *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the harness.v1.AgentService service. By default, it
@@ -118,6 +123,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("GetAgentChange")),
 			connect.WithClientOptions(opts...),
 		),
+		getAgentDefinition: connect.NewClient[v1.GetAgentDefinitionRequest, v1.GetAgentDefinitionResponse](
+			httpClient,
+			baseURL+AgentServiceGetAgentDefinitionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("GetAgentDefinition")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -130,6 +141,7 @@ type agentServiceClient struct {
 	previewAgentChange       *connect.Client[v1.PreviewAgentChangeRequest, v1.PreviewAgentChangeResponse]
 	openAgentChange          *connect.Client[v1.OpenAgentChangeRequest, v1.OpenAgentChangeResponse]
 	getAgentChange           *connect.Client[v1.GetAgentChangeRequest, v1.GetAgentChangeResponse]
+	getAgentDefinition       *connect.Client[v1.GetAgentDefinitionRequest, v1.GetAgentDefinitionResponse]
 }
 
 // ListModels calls harness.v1.AgentService.ListModels.
@@ -167,6 +179,11 @@ func (c *agentServiceClient) GetAgentChange(ctx context.Context, req *connect.Re
 	return c.getAgentChange.CallUnary(ctx, req)
 }
 
+// GetAgentDefinition calls harness.v1.AgentService.GetAgentDefinition.
+func (c *agentServiceClient) GetAgentDefinition(ctx context.Context, req *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error) {
+	return c.getAgentDefinition.CallUnary(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the harness.v1.AgentService service.
 type AgentServiceHandler interface {
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
@@ -176,6 +193,8 @@ type AgentServiceHandler interface {
 	PreviewAgentChange(context.Context, *connect.Request[v1.PreviewAgentChangeRequest]) (*connect.Response[v1.PreviewAgentChangeResponse], error)
 	OpenAgentChange(context.Context, *connect.Request[v1.OpenAgentChangeRequest]) (*connect.Response[v1.OpenAgentChangeResponse], error)
 	GetAgentChange(context.Context, *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error)
+	// GetAgentDefinition returns the definition of an agent or team as it is in Git, to prefill the edit form.
+	GetAgentDefinition(context.Context, *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error)
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -227,6 +246,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("GetAgentChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceGetAgentDefinitionHandler := connect.NewUnaryHandler(
+		AgentServiceGetAgentDefinitionProcedure,
+		svc.GetAgentDefinition,
+		connect.WithSchema(agentServiceMethods.ByName("GetAgentDefinition")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceListModelsProcedure:
@@ -243,6 +268,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceOpenAgentChangeHandler.ServeHTTP(w, r)
 		case AgentServiceGetAgentChangeProcedure:
 			agentServiceGetAgentChangeHandler.ServeHTTP(w, r)
+		case AgentServiceGetAgentDefinitionProcedure:
+			agentServiceGetAgentDefinitionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -278,4 +305,8 @@ func (UnimplementedAgentServiceHandler) OpenAgentChange(context.Context, *connec
 
 func (UnimplementedAgentServiceHandler) GetAgentChange(context.Context, *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.GetAgentChange is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) GetAgentDefinition(context.Context, *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.GetAgentDefinition is not implemented"))
 }
