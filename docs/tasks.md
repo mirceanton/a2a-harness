@@ -486,10 +486,10 @@ These answer the design doc's open questions. They need a cluster with Kagent, A
 
 ### T31 · Usage API and budgets
 
-- **Depends on:** T30, T09
-- **Owns:** `backend/internal/usage/`, the budget part of `examples/agentgateway/`
-- **Scope:** usage RPCs for totals, the daily activity grid, by model, by agent and most used agent; per-user token budgets in AgentGateway with a rate-limit service keyed on the JWT subject; show 429s in chats as "budget reached".
-- **Done when:** tests cover the queries, and a user over budget gets the message in the cluster.
+- **Depends on:** T30, T09, S8
+- **Owns:** `backend/internal/usage/`, the budget part of `examples/agentgateway/`, the identity changes of [S8](spikes/s8.md)
+- **Scope:** usage RPCs for totals, the daily activity grid, by model, by agent and most used agent (T30); per-user token budgets in AgentGateway (2M tokens a day and 30M a month per user, admins included, per-user overrides) with a rate-limit service keyed on `jwt.sub`; every model call carries the initiating user's token: Kagent agents use `ModelConfig.tokenPassthrough` and teams are native `subAgent` handoff teams (the renderer emits both; CI rejects a passthrough ModelConfig whose `baseUrl` is not the gateway). Harness side: user tokens refresh with headroom (`HARNESS_TOKEN_MIN_REMAINING`, 10m), turns are capped (`HARNESS_A2A_MAX_RUN_DURATION`, 8m), a 401 mid-turn is "session expired" and a 429 is "budget reached" only with the rate-limit service's headers or body (else "model busy"), and Access flags an agent whose model role the caller lacks.
+- **Done when:** tests cover the queries and the renderer, and a user over budget gets the message in the cluster.
 
 ### T32 · Access API
 
