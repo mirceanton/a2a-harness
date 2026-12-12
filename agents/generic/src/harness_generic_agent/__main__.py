@@ -4,11 +4,8 @@ from __future__ import annotations
 
 import argparse
 
-import uvicorn
-
-from .app import build_local_app, serve_byo
-from .exchange import TokenExchanger
 from .settings import Settings
+from .startup import BootstrapPrefetch, mark
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -20,9 +17,19 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     settings = Settings.from_env()
+    # Everything below imports the Kagent/ADK stack, which is slow on the 1-CPU sandbox: the revision fetch starts
+    # first so its network wait overlaps the imports (see startup.py). Keep heavy imports out of this module's top.
+    prefetch = BootstrapPrefetch(args.config_dir).start() if args.mode == "serve" else None
+    from .app import build_local_app, serve_byo
+
+    mark("imports done")
     if args.mode == "serve":
-        serve_byo(settings, args.host, args.port, args.config_dir)
+        serve_byo(settings, args.host, args.port, args.config_dir, prefetch)
     else:
+        import uvicorn
+
+        from .exchange import TokenExchanger
+
         uvicorn.run(build_local_app(settings, TokenExchanger(settings)), host=args.host, port=args.port)
 
 

@@ -142,3 +142,16 @@ The tests run the whole agent over A2A against a fake Keycloak and a fake gatewa
 ## Deploy
 
 Manifests: `examples/agentgateway/generic-agent/`. The image is `ghcr.io/mirceanton/a2a-harness/generic-agent`; a Harness needs it pinned by digest. The Agent carries the label and annotation `harness.mirceanton.com/hidden-from-catalog: "true"`, which `backend/internal/agents/catalog` already honours.
+
+## Start-up budget
+
+Substrate gives the golden actor 30 s to open `:8081/readyz`, on 1 CPU under gVisor, where importing the Kagent/ADK stack
+(~7,000 modules) is slow. What keeps `serve` inside that budget:
+
+- the revision fetch from the Kagent controller starts before the heavy imports and overlaps them (`startup.py`);
+- Python 3.13 (3.12 mmaps/munmaps a frame chunk for almost every import, ~58k extra syscalls) and a precompiled standard
+  library in the image (the official image ships none, and the non-root user cannot write it);
+- heavy optional imports (`pypdf`) stay inside the code path that needs them; `tests/test_startup.py` guards this.
+
+Every start logs `startup: ...` lines with the process age (imports done, revision ready, app built, readiness listener
+open), so a slow golden start shows where the time went.

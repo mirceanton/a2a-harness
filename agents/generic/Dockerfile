@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 # Stage 1: install dependencies with uv
-FROM ghcr.io/astral-sh/uv:0.7-python3.12-bookworm AS build
+# Python 3.13: CPython 3.12 mmap/munmaps a 16 KiB frame chunk on almost every module import (~58k extra syscalls per
+# start), which gVisor makes expensive; 3.13 does not. Build and runtime must be the same minor version so the
+# bytecode below is the one the runtime loads.
+FROM ghcr.io/astral-sh/uv:0.7-python3.13-bookworm AS build
 WORKDIR /app
 
 # Enable bytecode compilation
@@ -16,7 +19,7 @@ COPY . ./
 RUN uv sync --frozen --no-dev
 
 # Stage 2: slim runtime
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.13-slim-bookworm AS runtime
 WORKDIR /app
 
 # Non-root user with the uid Kagent's own runtime images use. Kagent materializes the revision into /config, and
@@ -27,9 +30,14 @@ RUN groupadd --system --gid 65532 harness && \
 
 COPY --from=build --chown=harness:harness /app /app
 
+# The official image ships the standard library without bytecode and the non-root user cannot write it, so every
+# start would compile ~200 stdlib modules again. Precompile it (the venv's own bytecode comes from `uv sync` above).
+RUN python -m compileall -q -j0 "$(python -c 'import sysconfig; print(sysconfig.get_paths()["stdlib"])')"
+
 # Ensure PATH includes the venv
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
 USER 65532:65532
 
