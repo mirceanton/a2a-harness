@@ -8,8 +8,8 @@ export const automations = {
     clients.automation.listAutomations({ pageSize: 100, pageToken }),
   get: async (automationId: string) =>
     (await clients.automation.getAutomation({ automationId })).automation,
-  create: async (automation: Automation) =>
-    (await clients.automation.createAutomation({ automation })).automation,
+  create: (automation: Automation) =>
+    clients.automation.createAutomation({ automation }),
   update: async (automation: Automation) =>
     (await clients.automation.updateAutomation({ automation })).automation,
   delete: (automationId: string) =>

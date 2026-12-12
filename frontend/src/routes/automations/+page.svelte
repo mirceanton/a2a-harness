@@ -174,9 +174,14 @@
         notifyOnlyApprovalOrFailure: notify,
         paused: selected?.paused ?? false,
       });
-      const saved = selected
-        ? await automations.update(a)
-        : await automations.create(a);
+      let saved: Automation | undefined;
+      if (selected) {
+        saved = await automations.update(a);
+      } else {
+        const response = await automations.create(a);
+        saved = response.automation;
+        secret = response.webhookSecret;
+      }
       if (!saved) throw new Error("Server did not return the automation");
       selected = saved;
       await refresh();
