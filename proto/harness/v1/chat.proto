@@ -186,6 +186,10 @@ enum ChatErrorCode {
   CHAT_ERROR_CODE_NOT_ALLOWED = 4;
   // The gateway or an MCP server rejected the user's token (an expired connected app is reported with app_id).
   CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED = 5;
+  // The user's token expired (or was rejected) while the turn ran: the turn failed, sending it again uses a fresh one.
+  CHAT_ERROR_CODE_SESSION_EXPIRED = 6;
+  // The model provider is throttling requests (HTTP 429 without the gateway's budget signal); retry shortly.
+  CHAT_ERROR_CODE_RATE_LIMITED = 7;
 }
 
 // ChatError describes a streamed failure, including actionable connection errors.

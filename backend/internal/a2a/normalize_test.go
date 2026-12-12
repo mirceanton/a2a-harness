@@ -2,6 +2,7 @@ package a2a
 
 import (
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -307,7 +308,10 @@ func TestFailedTaskBecomesChatError(t *testing.T) {
 		code harnessv1.ChatErrorCode
 		app  string
 	}{
-		{"llm-gw answered 429 Too Many Requests", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, ""},
+		{"agent run failed: OpenAI API error: 429 Too Many Requests", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED, ""},
+		{`OpenAI API error: 429 {"error":"budget_reached","window":"day"}`, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, ""},
+		{"agent run failed: OpenAI API error: 401 Unauthorized", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED, ""},
+		{"agent run failed: OpenAI API error: 403 Forbidden", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED, ""},
 		{`tool failed: 403 {"error":"not_connected","server":"github","connect_url":"https://h/profile/connected-apps?connect=github"}`, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, "github"},
 		{"model exploded", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, ""},
 	} {
@@ -352,10 +356,16 @@ func TestPauseWithoutPayloadIsAnError(t *testing.T) {
 }
 
 func TestChatErrorFromError(t *testing.T) {
-	if e := ChatErrorFromError(&StatusError{Status: 429}); e.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED {
-		t.Fatalf("429 -> %v", e)
+	if e := ChatErrorFromError(&StatusError{Status: 429}); e.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED {
+		t.Fatalf("a bare 429 is throttling, not a budget: %v", e)
 	}
-	if e := ChatErrorFromError(ErrNoToken); e.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER || e.GetMessage() == "" {
+	if e := ChatErrorFromError(&StatusError{Status: 429, Header: http.Header{"X-Ratelimit-Reset": {"3600"}}}); e.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED {
+		t.Fatalf("429 with the limiter's headers -> %v", e)
+	}
+	if e := ChatErrorFromError(&StatusError{Status: 429, Body: `{"error":"budget_reached"}`}); e.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED {
+		t.Fatalf("429 with the limiter's body -> %v", e)
+	}
+	if e := ChatErrorFromError(ErrNoToken); e.GetCode() != harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED || e.GetMessage() == "" {
 		t.Fatalf("no token -> %v", e)
 	}
 	if ChatErrorFromError(nil) != nil {

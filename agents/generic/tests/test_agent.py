@@ -147,14 +147,23 @@ async def test_upstream_401_from_the_model_route(env: Env) -> None:
     task = await send(env, "hi", chat_config())
 
     error = error_of(task)
-    assert error["code"] == "upstream_unauthorized" and "server" not in error
+    assert error["code"] == "session_expired" and "server" not in error
 
 
-async def test_model_429_is_reported_as_a_structured_budget_error(env: Env) -> None:
+async def test_model_429_from_the_rate_limit_service_is_a_budget_error(env: Env) -> None:
     env.gateway.llm_status = 429
+    env.gateway.llm_headers = {"x-ratelimit-limit": "2000000", "x-ratelimit-remaining": "0"}
     task = await send(env, "hi", chat_config())
 
     assert error_of(task) == {"code": "budget_reached", "message": "Budget reached"}
+
+
+async def test_a_providers_own_429_is_not_reported_as_a_budget(env: Env) -> None:
+    env.gateway.llm_status = 429
+    env.gateway.llm_headers = {"x-ratelimit-limit-requests": "60"}  # the provider's names are suffixed
+    task = await send(env, "hi", chat_config())
+
+    assert error_of(task)["code"] == "model_rate_limited"
 
 
 @pytest.mark.parametrize("env", [{"mcp_base_url": "http://127.0.0.1:9/mcp"}], indirect=True)

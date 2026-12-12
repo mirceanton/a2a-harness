@@ -61,6 +61,16 @@ func chatErrorFromAgent(e map[string]any) *harnessv1.ChatError {
 		if message == "" {
 			ce.Message = "Budget reached"
 		}
+	case "session_expired":
+		ce.Code = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED
+		if message == "" {
+			ce.Message = "Your session expired during the turn. Send the message again."
+		}
+	case "model_rate_limited":
+		ce.Code = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED
+		if message == "" {
+			ce.Message = "The model is rate limited right now. Try again in a moment."
+		}
 	case "not_connected":
 		ce.Code, ce.AppId, ce.ServerId, ce.ConnectUrl = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, server, server, connect
 	case "upstream_unauthorized":

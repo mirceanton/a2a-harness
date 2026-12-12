@@ -144,12 +144,21 @@ func TestGatewayRefusalsMapToChatErrors(t *testing.T) {
 	tok := func(context.Context) (string, error) { return "jwt", nil }
 	c := k.gateway(t).Agent(AgentRef{Namespace: "n", Name: "a"}, tok)
 
-	for status, want := range map[int]harnessv1.ChatErrorCode{
-		http.StatusTooManyRequests: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED,
-		http.StatusUnauthorized:    harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER,
-		http.StatusForbidden:       harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER,
+	for _, tc := range []struct {
+		status int
+		header http.Header
+		want   harnessv1.ChatErrorCode
+	}{
+		// Only the rate-limit service's response is a budget; a provider's bare 429 is throttling.
+		{http.StatusTooManyRequests, http.Header{"X-Ratelimit-Limit": {"2000000"}, "X-Ratelimit-Remaining": {"0"}}, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED},
+		{http.StatusTooManyRequests, http.Header{"X-Ratelimit-Limit-Requests": {"60"}}, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusTooManyRequests, nil, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusUnauthorized, nil, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED},
+		{http.StatusForbidden, nil, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER},
 	} {
+		status, want := tc.status, tc.want
 		code := status
+		k.rejectHeader = tc.header
 		k.reject = func(*rpcCall) int { return code }
 		var got error
 		for _, err := range c.Stream(context.Background(), SendParams{Text: "x"}) {

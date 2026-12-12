@@ -307,7 +307,7 @@ host in `HARNESS_OIDC_REDIRECT_URL`, or login silently fails.
 | --- | --- | --- | --- |
 | `HARNESS_GATEWAY_A2A_URL` | **yes in production**, api + worker | — | `https://a2a-gw.home.mirceanton.com`. All agent traffic goes through the gateway (never the card's in-cluster URL, S1). Empty in development disables A2A with a warning. |
 | `HARNESS_A2A_PUSH_BASE_URL` | no | unset (push off) | Public https origin Kagent calls back on: `<base>/api/a2a/push/{token}`. Requires the §3.4 decision. |
-| `HARNESS_A2A_MAX_RUN_DURATION` | no | `30m` | Hard cap per run; the sweeper fails tasks past it. |
+| `HARNESS_A2A_MAX_RUN_DURATION` | no | `8m` | Hard cap per turn (model calls carry the user token, T31); the sweeper fails tasks past it. |
 | `HARNESS_A2A_LEASE` | no | `30s` | Sweeper lease on a task row (multi-replica safety). |
 | `HARNESS_A2A_RECONCILE_INTERVAL` | no | `5m` | How often the worker reconciles unfinished tasks (also the fallback wake-up latency without push). |
 

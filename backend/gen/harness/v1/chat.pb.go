@@ -89,6 +89,10 @@ const (
 	ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED ChatErrorCode = 4
 	// The gateway or an MCP server rejected the user's token (an expired connected app is reported with app_id).
 	ChatErrorCode_CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED ChatErrorCode = 5
+	// The user's token expired (or was rejected) while the turn ran: the turn failed, sending it again uses a fresh one.
+	ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED ChatErrorCode = 6
+	// The model provider is throttling requests (HTTP 429 without the gateway's budget signal); retry shortly.
+	ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED ChatErrorCode = 7
 )
 
 // Enum value maps for ChatErrorCode.
@@ -100,6 +104,8 @@ var (
 		3: "CHAT_ERROR_CODE_NOT_CONNECTED",
 		4: "CHAT_ERROR_CODE_NOT_ALLOWED",
 		5: "CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED",
+		6: "CHAT_ERROR_CODE_SESSION_EXPIRED",
+		7: "CHAT_ERROR_CODE_RATE_LIMITED",
 	}
 	ChatErrorCode_value = map[string]int32{
 		"CHAT_ERROR_CODE_UNSPECIFIED":           0,
@@ -108,6 +114,8 @@ var (
 		"CHAT_ERROR_CODE_NOT_CONNECTED":         3,
 		"CHAT_ERROR_CODE_NOT_ALLOWED":           4,
 		"CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED": 5,
+		"CHAT_ERROR_CODE_SESSION_EXPIRED":       6,
+		"CHAT_ERROR_CODE_RATE_LIMITED":          7,
 	}
 )
 
@@ -1771,14 +1779,16 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x10CHAT_GROUP_TODAY\x10\x01\x12\x18\n" +
 	"\x14CHAT_GROUP_YESTERDAY\x10\x02\x12\x18\n" +
 	"\x14CHAT_GROUP_THIS_WEEK\x10\x03\x12\x16\n" +
-	"\x12CHAT_GROUP_EARLIER\x10\x04*\xde\x01\n" +
+	"\x12CHAT_GROUP_EARLIER\x10\x04*\xa5\x02\n" +
 	"\rChatErrorCode\x12\x1f\n" +
 	"\x1bCHAT_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CHAT_ERROR_CODE_OTHER\x10\x01\x12\"\n" +
 	"\x1eCHAT_ERROR_CODE_BUDGET_REACHED\x10\x02\x12!\n" +
 	"\x1dCHAT_ERROR_CODE_NOT_CONNECTED\x10\x03\x12\x1f\n" +
 	"\x1bCHAT_ERROR_CODE_NOT_ALLOWED\x10\x04\x12)\n" +
-	"%CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED\x10\x052\xd4\x03\n" +
+	"%CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED\x10\x05\x12#\n" +
+	"\x1fCHAT_ERROR_CODE_SESSION_EXPIRED\x10\x06\x12 \n" +
+	"\x1cCHAT_ERROR_CODE_RATE_LIMITED\x10\a2\xd4\x03\n" +
 	"\vChatService\x12K\n" +
 	"\n" +
 	"CreateChat\x12\x1d.harness.v1.CreateChatRequest\x1a\x1e.harness.v1.CreateChatResponse\x12H\n" +

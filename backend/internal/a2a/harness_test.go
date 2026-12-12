@@ -166,6 +166,8 @@ type kagentStub struct {
 	stream map[string]func(ctx context.Context, c *rpcCall, emit func(a2a.Event))
 	// reject, when set, answers a call with a bare HTTP status before any JSON-RPC handling.
 	reject func(*rpcCall) int
+	// rejectHeader is sent with a rejection (the gateway's rate-limit service adds x-ratelimit-* to its 429).
+	rejectHeader http.Header
 }
 
 func newKagentStub(t *testing.T) *kagentStub {
@@ -206,6 +208,9 @@ func (k *kagentStub) serve(w http.ResponseWriter, r *http.Request) {
 	k.mu.Unlock()
 	if reject != nil {
 		if status := reject(&call); status != 0 {
+			for k, v := range k.rejectHeader {
+				w.Header()[k] = v
+			}
 			w.WriteHeader(status)
 			return
 		}

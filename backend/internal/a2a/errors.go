@@ -23,12 +23,28 @@ func IsAlreadyDecided(err error) bool {
 }
 
 var (
-	budgetText       = regexp.MustCompile(`(?i)\b429\b|too many requests|budget (reached|exceeded)|token budget`)
+	// A budget refusal is the gateway's rate-limit service speaking: its response carries the x-ratelimit-* headers
+	// or says so in the body. A provider's own 429 is throttling, not the user's allowance.
+	budgetText       = regexp.MustCompile(`(?i)budget[_ ](reached|exceeded)|token budget`)
+	rateLimitedText  = regexp.MustCompile(`(?i)\b429\b|too many requests|rate[ _-]?limit`)
+	expiredText      = regexp.MustCompile(`(?i)\b401\b|unauthori[sz]ed|token (is )?expired|invalid[_ ]token|jwt`)
+	forbiddenText    = regexp.MustCompile(`(?i)\b403\b|forbidden`)
 	notConnectedText = regexp.MustCompile(`not_connected`)
 	// serverField finds the app id in the credential service's JSON body (S6): {"error":"not_connected","server":"x",...}
 	serverField  = regexp.MustCompile(`\\?"server\\?"\s*:\s*\\?"([^"\\]+)`)
 	connectParam = regexp.MustCompile(`connect=([A-Za-z0-9._-]+)`)
 )
+
+// IsBudgetLimit reports whether a 429 came from the gateway's rate-limit service (the per-user token budget):
+// it sets the x-ratelimit-limit, -remaining or -reset headers, or names the budget in its body.
+func IsBudgetLimit(header http.Header, body string) bool {
+	for _, k := range []string{"X-Ratelimit-Limit", "X-Ratelimit-Remaining", "X-Ratelimit-Reset"} {
+		if header.Get(k) != "" {
+			return true
+		}
+	}
+	return budgetText.MatchString(body)
+}
 
 // ChatErrorFromError maps a transport or protocol failure to the chat's error event.
 func ChatErrorFromError(err error) *harnessv1.ChatError {
@@ -38,25 +54,35 @@ func ChatErrorFromError(err error) *harnessv1.ChatError {
 	var status *StatusError
 	switch {
 	case errors.As(err, &status) && status.Status == http.StatusTooManyRequests:
-		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, Message: "Budget reached"}
+		if IsBudgetLimit(status.Header, status.Body) {
+			return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, Message: "Budget reached"}
+		}
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED, Message: "The model is rate limited right now. Try again in a moment."}
 	case errors.Is(err, ErrNoToken):
-		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, Message: "Not signed in"}
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED, Message: "Your session expired. Sign in again."}
 	case errors.Is(err, a2a.ErrUnauthenticated):
-		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, Message: "The gateway rejected the sign-in"}
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED, Message: "Your session expired. Send the message again."}
 	case errors.Is(err, a2a.ErrUnauthorized):
 		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, Message: "You don't have access to this agent"}
 	}
 	return classifyText(err.Error())
 }
 
-// classifyText recognises the failures that reach the chat only as agent error text: an MCP call refused
-// because the user has not connected an app (S6), and model calls refused by a spent budget.
+// classifyText recognises the failures that reach the chat only as agent error text (Kagent agents report model
+// refusals as the provider client's message): an MCP call refused because the user has not connected an app (S6), a
+// spent budget (the limiter's body names it), throttling, and a user token that expired mid-turn.
 func classifyText(text string) *harnessv1.ChatError {
 	switch {
 	case notConnectedText.MatchString(text):
 		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, Message: text, AppId: appID(text), ServerId: serverID(text)}
 	case budgetText.MatchString(text):
-		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, Message: text}
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, Message: "Budget reached"}
+	case rateLimitedText.MatchString(text):
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED, Message: "The model is rate limited right now. Try again in a moment."}
+	case expiredText.MatchString(text):
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED, Message: "Your session expired during the turn. Send the message again."}
+	case forbiddenText.MatchString(text):
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED, Message: "You don't have access to what this agent needs (its model or a tool)."}
 	}
 	return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, Message: text}
 }

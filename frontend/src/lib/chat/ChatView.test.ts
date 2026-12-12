@@ -467,6 +467,29 @@ describe("ChatView", () => {
     expect(alerts[2].textContent).toContain("Model exploded");
   });
 
+  it("tells an expired session and a throttled model apart from a spent budget", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    view(client);
+    await screen.findByLabelText("Conversation");
+    feed.push(
+      event(1, {
+        case: "error",
+        value: { code: ChatErrorCode.SESSION_EXPIRED, message: "" },
+      }),
+      event(2, {
+        case: "error",
+        value: { code: ChatErrorCode.RATE_LIMITED, message: "" },
+      }),
+    );
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts[0].textContent).toContain("Session expired");
+    expect(alerts[0].textContent).toContain("Send the message again");
+    expect(alerts[1].textContent).toContain("Model busy");
+    expect(alerts[1].textContent).not.toContain("Budget reached");
+  });
+
   it("renders the generic agent's refusals: connect link, reconnect, not allowed", async () => {
     const feed = new Feed();
     const { client } = fakeClient(snapshot(), [feed]);

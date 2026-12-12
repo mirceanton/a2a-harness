@@ -48,21 +48,34 @@ async def test_secret_is_sent_in_the_form_or_left_to_the_egress_gateway(keycloak
     assert "client_secret" not in placeholder["form"] and "client_id" not in placeholder["form"]
 
 
-async def test_one_exchange_serves_a_user_token_until_the_exchanged_one_expires(keycloak) -> None:
+async def test_one_exchange_serves_a_user_token_while_the_exchanged_one_has_headroom(keycloak) -> None:
     now = [1000.0]  # only the exchanger's clock moves; the event loop and the mock servers keep real time
-    keycloak.lifetime = 300
-    exchanger = exchanger_for(keycloak, clock=lambda: now[0])  # skew 30s
+    keycloak.lifetime = 1800
+    exchanger = exchanger_for(keycloak, clock=lambda: now[0])  # min remaining 600s
     token = user_token("alice")
 
     first = await exchanger.exchange(token)
-    now[0] += 200
+    now[0] += 1100  # 700s left: a whole capped turn still fits
     assert await exchanger.exchange(token) == first
     assert len(keycloak.requests) == 1
-    now[0] += 80  # 280s: within 30s of the 300s expiry
+    now[0] += 150  # 550s left: under the headroom, a long turn could outlive it
     second = await exchanger.exchange(token)
 
     assert second != first and len(keycloak.requests) == 2
     assert await exchanger.exchange(user_token("bob")) != second  # another user never shares a cached token
+
+
+async def test_short_lived_exchanged_tokens_still_cache_for_half_their_life(keycloak) -> None:
+    now = [1000.0]
+    keycloak.lifetime = 300  # the realm default: the 600s headroom is capped at half of this
+    exchanger = exchanger_for(keycloak, clock=lambda: now[0])
+    token = user_token("alice")
+
+    first = await exchanger.exchange(token)
+    now[0] += 100  # 200s left, more than 150s
+    assert await exchanger.exchange(token) == first
+    now[0] += 80  # 120s left
+    assert await exchanger.exchange(token) != first
 
 
 async def test_concurrent_turns_share_one_exchange(keycloak) -> None:

@@ -693,14 +693,23 @@ func sendError(err error) error {
 	case errors.Is(err, a2a.ErrBusy):
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("a turn is already running in this chat"))
 	case errors.As(err, &status) && status.Status == 429:
-		return connect.NewError(connect.CodeResourceExhausted, errors.New("budget reached"))
+		if a2a.IsBudgetLimit(status.Header, status.Body) {
+			return connect.NewError(connect.CodeResourceExhausted, errors.New("budget reached"))
+		}
+		return connect.NewError(connect.CodeUnavailable, errors.New("the model is rate limited right now; try again in a moment"))
 	case errors.Is(err, a2a.ErrNoToken):
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
 	case errors.Is(err, a2a.ErrNotFound), errors.Is(err, a2a.ErrWrongTarget):
 		return errNotFound
 	}
-	if ce := a2a.ChatErrorFromError(err); ce != nil && ce.GetMessage() == "You don't have access to this agent" {
-		return connect.NewError(connect.CodePermissionDenied, errors.New(ce.GetMessage()))
+	if ce := a2a.ChatErrorFromError(err); ce != nil {
+		switch {
+		case ce.GetMessage() == "You don't have access to this agent":
+			return connect.NewError(connect.CodePermissionDenied, errors.New(ce.GetMessage()))
+		case ce.GetCode() == harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED:
+			// The gateway rejected the user's token: signing in again fixes it.
+			return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		}
 	}
 	return connect.NewError(connect.CodeUnavailable, errors.New("the agent could not take this message"))
 }

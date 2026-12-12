@@ -130,6 +130,9 @@ func (s *stubKagent) serve(w http.ResponseWriter, r *http.Request) {
 		if s.reject != 0 {
 			status := s.reject
 			s.mu.Unlock()
+			if status == http.StatusTooManyRequests {
+				w.Header().Set("X-RateLimit-Limit", "2000000") // the gateway's rate-limit service marks a budget refusal
+			}
 			w.WriteHeader(status)
 			return
 		}
