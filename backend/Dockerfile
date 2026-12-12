@@ -7,11 +7,15 @@ ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION
 
+# The context is the repository root: the backend imports ../gitops (render and check libraries, T28).
 # Cache module downloads
-COPY go.mod go.sum ./
+COPY backend/go.mod backend/go.sum ./backend/
+COPY gitops/go.mod gitops/go.sum ./gitops/
+WORKDIR /src/backend
 RUN go mod download
 
-COPY . ./
+COPY backend/ /src/backend/
+COPY gitops/ /src/gitops/
 
 # Build with cross-compilation (no emulation).
 # CGO_ENABLED=0 for a static binary; -trimpath for reproducible builds;

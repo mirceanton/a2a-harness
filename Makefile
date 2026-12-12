@@ -50,7 +50,7 @@ IMAGE_TAG ?= dev
 image-frontend: frontend-build
 	docker build -f frontend/Dockerfile -t a2a-harness-frontend:$(IMAGE_TAG) frontend
 image-backend:
-	docker build -f backend/Dockerfile -t a2a-harness-backend:$(IMAGE_TAG) backend
+	docker build -f backend/Dockerfile -t a2a-harness-backend:$(IMAGE_TAG) .
 image-agent:
 	docker build -f agents/generic/Dockerfile -t a2a-harness-generic-agent:$(IMAGE_TAG) agents/generic
 images: image-frontend image-backend image-agent

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/access"
+	"github.com/mirceanton/a2a-harness/backend/internal/agents"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/icons"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
@@ -102,7 +103,14 @@ func All() []app.Module {
 		}
 		return nil
 	})
+	// The agents module (T28) serves the agent-change RPCs through the catalog's AgentService and follows open PRs.
+	agentModule := agents.NewModule(
+		agents.WithIdentity(agentIdentity),
+		agents.WithCatalog(func() *catalog.Catalog { return catalogModule.Catalog() }),
+		agents.WithModes(agents.Modes(access.LazyModes(slog.Default()))),
+	)
 	catalogModule = catalog.NewModule(
+		catalog.WithChanges(func() catalog.Changes { return agentModule.Changes() }),
 		catalog.WithPickers(genericChat),
 		catalog.WithTokenSource(auth.AccessToken),
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
@@ -115,6 +123,7 @@ func All() []app.Module {
 		approvalModule,
 		a2aModule,
 		catalogModule,
+		agentModule,
 		attachmentModule,
 		genericChat,
 		automationModule,
@@ -169,6 +178,25 @@ func automationIdentity(ctx context.Context) (automations.Identity, error) {
 		return automations.Identity{}, err
 	}
 	return automations.Identity{UserID: id, IsAdmin: user.IsAdmin, Token: func() (string, error) { return auth.AccessToken(ctx) }}, nil
+}
+
+func agentIdentity(ctx context.Context) (agents.Identity, error) {
+	user, ok := auth.FromContext(ctx)
+	if !ok {
+		return agents.Identity{}, errors.New("no authenticated user")
+	}
+	id, err := uuid.Parse(user.ID)
+	if err != nil {
+		return agents.Identity{}, err
+	}
+	name := user.Username
+	if name == "" {
+		name = user.Name
+	}
+	if name == "" {
+		name = user.Email
+	}
+	return agents.Identity{UserID: id, Username: name, IsAdmin: user.IsAdmin}, nil
 }
 
 func credentialIdentity(ctx context.Context) (uuid.UUID, error) {

@@ -20,7 +20,8 @@ jobs:
           - context: frontend
             dockerfile: frontend/Dockerfile
             name: frontend
-          - context: backend
+          # The backend imports the gitops render/check libraries (T28), so its context is the repository root.
+          - context: .
             dockerfile: backend/Dockerfile
             name: backend
           - context: agents/generic
