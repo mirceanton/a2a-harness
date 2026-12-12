@@ -59,7 +59,7 @@ func (g *Generic) Register(_ context.Context, d app.Deps, _ *app.Registry) error
 	g.mu.Lock()
 	g.cfg = cfg
 	g.mu.Unlock()
-	if len(cfg.Models) == 0 {
+	if d.Mode == "api" && len(cfg.Models) == 0 {
 		d.Logger.Warn("model chats are off: HARNESS_GENERIC_MODELS is empty")
 	}
 	return nil

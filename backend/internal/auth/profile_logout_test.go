@@ -80,6 +80,9 @@ func TestCSRFMiddleware(t *testing.T) {
 	if err := ExemptCSRF("/api/test-machine/"); err != nil {
 		t.Fatal(err)
 	}
+	if err := ExemptCSRFRoute("POST", "/api/test-route/{id}/hook"); err != nil {
+		t.Fatal(err)
+	}
 	middleware, err := CSRF("https://app.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -96,6 +99,11 @@ func TestCSRFMiddleware(t *testing.T) {
 		{"missing-header-bad-origin", "/api/write", "POST", "", "https://evil.example", 403},
 		{"missing-header-no-origin", "/api/write", "POST", "", "", 403},
 		{"exempt-prefix", "/api/test-machine/event", "POST", "cross-site", "", 204},
+		{"exempt-route", "/api/test-route/abc/hook", "POST", "", "", 204},
+		{"exempt-route-other-method", "/api/test-route/abc/hook", "PUT", "", "", 403},
+		{"exempt-route-sibling", "/api/test-route/abc/other", "POST", "", "", 403},
+		{"exempt-route-deeper", "/api/test-route/abc/hook/x", "POST", "", "", 403},
+		{"exempt-route-empty-segment", "/api/test-route//hook", "POST", "", "", 403},
 		{"get-always-allowed", "/api/write", "GET", "cross-site", "", 204},
 		{"outside-api", "/healthz", "POST", "cross-site", "", 204},
 	}
