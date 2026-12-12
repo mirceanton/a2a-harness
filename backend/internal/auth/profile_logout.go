@@ -15,6 +15,7 @@ import (
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/usage"
 )
 
 // profileHandler is the single ProfileService implementation. T33/T34 should
@@ -23,6 +24,7 @@ type profileHandler struct {
 	harnessv1connect.UnimplementedProfileServiceHandler
 	realm         string
 	notifications NotificationTester
+	usageReport   *usage.Service
 	settings      func() SettingsService
 }
 

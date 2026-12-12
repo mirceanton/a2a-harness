@@ -21,6 +21,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/usage"
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
 )
@@ -128,7 +129,13 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	if err != nil {
 		return err
 	}
-	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings}, connect.WithInterceptors(otel, Interceptor()))
+	usageReport, err := usage.Configured(ctx, d.Config)
+	if err != nil {
+		return fmt.Errorf("configure usage: %w", err)
+	}
+	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{
+		realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings, usageReport: usageReport,
+	}, connect.WithInterceptors(otel, Interceptor()))
 	if err = r.Service(path, profile); err != nil {
 		return err
 	}

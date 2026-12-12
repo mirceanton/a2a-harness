@@ -120,7 +120,7 @@ func (g *Generic) SendModelTurn(ctx context.Context, t chats.ModelTurn) error {
 	}
 	cfg := g.config()
 	_, err := runner.Send(ctx, a2a.Turn{
-		Owner: t.Owner, Thread: t.Thread, Agent: cfg.Agent, Model: true,
+		Owner: t.Owner, Thread: t.Thread, Agent: cfg.Agent, Model: true, ModelID: t.Model,
 		Text: t.Text, Token: t.Token, Files: t.Files,
 		Metadata: map[string]any{MetadataKey: turnConfig(cfg, t)},
 	})

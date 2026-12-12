@@ -899,12 +899,14 @@ func (x *TestNotificationResponse) GetMessage() string {
 
 // UsageTotals contains output-only aggregate token, request, chat, and cost data.
 type UsageTotals struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	InputTokens   int64                  `protobuf:"varint,1,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
-	OutputTokens  int64                  `protobuf:"varint,2,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
-	Cost          float64                `protobuf:"fixed64,3,opt,name=cost,proto3" json:"cost,omitempty"`
-	Requests      int64                  `protobuf:"varint,4,opt,name=requests,proto3" json:"requests,omitempty"`
-	Chats         int64                  `protobuf:"varint,5,opt,name=chats,proto3" json:"chats,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	InputTokens  int64                  `protobuf:"varint,1,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens int64                  `protobuf:"varint,2,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	Cost         float64                `protobuf:"fixed64,3,opt,name=cost,proto3" json:"cost,omitempty"`
+	Requests     int64                  `protobuf:"varint,4,opt,name=requests,proto3" json:"requests,omitempty"`
+	Chats        int64                  `protobuf:"varint,5,opt,name=chats,proto3" json:"chats,omitempty"`
+	// Distinct model-bearing A2A dispatches for an agent or team.
+	AgentRuns     int64 `protobuf:"varint,6,opt,name=agent_runs,json=agentRuns,proto3" json:"agent_runs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -970,6 +972,13 @@ func (x *UsageTotals) GetRequests() int64 {
 func (x *UsageTotals) GetChats() int64 {
 	if x != nil {
 		return x.Chats
+	}
+	return 0
+}
+
+func (x *UsageTotals) GetAgentRuns() int64 {
+	if x != nil {
+		return x.AgentRuns
 	}
 	return 0
 }
@@ -1505,13 +1514,15 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\achannel\x18\x01 \x01(\x0e2\x1f.harness.v1.NotificationChannelR\achannel\"H\n" +
 	"\x18TestNotificationResponse\x12\x12\n" +
 	"\x04sent\x18\x01 \x01(\bR\x04sent\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\x9b\x01\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xba\x01\n" +
 	"\vUsageTotals\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x03R\foutputTokens\x12\x12\n" +
 	"\x04cost\x18\x03 \x01(\x01R\x04cost\x12\x1a\n" +
 	"\brequests\x18\x04 \x01(\x03R\brequests\x12\x14\n" +
-	"\x05chats\x18\x05 \x01(\x03R\x05chats\"O\n" +
+	"\x05chats\x18\x05 \x01(\x03R\x05chats\x12\x1d\n" +
+	"\n" +
+	"agent_runs\x18\x06 \x01(\x03R\tagentRuns\"O\n" +
 	"\bUsageDay\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12/\n" +
 	"\x06totals\x18\x02 \x01(\v2\x17.harness.v1.UsageTotalsR\x06totals\"t\n" +
