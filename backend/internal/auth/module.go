@@ -21,6 +21,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/usage"
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
 )
@@ -31,6 +32,7 @@ type module struct {
 	insecureCookies bool // test-only; production constructor always leaves this false.
 	userTokens      *UserTokenProvider
 	notifications   NotificationTester
+	settings        func() SettingsService
 }
 
 func NewModule(tokenProviders ...*UserTokenProvider) app.Module {
@@ -40,10 +42,20 @@ func NewModule(tokenProviders ...*UserTokenProvider) app.Module {
 	}
 	return m
 }
-func NewModuleWithNotifications(tokens *UserTokenProvider, notifications NotificationTester) app.Module {
-	return module{userTokens: tokens, notifications: notifications}
+func NewModuleWithNotifications(tokens *UserTokenProvider, notifications NotificationTester, opts ...ModuleOption) app.Module {
+	m := module{userTokens: tokens, notifications: notifications}
+	for _, o := range opts {
+		o(&m)
+	}
+	return m
 }
-func (module) Name() string { return "auth" }
+
+// ModuleOption configures optional ProfileService collaborators.
+type ModuleOption func(*module)
+
+// WithSettings serves GetSettings and UpdateSettings from the settings module (resolved per call).
+func WithSettings(f func() SettingsService) ModuleOption { return func(m *module) { m.settings = f } }
+func (module) Name() string                              { return "auth" }
 func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Mode == "worker" {
 		keyring, err := configuredKeyring()
@@ -117,7 +129,13 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	if err != nil {
 		return err
 	}
-	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{realm: realmFromIssuer(settings.Issuer), notifications: m.notifications}, connect.WithInterceptors(otel, Interceptor()))
+	usageReport, err := usage.Configured(ctx, d.Config)
+	if err != nil {
+		return fmt.Errorf("configure usage: %w", err)
+	}
+	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{
+		realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings, usageReport: usageReport,
+	}, connect.WithInterceptors(otel, Interceptor()))
 	if err = r.Service(path, profile); err != nil {
 		return err
 	}

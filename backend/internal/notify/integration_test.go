@@ -265,3 +265,65 @@ func TestRetryDoesNotResendDeliveredChannels(t *testing.T) {
 		t.Fatalf("ntfy was sent %d times; a retry must not re-send a delivered channel", n)
 	}
 }
+
+// TestSavedSettingsApply feeds settings in the shape the settings API stores them (Settings.Encode, every event
+// present) through delivery: the matrix picks the events, quiet hours hold back all but approvals and failures.
+func TestSavedSettingsApply(t *testing.T) {
+	ctx := context.Background()
+	_, queries := newNotifyDB(t)
+	user, err := queries.CreateUser(ctx, db.CreateUserParams{KeycloakSubject: uuid.NewString(), DisplayName: "t", Email: "t@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A window that is always on in UTC for any "now" except 23:59 itself is flaky, so build one around now.
+	now := time.Now().UTC()
+	saved := Settings{
+		Channels: map[string]ChannelSettings{"ntfy": {Enabled: true, Destination: "topic"}, "pushover": {Enabled: false}},
+		Matrix: map[Event][]string{
+			ApprovalNeededEvent: {"ntfy"}, RunFailedEvent: {}, RunFinishedEvent: {"ntfy"}, PRMergedEvent: {"ntfy"}, WeeklySummaryEvent: {},
+		},
+		Quiet: QuietHours{Enabled: true, Start: now.Add(-time.Hour).Format("15:04"), End: now.Add(time.Hour).Format("15:04"), TimeZone: "UTC"},
+	}
+	if err = saved.Quiet.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	channels, matrix, quiet, err := saved.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = queries.UpsertNotificationSettings(ctx, db.UpsertNotificationSettingsParams{UserID: user.ID, Channels: channels, EventMatrix: matrix, QuietHours: quiet}); err != nil {
+		t.Fatal(err)
+	}
+	var sent atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { sent.Add(1) }))
+	defer srv.Close()
+	s := &Service{queries: queries, defaultTopic: "fallback", channels: map[string]Channel{"ntfy": &Ntfy{Server: srv.URL}}}
+	uid := uuid.UUID(user.ID.Bytes)
+	deliver := func(e Event) error {
+		return s.deliver(ctx, JobArgs{UserID: uid, Event: e, Message: Message{Title: "x"}}, nil)
+	}
+
+	if err = deliver(ApprovalNeededEvent); err != nil || sent.Load() != 1 {
+		t.Fatalf("approval must pass quiet hours: err=%v sent=%d", err, sent.Load())
+	}
+	if err = deliver(RunFailedEvent); err != nil || sent.Load() != 1 {
+		t.Fatalf("run_failed is routed nowhere in the saved matrix: err=%v sent=%d", err, sent.Load())
+	}
+	if err = deliver(WeeklySummaryEvent); err != nil || sent.Load() != 1 {
+		t.Fatalf("weekly_usage is routed nowhere: err=%v sent=%d", err, sent.Load())
+	}
+	// Routed, but inside quiet hours: snoozed until the window ends, nothing sent.
+	var snooze *river.JobSnoozeError
+	if err = deliver(RunFinishedEvent); !errors.As(err, &snooze) || sent.Load() != 1 {
+		t.Fatalf("run_finished must be snoozed during quiet hours: err=%v sent=%d", err, sent.Load())
+	}
+	// Outside quiet hours the routed event goes out.
+	saved.Quiet = QuietHours{Enabled: true, Start: now.Add(2 * time.Hour).Format("15:04"), End: now.Add(3 * time.Hour).Format("15:04"), TimeZone: "UTC"}
+	channels, matrix, quiet, _ = saved.Encode()
+	if _, err = queries.UpsertNotificationSettings(ctx, db.UpsertNotificationSettingsParams{UserID: user.ID, Channels: channels, EventMatrix: matrix, QuietHours: quiet}); err != nil {
+		t.Fatal(err)
+	}
+	if err = deliver(RunFinishedEvent); err != nil || sent.Load() != 2 {
+		t.Fatalf("run_finished outside quiet hours: err=%v sent=%d", err, sent.Load())
+	}
+}

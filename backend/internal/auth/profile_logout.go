@@ -15,6 +15,7 @@ import (
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/usage"
 )
 
 // profileHandler is the single ProfileService implementation. T33/T34 should
@@ -23,6 +24,8 @@ type profileHandler struct {
 	harnessv1connect.UnimplementedProfileServiceHandler
 	realm         string
 	notifications NotificationTester
+	usageReport   *usage.Service
+	settings      func() SettingsService
 }
 
 func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harnessv1.GetProfileRequest]) (*connect.Response[harnessv1.GetProfileResponse], error) {
@@ -44,6 +47,63 @@ func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harne
 // NotificationTester is supplied by the notifications module.
 type NotificationTester interface {
 	Test(context.Context, uuid.UUID, string) error
+}
+
+// SettingsService is supplied by the settings module (T34); the handler resolves it per call because the module
+// registers after auth.
+type SettingsService interface {
+	Get(context.Context, uuid.UUID) (*harnessv1.Settings, error)
+	Update(context.Context, uuid.UUID, *harnessv1.Settings) (*harnessv1.Settings, error)
+}
+
+func (h profileHandler) settingsFor(ctx context.Context) (SettingsService, uuid.UUID, error) {
+	user, ok := FromContext(ctx)
+	if !ok {
+		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+	}
+	id, err := uuid.Parse(user.ID)
+	if err != nil {
+		return nil, uuid.Nil, connect.NewError(connect.CodeInternal, errors.New("invalid user identity"))
+	}
+	if h.settings != nil {
+		if svc := h.settings(); svc != nil {
+			return svc, id, nil
+		}
+	}
+	return nil, uuid.Nil, connect.NewError(connect.CodeUnavailable, errors.New("settings are unavailable"))
+}
+
+func (h profileHandler) GetSettings(ctx context.Context, _ *connect.Request[harnessv1.GetSettingsRequest]) (*connect.Response[harnessv1.GetSettingsResponse], error) {
+	svc, id, err := h.settingsFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, err := svc.Get(ctx, id)
+	if err != nil {
+		return nil, internalUnlessConnect(err)
+	}
+	return connect.NewResponse(&harnessv1.GetSettingsResponse{Settings: settings}), nil
+}
+
+func (h profileHandler) UpdateSettings(ctx context.Context, req *connect.Request[harnessv1.UpdateSettingsRequest]) (*connect.Response[harnessv1.UpdateSettingsResponse], error) {
+	svc, id, err := h.settingsFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, err := svc.Update(ctx, id, req.Msg.Settings)
+	if err != nil {
+		return nil, internalUnlessConnect(err)
+	}
+	return connect.NewResponse(&harnessv1.UpdateSettingsResponse{Settings: settings}), nil
+}
+
+// internalUnlessConnect keeps a service's coded error and hides anything else behind a generic internal error.
+func internalUnlessConnect(err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce
+	}
+	return connect.NewError(connect.CodeInternal, errors.New("settings request failed"))
 }
 
 func (h profileHandler) TestNotification(ctx context.Context, req *connect.Request[harnessv1.TestNotificationRequest]) (*connect.Response[harnessv1.TestNotificationResponse], error) {
