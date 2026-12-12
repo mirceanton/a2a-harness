@@ -62,7 +62,7 @@ async def forward_trace(request: httpx.Request | httpx2.Request) -> None:
 
 
 class GatewayModel(BaseOpenAI):
-    """OpenAI-compatible model on the gateway that records 401/403 answers in the turn's error sink."""
+    """OpenAI-compatible model on the gateway that records refusals in the turn's error sink."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
     error_sink: ErrorSink | None = Field(default=None, exclude=True)

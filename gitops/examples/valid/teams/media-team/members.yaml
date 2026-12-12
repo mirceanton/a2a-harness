@@ -1,7 +1,9 @@
-# Member behaviour compiled into the lead's Actor (S2). The twin references
-# the LEAD's ModelConfig and the team-side RemoteMCPServers: the whole tree
-# runs under the lead's identity and credential-provider RBAC, one level deep.
-# Instructions are inline (the S2-proven shape); approval flags carry over.
+# Member behaviour compiled into the lead's runtime (S2, S8). Each template
+# keeps what makes the member itself: its own ModelConfig (<member>), its own
+# system prompt and tool allowlist with approval flags, and the member agent's
+# own RemoteMCPServers (<member>-<server>), whose headersFrom carry the member's
+# credential. The tree runs in the lead's runtime, one level deep, and every
+# model call carries the caller's token (tokenPassthrough).
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -13,23 +15,25 @@ metadata:
 spec:
   description: 'Troubleshoots Jellyfin, Sonarr and Radarr: playback, imports and storage paths. The calculator tool requires human approval.'
   modelConfig:
-    name: media-team
+    name: media-agent
   systemPrompt: |
     You look after the media stack in the media namespace. Read logs and events before suggesting anything. Never restart a pod while a transcode is running. Report what you checked, what you found, and what you would change.
     When asked for the current time or a date range, use the utils tools; never answer from memory.
     When asked to compute arithmetic, call utils_calculate with the expression and report the tool result verbatim. If a tool call is rejected by the human, say so and do not retry it.
+
+    You are a member of a team. Answer the user directly with your own tools. When the request is outside your area, or once your part is done and another member's part remains, transfer back to the team lead (transfer_to_agent) with one line on what is left.
   tools:
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: media-team-utils
+          name: media-agent-utils
         tools:
           - utils_get_current_datetime
           - utils_resolve_period
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: media-team-utils
+          name: media-agent-utils
         tools:
           - utils_calculate
         # S3: approval-gated tools get their own binding (binding-level flag).
@@ -37,7 +41,7 @@ spec:
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: media-team-loki
+          name: media-agent-loki
         tools:
           - loki_query_logs
 ---
@@ -51,21 +55,23 @@ metadata:
 spec:
   description: 'Read-only storage investigator: pools, datasets, shares and capacity.'
   modelConfig:
-    name: media-team
+    name: storage-agent
   systemPrompt: |
     You investigate storage. You are read-only: produce change plans, never reconfigure anything.
     Use the utils tools for date arithmetic and the storage tools for inventory. Report the tool results verbatim.
+
+    You are a member of a team. Answer the user directly with your own tools. When the request is outside your area, or once your part is done and another member's part remains, transfer back to the team lead (transfer_to_agent) with one line on what is left.
   tools:
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: media-team-utils
+          name: storage-agent-utils
         tools:
           - utils_date_diff
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: media-team-truenas
+          name: storage-agent-truenas
         tools:
           - truenas_storage
           - truenas_sharing

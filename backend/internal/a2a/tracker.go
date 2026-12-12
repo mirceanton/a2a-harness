@@ -66,7 +66,9 @@ type Options struct {
 	Tokens      UserTokens
 	// PushBaseURL is the public origin the gateway-side Kagent calls back (https), for example https://harness.example.com.
 	PushBaseURL string
-	// MaxRunDuration bounds one followed run; past it the task is cancelled. Default 30m.
+	// MaxRunDuration bounds one followed turn; past it the task is cancelled with a clear chat error. Model calls
+	// carry the user's access token for the whole turn, so the cap must stay below the minimum validity the token
+	// is handed out with (auth.DefaultMinTokenRemaining, 10m). Default 8m.
 	MaxRunDuration time.Duration
 	// Lease is how long a followed task may go without a heartbeat before another replica or a restart takes it over. Default 30s.
 	Lease time.Duration
@@ -96,7 +98,7 @@ type Tracker struct {
 // NewTracker builds a tracker whose background work lives until Close or ctx is cancelled.
 func NewTracker(ctx context.Context, o Options) *Tracker {
 	if o.MaxRunDuration <= 0 {
-		o.MaxRunDuration = 30 * time.Minute
+		o.MaxRunDuration = 8 * time.Minute
 	}
 	if o.Lease <= 0 {
 		o.Lease = 30 * time.Second
@@ -560,7 +562,7 @@ func (t *Tracker) expire(ctx context.Context, rs *runState) error {
 	if task, err := rs.agent.Cancel(cctx, rs.task.A2aTaskID); err == nil {
 		_ = t.apply(cctx, rs, rs.norm.Normalize(task))
 	}
-	t.recordFailure(cctx, rs, errors.New("this run exceeded the maximum duration and was cancelled"))
+	t.recordFailure(cctx, rs, fmt.Errorf("this turn ran longer than %s and was cancelled; ask for a smaller step or send it again", t.o.MaxRunDuration.Round(time.Second)))
 	return context.DeadlineExceeded
 }
 

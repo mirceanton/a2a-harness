@@ -126,9 +126,11 @@ func testCatalog() stubCatalog {
 	return stubCatalog{agents: []CatalogAgent{
 		{Namespace: "ai-agents", Name: "cluster-doctor", Info: &harnessv1.Agent{
 			Name: "cluster-doctor", DisplayName: "Cluster Doctor", Kind: harnessv1.AgentKind_AGENT_KIND_AGENT,
+			ModelId: "deepseek-v4.1-flash",
 		}},
 		{Namespace: "ai-agents", Name: "infra-team", Info: &harnessv1.Agent{
 			Name: "infra-team", DisplayName: "Infra Team", Kind: harnessv1.AgentKind_AGENT_KIND_TEAM,
+			ModelId: "example-model", MemberNames: []string{"cluster-doctor"},
 		}},
 		{Name: "streamarr"}, // namespace defaults to ai-agents, no display info
 	}}

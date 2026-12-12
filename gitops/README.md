@@ -28,14 +28,14 @@ no per-agent Flux Kustomization:
 agents/kustomization.yaml   # aggregator maintained by the app: - ./<name>
 agents/<name>/
   kustomization.yaml        # kustomize config: namespace ai-agents + the files below
-  identity.yaml             # Password+ES oidc, KeycloakClient (+exchange attr,
-                            # act mapper), Webhook+ES token, role mappings
+  identity.yaml             # agents only: Password+ES oidc, KeycloakClient (+exchange
+                            # attr, act mapper), Webhook+ES token, MCP role mappings
   runtime.yaml              # worker SA, WorkerPool (gvisor), Harness
   agent.yaml                # ModelConfig, RemoteMCPServers, Agent
   credential-access.yaml    # credential-provider Role/Binding (+credentialRef)
   prompt.configmap.yaml     # prompt.md
 teams/kustomization.yaml    # aggregator, same shape
-teams/<name>/               # same, plus members.yaml (AgentTemplates)
+teams/<name>/               # same without identity.yaml, plus members.yaml (AgentTemplates)
 ```
 
 There is no `app.ks.yaml`, no `app/` subdirectory and no `targetNamespace` or
@@ -68,7 +68,7 @@ templates `<team>-<member>` — exactly the owner's conventions.
 ```sh
 cd gitops
 go run ./cmd/render -kind agent -in examples/inputs/agent-media.json -out /tmp/media-agent
-go run ./cmd/check -repo <gitops-repo> -paths agents,teams -catalog <catalog.json|URL>
+go run ./cmd/check -repo <gitops-repo> -paths agents,teams -catalog <catalog.json|URL> [-gateway-hosts llm-gw.home.mirceanton.com]
 go test ./...        # golden render tests + invalid-case table
 ```
 
@@ -81,7 +81,7 @@ directory, since an unlisted file would never be applied); members exist in the 
 `subAgent` templateRef, mcp server ref, modelConfig and harnessRef resolves in
 the repo; catalog servers exist and unknown tools warn-and-skip; credential
 secrets exist in Git (SOPS metadata is plaintext, values are never read);
-Agent names are unique and match their directory; `kind`/`icon-url`/
+a ModelConfig with `tokenPassthrough: true` must point every `baseUrl` at a gateway host (`-gateway-hosts`; the caller's token is sent there as the API key) and must set one; Agent names are unique and match their directory; `kind`/`icon-url`/
 `team-members`/`credential-ref` annotations are well-formed and consistent
 with the subAgent bindings.
 

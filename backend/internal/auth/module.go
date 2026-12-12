@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -322,14 +323,11 @@ func (s *serverState) middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if time.Until(session.Tokens.Expiry) < 60*time.Second {
-			value, err, _ := s.refresh.Do(base64.RawURLEncoding.EncodeToString(hash[:]), func() (any, error) { return s.refreshSession(r.Context(), hash, session) })
-			if err != nil {
-				_ = s.store.Delete(r.Context(), hash[:])
-				next.ServeHTTP(w, r)
-				return
-			}
-			session = value.(Session)
+		session, err := s.freshSession(r.Context(), hash, session)
+		if err != nil {
+			_ = s.store.Delete(r.Context(), hash[:])
+			next.ServeHTTP(w, r)
+			return
 		}
 		uid, err := parseUUID(session.UserID)
 		if err != nil {
@@ -358,6 +356,32 @@ func (s *serverState) middleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
+
+// minRemaining is how long a token must still be valid to be used as is.
+func (s *serverState) minRemaining() time.Duration {
+	if s.settings.MinTokenRemaining > 0 {
+		return s.settings.MinTokenRemaining
+	}
+	return DefaultMinTokenRemaining
+}
+
+// freshSession refreshes a session whose access token has less than the minimum validity left. A failed refresh
+// is an error only once the token is close to expiry; until then the still-usable token is kept.
+func (s *serverState) freshSession(ctx context.Context, hash [32]byte, session Session) (Session, error) {
+	remaining := time.Until(session.Tokens.Expiry)
+	if remaining >= s.minRemaining() {
+		return session, nil
+	}
+	value, err, _ := s.refresh.Do(hex.EncodeToString(hash[:]), func() (any, error) { return s.refreshSession(ctx, hash, session) })
+	if err != nil {
+		if remaining >= expiryFloor {
+			return session, nil
+		}
+		return Session{}, err
+	}
+	return value.(Session), nil
+}
+
 func (s *serverState) refreshSession(ctx context.Context, hash [32]byte, session Session) (Session, error) {
 	if session.Tokens.RefreshToken == "" {
 		return Session{}, errors.New("missing refresh token")

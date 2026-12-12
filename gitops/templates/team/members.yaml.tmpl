@@ -1,7 +1,9 @@
-# Member behaviour compiled into the lead's Actor (S2). The twin references
-# the LEAD's ModelConfig and the team-side RemoteMCPServers: the whole tree
-# runs under the lead's identity and credential-provider RBAC, one level deep.
-# Instructions are inline (the S2-proven shape); approval flags carry over.
+# Member behaviour compiled into the lead's runtime (S2, S8). Each template
+# keeps what makes the member itself: its own ModelConfig (<member>), its own
+# system prompt and tool allowlist with approval flags, and the member agent's
+# own RemoteMCPServers (<member>-<server>), whose headersFrom carry the member's
+# credential. The tree runs in the lead's runtime, one level deep, and every
+# model call carries the caller's token (tokenPassthrough).
 {{- range .Members }}
 ---
 apiVersion: api.kagent.dev/v1alpha3
@@ -14,7 +16,7 @@ metadata:
 spec:
   description: {{ q .Description }}
   modelConfig:
-    name: {{ $.Name }}
+    name: {{ .Name }}
   systemPrompt: |
 {{ indent 4 .Instructions }}
 {{- if .Bindings }}

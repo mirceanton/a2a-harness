@@ -73,6 +73,9 @@ class Settings:
     gateway_audience: str = "agentgateway"
     default_system_prompt: str = "You are a helpful assistant."
     exchange_skew_seconds: int = 30  # re-exchange this long before the exchanged token expires
+    # A turn carries its exchanged token for its whole length (model and MCP calls), so a cached token is reused only
+    # while this much validity is left (capped at half the token's lifetime, so short lifetimes still cache).
+    exchange_min_remaining_seconds: int = 600
     exchange_timeout_seconds: float = 10.0
     exchange_cache_size: int = 1024
     attachment_max_bytes: int = 32 << 20  # the harness upload limit; larger attachments are reported, not passed
@@ -120,6 +123,9 @@ class Settings:
             client_secret=client_secret,
             gateway_audience=env.get("GENERIC_AGENT_GATEWAY_AUDIENCE", "agentgateway"),
             default_system_prompt=env.get("GENERIC_AGENT_DEFAULT_SYSTEM_PROMPT", cls.default_system_prompt),
+            exchange_min_remaining_seconds=number(
+                "GENERIC_AGENT_EXCHANGE_MIN_REMAINING_SECONDS", cls.exchange_min_remaining_seconds, int
+            ),
             attachment_max_bytes=number("GENERIC_AGENT_ATTACHMENT_MAX_BYTES", cls.attachment_max_bytes, int),
             attachment_text_chars=number("GENERIC_AGENT_ATTACHMENT_TEXT_CHARS", cls.attachment_text_chars, int),
             attachment_fetch_timeout_seconds=number(
