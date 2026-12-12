@@ -27,7 +27,10 @@ Token exchange itself is done by the agents (T16); budgets belong to T31.
 | `speech/optional/envoy-route-llm-gw.yaml` | Optional edge route so speech is reachable on `llm-gw` next to chat (one OpenAI base URL). Not validated. |
 | `mcp/agent-credential.yaml` | MCP server with a static agent key (Secret) and role-based tool access (`mcp.<target>`, `tool.<target>.<tool>`). |
 | `mcp/user-credential.yaml` | MCP server in user mode: `backend.extAuth.http` to the credential service, fail-closed, response-driven cache TTL, `403 not_connected` contract. |
-| `mcp/referencegrant-credentials.yaml` | `ReferenceGrant` letting the `ai-system` policy reference the credential Service in the harness namespace. |
+| `mcp/referencegrant-credentials.yaml` | `ReferenceGrant` letting the user-mode policies (`ai-system`, `development`) reference the credential Service in the harness namespace. |
+| `mcp/credential-service.yaml` | Service `harness-credentials` (hook port 8082 of the harness API pods) and the NetworkPolicy admitting only the gateway pods (T25). |
+| `mcp/user-credential-github.yaml` | The live GitHub MCP server switched to user mode (replaces its agent-key policy). Not in the kustomization. |
+| `mcp/user-echo/` (own kustomization) | User-mode echo MCP server for the live check: returns the scheme and a SHA-256 prefix of the credential it received. |
 | `mcp/optional/tool-deny.yaml` | Gateway-level deny of named tools (S3 defense in depth). Not in the kustomization. |
 | `auth/on-behalf-of.yaml` | Only listed agents acting for a user (`act.sub` = `azp`) may call the user-mode MCP route. |
 | `auth/jwt-reference.yaml` | The Gateway-wide `jwt` policy that already exists. Reference only, **do not apply**. |
@@ -37,12 +40,12 @@ Token exchange itself is done by the agents (T16); budgets belong to T31.
 
 ## What to adapt
 
-- **Namespaces:** objects live in `ai-system` (the gateway's namespace; `AgentgatewayModel`s must be there, the `llm` listener only accepts `Same`). The credential service is assumed in namespace `harness` as Service `harness-credentials:8080`. Keycloak objects use `ai-system` / `ai-agents` like the existing ones.
+- **Namespaces:** objects live in `ai-system` (the gateway's namespace; `AgentgatewayModel`s must be there, the `llm` listener only accepts `Same`). The credential hook is the harness API pods' second listener (`HARNESS_EXTAUTH_ADDRESS`, port 8082), exposed by Service `harness-credentials` in the harness namespace (`ai`); see `mcp/credential-service.yaml`. Keycloak objects use `ai-system` / `ai-agents` like the existing ones.
 - **Hostnames:** none are set. Routes attach to the existing listeners (`a2a`, `mcp`) and inherit the public hostnames `a2a-gw` / `mcp-gw` from the existing Envoy routes. Edit `speech/optional/` and the examples below if yours differ.
 - **Upstreams and secrets:** `models/example-model.yaml` (`baseURL`, secret `example-token`), `speech/backend.yaml` (`host`/`port` of your speech server) and `speech/policy.yaml` (Secret `speech-token`, key `Authorization` holding `Bearer <key>`), `mcp/agent-credential.yaml` (host, Secret `example-agent-mcp-secret`, key `api_key`).
 - **Names:** `example-agent`, `example-user`, `example-model` are placeholders; the MCP target name is the `<target>` in the roles `mcp.<target>` / `tool.<target>.<tool>`. One copy of the MCP files per server; each server declares in Git whether it uses agent mode (secretRef) or user mode (extAuth), never both.
 - **Role names** (conventions already in the realm, plus new ones): `agent.<ns>.<name>`, `audio.transcribe`, `audio.speak`, `mcp.<target>`, `tool.<target>.<tool>`, client roles `model.<name>` on `agentgateway`. See `keycloak/roles.yaml`.
-- **Credential service:** `x-secret` in `mcp/user-credential.yaml` is a placeholder; render it from a Secret. The service itself is T25.
+- **Credential hook (T25):** `x-secret` in the user-mode policies is the placeholder `${HARNESS_EXTAUTH_SECRET}`; Flux substitutes it from a Secret, and the harness reads the same value as `HARNESS_EXTAUTH_SECRET`. `mcp/user-credential-github.yaml` (not in the kustomization) switches the live GitHub MCP server to user mode and `mcp/user-echo/` is a fixture for the live check. Details: `docs/deploy/checkpoint-5.md`.
 - **Agent client ids** in `auth/on-behalf-of.yaml` and the agent / login clients in `keycloak/`.
 - **`failureMode: FailClosed`** on the credential hook must stay. `FailOpen` would forward the call with no user credential.
 
@@ -52,7 +55,7 @@ Token exchange itself is done by the agents (T16); budgets belong to T31.
 2. **`networkpolicy/`** before anything that depends on A2A.
 3. **Gateway objects** (`kustomization.yaml`): backends and routes first or together. Policies attach by `targetRefs`, so order doesn't matter, but `kubectl get agentgatewaypolicy -A` should show `Accepted` and `Attached` for each.
 4. **Secrets** (SOPS) referenced above, **before** the policies that use them.
-5. **Credential service (T25)** + `mcp/referencegrant-credentials.yaml` in its namespace before using user-mode servers.
+5. **Credential hook (T25)**: the harness release with `HARNESS_EXTAUTH_SECRET`, `mcp/credential-service.yaml` and `mcp/referencegrant-credentials.yaml` in its namespace before using user-mode servers.
 6. Optional: `speech/optional/`, `mcp/optional/`.
 
 ## Try each route type

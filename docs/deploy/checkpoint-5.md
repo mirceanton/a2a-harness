@@ -125,3 +125,76 @@ OAuth Apps issue tokens that do not expire and no refresh token. A **GitHub App*
 - [ ] Revoke the authorization on GitHub, press Test: the app shows Expired.
 - [ ] Grep the API and worker logs and the traces for the token and for the OAuth `code`: no hit.
 - [ ] After a KEK rotation, `SELECT kek_id, count(*) FROM credentials GROUP BY 1` ends with only the new key's ID.
+
+# T25: credential injection for AgentGateway
+
+For an MCP server in **user mode** the gateway asks the harness, before every request of an MCP session, for the calling user's own token and puts it on the call to the server. Spike S6 chose `backend.extAuth.http`; this is its implementation. The checks, the cache and the failure behaviour are tested without a cluster (a fake and a real store, httptest); **nothing here was applied to or verified on the cluster**, so the live check below is the first real run.
+
+## The hook
+
+| | |
+| --- | --- |
+| Listener | `HARNESS_EXTAUTH_ADDRESS`, default `:8082`, on the **API** pods only (the worker never serves it). A listener of its own: the public HTTPRoute forwards `/api/*` to `harness-api:8080` and `/*` to the frontend, so the hook is unreachable from outside by construction. The API process fails to start if the port is taken. |
+| Route | `/check/{server}` for **any HTTP method**. The gateway repeats the client's method (POST for MCP calls, GET for the event stream, DELETE to end a session; all three show in the gateway log), so the method is not checked. `GET /healthz` answers `ok`. |
+| Request | Headers built by the policy: `x-secret`, `x-sub` (Keycloak subject), `x-azp`, `x-act`, `x-mcp-method`, `x-mcp-tool`. No `Authorization`, no body. `{server}` is the MCP target name, the one in the connected apps catalog. |
+| Off switch | Without `HARNESS_EXTAUTH_SECRET` the hook is not started and a warning is logged; user-mode servers then fail closed (HTTP 500). Without `HARNESS_CREDENTIALS_KEY` the store, and with it the hook, is off. |
+
+### Responses
+
+| Case | Status | Headers | Body |
+| --- | --- | --- | --- |
+| Connected | `200` | `authorization: <scheme> <token>` (scheme from the catalog, default `Bearer`), `x-cache-ttl: 30s`, `cache-control: no-store` | `{}` |
+| Not connected, expired, or no harness account for the subject | `403` | `x-harness-error: not_connected`, `x-cache-ttl: 0s` | `{"error":"not_connected","reason":"not_connected"\|"expired","server":"github","app":"github","connect_url":"https://<public>/profile/apps?connect=github"}` |
+| Wrong or missing `x-secret` | `401` | `x-cache-ttl: 0s` | empty, no detail |
+| Server not in the catalog | `404` | `x-cache-ttl: 0s` | `{"error":"unknown_server"}` |
+| Server in the catalog but the gateway config says it is not user mode | `404` | `x-cache-ttl: 0s` | `{"error":"not_user_mode","server":"..."}` |
+| Missing `x-sub` | `400` | `x-cache-ttl: 0s` | `{"error":"missing_subject"}` |
+| Store, database or user lookup failure, or a panic | `500` | `x-cache-ttl: 0s` | `{"error":"internal"}` |
+
+- **Never `200` without a credential.** A grant needs a token from the store; an empty token with a Connected state is refused; any error is a `500`. With the policy's `failureMode: FailClosed` the gateway also answers `500` when the hook is unreachable, and does not forward the call.
+- **Expired is reported like not connected** (`x-harness-error: not_connected`, `reason: expired`): the agent maps that header to the Connect prompt and the remedy is the same. Do not answer `401`: MCP clients start OAuth discovery on it.
+- **Cache.** The policy caches per `jwt.sub` with the TTL from `x-cache-ttl`: 30 s for grants (`HARNESS_EXTAUTH_CACHE_TTL` can lower it, never raise it), `0s` for everything else, so a user who just connected is not stuck on a cached refusal. The 30 s is also how long a replaced or removed token keeps working at the gateway. It is bounded by the token's expiry: an OAuth token is refreshed a minute before it expires, so a granted token is valid for at least that minute, longer than any cached copy lives.
+- **Identity.** The hook trusts `x-sub` (only the gateway can call it: the secret and a NetworkPolicy). For agent calls the exchanged token's `sub` is the user, `act.sub` the agent, so credentials are keyed on the user. `x-azp`/`x-act`/`x-mcp-*` are sent for logs and future rules; the hook does not use them. The subject is mapped through `users.keycloak_subject`; a subject that never signed in to harness has no account and gets the not-connected answer.
+- **Credential mode.** The mode comes from the gateway policies in Git (the access module: a backend with `extAuth` is `user`, with `secretRef` is `agent`). At startup (and retrying for a minute or so while the cluster API answers) the API compares the catalog with it and logs a warning per mismatch: a catalog server that does not exist or is not user mode, and a user-mode server no app serves. At request time a server the config calls `agent` gets `not_user_mode`; if the config cannot be read the check is skipped, since only user-mode backends carry this hook.
+- **Logs.** Only failures are logged (server name, error, never a token or the secret). The policy's secret header is never logged.
+
+## Marking tokens Expired
+
+The hook runs before the call and cannot see the server's answer. Expired is therefore set by:
+
+1. **Test** (button, `TestConnectedApp`): a provider `401` marks the app Expired (T24).
+2. **Upstream 401 reports.** When a turn ends with the agent's `upstream_unauthorized` error for an MCP server (the tool call came back `401`), the a2a tracker hands the error and the run's owner to the credential module, which runs the same provider check as Test in the background, at most once a minute per user and app. It does not trust the report by itself: the code is also used when the **gateway** refuses the agent's token (expired exchange), so only a `401` from the **provider** for the stored token marks the app Expired; a `2xx` leaves it Connected. The chat's Reconnect prompt appears either way (it comes from the error event). The hook runs in API and worker mode (automation runs report too). The model route's 401 carries no server and is ignored.
+3. A refresh that the provider refuses (T24).
+
+Not done: reading gateway access logs or `extProc` (S6 options c and d).
+
+## Settings
+
+| Environment variable | Where | Purpose |
+| --- | --- | --- |
+| `HARNESS_EXTAUTH_SECRET` (or `_FILE`) | api | Shared secret; the policy sends the same value in `x-secret`. Use at least 32 random bytes (`openssl rand -hex 32`). |
+| `HARNESS_EXTAUTH_ADDRESS` | api | Listen address of the hook, default `:8082`. |
+| `HARNESS_EXTAUTH_CACHE_TTL` | api | Grant cache TTL, default and maximum `30s`. |
+| `HARNESS_PUBLIC_URL` | api | Origin of the `connect_url`. |
+| `HARNESS_KUBECONFIG` | api, optional | Development only; in the cluster the pod's service account is used. |
+| catalog, `HARNESS_CREDENTIALS_KEY`, client secrets | api and worker | As in the T24 section: the worker runs the upstream-401 check too, so it needs the key, the catalog and egress to the provider. |
+
+The existing ClusterRole `harness` already lets the API read `agentgatewaypolicies` and `agentgatewaybackends`, which is all the mode cross-check needs.
+
+## Home-ops changes for Checkpoint 5
+
+1. **1Password:** add field `extauth_secret` (`openssl rand -hex 32`) to `Harness - Keys`. Two ExternalSecrets read it: the harness one (env `HARNESS_EXTAUTH_SECRET`, file or key) and one in the namespace of the Flux Kustomization that applies the user-mode MCP manifests, exposing it as key `HARNESS_EXTAUTH_SECRET`.
+2. **Harness release (`ai`):** the secret above, the T24 settings, the catalog ConfigMap, and the container port `8082` named `hook` on the API controller (no change to the public Service or HTTPRoute).
+3. **Objects from `examples/agentgateway/mcp/`:** `credential-service.yaml` (Service `harness-credentials` on 8082 selecting the API pods, plus a NetworkPolicy that admits only the gateway pods `gateway.networking.k8s.io/gateway-name=agentgateway` in `ai-system`; it complements the existing `harness-web` policy, which admits only the public gateway on 8080) and `referencegrant-credentials.yaml` (in `ai`, `from` each namespace with a user-mode policy: `ai-system`, `development`).
+4. **Switch GitHub MCP to user mode:** replace the policy `github-mcp` in `development` with `user-credential-github.yaml`: it removes `backend.auth.secretRef` (the agent's key, secret `github-mcp-secret`) and adds `backend.extAuth`, keeping the `mcp.authorization` rule. One backend, one mode. The Flux Kustomization applying it needs `postBuild.substituteFrom` the Secret from step 1 (the policy contains `${HARNESS_EXTAUTH_SECRET}`; CEL cannot read a Secret). The GitHub server runs in HTTP mode (`github-mcp-server http`), which takes the token from each request's `Authorization` header, so it works with the injected header; if you rely on a server-wide token in the pod, it must not be set. Add `github` to the catalog `mcpServers` (done in the T24 example).
+5. **Egress:** harness pods (api, worker) to `github.com` and `api.github.com` (443) for OAuth and Test, if the namespace restricts egress. Agent calls to the GitHub MCP server stay as they are.
+6. Roles are unchanged: users still need `mcp.github` (or per-tool roles) in Keycloak.
+
+## Live check
+
+1. Apply `mcp/user-echo/` (route `/mcp/echo-user`, target `echo-user`), add an `echo-user` TOKEN app to the catalog (any URL that returns `2xx` for your test token as `test.url`), restart the API.
+2. As a user who has **not** connected: call `initialize` on `https://mcp-gw.home.mirceanton.com/mcp/echo-user` with an agent's exchanged token. Expect `403`, `x-harness-error: not_connected` and the JSON body with `connect_url`.
+3. Connect the app (Profile → Connected apps, pasted token). Call `tools/call whoami` within ~1 s (the denial was not cached): `sha256_prefix` equals `printf %s "$TOKEN" | sha256sum | cut -c1-12` and `scheme` is `Bearer`.
+4. Scale the API to 0 (or stop the hook): the next call returns `500` with JSON-RPC `-32603`, and the echo server logs no request.
+5. Switch GitHub MCP (step 4 above), connect GitHub with OAuth, and ask a chat agent to call a GitHub tool: it acts as you. A user without a token gets the Connect prompt. Revoke the grant on GitHub, call a tool, and see Reconnect; the app shows Expired within about a minute (or press Test).
+6. Grep the gateway, hook and echo logs for the token: no hit.
