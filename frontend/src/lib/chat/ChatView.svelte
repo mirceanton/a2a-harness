@@ -287,14 +287,19 @@
     </p>
   {:else if chat}
     <header class="head">
-      <div class="who">
-        {#if agentTarget}<AgentAvatar name={agentTarget.name} size={32} />{/if}
-        <div class="titles">
-          <h1>{chat.title || "New chat"}</h1>
-          {#if subtitle}<div class="sub">{subtitle}</div>{/if}
+      <div class="head-inner">
+        <div class="who">
+          {#if agentTarget}<AgentAvatar
+              name={agentTarget.name}
+              size={32}
+            />{/if}
+          <div class="titles">
+            <h1>{chat.title || "New chat"}</h1>
+            {#if subtitle}<div class="sub">{subtitle}</div>{/if}
+          </div>
         </div>
+        {#if meta}<span class="meta">{meta}</span>{/if}
       </div>
-      {#if meta}<span class="meta">{meta}</span>{/if}
     </header>
 
     <div
@@ -448,14 +453,20 @@
     min-width: 0;
   }
   .head {
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+  .head-inner {
+    width: 100%;
+    max-width: 860px;
+    box-sizing: border-box;
+    margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     padding: 18px 28px;
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0;
   }
   .who {
     display: flex;
@@ -485,7 +496,7 @@
   }
   .column {
     width: 100%;
-    max-width: 820px;
+    max-width: 860px;
     margin: 0 auto;
     padding: 24px 28px;
     box-sizing: border-box;
@@ -493,9 +504,8 @@
     flex-direction: column;
     gap: 18px;
   }
-  .agent .column {
-    max-width: 860px;
-    margin: 0;
+  .dock :global(.composer-outer) {
+    max-width: none;
   }
   .dock .column {
     padding-top: var(--space-4);
@@ -669,7 +679,7 @@
     }
   }
   @media (max-width: 1023px) {
-    .head {
+    .head-inner {
       padding: var(--space-3) var(--space-4);
     }
     .column {
