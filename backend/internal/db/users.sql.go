@@ -76,6 +76,18 @@ func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (User, error) {
 	return i, err
 }
 
+const getUserIDBySubject = `-- name: GetUserIDBySubject :one
+SELECT id FROM users WHERE keycloak_subject=$1
+`
+
+// Credential injection maps the gateway's Keycloak subject to the user row on every MCP request.
+func (q *Queries) GetUserIDBySubject(ctx context.Context, keycloakSubject string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getUserIDBySubject, keycloakSubject)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const setUserAdmin = `-- name: SetUserAdmin :exec
 UPDATE users SET is_admin=$2 WHERE id=$1
 `

@@ -177,6 +177,23 @@ func (s *Service) ListAccess(ctx context.Context, req *harnessv1.ListAccessReque
 	}, nil
 }
 
+// CredentialModes returns each MCP server's credential mode ("agent" or "user") as the gateway policies
+// define it; servers whose mode cannot be derived are left out. T25 cross-checks the connected apps catalog
+// against it and refuses hook calls for servers that are not in user mode.
+func (s *Service) CredentialModes(ctx context.Context) (map[string]string, error) {
+	snap, err := s.cache.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	modes := make(map[string]string, len(snap.mcps))
+	for _, m := range snap.mcps {
+		if m.credentialMode != "" {
+			modes[m.target] = m.credentialMode
+		}
+	}
+	return modes, nil
+}
+
 // entries evaluates every item for the user. Denied items are dropped;
 // unknown items keep their reason so the UI can show them as unknown.
 func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) []*harnessv1.AccessEntry {

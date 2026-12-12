@@ -41,6 +41,9 @@ var (
 const (
 	// refreshSkew refreshes an OAuth access token a little before it expires.
 	refreshSkew = time.Minute
+	// MaxGrantTTL is the longest an injected grant may be cached by the gateway: half the refresh skew, so a
+	// token TokenFor returns is still valid for the whole time a cached copy can be served.
+	MaxGrantTTL = refreshSkew / 2
 	// usedEvery bounds the last_used_at writes of the injection hot path.
 	usedEvery = time.Minute
 	maxToken  = 4096
