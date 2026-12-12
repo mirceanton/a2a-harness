@@ -9,8 +9,14 @@ import {
 } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clients } from "../api/clients";
+import { connectedApps } from "../connected-apps/client";
 import { createClient } from "@connectrpc/connect";
 import { AgentService } from "../gen/harness/v1/agent_pb";
+import {
+  ConnectedAppSchema,
+  ConnectedAppStatus,
+  CredentialType,
+} from "../gen/harness/v1/connected_app_pb";
 import { createMockTransport } from "../mock/handlers";
 import * as guard from "../auth/guard";
 import { ChatErrorCode } from "../gen/harness/v1/chat_pb";
@@ -452,9 +458,10 @@ describe("ChatView", () => {
     const alerts = screen.getAllByRole("alert");
     expect(alerts[0].textContent).toContain("Budget reached");
     expect(alerts[1].textContent).toContain("Connect github");
+    expect(alerts[1].textContent).toContain("as you");
     expect(
       within(alerts[1])
-        .getByRole("link", { name: /connected apps/i })
+        .getByRole("link", { name: "Connect" })
         .getAttribute("href"),
     ).toBe("/profile/apps?connect=github");
     expect(alerts[2].textContent).toContain("Model exploded");
@@ -472,7 +479,7 @@ describe("ChatView", () => {
           code: ChatErrorCode.NOT_CONNECTED,
           message: "gh is not connected",
           appId: "gh",
-          connectUrl: "/profile/connected-apps?connect=gh",
+          connectUrl: "/profile/apps?connect=gh",
         },
       }),
       event(2, {
@@ -522,12 +529,56 @@ describe("ChatView", () => {
     const alerts = screen.getAllByRole("alert");
     const href = (i: number) =>
       within(alerts[i]).getByRole("link").getAttribute("href");
-    expect(href(0)).toBe("/profile/connected-apps?connect=gh");
+    expect(href(0)).toBe("/profile/apps?connect=gh"); // same-origin connect_url is followed
     expect(href(1)).toBe("/profile/apps?connect=gh"); // an off-site URL is never followed
     expect(href(4)).toBe("/profile/apps?connect=gh"); // "/\host" parses off-site
     expect(href(5)).toBe("/profile/apps?connect=gh"); // a stripped newline must not turn it off-site
     expect(alerts[2].textContent).toContain("Reconnect gh");
     expect(alerts[3].textContent).toContain('model "x" is not allowed');
+  });
+
+  it("connect prompt: Retry resends the last user message once connected", async () => {
+    const feed = new Feed();
+    const { client, sends } = fakeClient(
+      snapshot({
+        messages: [
+          {
+            id: "u1",
+            author: MessageAuthor.USER,
+            parts: text("Check the cluster"),
+          },
+        ],
+      }),
+      [feed],
+    );
+    vi.spyOn(connectedApps, "list").mockResolvedValue([
+      create(ConnectedAppSchema, {
+        id: "github",
+        name: "GitHub",
+        status: ConnectedAppStatus.CONNECTED,
+        credentialType: CredentialType.OAUTH,
+        mcpServerIds: ["github"],
+      }),
+    ]);
+    view(client);
+    await screen.findByLabelText("Conversation");
+    feed.push(
+      event(1, {
+        case: "error",
+        value: {
+          code: ChatErrorCode.NOT_CONNECTED,
+          message: "github is not connected",
+          appId: "github",
+        },
+      }),
+    );
+    expect(await screen.findByText(/GitHub is connected/)).toBeTruthy();
+    expect(screen.getByText(/use github as you/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(sends).toHaveLength(1));
+    expect(sends[0].parts).toEqual([
+      { content: { case: "text", value: "Check the cluster" } },
+    ]);
   });
 
   it("sends with a client request id, shows the message at once, and stops a running turn", async () => {
