@@ -15,6 +15,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/approvals"
+	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
@@ -154,6 +155,10 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	d.Jobs.RegisterPeriodic(schedulePeriodic(ScheduleInterval))
 	if d.Mode != "api" {
 		return nil
+	}
+	// Machine senders (Alertmanager) send no Origin; the webhook authenticates by secret, not by browser session.
+	if err := auth.ExemptCSRFRoute(http.MethodPost, "/api/automations/{id}/webhook"); err != nil {
+		return err
 	}
 	r.Route("POST /api/automations/{id}/webhook", http.HandlerFunc(m.svc.ServeWebhook), false)
 	interceptor, err := otelconnect.NewInterceptor()
