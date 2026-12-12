@@ -158,6 +158,7 @@
     try {
       const a = create(AutomationSchema, {
         ...selected,
+        $typeName: undefined,
         id: selected?.id ?? "",
         name: name.trim(),
         trigger:
