@@ -26,7 +26,7 @@ frontend-e2e:
 agent-lint:
 	cd agents/generic && uv run --locked ruff check . && uv run --locked ruff format --check .
 agent-test:
-	cd agents/generic && uv run --locked pytest
+	cd agents/generic && uv run --locked pytest --durations=10
 agent-build:
 	cd agents/generic && uv build --out-dir dist
 proto-lint:
