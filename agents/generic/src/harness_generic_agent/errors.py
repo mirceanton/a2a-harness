@@ -15,6 +15,8 @@ NOT_CONNECTED = "not_connected"  # the user has not connected the app behind an 
 UPSTREAM_UNAUTHORIZED = "upstream_unauthorized"  # the gateway or an MCP server answered 401
 MCP_UNAVAILABLE = "mcp_unavailable"  # an MCP server could not be reached or initialised
 UPSTREAM_FORBIDDEN = "upstream_forbidden"  # the gateway answered 403 (missing role)
+# Not fatal: an attachment could not be passed to the model. Reported as a warning in the turn's errors metadata.
+ATTACHMENT_UNSUPPORTED = "attachment_unsupported"
 
 
 class HarnessError(Exception):
