@@ -37,6 +37,7 @@ type Git interface {
 	CommitBranch(ctx context.Context, branch, baseSHA, message string, changes []github.Change) (github.Branch, error)
 	OpenPR(ctx context.Context, branch, title, body string, labels []string) (github.PullRequest, error)
 	GetPR(ctx context.Context, number int64) (github.PullRequest, error)
+	ClosePR(ctx context.Context, number int64) error
 	DeleteBranch(ctx context.Context, branch string) error
 }
 

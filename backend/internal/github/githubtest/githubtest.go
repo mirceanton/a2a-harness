@@ -301,6 +301,18 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		write(w, 200, s.prJSON(pr))
+	case r.Method == http.MethodPatch && strings.HasPrefix(p, repo+"/pulls/"):
+		var n int64
+		_, _ = fmt.Sscanf(strings.TrimPrefix(p, repo+"/pulls/"), "%d", &n)
+		pr := s.PRs[n]
+		if pr == nil {
+			write(w, 404, map[string]string{"message": "not found"})
+			return
+		}
+		if state, _ := body["state"].(string); state == "closed" && !pr.Merged {
+			pr.State = "closed"
+		}
+		write(w, 200, s.prJSON(pr))
 	case r.Method == http.MethodGet && strings.HasPrefix(p, repo+"/tarball/"):
 		var buf bytes.Buffer
 		gz := gzip.NewWriter(&buf)

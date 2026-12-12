@@ -405,6 +405,11 @@ func (c *Client) GetPR(ctx context.Context, number int64) (PullRequest, error) {
 	return pr, err
 }
 
+// ClosePR closes a pull request without merging (cleanup when a change could not be recorded).
+func (c *Client) ClosePR(ctx context.Context, number int64) error {
+	return c.call(ctx, http.MethodPatch, c.repoPath(fmt.Sprintf("/pulls/%d", number)), map[string]any{"state": "closed"}, nil)
+}
+
 // DeleteBranch removes a branch the app created (best effort; GitHub may already have deleted it on merge).
 func (c *Client) DeleteBranch(ctx context.Context, branch string) error {
 	err := c.call(ctx, http.MethodDelete, c.repoPath("/git/refs/heads/"+branch), nil, nil)

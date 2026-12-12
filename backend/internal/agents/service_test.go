@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,8 @@ import (
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	clientgotesting "k8s.io/client-go/testing"
 )
 
 func hasMessage(msgs []*harnessv1.ValidationMessage, severity, contains string) bool {
@@ -416,6 +419,66 @@ func TestMcpCatalogAndCredentialReferences(t *testing.T) {
 	refs, err := e.svc.ListCredentialReferences(context.Background(), connect.NewRequest(&harnessv1.ListCredentialReferencesRequest{}))
 	if err != nil || strings.Join(refs.Msg.References, ",") != "jellyfin-api-key" {
 		t.Fatalf("references = %v, %v", refs, err)
+	}
+}
+
+func TestModelMustBeInTheAllowlist(t *testing.T) {
+	e := newEnv(t)
+	e.svc.models = func(context.Context) []*harnessv1.Model {
+		return []*harnessv1.Model{{Id: "deepseek-v4.1-flash"}, {Id: "qwen3-32b"}}
+	}
+	// A model outside the list would map a model.<id> Keycloak role the user was never offered.
+	d := agentDef("rogue-model")
+	d.ModelId = "opus"
+	if _, err := e.preview(spec(opCreate, d)); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "allowlist") {
+		t.Fatalf("rogue model: %v", err)
+	}
+	// An empty allowlist refuses explicit models too (fail closed); the empty default still passes.
+	e.svc.models = func(context.Context) []*harnessv1.Model { return nil }
+	if _, err := e.preview(spec(opCreate, d)); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("no models configured: %v", err)
+	}
+	d.ModelId = ""
+	if _, err := e.preview(spec(opCreate, d)); err != nil {
+		t.Fatalf("default model: %v", err)
+	}
+	e.svc.models = func(context.Context) []*harnessv1.Model { return []*harnessv1.Model{{Id: "qwen3-32b"}} }
+	d.ModelId = "qwen3-32b"
+	if _, err := e.preview(spec(opCreate, d)); err != nil {
+		t.Fatalf("listed model: %v", err)
+	}
+	if e.gh.Writes() != 0 {
+		t.Fatal("a preview wrote to GitHub")
+	}
+}
+
+func TestCatalogUnavailableFailsClosed(t *testing.T) {
+	e := newEnv(t)
+	e.cl.dyn.PrependReactor("list", "remotemcpservers", func(clientgotesting.Action) (bool, runtime.Object, error) {
+		return true, nil, fmt.Errorf("apiserver down")
+	})
+	// Without the catalog the server/tool references cannot be checked, so the change is refused, not waved through.
+	if _, err := e.preview(spec(opCreate, agentDef("cat-down"))); code(err) != connect.CodeUnavailable {
+		t.Fatalf("preview with the catalog down: %v", err)
+	}
+	if e.gh.Writes() != 0 {
+		t.Fatal("a refused preview wrote to GitHub")
+	}
+}
+
+func TestYamlInjectionIsRefusedBeforeAnyWrite(t *testing.T) {
+	e := newEnv(t)
+	d := agentDef("inject-model")
+	d.ModelId = "flash\n---\nkind: ClusterRoleBinding"
+	if _, err := e.preview(spec(opCreate, d)); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("model injection: %v", err)
+	}
+	d = agentDef("inject-tool", sel("utils", []string{"x\n---\nkind: Secret"}))
+	if _, err := e.preview(spec(opCreate, d)); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("tool injection: %v", err)
+	}
+	if e.gh.Writes() != 0 {
+		t.Fatal("an injection attempt reached GitHub")
 	}
 }
 

@@ -53,6 +53,9 @@ type Config struct {
 	Pool     *pgxpool.Pool
 	Identity IdentityFunc
 	Modes    Modes
+	// Models supplies the allowlisted models (the same list ListModels serves). A change's model_id must be in it;
+	// nil skips the check (tests and development without model chats).
+	Models func(ctx context.Context) []*harnessv1.Model
 	// PreviewKey signs preview tokens (HMAC-SHA256).
 	PreviewKey   []byte
 	RenderConfig render.Config
@@ -67,6 +70,7 @@ type Service struct {
 	q         *db.Queries
 	pool      *pgxpool.Pool
 	identity  IdentityFunc
+	models    func(ctx context.Context) []*harnessv1.Model
 	log       *slog.Logger
 	now       func() time.Time
 	renderCfg render.Config
@@ -88,7 +92,7 @@ func New(cfg Config) *Service {
 	if cfg.RenderConfig.Namespace == "" {
 		cfg.RenderConfig = render.DefaultConfig()
 	}
-	s := &Service{git: cfg.Git, cat: cfg.Catalog, q: db.New(cfg.Pool), pool: cfg.Pool, identity: cfg.Identity, log: cfg.Logger, now: cfg.Now,
+	s := &Service{git: cfg.Git, cat: cfg.Catalog, q: db.New(cfg.Pool), pool: cfg.Pool, identity: cfg.Identity, models: cfg.Models, log: cfg.Logger, now: cfg.Now,
 		renderCfg: cfg.RenderConfig, sign: &signer{key: cfg.PreviewKey, now: cfg.Now},
 		mcp: &mcpCatalog{cat: cfg.Catalog, modes: cfg.Modes, ttl: 30 * time.Second, now: cfg.Now}}
 	if cfg.Git != nil {
@@ -212,6 +216,21 @@ func (s *Service) prepare(ctx context.Context, id Identity, spec *harnessv1.Agen
 	if err := s.authorize(id, spec.GetOperation()); err != nil {
 		return nil, err
 	}
+	// The model maps a model.<id> Keycloak role on the agent's client, so it must come from the allowlist the
+	// picker serves, never from free text. An empty model_id takes the renderer's default.
+	if spec.GetOperation() != harnessv1.ChangeOperation_CHANGE_OPERATION_DELETE && spec.GetDefinition().GetModelId() != "" && s.models != nil {
+		model := spec.GetDefinition().GetModelId()
+		allowed := false
+		for _, m := range s.models(ctx) {
+			if m.GetId() == model {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("model %q is not in the allowlist; pick one of the offered models", model))
+		}
+	}
 	sn, err := s.snaps.get(ctx)
 	if err != nil {
 		s.log.Warn("read the gitops repository", "error", err)
@@ -227,7 +246,19 @@ func (s *Service) prepare(ctx context.Context, id Identity, spec *harnessv1.Agen
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 	}
-	msgs, err := s.validate(ctx, sn, pl)
+	// Server and tool references are checked against the cluster catalog. If the catalog cannot be read the
+	// change is refused (fail closed); only a deployment without a cluster at all skips the check.
+	var cc *check.Catalog
+	servers, err := s.mcp.servers(ctx)
+	switch {
+	case err == nil:
+		cc = checkCatalog(servers)
+	case errors.Is(err, errNoCatalog):
+		// No cluster configured (development); the checker runs without tool references.
+	case spec.GetOperation() != harnessv1.ChangeOperation_CHANGE_OPERATION_DELETE:
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the MCP catalog is temporarily unavailable; preview again in a moment"))
+	}
+	msgs, err := s.validate(ctx, sn, pl, cc)
 	if err != nil {
 		s.log.Error("validate agent change", "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("the change could not be validated"))
@@ -237,11 +268,7 @@ func (s *Service) prepare(ctx context.Context, id Identity, spec *harnessv1.Agen
 
 // validate runs the GitOps checker on the repository with the change applied and returns the findings the change
 // introduces: those not already present before it, so unrelated problems elsewhere never block a PR.
-func (s *Service) validate(ctx context.Context, sn *snapshot, p *plan) ([]*harnessv1.ValidationMessage, error) {
-	var cc *check.Catalog
-	if servers, err := s.mcp.servers(ctx); err == nil {
-		cc = checkCatalog(servers)
-	}
+func (s *Service) validate(ctx context.Context, sn *snapshot, p *plan, cc *check.Catalog) ([]*harnessv1.ValidationMessage, error) {
 	run := func(files map[string][]byte) ([]check.Issue, error) {
 		dir, err := os.MkdirTemp("", "harness-check-")
 		if err != nil {
@@ -374,7 +401,11 @@ func (s *Service) OpenAgentChange(ctx context.Context, req *connect.Request[harn
 	}
 	row, err = s.q.SetAgentChangePR(ctx, db.SetAgentChangePRParams{ID: row.ID, PrNumber: pull.Number, PrUrl: pull.URL})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("the PR was opened but could not be recorded"))
+		// The PR exists but the app cannot follow it: close it and free the name instead of leaving a row that
+		// blocks the name forever with pr_number 0.
+		_ = s.git.ClosePR(context.WithoutCancel(ctx), pull.Number)
+		_ = s.git.DeleteBranch(context.WithoutCancel(ctx), branch)
+		return nil, fail(err, "the PR was opened but could not be recorded; it was closed again")
 	}
 	return connect.NewResponse(&harnessv1.OpenAgentChangeResponse{Change: changeProto(row)}), nil
 }

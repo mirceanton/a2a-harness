@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
@@ -33,6 +34,7 @@ type Module struct {
 	identity IdentityFunc
 	catalog  func() *catalog.Catalog
 	modes    Modes
+	models   func(ctx context.Context) []*harnessv1.Model
 	git      Git // tests
 	svc      *Service
 }
@@ -49,6 +51,11 @@ func WithCatalog(f func() *catalog.Catalog) Option { return func(m *Module) { m.
 
 // WithModes supplies the MCP servers' credential modes for the New agent form (access.LazyModes).
 func WithModes(f Modes) Option { return func(m *Module) { m.modes = f } }
+
+// WithModels supplies the allowlisted models (the generic chat pickers); a change's model_id must be in the list.
+func WithModels(f func(ctx context.Context) []*harnessv1.Model) Option {
+	return func(m *Module) { m.models = f }
+}
 
 // WithGit replaces the GitHub client (tests).
 func WithGit(g Git) Option { return func(m *Module) { m.git = g } }
@@ -97,7 +104,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, _ *app.Registry) error 
 	if err != nil {
 		return err
 	}
-	m.svc = New(Config{Git: git, Catalog: m.catalog, Pool: d.DB.Pool, Identity: m.identity, Modes: m.modes, PreviewKey: key, Logger: logger})
+	m.svc = New(Config{Git: git, Catalog: m.catalog, Pool: d.DB.Pool, Identity: m.identity, Modes: m.modes, Models: m.models, PreviewKey: key, Logger: logger})
 	worker.RegisterWorker(d.Jobs, &TrackWorker{svc: m.svc})
 	d.Jobs.RegisterPeriodic(trackPeriodic())
 	return nil

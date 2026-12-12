@@ -139,10 +139,16 @@ Also keep branch protection on `main` (required reviews or the validate workflow
   members); `app_managed` says whether Edit/Delete are available. `Agent.app_managed` and `Agent.model_id` are set on
   list entries.
 - `ToolSelection.approval_tool_names` is the approval gate: a subset of `tool_names`.
+- `model_id` is checked against the same allowlist `ListModels` serves (the generic-chat pickers): the bundle maps a
+  `model.<id>` Keycloak role, so a model outside the list is `InvalidArgument`. Empty takes the renderer's default.
+  Model ids and tool names are also shape-checked in the renderer (no whitespace or YAML syntax) before interpolation.
 - `ListMcpServers{catalog: true}` is the New agent form's source; without the flag it stays the model-chat picker.
+  Preview/Open refuse with `Unavailable` when the cluster catalog cannot be read (fail closed); only a deployment
+  without a cluster at all skips the server/tool checks.
 - Preview first, then open with the same spec and token; `messages` with `ERROR` disable Open. `deleted_paths` lists
   files an edit or delete removes.
 - `AgentChange.message` and `conditions` feed the tooltip of the PR-open card; `state` values are lower-case words.
 - Errors: `PermissionDenied` (edit/delete by a non-admin), `FailedPrecondition` (not app-managed, GitOps off, bad
   or expired token, validation errors), `AlreadyExists` (name taken or an open change exists), `NotFound`,
-  `InvalidArgument` (bad name, team in team, unknown member).
+  `InvalidArgument` (bad name, team in team, unknown member, model outside the allowlist, malformed model/tool names),
+  `Unavailable` (GitHub or the cluster catalog temporarily unreachable).

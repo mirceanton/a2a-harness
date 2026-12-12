@@ -108,6 +108,7 @@ func All() []app.Module {
 		agents.WithIdentity(agentIdentity),
 		agents.WithCatalog(func() *catalog.Catalog { return catalogModule.Catalog() }),
 		agents.WithModes(agents.Modes(access.LazyModes(slog.Default()))),
+		agents.WithModels(genericChat.Models),
 	)
 	catalogModule = catalog.NewModule(
 		catalog.WithChanges(func() catalog.Changes { return agentModule.Changes() }),

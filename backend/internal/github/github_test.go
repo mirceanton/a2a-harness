@@ -125,6 +125,12 @@ func TestPullRequestLifecycleAndSnapshot(t *testing.T) {
 	if got, _ := c.GetPR(ctx, 1); got.State != "open" || got.Merged {
 		t.Fatalf("open pr = %+v", got)
 	}
+	if err := c.ClosePR(ctx, 1); err != nil {
+		t.Fatalf("close pr: %v", err)
+	}
+	if got, _ := c.GetPR(ctx, 1); got.State != "closed" || got.Merged {
+		t.Fatalf("closed pr = %+v", got)
+	}
 	gh.Merge(1)
 	if got, _ := c.GetPR(ctx, 1); !got.Merged || got.MergedAt.IsZero() {
 		t.Fatalf("merged pr = %+v", got)
