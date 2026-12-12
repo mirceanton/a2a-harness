@@ -188,7 +188,7 @@ func seedFiles(t *testing.T) map[string]string {
 	}
 	add("agents/legacy", legacy)
 	// A hand-written agent has no part-of label.
-	files["agents/legacy/app/agent.yaml"] = stripLabel(files["agents/legacy/app/agent.yaml"])
+	files["agents/legacy/agent.yaml"] = stripLabel(files["agents/legacy/agent.yaml"])
 	files["agents/kustomization.yaml"] = "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  # managed by hand and by the app\n  - ./legacy\n  - ./util-agent\n"
 	files["secrets/api-key.sops.yaml"] = "apiVersion: v1\nkind: Secret\nmetadata:\n  name: jellyfin-api-key\n  namespace: ai-agents\nstringData:\n  key: ENC[AES256_GCM,data:x]\nsops: {}\n"
 	return files

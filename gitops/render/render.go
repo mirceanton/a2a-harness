@@ -24,14 +24,12 @@ type Files map[string][]byte
 // once per kind directory and are parsed in separate sets.
 var fileLayout = map[string]string{
 	"kustomization.yaml.tmpl":     "kustomization.yaml",
-	"app.ks.yaml.tmpl":            "app.ks.yaml",
-	"app-kustomization.yaml.tmpl": "app/kustomization.yaml",
-	"identity.yaml.tmpl":          "app/identity.yaml",
-	"runtime.yaml.tmpl":           "app/runtime.yaml",
-	"credential-access.yaml.tmpl": "app/credential-access.yaml",
-	"prompt.configmap.yaml.tmpl":  "app/prompt.configmap.yaml",
-	"agent.yaml.tmpl":             "app/agent.yaml",
-	"members.yaml.tmpl":           "app/members.yaml",
+	"identity.yaml.tmpl":          "identity.yaml",
+	"runtime.yaml.tmpl":           "runtime.yaml",
+	"credential-access.yaml.tmpl": "credential-access.yaml",
+	"prompt.configmap.yaml.tmpl":  "prompt.configmap.yaml",
+	"agent.yaml.tmpl":             "agent.yaml",
+	"members.yaml.tmpl":           "members.yaml",
 }
 
 type bindingData struct {
@@ -66,7 +64,6 @@ type memberData struct {
 type bundleData struct {
 	Kind            string
 	Name            string
-	RepoDir         string // agents/<name> or teams/<name>
 	KName           string // kagent-<name>: KeycloakClient, WorkerPool, Harness
 	WorkerSA        string
 	PromptCM        string
@@ -214,7 +211,6 @@ func Agent(in AgentInput, cfg Config) (Files, error) {
 	}
 	d := names(in.Name, cfg.Namespace)
 	d.Kind = "agent"
-	d.RepoDir = "agents/" + in.Name
 	d.Description = in.Description
 	d.IconURL = in.IconURL
 	d.Model = in.Model
@@ -240,7 +236,6 @@ func Team(in TeamInput, cfg Config) (Files, error) {
 	}
 	d := names(in.Name, cfg.Namespace)
 	d.Kind = "team"
-	d.RepoDir = "teams/" + in.Name
 	d.Description = in.Description
 	d.IconURL = in.IconURL
 	d.Model = in.Model

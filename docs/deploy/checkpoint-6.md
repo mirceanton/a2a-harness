@@ -33,8 +33,10 @@ object (only the prompt or a companion) counts as applied 5 minutes after the me
 - One open change per name at a time (a unique index); a PR closed without merging frees the name.
 - A team's members must be agents that exist in the repository (never teams); an agent that a team uses cannot be
   deleted.
-- **Deleting is not a full cleanup**: the Agent, its runtime and prompt are pruned, but the identity and token objects
-  (Keycloak client and role mappings, OIDC and token ExternalSecrets) are `prune: disabled`. The PR body says so.
+- **What deleting does**: the repository has a single Flux Kustomization, so removing the directory takes its objects out of the
+  inventory and Flux prunes them (Agent, ModelConfig, RemoteMCPServers, WorkerPool, Harness, service account, prompt, RBAC).
+  The identity and token objects (Keycloak client and role mappings, OIDC and token ExternalSecrets and generators) are
+  `prune: disabled`, so they stay in the cluster. The PR body says exactly this.
 
 ## Settings
 
@@ -94,13 +96,23 @@ contents or its tags.
 
 ## The `home-ops-agents` repository
 
-Layout (see [`gitops/README.md`](../../gitops/README.md)): `agents/<name>/`, `teams/<name>/`, and the two
-aggregators `agents/kustomization.yaml` and `teams/kustomization.yaml`, which the app maintains (one line per
-directory, inserted in sorted order, other lines and comments kept). Flux reconciles `./agents` and `./teams`
-(owner's one-time wiring).
+Layout (see [`gitops/README.md`](../../gitops/README.md)): **one Flux Kustomization for the whole repository** (plain
+CRDs applied together, `wait: false`, the GitRepository follows `main`). An agent or team is a flat directory
+`agents/<name>/` or `teams/<name>/` holding its objects and a `kustomization.yaml` (`namespace: ai-agents`); there is no
+per-agent `app.ks.yaml`, `app/` subdirectory, `targetNamespace` or `dependsOn`. The two aggregators
+`agents/kustomization.yaml` and `teams/kustomization.yaml` list the directories; the app maintains them (one line per
+create or delete, inserted in sorted order, other lines and comments kept). The root `kustomization.yaml` and the Flux
+objects are the owner's, not the app's.
+
+With no per-agent Kustomization to wait on, the harness is what tracks readiness: a change is `ready` when the Agent is
+`Ready=True` with a current `observedGeneration`, and the PR card shows the Agent's `ResolvedRefs`/`Ready` messages
+while it is not. Editing an agent that still has the old layout (`app/` + `app.ks.yaml`) migrates it: the PR deletes
+the old files and writes the flat bundle.
 
 GitHub Apps cannot be limited to paths, so the backend enforces it: every path of a commit (writes and deletes) is
-validated against `agents/` and `teams/` before the first API request, and a violation writes nothing. Defence in
+validated against the exact allowed set before the first API request, and a violation writes nothing: `agents/<name>/**`,
+`teams/<name>/**` (`<name>` a DNS label) and the two aggregator files. Anything else, including other files directly in
+`agents/` or `teams/`, the root and `.github/`, is refused. Defence in
 depth: let the repository's CI reject PRs from the app that touch anything else, for example:
 
 ```yaml

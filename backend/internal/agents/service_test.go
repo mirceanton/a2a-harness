@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
+	"github.com/mirceanton/a2a-harness/gitops/render"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgotesting "k8s.io/client-go/testing"
@@ -37,13 +38,13 @@ func TestPreviewRendersTheBundleAndTheAggregatorAndChecksIt(t *testing.T) {
 	for _, f := range p.Files {
 		files[f.Path] = f.Yaml
 	}
-	for _, want := range []string{"agents/log-reader/kustomization.yaml", "agents/log-reader/app.ks.yaml", "agents/log-reader/app/agent.yaml",
-		"agents/log-reader/app/identity.yaml", "agents/log-reader/app/prompt.configmap.yaml", "agents/kustomization.yaml"} {
+	for _, want := range []string{"agents/log-reader/kustomization.yaml", "agents/log-reader/agent.yaml",
+		"agents/log-reader/identity.yaml", "agents/log-reader/prompt.configmap.yaml", "agents/kustomization.yaml"} {
 		if files[want] == "" {
 			t.Errorf("missing %s; files = %v", want, keysOf(files))
 		}
 	}
-	agentYAML := files["agents/log-reader/app/agent.yaml"]
+	agentYAML := files["agents/log-reader/agent.yaml"]
 	for _, want := range []string{"harness.mirceanton.com/icon-url: https://icons.example/log.png", "requireApproval: true", "utils_calculate", "loki_query_logs",
 		"harness.mirceanton.com/credential-ref: jellyfin-api-key"} {
 		if !strings.Contains(agentYAML, want) {
@@ -147,10 +148,10 @@ func TestOpenCreatesTheBranchCommitPRAndRecordsTheRequester(t *testing.T) {
 		t.Fatalf("change = %v", ch)
 	}
 	files := e.gh.BranchFiles(ch.Branch)
-	if files["agents/log-reader/app/agent.yaml"] == "" || !strings.Contains(files["agents/kustomization.yaml"], "./log-reader") {
+	if files["agents/log-reader/agent.yaml"] == "" || !strings.Contains(files["agents/kustomization.yaml"], "./log-reader") {
 		t.Fatalf("branch files: %v", keysOf(files))
 	}
-	if files["agents/legacy/app/agent.yaml"] == "" || files["secrets/api-key.sops.yaml"] == "" {
+	if files["agents/legacy/agent.yaml"] == "" || files["secrets/api-key.sops.yaml"] == "" {
 		t.Fatal("the commit must keep every other file")
 	}
 	for path := range files {
@@ -162,7 +163,7 @@ func TestOpenCreatesTheBranchCommitPRAndRecordsTheRequester(t *testing.T) {
 	if pr.Base != "main" || pr.Head != ch.Branch || !strings.Contains(pr.Title, "log-reader") {
 		t.Fatalf("pr = %+v", pr)
 	}
-	for _, want := range []string{"alice", "agents/log-reader/app/agent.yaml", "```yaml"} {
+	for _, want := range []string{"alice", "agents/log-reader/agent.yaml", "```yaml"} {
 		if !strings.Contains(pr.Body, want) {
 			t.Errorf("PR body lacks %q", want)
 		}
@@ -171,7 +172,7 @@ func TestOpenCreatesTheBranchCommitPRAndRecordsTheRequester(t *testing.T) {
 		t.Errorf("labels = %v", pr.Labels)
 	}
 	// The base branch is untouched until the PR is merged.
-	if _, ok := e.gh.Files["agents/log-reader/app/agent.yaml"]; ok {
+	if _, ok := e.gh.Files["agents/log-reader/agent.yaml"]; ok {
 		t.Fatal("the base branch changed before the merge")
 	}
 	got, err := e.svc.GetAgentChange(context.Background(), connect.NewRequest(&harnessv1.GetAgentChangeRequest{ChangeId: ch.Id}))
@@ -257,11 +258,11 @@ func TestEditReplacesTheFilesOfTheDirectory(t *testing.T) {
 		t.Fatalf("change = %v", ch)
 	}
 	files := e.gh.BranchFiles(ch.Branch)
-	if !strings.Contains(files["agents/util-agent/app/agent.yaml"], "Clock only") || strings.Contains(files["agents/util-agent/app/agent.yaml"], "utils_calculate") {
-		t.Fatalf("agent.yaml was not updated:\n%s", files["agents/util-agent/app/agent.yaml"])
+	if !strings.Contains(files["agents/util-agent/agent.yaml"], "Clock only") || strings.Contains(files["agents/util-agent/agent.yaml"], "utils_calculate") {
+		t.Fatalf("agent.yaml was not updated:\n%s", files["agents/util-agent/agent.yaml"])
 	}
 	// An edit leaves the aggregator alone and keeps the other agents.
-	if files["agents/kustomization.yaml"] != e.gh.Files["agents/kustomization.yaml"] || files["agents/legacy/app/agent.yaml"] == "" {
+	if files["agents/kustomization.yaml"] != e.gh.Files["agents/kustomization.yaml"] || files["agents/legacy/agent.yaml"] == "" {
 		t.Fatal("an edit changed files outside the agent's directory")
 	}
 	if !strings.Contains(e.gh.PR(1).Title, "update agent util-agent") {
@@ -290,11 +291,11 @@ func TestDeleteRemovesTheDirectoryAndTheAggregatorLineAndExplainsPruning(t *test
 			t.Errorf("%s survived the delete", path)
 		}
 	}
-	if files["agents/legacy/app/agent.yaml"] == "" || !strings.Contains(files["agents/kustomization.yaml"], "./legacy") || strings.Contains(files["agents/kustomization.yaml"], "util-agent") {
+	if files["agents/legacy/agent.yaml"] == "" || !strings.Contains(files["agents/kustomization.yaml"], "./legacy") || strings.Contains(files["agents/kustomization.yaml"], "util-agent") {
 		t.Fatalf("aggregator or neighbours wrong: %q", files["agents/kustomization.yaml"])
 	}
 	body := e.gh.PR(1).Body
-	if !strings.Contains(body, "prune: disabled") || !strings.Contains(body, "Deleting is not a full cleanup") {
+	if !strings.Contains(body, "prune: disabled") || !strings.Contains(body, "single Flux Kustomization") || !strings.Contains(body, "Flux **prunes** them") || !strings.Contains(body, "leaves them in the cluster") {
 		t.Errorf("the PR body must explain the prune semantics:\n%s", body)
 	}
 }
@@ -308,7 +309,7 @@ func TestAnAgentUsedByATeamCannotBeDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := e.gh.BranchFiles(ch.Branch)
-	members := files["teams/ops-team/app/members.yaml"]
+	members := files["teams/ops-team/members.yaml"]
 	if members == "" || !strings.Contains(members, "Use the utils tools.") || !strings.Contains(members, "utils_get_current_datetime") ||
 		!strings.Contains(files["teams/kustomization.yaml"], "./ops-team") {
 		t.Fatalf("team files: %v", keysOf(files))
@@ -372,7 +373,7 @@ func TestDefinitionRoundTripsThroughGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Files) < 8 || len(p.DeletedPaths) != 0 {
+	if len(p.Files) < 6 || len(p.DeletedPaths) != 0 {
 		t.Fatalf("an unchanged edit must re-render the whole bundle and delete nothing: files = %d, deleted = %v", len(p.Files), p.DeletedPaths)
 	}
 	for _, f := range p.Files {
@@ -502,6 +503,44 @@ func TestAggregatorEditing(t *testing.T) {
 		got := string(updateAggregator([]byte(c.in), c.agent, c.add))
 		if !strings.Contains(got, c.want) {
 			t.Errorf("%s: got\n%s\nwant to contain\n%s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestEditMigratesAnOldPerAgentLayoutToTheFlatOne(t *testing.T) {
+	e := newEnv(t)
+	// A bundle the old templates produced: app/ subdirectory, app.ks.yaml and a top kustomization applying it.
+	old, err := render.Agent(render.AgentInput{Name: "old-layout", Description: "Old layout", Instructions: "Old."}, render.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, b := range old {
+		if p != "kustomization.yaml" {
+			e.gh.Files["agents/old-layout/app/"+p] = string(b)
+		}
+	}
+	e.gh.Files["agents/old-layout/app.ks.yaml"] = "apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: kagent-old-layout\n"
+	e.gh.Files["agents/old-layout/kustomization.yaml"] = "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ./app.ks.yaml\n"
+	e.gh.Files["agents/kustomization.yaml"] = e.gh.Files["agents/kustomization.yaml"] + "  - ./old-layout\n"
+	e.as(e.admin)
+	p, err := e.preview(spec(opEdit, agentDef("old-layout")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleted := strings.Join(p.DeletedPaths, ",")
+	if !strings.Contains(deleted, "agents/old-layout/app.ks.yaml") || !strings.Contains(deleted, "agents/old-layout/app/agent.yaml") {
+		t.Fatalf("the old files must go: %v", p.DeletedPaths)
+	}
+	written := map[string]bool{}
+	for _, f := range p.Files {
+		written[f.Path] = true
+	}
+	if !written["agents/old-layout/agent.yaml"] || !written["agents/old-layout/kustomization.yaml"] || written["agents/old-layout/app.ks.yaml"] {
+		t.Fatalf("files = %v", written)
+	}
+	for _, m := range p.Messages {
+		if m.Severity == "ERROR" {
+			t.Fatalf("the migrated layout must pass the checks: %v", m)
 		}
 	}
 }

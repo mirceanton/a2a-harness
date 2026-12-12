@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: extra-prompt
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness
+data:
+  prompt.md: |
+    Fixture.

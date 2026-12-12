@@ -12,7 +12,7 @@ go run ./cmd/render -kind team  -in examples/inputs/team-media.json  -out teams/
 ```
 
 `-kind` may be omitted when the JSON carries a `kind` field. The output is a
-complete `agents/<name>/` or `teams/<name>/` directory (see
+complete `agents/<name>/` or `teams/<name>/` directory: the bundle files and a `kustomization.yaml`, flat, with no per-agent Flux Kustomization (see
 [`gitops/README.md`](../README.md) for the layout and Flux wiring).
 
 ## Agent input
@@ -74,6 +74,10 @@ not inside the team. Conflicting server roles between members are a render
 error.
 
 ## What gets rendered
+
+Files per directory: `kustomization.yaml` (kustomize config, `namespace: ai-agents`), `identity.yaml`, `runtime.yaml`,
+`agent.yaml`, `credential-access.yaml`, `prompt.configmap.yaml` and, for teams, `members.yaml`. Identity and token
+objects keep `kustomize.toolkit.fluxcd.io/prune: disabled`.
 
 Per agent (~15 objects, S4 Q5): worker ServiceAccount, credential-provider
 Role/RoleBinding, prompt ConfigMap, Password generator + ExternalSecret oidc
