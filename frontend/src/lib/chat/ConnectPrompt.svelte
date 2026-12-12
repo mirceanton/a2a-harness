@@ -15,12 +15,17 @@
   import { redirect, safeConnectHref } from "./connect-url";
 
   interface Props {
-    appId: string;
+    /** The connected app's id; events from before server_id carried the MCP server name here. */
+    appId?: string;
+    /** The MCP server behind the error (ChatError.server_id). */
+    serverId?: string;
     connectUrl?: string;
     /** Resends the last user message; provided by ChatView. */
     onretry?: () => void;
   }
-  let { appId, connectUrl = "", onretry }: Props = $props();
+  let { appId = "", serverId = "", connectUrl = "", onretry }: Props = $props();
+  /** What names the app when the list cannot be read. */
+  const fallbackId = $derived(appId || serverId);
 
   let app = $state<ConnectedApp>();
   let busy = $state(false);
@@ -28,25 +33,27 @@
 
   async function load() {
     try {
-      // ChatError.app_id carries the MCP server name today (the proto has no
-      // server_id yet), so match the app by id or by the servers it serves.
-      app = (await connectedApps.list()).find(
-        (a) => a.id === appId || a.mcpServerIds.includes(appId),
-      );
+      // Prefer the app id; otherwise (gateway-originated errors) match the app
+      // that serves the MCP server, which older events carried in app_id.
+      const apps = await connectedApps.list();
+      const server = serverId || appId;
+      app =
+        apps.find((a) => appId !== "" && a.id === appId) ??
+        apps.find((a) => server !== "" && a.mcpServerIds.includes(server));
     } catch {
       // The prompt still works with the id alone.
     }
   }
   onMount(load);
 
-  const name = $derived(app?.name || appId);
+  const name = $derived(app?.name || fallbackId);
   const server = $derived(app?.mcpServerIds.join(", ") ?? "");
   const connected = $derived(app?.status === ConnectedAppStatus.CONNECTED);
   const oauth = $derived(app?.credentialType === CredentialType.OAUTH);
   const href = $derived(
     safeConnectHref(
       connectUrl,
-      `/profile/apps?connect=${encodeURIComponent(appId)}`,
+      `/profile/apps?connect=${encodeURIComponent(app?.id ?? fallbackId)}`,
     ),
   );
 
@@ -54,7 +61,7 @@
     busy = true;
     error = "";
     try {
-      const res = await connectedApps.startOAuth(app?.id ?? appId);
+      const res = await connectedApps.startOAuth(app?.id ?? fallbackId);
       redirect(res.authorizationUrl);
     } catch (e) {
       error = connectedAppError(e);

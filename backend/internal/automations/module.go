@@ -37,6 +37,7 @@ type Module struct {
 	approvals   func() *approvals.Service
 	tokens      Tokens
 	notifier    Notifier
+	connections func() Connections
 	keyring     func() (Sealer, error)
 	checkTarget func(namespace, name string) error
 	svc         *Service
@@ -67,6 +68,9 @@ func WithTokens(t Tokens) Option { return func(m *Module) { m.tokens = t } }
 
 // WithNotifier plugs in notifications (notify.Service).
 func WithNotifier(n Notifier) Option { return func(m *Module) { m.notifier = n } }
+
+// WithConnections plugs in the connected-apps pre-flight check; read per run because the credentials module may be disabled.
+func WithConnections(f func() Connections) Option { return func(m *Module) { m.connections = f } }
 
 // WithKeyring supplies the keyring for webhook secrets (auth.ConfiguredKeyring).
 func WithKeyring(f func() (Sealer, error)) Option { return func(m *Module) { m.keyring = f } }
@@ -118,7 +122,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	if err != nil {
 		return err
 	}
-	cfg := Config{Pool: d.DB.Pool, Jobs: d.Jobs, Agents: m.agents, Tokens: m.tokens, Notifier: m.notifier, CheckTarget: m.checkTarget,
+	cfg := Config{Pool: d.DB.Pool, Jobs: d.Jobs, Agents: m.agents, Tokens: m.tokens, Notifier: m.notifier, Connections: m.connections, CheckTarget: m.checkTarget,
 		PublicURL: origin, Logger: d.Logger}
 	cfg.Runner = func() Runner {
 		if m.tracker != nil {

@@ -226,6 +226,7 @@ type env struct {
 	client  harnessv1connect.ChatServiceClient
 	now     time.Time
 	admins  map[uuid.UUID]bool
+	conn    Connections // the pre-flight check; nil leaves it off
 }
 
 type userKey struct{}
@@ -252,12 +253,15 @@ func newEnv(t *testing.T, models ModelChatSender) *env {
 		"cluster-doctor": {Name: "cluster-doctor", Ref: a2apkg.AgentRef{Namespace: "ai-agents", Name: "cluster-doctor"}, Kind: harnessv1.AgentKind_AGENT_KIND_AGENT, Ready: true},
 		"coordinator":    {Name: "coordinator", Ref: a2apkg.AgentRef{Namespace: "ai-agents", Name: "coordinator"}, Kind: harnessv1.AgentKind_AGENT_KIND_TEAM, Ready: true},
 		"repo-engineer":  {Name: "repo-engineer", Ref: a2apkg.AgentRef{Namespace: "ai-agents", Name: "repo-engineer"}, Kind: harnessv1.AgentKind_AGENT_KIND_AGENT, Ready: true},
-		"starting":       {Name: "starting", Ref: a2apkg.AgentRef{Namespace: "ai-agents", Name: "starting"}, Ready: false},
+		"firefly": {Name: "firefly", Ref: a2apkg.AgentRef{Namespace: "ai-agents", Name: "firefly"}, Kind: harnessv1.AgentKind_AGENT_KIND_AGENT, Ready: true,
+			UserMCPServers: []string{"firefly-user", "utils"}},
+		"starting": {Name: "starting", Ref: a2apkg.AgentRef{Namespace: "ai-agents", Name: "starting"}, Ready: false},
 	}
 	e.svc = New(Config{
 		Pool: d.pool, Models: models, Now: e.now0, Heartbeat: time.Hour,
-		Agents: func() Agents { return agents },
-		Runner: func() Runner { return e.tracker },
+		Agents:      func() Agents { return agents },
+		Runner:      func() Runner { return e.tracker },
+		Connections: func() Connections { return e.conn },
 		Identity: func(ctx context.Context) (Identity, error) {
 			id, ok := ctx.Value(userKey{}).(uuid.UUID)
 			if !ok {

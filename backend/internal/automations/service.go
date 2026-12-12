@@ -29,6 +29,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/approvals"
+	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 )
 
@@ -73,6 +74,13 @@ type Notifier interface {
 	RunFinished(ctx context.Context, ownerID, threadID uuid.UUID, title, body string) error
 }
 
+// Connections is the connected-apps pre-flight check (preflight.Checker): a run whose agent acts through an app
+// its owner has not connected fails with a clear reason instead of starting an agent that is refused at the gateway.
+type Connections interface {
+	Check(ctx context.Context, user uuid.UUID, servers []string) ([]preflight.Gap, error)
+	Log(what string, err error)
+}
+
 // Sealer encrypts the webhook secrets (auth.Keyring).
 type Sealer interface {
 	Seal(plaintext []byte) (string, error)
@@ -96,6 +104,8 @@ type Config struct {
 	Approvals func() Approvals
 	Tokens    Tokens
 	Notifier  Notifier
+	// Connections runs the pre-flight check before a run starts; nil skips it.
+	Connections func() Connections
 	// CheckTarget refuses targets that cannot run automations (the generic agent).
 	CheckTarget func(namespace, name string) error
 	// PublicURL is the app's origin, for webhook URLs.

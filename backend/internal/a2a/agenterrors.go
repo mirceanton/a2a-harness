@@ -57,9 +57,9 @@ func chatErrorFromAgent(e map[string]any) *harnessv1.ChatError {
 	ce := &harnessv1.ChatError{Message: message}
 	switch code {
 	case "not_connected":
-		ce.Code, ce.AppId, ce.ConnectUrl = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, server, connect
+		ce.Code, ce.AppId, ce.ServerId, ce.ConnectUrl = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, server, server, connect
 	case "upstream_unauthorized":
-		ce.Code, ce.AppId = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED, server
+		ce.Code, ce.AppId, ce.ServerId = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED, server, server
 	case "model_not_allowed", "mcp_server_not_allowed":
 		ce.Code = harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_ALLOWED
 	default:

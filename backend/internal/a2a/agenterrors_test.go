@@ -51,7 +51,7 @@ func TestGenericAgentErrorsMapToChatErrors(t *testing.T) {
 		if tc.code == "model_not_allowed" || tc.code == "mcp_server_not_allowed" || tc.code == "token_exchange_failed" || tc.code == "attachment_unsupported" {
 			wantApp = ""
 		}
-		if got.Code != tc.want || got.AppId != wantApp || got.ConnectUrl != tc.url || got.Message != "text of "+tc.code {
+		if got.Code != tc.want || got.AppId != wantApp || got.ServerId != wantApp || got.ConnectUrl != tc.url || got.Message != "text of "+tc.code {
 			t.Fatalf("%s: error = %v", tc.code, got)
 		}
 	}

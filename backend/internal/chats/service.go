@@ -24,7 +24,9 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
+	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	_ "time/tzdata" // IANA zones for ListChats even in images without /usr/share/zoneinfo
 )
 
@@ -82,6 +84,13 @@ type ModelTargetValidator interface {
 	ValidateModelTarget(model string, mcpServers []string) error
 }
 
+// Connections reports which connected apps a turn needs and the user lacks (the credentials pre-flight check,
+// preflight.Checker implements it). An error means "could not tell": the turn is sent and the gateway decides.
+type Connections interface {
+	Check(ctx context.Context, user uuid.UUID, servers []string) ([]preflight.Gap, error)
+	Log(what string, err error)
+}
+
 // AttachmentResolver validates and resolves attachment IDs for delivery to agents.
 type AttachmentResolver interface {
 	Resolve(ctx context.Context, ownerID, threadID uuid.UUID, ids []uuid.UUID) ([]db.Attachment, []a2a.FileRef, error)
@@ -98,6 +107,8 @@ type Config struct {
 	Models ModelChatSender
 	// Attachments resolves and delivers uploaded files (T13).
 	Attachments AttachmentResolver
+	// Connections is the pre-flight "is every app this turn acts through connected?" check; nil skips it.
+	Connections func() Connections
 	Now         func() time.Time
 	// Heartbeat is the idle interval of StreamChat keepalives (default 20s).
 	Heartbeat time.Duration
@@ -525,6 +536,15 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 	if !created {
 		return s.messageResponse(msg) // a concurrent twin of this request won
 	}
+	if blocked, err := s.refuseUnconnected(ctx, id.UserID, thread, target); err != nil {
+		return nil, err
+	} else if blocked {
+		// The message stays (the Connect prompt's Retry resends it); no task was started, so the chat is not busy.
+		if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(text)}); err != nil {
+			return nil, internal(err)
+		}
+		return s.messageResponse(msg)
+	}
 	if err = s.dispatch(ctx, id.UserID, thread, target, text, token, files); err != nil {
 		_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
 		return nil, err
@@ -596,6 +616,44 @@ func (s *Service) store(ctx context.Context, thread db.Thread, target *harnessv1
 		return db.Message{}, false, internal(err)
 	}
 	return msg, true, nil
+}
+
+// refuseUnconnected is the pre-flight check: when the target acts through an app the user has not connected (or
+// whose credential expired) it records a not_connected chat error instead of sending the turn. A disabled store or a
+// failed lookup never blocks.
+func (s *Service) refuseUnconnected(ctx context.Context, owner uuid.UUID, thread db.Thread, target *harnessv1.Target) (bool, error) {
+	if s.cfg.Connections == nil {
+		return false, nil
+	}
+	checker := s.cfg.Connections()
+	if checker == nil {
+		return false, nil
+	}
+	var servers []string
+	who := "this chat"
+	switch t := target.GetTarget().(type) {
+	case *harnessv1.Target_Agent:
+		e, err := s.agent(ctx, t.Agent.GetName())
+		if err != nil {
+			return false, nil // dispatch reports it
+		}
+		servers, who = e.UserMCPServers, "the "+e.Name+" agent"
+	case *harnessv1.Target_Model:
+		servers = t.Model.GetMcpServerIds()
+	}
+	gaps, err := checker.Check(ctx, owner, servers)
+	if err != nil {
+		checker.Log("chat "+fromPG(thread.ID).String(), err)
+		return false, nil
+	}
+	if len(gaps) == 0 {
+		return false, nil
+	}
+	ev := &harnessv1.ChatEvent{CreatedAt: timestamppb.New(s.cfg.Now()), Event: &harnessv1.ChatEvent_Error{Error: gaps[0].ChatError(who)}}
+	if err := a2a.NewStore(s.cfg.Pool, s.q).Commit(ctx, fromPG(thread.ID), nil, "", []*harnessv1.ChatEvent{ev}); err != nil {
+		return false, internal(err)
+	}
+	return true, nil
 }
 
 // dispatch hands the turn to the tracker (agents) or the model sender, mapping refusals to API errors.

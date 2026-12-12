@@ -122,6 +122,32 @@ describe("ConnectPrompt", () => {
     await waitFor(() => expect(start).toHaveBeenCalledWith("github"));
   });
 
+  it("matches the app by app_id first and by server_id second", async () => {
+    const firefly = app({
+      id: "firefly",
+      name: "Firefly III",
+      credentialType: CredentialType.TOKEN,
+      mcpServerIds: ["firefly-user"],
+    });
+    vi.spyOn(connectedApps, "list").mockResolvedValue([app(), firefly]);
+    // The pre-flight check sends the real app id and the server.
+    const first = render(ConnectPrompt, {
+      appId: "firefly",
+      serverId: "firefly-user",
+    });
+    expect(await screen.findByText(/Connect Firefly III/)).toBeTruthy();
+    expect(screen.getByText(/use firefly-user as you/)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("link", { name: "Connect" }).getAttribute("href"),
+      ).toBe("/profile/apps?connect=firefly"),
+    );
+    first.unmount();
+    // A gateway-originated error names only the server.
+    render(ConnectPrompt, { serverId: "firefly-user" });
+    expect(await screen.findByText(/Connect Firefly III/)).toBeTruthy();
+  });
+
   it("falls back to the id when the app list cannot be loaded", async () => {
     vi.spyOn(connectedApps, "list").mockRejectedValue(new Error("offline"));
     render(ConnectPrompt, { appId: "github" });

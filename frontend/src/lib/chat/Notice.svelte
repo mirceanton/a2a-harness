@@ -8,6 +8,8 @@
     code: ChatErrorCode;
     message: string;
     appId?: string;
+    /** The MCP server behind the error; older events carry it in appId. */
+    serverId?: string;
     /** Where the credential service says to connect the app; used only when it is a path on this app. */
     connectUrl?: string;
     /** Overrides the built-in T26 Connect prompt for a not-connected app. */
@@ -19,6 +21,7 @@
     code,
     message,
     appId = "",
+    serverId = "",
     connectUrl = "",
     connect,
     onretry,
@@ -37,7 +40,7 @@
     You've used your allowance for now. It resets with your budget window.
   {:else if code === ChatErrorCode.NOT_CONNECTED}
     {#if connect}{@render connect(appId)}{:else}
-      <ConnectPrompt {appId} {connectUrl} {onretry} />
+      <ConnectPrompt {appId} {serverId} {connectUrl} {onretry} />
     {/if}
   {:else if code === ChatErrorCode.UPSTREAM_UNAUTHORIZED}
     {#if appId}

@@ -20,6 +20,7 @@ type Module struct {
 	identity    IdentityFunc
 	models      ModelChatSender
 	attachments AttachmentResolver
+	connections func() Connections
 	handlers    []connect.HandlerOption
 }
 
@@ -43,6 +44,10 @@ func WithAttachmentResolver(r AttachmentResolver) Option {
 	return func(m *Module) { m.attachments = r }
 }
 
+// WithConnections plugs in the connected-apps pre-flight check; the function is read per request because the
+// credentials module may be disabled.
+func WithConnections(f func() Connections) Option { return func(m *Module) { m.connections = f } }
+
 // NewModule creates the module.
 func NewModule(a *a2a.Module, c *catalog.Module, opts ...Option) *Module {
 	m := &Module{a2a: a, catalog: c}
@@ -64,7 +69,7 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 	h := newHub(d.Config.DatabaseURL, d.Logger)
 	go h.run(ctx)
 	svc := New(Config{
-		Pool: d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments,
+		Pool: d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments, Connections: m.connections,
 		Agents: func() Agents {
 			if c := m.catalog.Catalog(); c != nil {
 				return c
