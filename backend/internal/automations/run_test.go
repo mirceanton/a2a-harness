@@ -502,7 +502,7 @@ func TestReadOnlyPolicyRejectsApprovals(t *testing.T) {
 	if len(p.notified.owner) != 0 {
 		t.Fatal("the owner was woken for an approval that is rejected at once")
 	}
-	again, err := p.svc.enforceReadOnly(context.Background(), owner.UserID, thread, p.clock())
+	again, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock())
 	if err != nil || again {
 		t.Fatalf("enforce: %v %v", again, err)
 	}
@@ -521,7 +521,7 @@ func TestReadOnlyPolicyCancelsAskUserPauses(t *testing.T) {
 	owner := p.user("owner")
 	a, _ := p.create(owner, schedule24("report", "0 9 * * *", "UTC"))
 	thread := p.pause(owner, a, harnessv1.ApprovalKind_APPROVAL_KIND_ASK_USER)
-	if _, err := p.svc.enforceReadOnly(context.Background(), owner.UserID, thread, p.clock()); err != nil {
+	if _, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock()); err != nil {
 		t.Fatal(err)
 	}
 	if got := p.approvalStates(thread, owner); len(got) != 1 || got[0] != harnessv1.ApprovalState_APPROVAL_STATE_CANCELED || p.responder.cancels != 1 {
@@ -537,11 +537,90 @@ func TestReadOnlyPolicyWaitsForTheApprovalToAppear(t *testing.T) {
 	if _, err := p.pool.Exec(context.Background(), "DELETE FROM approvals"); err != nil {
 		t.Fatal(err)
 	}
-	if again, err := p.svc.enforceReadOnly(context.Background(), owner.UserID, thread, p.clock()); err != nil || !again {
+	if again, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock()); err != nil || !again {
 		t.Fatalf("a missing approval should be looked for again: %v %v", again, err)
 	}
-	if again, err := p.svc.enforceReadOnly(context.Background(), owner.UserID, thread, p.clock().Add(-time.Hour)); err != nil || again {
+	if again, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock().Add(-time.Hour)); err != nil || again {
 		t.Fatalf("it must give up after a while: %v %v", again, err)
+	}
+}
+
+func autoApprove(name string) *harnessv1.Automation {
+	a := schedule24(name, "0 9 * * *", "UTC")
+	a.Policy = harnessv1.AutomationPolicy_AUTOMATION_POLICY_AUTO_APPROVE
+	return a
+}
+
+func TestAutoApprovePolicyApprovesToolApprovals(t *testing.T) {
+	p := newPolicyEnv(t)
+	owner := p.user("owner")
+	a, _ := p.create(owner, autoApprove("yolo"))
+	if a.Policy != harnessv1.AutomationPolicy_AUTOMATION_POLICY_AUTO_APPROVE {
+		t.Fatalf("policy = %v", a.Policy)
+	}
+	thread := p.pause(owner, a, harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL)
+	if n := p.jobCount("automations.read_only"); n != 1 {
+		t.Fatalf("policy jobs = %d", n)
+	}
+	if len(p.notified.owner) != 0 {
+		t.Fatal("the owner was woken for an approval that is approved at once")
+	}
+	if again, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock()); err != nil || again {
+		t.Fatalf("enforce: %v %v", again, err)
+	}
+	if got := p.approvalStates(thread, owner); len(got) != 1 || got[0] != harnessv1.ApprovalState_APPROVAL_STATE_APPROVED {
+		t.Fatalf("approvals = %v", got)
+	}
+	p.responder.mu.Lock()
+	if len(p.responder.decisions) != 1 || !p.responder.decisions[0][0].Approved || p.responder.decisions[0][0].ID != "t1" {
+		t.Fatalf("decisions sent to the agent = %+v", p.responder.decisions)
+	}
+	p.responder.mu.Unlock()
+
+	// The audit entry names the policy as the decider; the chat's card carries the reason.
+	var details string
+	err := p.pool.QueryRow(context.Background(), `SELECT details::text FROM audit_log WHERE action='approval.approve'`).Scan(&details)
+	if err != nil || !strings.Contains(details, `"via": "automation:`+a.Id+` auto-approve"`) {
+		t.Fatalf("audit = %q %v", details, err)
+	}
+	list, _, _ := p.approvals.List(context.Background(), approvals.Identity{UserID: owner.UserID}, approvals.ListOptions{Chat: &thread, IncludeDecided: true, Limit: 10})
+	if len(list) != 1 || list[0].DecisionReason != autoApproveNote {
+		t.Fatalf("decision reason = %+v", list)
+	}
+
+	// Kagent resumes the task; the run finishes as usual and the owner hears about it.
+	p.svc.TaskUpdated(context.Background(), a2a.TaskInfo{Owner: owner.UserID, Thread: thread, State: sdk.TaskStateCompleted})
+	if r, _ := p.q.GetRunByThread(context.Background(), pg(thread)); r.State != runSucceeded {
+		t.Fatalf("run = %+v", r)
+	}
+}
+
+func TestAutoApprovePolicyCancelsAskUserPauses(t *testing.T) {
+	p := newPolicyEnv(t)
+	owner := p.user("owner")
+	a, _ := p.create(owner, autoApprove("yolo"))
+	thread := p.pause(owner, a, harnessv1.ApprovalKind_APPROVAL_KIND_ASK_USER)
+	if len(p.notified.owner) != 0 {
+		t.Fatal("the owner was woken for a pause that is cancelled at once")
+	}
+	if _, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock()); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.approvalStates(thread, owner); len(got) != 1 || got[0] != harnessv1.ApprovalState_APPROVAL_STATE_CANCELED || p.responder.cancels != 1 || len(p.responder.decisions) != 0 {
+		t.Fatalf("approvals = %v, cancels = %d", got, p.responder.cancels)
+	}
+}
+
+func TestPolicyJobLeavesApprovalRequiredRunsAlone(t *testing.T) {
+	p := newPolicyEnv(t)
+	owner := p.user("owner")
+	a, _ := p.create(owner, webhookAuto("alerts"))
+	thread := p.pause(owner, a, harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL)
+	if again, err := p.svc.enforcePolicy(context.Background(), owner.UserID, thread, p.clock()); err != nil || again {
+		t.Fatalf("enforce: %v %v", again, err)
+	}
+	if got := p.approvalStates(thread, owner); len(got) != 1 || got[0] != harnessv1.ApprovalState_APPROVAL_STATE_PENDING || len(p.responder.decisions) != 0 {
+		t.Fatalf("approvals = %v", got)
 	}
 }
 

@@ -105,7 +105,7 @@ func toProto(r record) (*harnessv1.Approval, error) {
 		Id: fromPG(r.ID).String(), ChatId: r.thread.String(), TaskId: r.a2aTaskID, AgentName: agent,
 		Title: r.Title, Description: r.Description, State: stateOf(r.State), CreatedAt: timestamppb.New(r.CreatedAt.Time),
 		ExpiresAt: timestamppb.New(r.ExpiresAt.Time), Origin: harnessv1.Origin_ORIGIN_CHAT,
-		Kind: kindOf(r.Kind), Tools: tools, Questions: questions, RequestId: r.RequestID,
+		DecisionReason: r.DecisionReason, Kind: kindOf(r.Kind), Tools: tools, Questions: questions, RequestId: r.RequestID,
 	}
 	if r.Diff.Valid {
 		a.Diff = r.Diff.String

@@ -77,3 +77,69 @@ func TestMigrationsUpDownUp(t *testing.T) {
 		t.Fatalf("migrate up after rollback: %v", err)
 	}
 }
+
+func TestAutoApprovePolicyMigration(t *testing.T) {
+	dsn := os.Getenv("HARNESS_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("set HARNESS_TEST_DATABASE_URL to run PostgreSQL migration integration test")
+	}
+	admin, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = admin.Close() })
+	schema := "harness_policy_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = admin.Exec("DROP SCHEMA " + schema + " CASCADE") })
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	db, err := sql.Open("pgx", u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := goose.SetDialect("postgres"); err != nil {
+		t.Fatal(err)
+	}
+	const dir = "migrations"
+	insert := func(policy string) error {
+		_, err := db.Exec(`INSERT INTO automations (owner_id, name, trigger_kind, cron_expression, time_zone, target, prompt_template, policy)
+			SELECT id, 'a', 'CRON', '0 9 * * *', 'UTC', '{}', 'p', $1 FROM users LIMIT 1`, policy)
+		return err
+	}
+	if err := goose.UpTo(db, dir, 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO users (keycloak_subject, display_name) VALUES ('s', 'Owner')"); err != nil {
+		t.Fatal(err)
+	}
+	if err := insert("APPROVAL_REQUIRED"); err != nil {
+		t.Fatal(err)
+	}
+	if err := insert("AUTO_APPROVE"); err == nil {
+		t.Fatal("the old schema accepted AUTO_APPROVE")
+	}
+	if err := goose.Up(db, dir); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+	if err := insert("AUTO_APPROVE"); err != nil {
+		t.Fatalf("AUTO_APPROVE after the migration: %v", err)
+	}
+	if err := goose.Down(db, dir); err != nil {
+		t.Fatalf("migrate down: %v", err)
+	}
+	var auto, kept int
+	if err := db.QueryRow(`SELECT count(*) FILTER (WHERE policy='AUTO_APPROVE'), count(*) FILTER (WHERE policy='APPROVAL_REQUIRED') FROM automations`).Scan(&auto, &kept); err != nil || auto != 0 || kept != 1 {
+		t.Fatalf("after down: auto=%d kept=%d err=%v (existing policies must stay, AUTO_APPROVE falls back)", auto, kept, err)
+	}
+	if err := goose.Up(db, dir); err != nil {
+		t.Fatalf("migrate up again: %v", err)
+	}
+}

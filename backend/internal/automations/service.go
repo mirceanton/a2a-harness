@@ -54,9 +54,10 @@ type Runner interface {
 	Cancel(ctx context.Context, owner, thread uuid.UUID, token string) error
 }
 
-// Approvals is the part of the approval service the read-only policy uses.
+// Approvals is the part of the approval service the read-only and auto-approve policies use.
 type Approvals interface {
 	List(ctx context.Context, who approvals.Identity, o approvals.ListOptions) ([]*harnessv1.Approval, int64, error)
+	ApproveWithReason(ctx context.Context, who approvals.Identity, id uuid.UUID, reason string) (*harnessv1.Approval, error)
 	Reject(ctx context.Context, who approvals.Identity, id uuid.UUID, reason string) (*harnessv1.Approval, error)
 	Cancel(ctx context.Context, who approvals.Identity, id uuid.UUID) (*harnessv1.Approval, error)
 }
