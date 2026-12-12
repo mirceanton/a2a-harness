@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/svelte";
-import { createClient, createRouterTransport } from "@connectrpc/connect";
+import { Code, createClient, createRouterTransport } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Page from "./+page.svelte";
 import { clients } from "$lib/api/clients";
@@ -173,6 +173,24 @@ describe("Agents page", () => {
     await waitFor(() =>
       expect(within(card("poll-agent")).getByText("Ready")).toBeTruthy(),
     );
+  });
+
+  it("refuses a model outside the allowlist before any write", async () => {
+    // Mirrors the server: model_id maps a model.<id> role, so it must come
+    // from the picker's list (T28 hardening).
+    const spec = create(AgentChangeSpecSchema, {
+      operation: ChangeOperation.CREATE,
+      definition: create(AgentDefinitionSchema, {
+        name: "rogue-model",
+        kind: AgentKind.AGENT,
+        description: "Picks a model nobody offered.",
+        instructions: "i",
+        modelId: "not-offered",
+      }),
+    });
+    await expect(
+      clients.agent.previewAgentChange({ change: spec }),
+    ).rejects.toMatchObject({ code: Code.InvalidArgument });
   });
 
   it("deletes through a confirmed pull request and tracks it", async () => {

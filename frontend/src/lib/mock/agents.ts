@@ -408,8 +408,8 @@ const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 
 /**
  * The CI checks T27's workflow runs. Structural problems (bad name, team in
- * team, unknown member) are InvalidArgument; the rest come back as preview
- * messages with ERROR severity, which disable Open.
+ * team, unknown member, model outside the allowlist) are InvalidArgument; the
+ * rest come back as preview messages with ERROR severity, which disable Open.
  */
 function checkDefinition(def: AgentDefinition, operation: number): void {
   if (operation === ChangeOperation.DELETE) {
@@ -421,6 +421,12 @@ function checkDefinition(def: AgentDefinition, operation: number): void {
     fail(
       Code.InvalidArgument,
       "name: must be a DNS label (lowercase, digits, '-', at most 63)",
+    );
+  // The model maps a model.<id> role, so it must come from the picker's list.
+  if (def.modelId && !MODELS.some((m) => m.id === def.modelId))
+    fail(
+      Code.InvalidArgument,
+      `model ${def.modelId} is not in the allowlist; pick one of the offered models`,
     );
   if (def.kind === AgentKind.TEAM) {
     for (const member of def.memberNames) {
