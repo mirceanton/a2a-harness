@@ -143,7 +143,7 @@ For an MCP server in **user mode** the gateway asks the harness, before every re
 | --- | --- |
 | Listener | `HARNESS_EXTAUTH_ADDRESS`, default `:8082`, on the **API** pods only (the worker never serves it). A listener of its own: the public HTTPRoute forwards `/api/*` to `harness-api:8080` and `/*` to the frontend, so the hook is unreachable from outside by construction. The API process fails to start if the port is taken. |
 | Route | `/check/{server}` for **any HTTP method**. The gateway repeats the client's method (POST for MCP calls, GET for the event stream, DELETE to end a session; all three show in the gateway log), so the method is not checked. `GET /healthz` answers `ok`. |
-| Request | Headers built by the policy: `x-secret`, `x-sub` (Keycloak subject), `x-azp`, `x-act`, `x-mcp-method`, `x-mcp-tool`. No `Authorization`, no body. `{server}` is the MCP target name, the one in the connected apps catalog. |
+| Request | Headers built by the policy: `x-secret`, `x-sub` (Keycloak subject), `x-azp`, `x-act`, `x-mcp-method`, `x-mcp-tool`. No body. With `allowedRequestHeaders: []` agentgateway's HTTP extAuth also forwards the caller's `Authorization` (the Keycloak JWT) by default; the hook ignores it, and on a grant the injected token replaces it before the call reaches the server. Client-sent `x-sub`/`x-secret` are never forwarded. `{server}` is the MCP target name, the one in the connected apps catalog. |
 | Off switch | Without `HARNESS_EXTAUTH_SECRET` the hook is not started and a warning is logged; user-mode servers then fail closed (HTTP 500). Without `HARNESS_CREDENTIALS_KEY` the store, and with it the hook, is off. |
 
 ### Responses
