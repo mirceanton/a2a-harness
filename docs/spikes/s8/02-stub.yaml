@@ -1,0 +1,130 @@
+# Spike S8 model echo stub. Stands in for an OpenAI-compatible provider behind
+# the gateway's a2a listener (unique /spike-s8-model prefix, own passthrough
+# policy). Logs a SHA-256 prefix of the bearer's `sub` (never the token or the
+# raw sub) plus the requested model, so lead and member calls are distinguishable.
+# The lead model forces delegation: first request -> transfer_to_agent tool call,
+# request carrying a tool result -> final text. Member models answer directly.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spike-s8-stub
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+data:
+  app.py: |
+    import base64, hashlib, json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    def claims(headers):
+        bearer = headers.get("authorization", "")
+        try:
+            payload = bearer.split()[1].split(".")[1]
+            c = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+            return {
+                "subject_sha256_prefix": hashlib.sha256(c["sub"].encode()).hexdigest()[:16],
+                "azp": c.get("azp"),
+                "aud": c.get("aud"),
+            }
+        except Exception:
+            return {"subject_sha256_prefix": "missing"}
+
+    def completion(text=None, tool_call=None):
+        msg = {"role": "assistant", "content": text}
+        finish = "stop"
+        if tool_call is not None:
+            msg["tool_calls"] = [{"id": "call_s8_1", "type": "function", "function": tool_call}]
+            finish = "tool_calls"
+        return {"id": "spike-s8", "object": "chat.completion", "created": 1, "model": "spike-s8",
+                "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args): pass
+        def do_GET(self):
+            self.send_response(200); self.send_header("content-length", "2"); self.end_headers(); self.wfile.write(b"{}")
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("content-length", "0"))) or b"{}")
+            model = body.get("model", "?")
+            tools = [t.get("function", {}).get("name", "?") for t in body.get("tools", []) if isinstance(t, dict)]
+            has_tool_result = any(m.get("role") == "tool" for m in body.get("messages", []))
+            rec = {"path": self.path, "model": model, "tools": tools, "has_tool_result": has_tool_result}
+            rec.update(claims(self.headers))
+            print(json.dumps(rec), flush=True)
+            if model == "spike-s8-lead" and not has_tool_result:
+                if "transfer_to_agent" in tools:
+                    resp = completion(tool_call={"name": "transfer_to_agent", "arguments": json.dumps({"agent_name": "member"})})
+                else:
+                    member_tools = [t for t in tools if "member" in t]
+                    if member_tools:
+                        resp = completion(tool_call={"name": member_tools[0], "arguments": json.dumps({"request": "do the work"})})
+                    else:
+                        resp = completion(text="S8 LEAD NO TOOL FOUND")
+            elif model == "spike-s8-lead":
+                resp = completion(text="S8 LEAD COMPLETE")
+            else:
+                resp = completion(text="S8 MEMBER COMPLETE")
+            data = json.dumps(resp).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spike-s8-stub
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: spike-s8-stub}}
+  template:
+    metadata: {labels: {app: spike-s8-stub, app.kubernetes.io/part-of: harness-spikes}}
+    spec:
+      containers:
+        - name: app
+          image: python:3.13-alpine
+          command: [python, -u, /data/app.py]
+          ports: [{containerPort: 8080}]
+          volumeMounts: [{name: app, mountPath: /data}]
+      volumes: [{name: app, configMap: {name: spike-s8-stub}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spike-s8-stub
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  selector: {app: spike-s8-stub}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: spike-s8-model
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, namespace: ai-system, sectionName: a2a}
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /spike-s8-model}}]
+      backendRefs: [{name: spike-s8-stub, port: 8080}]
+---
+# Forward the caller's Authorization to the stub (the gateway-wide jwt policy
+# validates then strips it by default — S5). Targets ONLY this spike's route.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: spike-s8-model
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: spike-s8-model}
+  backend:
+    auth: {passthrough: {}}

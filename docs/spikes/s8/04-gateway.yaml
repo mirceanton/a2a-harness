@@ -1,0 +1,47 @@
+# Spike S8: exercise the A2A hop THROUGH the gateway (not just port-forward).
+# Own backend + route + passthrough policy, unique /spike-s8-a2a prefix rewritten
+# to the controller's /agents/ path. The gateway-wide jwt policy validates the
+# user token; the existing kagent-a2a-authz policy targets only the production
+# kagent-a2a route, not this one. Proves gateway -> controller -> worker carries
+# the caller's Authorization (controller runs insecure auth, which captures and
+# forwards the header — go/core/internal/httpserver/auth/authn.go).
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: spike-s8-a2a
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  a2a:
+    host: kagent-controller.ai-system.svc.cluster.local
+    port: 8083
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: spike-s8-a2a
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, namespace: ai-system, sectionName: a2a}
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /spike-s8-a2a/}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+      backendRefs:
+        - {group: agentgateway.dev, kind: AgentgatewayBackend, name: spike-s8-a2a}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: spike-s8-a2a
+  namespace: harness-spikes
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  targetRefs:
+    - {group: agentgateway.dev, kind: AgentgatewayBackend, name: spike-s8-a2a}
+  backend:
+    auth: {passthrough: {}}

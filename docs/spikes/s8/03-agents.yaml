@@ -1,0 +1,191 @@
+# Spike S8 scratch agents in ai-agents (the controller provably reconciles only
+# ai-agents + ai-system: controller.yaml watchNamespaces). Names prefixed
+# spike-s8-, label app.kubernetes.io/part-of=harness-spikes.
+#
+# Two leads, each with one native subAgent member (AgentTemplate compiled into
+# the parent's runtime — no controller-MCP hop):
+#   spike-s8-lead: lead AND member models are the echo stub -> logs the user sub
+#                  hash on both model calls.
+#   spike-s8-real: lead model is the stub, member model is the REAL
+#                  deepseek-v4.1-flash on llm-gw -> authorization is keyed on the
+#                  caller's model role: alice (has role) must succeed, bob (no
+#                  role) must be refused. No agent-owned credentials exist
+#                  (tokenPassthrough is mutually exclusive with apiKeySecret),
+#                  so a successful call can only have carried the user's token.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s8-lead-worker
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spike-s8-real-worker
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s8-lead-model
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  provider: OpenAI
+  model: spike-s8-lead
+  tokenPassthrough: true
+  stream: false
+  openAI:
+    baseUrl: https://a2a-gw.home.mirceanton.com/spike-s8-model/v1
+    apiFormat: chatCompletions
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s8-member-model
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  provider: OpenAI
+  model: spike-s8-member
+  tokenPassthrough: true
+  stream: false
+  openAI:
+    baseUrl: https://a2a-gw.home.mirceanton.com/spike-s8-model/v1
+    apiFormat: chatCompletions
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: spike-s8-real-model
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  provider: OpenAI
+  model: deepseek-v4.1-flash
+  tokenPassthrough: true
+  stream: false
+  openAI:
+    baseUrl: https://llm-gw.home.mirceanton.com/v1
+    apiFormat: chatCompletions
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s8-lead
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+    kagent.dev/worker-pool-name: spike-s8-lead
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef: {name: gvisor-default}
+  template: {serviceAccountName: spike-s8-lead-worker}
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: spike-s8-real
+  namespace: ai-agents
+  labels:
+    app.kubernetes.io/part-of: harness-spikes
+    kagent.dev/worker-pool-name: spike-s8-real
+    kagent.dev/worker-pool-namespace: ai-agents
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+      configRef: {name: gvisor-default}
+  template: {serviceAccountName: spike-s8-real-worker}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s8-lead
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef: {name: spike-s8-lead}
+    snapshotPolicy: {location: 's3://kagent-snapshots/kagent/'}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: spike-s8-real
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef: {name: spike-s8-real}
+    snapshotPolicy: {location: 's3://kagent-snapshots/kagent/'}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: spike-s8-member
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  description: Scratch member whose model is the echo stub.
+  modelConfig: {name: spike-s8-member-model}
+  systemPrompt: "You are a member agent. Respond with the exact words: S8 MEMBER COMPLETE."
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: spike-s8-real-member
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  description: Scratch member whose model is the real gateway model.
+  modelConfig: {name: spike-s8-real-model}
+  systemPrompt: "You are a member agent. Respond with the exact words: S8 REAL MEMBER COMPLETE."
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s8-lead
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  harnessRef: {name: spike-s8-lead}
+  template:
+    inline:
+      description: S8 lead — stub model, stub member. Tests caller-token passthrough on both model calls.
+      modelConfig: {name: spike-s8-lead-model}
+      systemPrompt: "Delegate every request to the member subagent, then report its answer."
+      tools:
+        - subAgent:
+            name: member
+            description: Member specialist. Delegate every request to it.
+            templateRef: {name: spike-s8-member}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s8-real
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  harnessRef: {name: spike-s8-real}
+  template:
+    inline:
+      description: S8 lead — stub model, real-model member. Tests per-user model authorization on the member call.
+      modelConfig: {name: spike-s8-lead-model}
+      systemPrompt: "Delegate every request to the member subagent, then report its answer."
+      tools:
+        - subAgent:
+            name: member
+            description: Member specialist. Delegate every request to it.
+            templateRef: {name: spike-s8-real-member}
