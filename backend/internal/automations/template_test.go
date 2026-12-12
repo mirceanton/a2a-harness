@@ -61,3 +61,14 @@ func TestTemplateEdgeCases(t *testing.T) {
 		t.Errorf("long prompt: len %d, err %v", len(long), err)
 	}
 }
+
+// The cap must stop the execution itself: 20k elements times an 8 KiB body would be ~160 MiB of output if the
+// template ran to the end before being cut.
+func TestTemplateCapStopsRunawayOutput(t *testing.T) {
+	tmpl := "{{range .a}}" + strings.Repeat("x", 8<<10) + "{{end}}"
+	payload := `{"a":[` + strings.TrimSuffix(strings.Repeat("1,", 20000), ",") + `]}`
+	out, err := render(tmpl, []byte(payload))
+	if err != nil || len(out) > maxPromptBytes || !strings.HasSuffix(out, "[truncated]") {
+		t.Fatalf("runaway output: len %d, err %v", len(out), err)
+	}
+}
