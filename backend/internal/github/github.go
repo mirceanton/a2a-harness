@@ -2,7 +2,7 @@
 //
 // The app authenticates as an installation (an RS256 JWT from the app's private key buys a short-lived installation
 // token, cached until shortly before it expires). GitHub Apps cannot be restricted to paths, so this package
-// enforces it: every file path of a commit is validated against the allowed prefixes before the first write call.
+// enforces it: every file path of a commit is validated against the exact allowed set (agents/<name>/**, teams/<name>/** and the two aggregators) before the first write call.
 package github
 
 import (
@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -32,24 +33,38 @@ import (
 // DefaultAPI is the public GitHub API.
 const DefaultAPI = "https://api.github.com"
 
-// AllowedPrefixes are the only directories the app may write to.
-var AllowedPrefixes = []string{"agents/", "teams/"}
+// Aggregators are the two kustomizations the app maintains: one `- ./<name>` line per agent or team directory.
+var Aggregators = []string{"agents/kustomization.yaml", "teams/kustomization.yaml"}
 
-// ErrForbiddenPath means a file is outside the directories the app may write.
-var ErrForbiddenPath = errors.New("github: path outside agents/ and teams/")
+// ErrForbiddenPath means a file is outside the exact set the app may write.
+var ErrForbiddenPath = errors.New("github: path outside agents/<name>/, teams/<name>/ and their aggregators")
 
 // ErrNotFound is a 404 from GitHub.
 var ErrNotFound = errors.New("github: not found")
 
-// ValidatePath accepts a clean, relative, slash-separated path strictly below agents/ or teams/.
+var dirName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+
+// ValidatePath accepts exactly: the two aggregator files, and any clean relative path strictly inside
+// agents/<name>/ or teams/<name>/ where <name> is a DNS label. Anything else (the repository root, workflows, other
+// files in agents/ or teams/, traversal, absolute or backslash paths) is refused.
 func ValidatePath(p string) error {
 	switch {
 	case p == "" || p != path.Clean(p), strings.HasPrefix(p, "/"), strings.ContainsAny(p, "\\\x00"),
 		strings.Contains(p, "//"), p == "." || p == "..", strings.HasPrefix(p, "../"), strings.Contains(p, "/../"), strings.HasSuffix(p, "/"):
 		return fmt.Errorf("%w: %q", ErrForbiddenPath, p)
 	}
-	for _, prefix := range AllowedPrefixes {
-		if strings.HasPrefix(p, prefix) && len(p) > len(prefix) {
+	for _, agg := range Aggregators {
+		if p == agg {
+			return nil
+		}
+	}
+	for _, root := range []string{"agents", "teams"} {
+		rest, ok := strings.CutPrefix(p, root+"/")
+		if !ok {
+			continue
+		}
+		name, file, ok := strings.Cut(rest, "/")
+		if ok && file != "" && dirName.MatchString(name) && len(name) <= 63 {
 			return nil
 		}
 	}

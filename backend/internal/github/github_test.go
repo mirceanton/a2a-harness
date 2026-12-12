@@ -3,6 +3,7 @@ package github_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/mirceanton/a2a-harness/backend/internal/github"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestValidatePath(t *testing.T) {
-	for _, ok := range []string{"agents/media/kustomization.yaml", "teams/ops/app/members.yaml", "agents/kustomization.yaml", "agents/a/b/c.yaml"} {
+	for _, ok := range []string{"agents/media/kustomization.yaml", "teams/ops/app/members.yaml", "agents/kustomization.yaml", "teams/kustomization.yaml", "agents/a/b/c.yaml"} {
 		if err := github.ValidatePath(ok); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}
@@ -18,7 +19,8 @@ func TestValidatePath(t *testing.T) {
 	for _, bad := range []string{
 		"", "agents", "agents/", "teams", "README.md", ".github/workflows/ci.yml", "apps/agents/x.yaml", "/agents/x.yaml",
 		"agents/../.github/workflows/x.yml", "agents/../../etc", "../agents/x.yaml", "agents/./x.yaml", "agents//x.yaml",
-		"agents\\x.yaml", "agentsx/foo.yaml", "agents/x/", "Agents/x.yaml", "agents/x\x00.yaml", "teams/..",
+		"agents\\x.yaml", "agentsx/foo.yaml", "agents/README.md", "agents/foo.yaml", "teams/x.yaml", "agents/.github/x.yaml", "agents/Upper/x.yaml",
+		"agents/-x/y.yaml", "kustomization.yaml", "agents/kustomization.yml", "teams/kustomization.yaml/x", "agents/" + strings.Repeat("a", 64) + "/x.yaml", "agents/x/", "Agents/x.yaml", "agents/x\x00.yaml", "teams/..",
 	} {
 		if err := github.ValidatePath(bad); !errors.Is(err, github.ErrForbiddenPath) {
 			t.Errorf("%q must be refused, got %v", bad, err)

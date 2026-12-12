@@ -549,7 +549,7 @@ func prBody(p *plan, requester string, msgs []*harnessv1.ValidationMessage) stri
 	verb := map[harnessv1.ChangeOperation]string{harnessv1.ChangeOperation_CHANGE_OPERATION_CREATE: "Add", harnessv1.ChangeOperation_CHANGE_OPERATION_EDIT: "Update", harnessv1.ChangeOperation_CHANGE_OPERATION_DELETE: "Remove"}[p.op]
 	fmt.Fprintf(&b, "## %s %s `%s`\n\nRequested by **%s** from the a2a-harness Agents page. Merge this PR to let Flux roll it out; the app follows the PR and shows the %s as ready once Kagent reports it Ready.\n\n", verb, p.kind, p.name, requester, p.kind)
 	if p.op == harnessv1.ChangeOperation_CHANGE_OPERATION_DELETE {
-		b.WriteString("> **Deleting is not a full cleanup.** The Agent, its runtime and the prompt are pruned when this merges, but the identity and token objects (Keycloak client and role mappings, the OIDC and token ExternalSecrets) carry `kustomize.toolkit.fluxcd.io/prune: disabled`, so they stay in the cluster. Remove the Keycloak client explicitly if it should go too.\n\n")
+		b.WriteString("> **What deleting does.** The repository has a single Flux Kustomization, so removing this directory (and its line in the aggregator) takes the objects out of its inventory and Flux **prunes** them: the Agent, ModelConfig, RemoteMCPServers, worker runtime (WorkerPool, Harness, service account), prompt and credential RBAC. The identity and token objects (the KeycloakClient and its role mappings, the OIDC and token ExternalSecrets and generators) carry `kustomize.toolkit.fluxcd.io/prune: disabled`, so Flux **leaves them in the cluster**. Remove the Keycloak client explicitly for a full cleanup.\n\n")
 	}
 	if len(p.writes) > 0 {
 		b.WriteString("### Files\n\n")
@@ -585,6 +585,6 @@ func prBody(p *plan, requester string, msgs []*harnessv1.ValidationMessage) stri
 			b.WriteString(block)
 		}
 	}
-	b.WriteString("---\nOpened by the a2a-harness GitHub App. The app may only write under `agents/` and `teams/`.")
+	b.WriteString("---\nOpened by the a2a-harness GitHub App. The app may only write under `agents/<name>/`, `teams/<name>/` and their two aggregators.")
 	return b.String()
 }
