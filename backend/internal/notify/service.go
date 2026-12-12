@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -40,7 +41,13 @@ type deliveryWorker struct {
 }
 
 func (w *deliveryWorker) Work(ctx context.Context, job *river.Job[JobArgs]) error {
-	return w.service.deliver(ctx, job.Args)
+	// Channels already delivered on an earlier attempt are recorded as the job's output; a retry skips
+	// them so a transient failure on one channel never re-sends the channels that succeeded.
+	var delivered []string
+	if out := job.Output(); len(out) > 0 {
+		_ = json.Unmarshal(out, &delivered)
+	}
+	return w.service.deliver(ctx, job.Args, delivered)
 }
 func (s *Service) Notify(ctx context.Context, userID uuid.UUID, event Event, message Message) error {
 	if s.jobs == nil {
@@ -84,7 +91,7 @@ func (s *Service) available(r Recipient) []string {
 	}
 	return out
 }
-func (s *Service) deliver(ctx context.Context, args JobArgs) error {
+func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string) error {
 	settings, err := s.settings(ctx, args.UserID)
 	if err != nil {
 		return err
@@ -112,6 +119,9 @@ func (s *Service) deliver(ctx context.Context, args JobArgs) error {
 	// the job; only when all failures are permanent is the job cancelled.
 	var transient, permanent error
 	for _, name := range routes {
+		if slices.Contains(delivered, name) {
+			continue // sent on an earlier attempt; a retry must not send it again
+		}
 		c, ok := s.channels[name]
 		if !ok || (name == "pushover" && recipient.PushoverKey == "") {
 			continue
@@ -124,6 +134,11 @@ func (s *Service) deliver(ctx context.Context, args JobArgs) error {
 			} else {
 				transient = errors.Join(transient, err)
 			}
+		} else {
+			delivered = append(delivered, name)
+			// Output is persisted when the attempt ends even if it fails, so the next attempt sees it.
+			// Outside a worker (direct calls in tests) there is no job to record on.
+			_ = river.RecordOutput(ctx, delivered)
 		}
 	}
 	if transient != nil {
