@@ -176,7 +176,9 @@ one token must last:
 | `HARNESS_A2A_MAX_RUN_DURATION` | `8m` | A turn running longer is cancelled with a clear chat error (was 30m). |
 | `GENERIC_AGENT_EXCHANGE_MIN_REMAINING_SECONDS` | `600` | The generic agent reuses a cached exchanged token only with this much validity left (capped at half its lifetime). Give the `harness-generic-agent` Keycloak client an `access.token.lifespan` of at least 20 minutes. |
 
-The rate-limit service must answer a spent budget with HTTP 429 carrying `x-ratelimit-limit`, `-remaining` or `-reset`
-(the gateway adds them) or a body naming `budget_reached`; any other 429 is shown as "model busy".
+A 429 is "budget reached" only when its **body** names the budget (`budget_reached`; the gateway rewrites the limiter's
+denial into `{"error":{"code":"budget_reached",...}}`). The gateway adds advisory `x-ratelimit-*` headers to every response while
+the limiter is deployed, a provider's 429 included, so headers never decide on their own: any other non-empty 429 body is shown
+as "model busy", and a 429 with an empty body counts as a budget only when `x-ratelimit-remaining` is `0`.
 Automation runs started with push callbacks are not capped by the harness: they are bounded by the token's validity, so keep
 unattended runs under about ten minutes.

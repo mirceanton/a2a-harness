@@ -71,6 +71,7 @@ func TestInvalidExamplesFail(t *testing.T) {
 		{"missing-bundle-kustomization", "list the bundle's YAML files here"},
 		{"passthrough-foreign-host", "which is not a model gateway host"},
 		{"passthrough-no-baseurl", "no baseUrl names the model gateway"},
+		{"passthrough-http", "in cleartext"},
 	}
 	catalog := loadTestCatalog(t)
 	for _, tc := range cases {

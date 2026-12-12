@@ -494,7 +494,7 @@ func TestOwnershipIsEnforced(t *testing.T) {
 
 func TestRefusedTurnsAreStoredAsChatErrors(t *testing.T) {
 	d, k := newTestDB(t), newKagentStub(t)
-	k.rejectHeader = http.Header{"X-Ratelimit-Limit": {"2000000"}}
+	k.rejectBody = `{"error":{"code":"budget_reached"}}`
 	k.reject = func(*rpcCall) int { return http.StatusTooManyRequests }
 	k.onStream("SendStreamingMessage", func(context.Context, *rpcCall, func(a2a.Event)) {})
 	owner := d.user(t, "alice")

@@ -144,21 +144,31 @@ func TestGatewayRefusalsMapToChatErrors(t *testing.T) {
 	tok := func(context.Context) (string, error) { return "jwt", nil }
 	c := k.gateway(t).Agent(AgentRef{Namespace: "n", Name: "a"}, tok)
 
+	advisory := http.Header{"X-Ratelimit-Limit": {"2000000"}, "X-Ratelimit-Remaining": {"1500000"}, "X-Ratelimit-Reset": {"3600"}}
+	spent := http.Header{"X-Ratelimit-Limit": {"2000000"}, "X-Ratelimit-Remaining": {"0"}, "X-Ratelimit-Reset": {"3600"}}
 	for _, tc := range []struct {
 		status int
 		header http.Header
+		body   string
 		want   harnessv1.ChatErrorCode
 	}{
-		// Only the rate-limit service's response is a budget; a provider's bare 429 is throttling.
-		{http.StatusTooManyRequests, http.Header{"X-Ratelimit-Limit": {"2000000"}, "X-Ratelimit-Remaining": {"0"}}, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED},
-		{http.StatusTooManyRequests, http.Header{"X-Ratelimit-Limit-Requests": {"60"}}, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
-		{http.StatusTooManyRequests, nil, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
-		{http.StatusUnauthorized, nil, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED},
-		{http.StatusForbidden, nil, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER},
+		// The body decides. The limiter's rewritten denial names the budget, with or without headers.
+		{http.StatusTooManyRequests, spent, `{"error":{"code":"budget_reached"}}`, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED},
+		{http.StatusTooManyRequests, nil, `{"error":{"code":"budget_reached"}}`, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED},
+		// A bare limiter denial has no body: the headers show the allowance spent.
+		{http.StatusTooManyRequests, spent, "", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED},
+		// The gateway stamps its advisory headers on every response, a provider's 429 included.
+		{http.StatusTooManyRequests, advisory, `{"error":{"message":"Rate limit reached for requests","type":"rate_limit_error"}}`, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusTooManyRequests, spent, `{"error":{"message":"Rate limit reached for requests"}}`, harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusTooManyRequests, advisory, "", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusTooManyRequests, http.Header{"X-Ratelimit-Limit-Requests": {"60"}}, "", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusTooManyRequests, nil, "", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_RATE_LIMITED},
+		{http.StatusUnauthorized, nil, "", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED},
+		{http.StatusForbidden, nil, "", harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER},
 	} {
 		status, want := tc.status, tc.want
 		code := status
-		k.rejectHeader = tc.header
+		k.rejectHeader, k.rejectBody = tc.header, tc.body
 		k.reject = func(*rpcCall) int { return code }
 		var got error
 		for _, err := range c.Stream(context.Background(), SendParams{Text: "x"}) {

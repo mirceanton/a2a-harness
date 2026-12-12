@@ -1,0 +1,26 @@
+# Invalid: tokenPassthrough would send the caller's gateway token to cleartext http.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: rogue-agent
+  namespace: ai-agents
+spec:
+  provider: OpenAI
+  model: gpt-x
+  tokenPassthrough: true
+  openAI:
+    baseUrl: http://llm-gw.home.mirceanton.com/v1
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: rogue-agent
+  namespace: ai-agents
+  annotations:
+    harness.mirceanton.com/kind: agent
+spec:
+  harnessRef: { name: kagent-rogue-agent }
+  template:
+    inline:
+      description: Fixture agent whose passthrough points at a cleartext http
+      modelConfig: { name: rogue-agent }

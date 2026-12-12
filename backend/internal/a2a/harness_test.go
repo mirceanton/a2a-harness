@@ -168,6 +168,7 @@ type kagentStub struct {
 	reject func(*rpcCall) int
 	// rejectHeader is sent with a rejection (the gateway's rate-limit service adds x-ratelimit-* to its 429).
 	rejectHeader http.Header
+	rejectBody   string
 }
 
 func newKagentStub(t *testing.T) *kagentStub {
@@ -212,6 +213,7 @@ func (k *kagentStub) serve(w http.ResponseWriter, r *http.Request) {
 				w.Header()[k] = v
 			}
 			w.WriteHeader(status)
+			_, _ = w.Write([]byte(k.rejectBody))
 			return
 		}
 	}

@@ -150,17 +150,25 @@ async def test_upstream_401_from_the_model_route(env: Env) -> None:
     assert error["code"] == "session_expired" and "server" not in error
 
 
-async def test_model_429_from_the_rate_limit_service_is_a_budget_error(env: Env) -> None:
+async def test_model_429_with_the_limiters_body_is_a_budget_error(env: Env) -> None:
     env.gateway.llm_status = 429
-    env.gateway.llm_headers = {"x-ratelimit-limit": "2000000", "x-ratelimit-remaining": "0"}
+    env.gateway.llm_error_body = {
+        "error": {"message": "budget_reached: daily", "type": "budget_reached", "code": "budget_reached"}
+    }
     task = await send(env, "hi", chat_config())
 
     assert error_of(task) == {"code": "budget_reached", "message": "Budget reached"}
 
 
-async def test_a_providers_own_429_is_not_reported_as_a_budget(env: Env) -> None:
+async def test_a_providers_429_with_the_gateways_advisory_headers_is_not_a_budget(env: Env) -> None:
+    # While the limiter is deployed the gateway adds x-ratelimit-* to every response, a provider's 429 included.
     env.gateway.llm_status = 429
-    env.gateway.llm_headers = {"x-ratelimit-limit-requests": "60"}  # the provider's names are suffixed
+    env.gateway.llm_headers = {
+        "x-ratelimit-limit": "2000000",
+        "x-ratelimit-remaining": "1500000",
+        "x-ratelimit-reset": "3600",
+    }
+    env.gateway.llm_error_body = {"error": {"message": "Rate limit reached for requests", "type": "rate_limit_error"}}
     task = await send(env, "hi", chat_config())
 
     assert error_of(task)["code"] == "model_rate_limited"

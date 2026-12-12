@@ -372,8 +372,11 @@ func (r *runner) checkModelConfig(o *object) {
 	}
 	for _, raw := range urls {
 		u, err := url.Parse(raw)
-		if err != nil || u.Hostname() == "" || !slices.Contains(r.opts.GatewayHosts, u.Hostname()) {
+		switch {
+		case err != nil || u.Hostname() == "" || !slices.Contains(r.opts.GatewayHosts, u.Hostname()):
 			r.errorf(o.file, "ModelConfig %s: tokenPassthrough sends the caller's token to %q, which is not a model gateway host (%s)", o.name, raw, strings.Join(r.opts.GatewayHosts, ", "))
+		case u.Scheme != "https":
+			r.errorf(o.file, "ModelConfig %s: tokenPassthrough sends the caller's token to %q in cleartext; the gateway must be reached over https", o.name, raw)
 		}
 	}
 }
@@ -554,7 +557,7 @@ func (r *runner) checkTemplate(o *object) {
 		name, _ := mc["name"].(string)
 		ns := refNS(mc, o.namespace)
 		if !r.idx.modelConfigs[ns+"/"+name] {
-			r.errorf(o.file, "AgentTemplate %s: modelConfig %q not found in the repo ", o.name, ns+"/"+name)
+			r.errorf(o.file, "AgentTemplate %s: modelConfig %q not found in the repo", o.name, ns+"/"+name)
 		}
 	}
 	tools, _ := spec["tools"].([]any)

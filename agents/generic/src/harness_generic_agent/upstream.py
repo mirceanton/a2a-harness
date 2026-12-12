@@ -40,8 +40,7 @@ def classify(label: str, server: str | None, status: int, headers: Any, body: by
     `label` names what was called for the message; `server` is the MCP server name, or None for the model route.
     """
     if status == 429 and server is None:
-        # Both the gateway's rate-limit service (the user's token budget) and the provider answer 429. Only the
-        # service sets x-ratelimit-limit/-remaining/-reset (providers use suffixed names) or names the budget.
+        # Both the gateway's rate-limit service (the user's token budget) and the provider answer 429.
         if _is_budget_limit(headers, body):
             return HarnessError(BUDGET_REACHED, "Budget reached")
         return HarnessError(MODEL_RATE_LIMITED, "The model is rate limited right now. Try again in a moment.")
@@ -66,15 +65,20 @@ def classify(label: str, server: str | None, status: int, headers: Any, body: by
     return HarnessError(UPSTREAM_FORBIDDEN, f"{label}: access is not permitted for this user", server=server)
 
 
-_BUDGET_HEADERS = {"x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset"}
-
-
 def _is_budget_limit(headers: Any, body: bytes) -> bool:
-    names = {str(name).lower() for name in headers.keys()} if headers else set()
-    if names & _BUDGET_HEADERS:
-        return True
-    text = body[:4096].decode("utf-8", "replace").lower()
-    return "budget_reached" in text or "token budget" in text or "budget reached" in text
+    """Decide by the body first. The gateway stamps advisory x-ratelimit-* headers on every response while the limiter
+    is deployed (allowed checks and a provider's own 429 included), so they prove nothing alone. A body that names the
+    budget is the limiter (the gateway rewrites its denial to {"error":{"code":"budget_reached"}}); any other non-empty
+    body is the provider throttling. Only a bare, empty-bodied 429 is judged by the headers, and then only
+    x-ratelimit-remaining at zero counts: an advisory header on a throttled request still shows allowance left."""
+    text = body[:4096].decode("utf-8", "replace").strip().lower()
+    if text:
+        return "budget_reached" in text or "token budget" in text or "budget reached" in text
+    lowered = {str(name).lower(): value for name, value in headers.items()} if headers else {}
+    try:
+        return int(str(lowered.get("x-ratelimit-remaining", "")).strip()) <= 0
+    except ValueError:
+        return False
 
 
 def _json(body: bytes) -> dict[str, Any]:

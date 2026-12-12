@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
@@ -27,7 +28,7 @@ var (
 	// or says so in the body. A provider's own 429 is throttling, not the user's allowance.
 	budgetText       = regexp.MustCompile(`(?i)budget[_ ](reached|exceeded)|token budget`)
 	rateLimitedText  = regexp.MustCompile(`(?i)\b429\b|too many requests|rate[ _-]?limit`)
-	expiredText      = regexp.MustCompile(`(?i)\b401\b|unauthori[sz]ed|token (is )?expired|invalid[_ ]token|jwt`)
+	expiredText      = regexp.MustCompile(`(?i)\b401\b|unauthori[sz]ed|token (is )?expired|invalid[_ ]token|\bjwt\b.{0,40}\b(expired|invalid)\b|\b(expired|invalid)\b.{0,40}\bjwt\b`)
 	forbiddenText    = regexp.MustCompile(`(?i)\b403\b|forbidden`)
 	notConnectedText = regexp.MustCompile(`not_connected`)
 	// serverField finds the app id in the credential service's JSON body (S6): {"error":"not_connected","server":"x",...}
@@ -35,15 +36,19 @@ var (
 	connectParam = regexp.MustCompile(`connect=([A-Za-z0-9._-]+)`)
 )
 
-// IsBudgetLimit reports whether a 429 came from the gateway's rate-limit service (the per-user token budget):
-// it sets the x-ratelimit-limit, -remaining or -reset headers, or names the budget in its body.
+// IsBudgetLimit reports whether a 429 is the gateway's per-user token budget, deciding by the body first.
+//
+// The gateway stamps advisory x-ratelimit-limit/-remaining/-reset headers on every response while the limiter is
+// deployed, allowed checks and a provider's own 429 included, so the headers alone prove nothing. A body that names
+// the budget is the limiter (home-ops rewrites its denial into {"error":{"code":"budget_reached",...}}); any other
+// non-empty body is the provider throttling. Only a bare, empty-bodied 429 is judged by the headers, and then only
+// x-ratelimit-remaining at zero counts: an advisory header on a throttled request still shows allowance left.
 func IsBudgetLimit(header http.Header, body string) bool {
-	for _, k := range []string{"X-Ratelimit-Limit", "X-Ratelimit-Remaining", "X-Ratelimit-Reset"} {
-		if header.Get(k) != "" {
-			return true
-		}
+	if body = strings.TrimSpace(body); body != "" {
+		return budgetText.MatchString(body)
 	}
-	return budgetText.MatchString(body)
+	remaining, err := strconv.Atoi(strings.TrimSpace(header.Get("X-Ratelimit-Remaining")))
+	return err == nil && remaining <= 0
 }
 
 // ChatErrorFromError maps a transport or protocol failure to the chat's error event.

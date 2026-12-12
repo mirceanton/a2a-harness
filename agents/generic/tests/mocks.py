@@ -119,6 +119,7 @@ class FakeGateway:
     tool_to_call: str | None = "echo_echo"  # the model calls this tool once, when it is offered
     llm_status: int = 200
     llm_headers: dict[str, str] = field(default_factory=dict)  # sent with a non-200 model answer
+    llm_error_body: Any = field(default_factory=lambda: {"error": "nope"})  # None answers with no body
 
     def __post_init__(self) -> None:
         self.echo = MCPServer("echo")
@@ -134,7 +135,9 @@ class FakeGateway:
         body = await request.json()
         self.llm_calls.append({"authorization": bearer(request.headers), "body": body})
         if self.llm_status != 200:
-            return JSONResponse({"error": "nope"}, status_code=self.llm_status, headers=self.llm_headers)
+            if self.llm_error_body is None:
+                return Response(status_code=self.llm_status, headers=self.llm_headers)
+            return JSONResponse(self.llm_error_body, status_code=self.llm_status, headers=self.llm_headers)
         messages = body["messages"]
         tools = [t["function"]["name"] for t in body.get("tools") or []]
         if messages[-1]["role"] == "tool":
