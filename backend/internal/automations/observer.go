@@ -3,6 +3,7 @@ package automations
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
@@ -19,6 +20,7 @@ import (
 // Reasons shown to the owner and sent to the agent.
 const (
 	readOnlyReason  = "This automation is read-only: the action was rejected automatically."
+	autoApproveNote = "Approved automatically by the automation policy"
 	agentFailReason = "The agent run failed."
 )
 
@@ -40,7 +42,7 @@ func runStateFor(s a2a.TaskState) string {
 }
 
 // TaskUpdated implements a2a.Observer: it follows the chat's task into the run's state, tells the owner when a run
-// finishes, and hands read-only runs' approvals to the policy job. Chats that are not automation runs are
+// finishes, and hands the approvals of read-only and auto-approve runs to the policy job. Chats that are not automation runs are
 // one indexed lookup and nothing more.
 func (s *Service) TaskUpdated(ctx context.Context, info a2ahttp.TaskInfo) {
 	ctx = context.WithoutCancel(ctx)
@@ -70,9 +72,9 @@ func (s *Service) TaskUpdated(ctx context.Context, info a2ahttp.TaskInfo) {
 	if aerr != nil {
 		return
 	}
-	if info.State == a2a.TaskStateInputRequired && info.Pause != nil && a.Policy == "READ_ONLY" {
+	if !finalState(run.State) && info.State == a2a.TaskStateInputRequired && info.Pause != nil && (a.Policy == policyReadOnly || a.Policy == policyAutoApprove) {
 		if _, err := s.cfg.Jobs.Insert(ctx, PolicyArgs{Thread: info.Thread.String(), Owner: info.Owner.String()}, nil); err != nil {
-			s.cfg.Logger.Error("queue read-only enforcement", "run", fromPG(run.ID), "error", err)
+			s.cfg.Logger.Error("queue policy enforcement", "run", fromPG(run.ID), "error", err)
 		}
 	}
 	if !changed || s.cfg.Notifier == nil {
@@ -91,20 +93,23 @@ func (s *Service) TaskUpdated(ctx context.Context, info a2ahttp.TaskInfo) {
 	}
 }
 
-// ReadOnlyThread reports whether the chat belongs to a run of a read-only automation. The approvals notifier asks
-// it so that an approval that is rejected at once does not wake its owner.
-func (s *Service) ReadOnlyThread(ctx context.Context, thread uuid.UUID) bool {
+// AutoDecidedThread reports whether the chat belongs to a still-going run of an automation whose policy decides
+// approvals itself (read-only, auto-approve). The approvals notifier asks it so that an approval that is settled
+// at once does not wake its owner. Once the run has ended the policy no longer decides (enforcePolicy only acts
+// on a waiting run), so an approval raised in a chat the owner continues by hand is theirs again — and wakes them.
+func (s *Service) AutoDecidedThread(ctx context.Context, thread uuid.UUID) bool {
 	run, err := s.q.GetRunByThread(ctx, pg(thread))
 	if err != nil {
 		return false
 	}
 	a, err := s.q.GetAutomation(ctx, run.AutomationID)
-	return err == nil && a.Policy == "READ_ONLY"
+	return err == nil && !finalState(run.State) && (a.Policy == policyReadOnly || a.Policy == policyAutoApprove)
 }
 
-// ---- read-only policy ------------------------------------------------------------------------------------
+// ---- read-only and auto-approve policies ------------------------------------------------------------------------------------
 
-// PolicyArgs is the job that rejects the approvals of a read-only run.
+// PolicyArgs is the job that settles the approvals of a read-only or auto-approve run. The kind keeps its
+// original name so that jobs queued before auto-approve existed still find their worker.
 type PolicyArgs struct {
 	Thread string `json:"thread"`
 	Owner  string `json:"owner"`
@@ -112,11 +117,13 @@ type PolicyArgs struct {
 
 func (PolicyArgs) Kind() string { return "automations.read_only" }
 
-// PolicyWorker enforces the read-only policy. READ_ONLY means no change goes through: any approval the run asks
-// for is rejected on the spot (an ask_user question, which has no refusal, cancels the task). It is a job, not
+// PolicyWorker enforces the automation's policy on the approvals its run raises. READ_ONLY rejects every tool
+// approval on the spot; AUTO_APPROVE approves it, recorded as the policy's decision. An ask_user question has
+// neither a refusal nor a meaningful automatic answer, so under both policies it cancels the task: the run ends
+// as canceled and visibly, instead of guessing an answer or hanging until the approval expires. It is a job, not
 // inline in the observer, because the tracker is still consuming the paused turn when the observer runs, and
-// the rejection resumes that very chat. APPROVAL_REQUIRED needs nothing here: the approvals module already
-// asks the owner (Inbox and notification).
+// the decision resumes that very chat. APPROVAL_REQUIRED needs nothing here: the approvals module already asks
+// the owner (Inbox and notification).
 type PolicyWorker struct {
 	river.WorkerDefaults[PolicyArgs]
 	svc *Service
@@ -131,7 +138,7 @@ func (w *PolicyWorker) Work(ctx context.Context, job *river.Job[PolicyArgs]) err
 	if err := errors.Join(err1, err2); err != nil {
 		return nil
 	}
-	again, err := w.svc.enforceReadOnly(ctx, owner, thread, job.CreatedAt)
+	again, err := w.svc.enforcePolicy(ctx, owner, thread, job.CreatedAt)
 	if err != nil {
 		return err
 	}
@@ -141,15 +148,25 @@ func (w *PolicyWorker) Work(ctx context.Context, job *river.Job[PolicyArgs]) err
 	return nil
 }
 
-// enforceReadOnly rejects the run's pending approvals; again reports that the job should look once more (the
-// approval is not created yet, or the chat is still busy).
-func (s *Service) enforceReadOnly(ctx context.Context, owner, thread uuid.UUID, queued time.Time) (again bool, err error) {
+// enforcePolicy settles the run's pending approvals as its automation's policy says; again reports that the job
+// should look once more (the approval is not created yet, or the chat is still busy).
+func (s *Service) enforcePolicy(ctx context.Context, owner, thread uuid.UUID, queued time.Time) (again bool, err error) {
 	run, err := s.q.GetRunByThread(ctx, pg(thread))
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.State != runWaiting) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
+	}
+	a, err := s.q.GetAutomation(ctx, run.AutomationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if a.Policy != policyReadOnly && a.Policy != policyAutoApprove {
+		return false, nil
 	}
 	var appr Approvals
 	if s.cfg.Approvals != nil {
@@ -158,7 +175,7 @@ func (s *Service) enforceReadOnly(ctx context.Context, owner, thread uuid.UUID, 
 	if appr == nil {
 		return false, errors.New("approvals are not available")
 	}
-	who := approvals.Identity{UserID: owner, Token: func() (string, error) { return s.cfg.Tokens.TokenForUser(ctx, owner) }}
+	who := approvals.Identity{UserID: owner, Via: "automation:" + fromPG(a.ID).String() + " " + strings.ToLower(strings.ReplaceAll(a.Policy, "_", "-")), Token: func() (string, error) { return s.cfg.Tokens.TokenForUser(ctx, owner) }}
 	list, _, err := appr.List(ctx, who, approvals.ListOptions{Chat: &thread, Limit: 50})
 	if err != nil {
 		return false, err
@@ -173,10 +190,13 @@ func (s *Service) enforceReadOnly(ctx context.Context, owner, thread uuid.UUID, 
 			continue
 		}
 		pending++
-		if ap.GetKind() == harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL {
-			_, err = appr.Reject(ctx, who, id, readOnlyReason)
-		} else {
+		switch {
+		case ap.GetKind() != harnessv1.ApprovalKind_APPROVAL_KIND_TOOL_APPROVAL:
 			_, err = appr.Cancel(ctx, who, id)
+		case a.Policy == policyAutoApprove:
+			_, err = appr.ApproveWithReason(ctx, who, id, autoApproveNote)
+		default:
+			_, err = appr.Reject(ctx, who, id, readOnlyReason)
 		}
 		var state *approvals.StateError
 		switch {

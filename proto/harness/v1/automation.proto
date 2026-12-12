@@ -31,6 +31,8 @@ enum AutomationPolicy {
   AUTOMATION_POLICY_UNSPECIFIED = 0;
   AUTOMATION_POLICY_READ_ONLY = 1;
   AUTOMATION_POLICY_APPROVAL_REQUIRED = 2;
+  // Every tool approval a run raises is approved automatically; ask_user pauses cancel the run.
+  AUTOMATION_POLICY_AUTO_APPROVE = 3;
 }
 
 // Automation is an owner-managed definition; id and last_run are output-only.

@@ -79,7 +79,7 @@ func (s *Service) create(ctx context.Context, info a2ahttp.TaskInfo) error {
 		return err
 	}
 	rec := record{Approval: row, thread: info.Thread, a2aTaskID: info.TaskID, a2aContext: info.ContextID}
-	s.record(ctx, rec, "create", uuid.Nil, "")
+	s.record(ctx, rec, "create", uuid.Nil, "", "")
 	if s.cfg.Notifier != nil {
 		if err := s.cfg.Notifier.ApprovalNeeded(ctx, info.Owner, fromPG(row.ID), info.Thread, title); err != nil {
 			s.cfg.Logger.Warn("notify approval needed", "approval", fromPG(row.ID), "error", err)
@@ -120,6 +120,6 @@ func (s *Service) taskEnded(ctx context.Context, info a2ahttp.TaskInfo) {
 		if to == "CANCELED" {
 			action = "cancel"
 		}
-		s.record(ctx, rec, action, uuid.Nil, reason)
+		s.record(ctx, rec, action, uuid.Nil, reason, "")
 	}
 }

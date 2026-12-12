@@ -74,19 +74,31 @@ func schedule(expr, zone string) (cron.Schedule, *time.Location, error) {
 	return spec, loc, nil
 }
 
+// Stored policy names (the automations.policy CHECK constraint).
+const (
+	policyReadOnly         = "READ_ONLY"
+	policyApprovalRequired = "APPROVAL_REQUIRED"
+	policyAutoApprove      = "AUTO_APPROVE"
+)
+
 func policyName(p harnessv1.AutomationPolicy) (string, error) {
 	switch p {
 	case harnessv1.AutomationPolicy_AUTOMATION_POLICY_UNSPECIFIED, harnessv1.AutomationPolicy_AUTOMATION_POLICY_READ_ONLY:
-		return "READ_ONLY", nil // the safe default
+		return policyReadOnly, nil // the safe default
 	case harnessv1.AutomationPolicy_AUTOMATION_POLICY_APPROVAL_REQUIRED:
-		return "APPROVAL_REQUIRED", nil
+		return policyApprovalRequired, nil
+	case harnessv1.AutomationPolicy_AUTOMATION_POLICY_AUTO_APPROVE:
+		return policyAutoApprove, nil
 	}
 	return "", errors.New("unknown policy")
 }
 
 func policyOf(s string) harnessv1.AutomationPolicy {
-	if s == "APPROVAL_REQUIRED" {
+	switch s {
+	case policyApprovalRequired:
 		return harnessv1.AutomationPolicy_AUTOMATION_POLICY_APPROVAL_REQUIRED
+	case policyAutoApprove:
+		return harnessv1.AutomationPolicy_AUTOMATION_POLICY_AUTO_APPROVE
 	}
 	return harnessv1.AutomationPolicy_AUTOMATION_POLICY_READ_ONLY
 }

@@ -430,7 +430,17 @@
               bind:group={policy}
               value={AutomationPolicy.APPROVAL_REQUIRED}
             /> Approval required — requests go to your Inbox.</label
-          >
+          ><label class="check"
+            ><input
+              type="radio"
+              bind:group={policy}
+              value={AutomationPolicy.AUTO_APPROVE}
+            /> Auto-approve — every approval request is approved automatically.</label
+          >{#if policy === AutomationPolicy.AUTO_APPROVE}<small role="alert"
+              >Warning: the agent may make changes without asking you. Every
+              action it requests will run with your identity and connected apps.
+              Questions to you cancel the run.</small
+            >{/if}
         </fieldset>
         <label class="check"
           ><input type="checkbox" bind:checked={continuity} /> Include previous run

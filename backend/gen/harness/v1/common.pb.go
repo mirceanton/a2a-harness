@@ -847,8 +847,11 @@ type Approval struct {
 	// Owner information for the authenticated caller.
 	OwnerDisplayName string `protobuf:"bytes,18,opt,name=owner_display_name,json=ownerDisplayName,proto3" json:"owner_display_name,omitempty"`
 	IsOwn            bool   `protobuf:"varint,19,opt,name=is_own,json=isOwn,proto3" json:"is_own,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Output-only: why the approval was decided, when a reason exists (an automation policy's automatic decision,
+	// a rejection reason, expiry).
+	DecisionReason string `protobuf:"bytes,20,opt,name=decision_reason,json=decisionReason,proto3" json:"decision_reason,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Approval) Reset() {
@@ -1012,6 +1015,13 @@ func (x *Approval) GetIsOwn() bool {
 		return x.IsOwn
 	}
 	return false
+}
+
+func (x *Approval) GetDecisionReason() string {
+	if x != nil {
+		return x.DecisionReason
+	}
+	return ""
 }
 
 // ApprovalTool is one tool call waiting for an owner decision.
@@ -1303,7 +1313,7 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"agent_name\x18\x06 \x01(\tR\tagentName\"\xe8\x05\n" +
+	"agent_name\x18\x06 \x01(\tR\tagentName\"\x91\x06\n" +
 	"\bApproval\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x17\n" +
@@ -1329,7 +1339,8 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x11 \x01(\tR\trequestId\x12,\n" +
 	"\x12owner_display_name\x18\x12 \x01(\tR\x10ownerDisplayName\x12\x15\n" +
-	"\x06is_own\x18\x13 \x01(\bR\x05isOwn\"x\n" +
+	"\x06is_own\x18\x13 \x01(\bR\x05isOwn\x12'\n" +
+	"\x0fdecision_reason\x18\x14 \x01(\tR\x0edecisionReason\"x\n" +
 	"\fApprovalTool\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\acall_id\x18\x02 \x01(\tR\x06callId\x12\x12\n" +

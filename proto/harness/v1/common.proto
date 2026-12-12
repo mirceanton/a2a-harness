@@ -134,6 +134,9 @@ message Approval {
   // Owner information for the authenticated caller.
   string owner_display_name = 18;
   bool is_own = 19;
+  // Output-only: why the approval was decided, when a reason exists (an automation policy's automatic decision,
+  // a rejection reason, expiry).
+  string decision_reason = 20;
 }
 
 // ApprovalKind distinguishes the two input-required payloads Kagent emits.

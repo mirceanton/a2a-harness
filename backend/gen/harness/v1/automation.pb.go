@@ -28,6 +28,8 @@ const (
 	AutomationPolicy_AUTOMATION_POLICY_UNSPECIFIED       AutomationPolicy = 0
 	AutomationPolicy_AUTOMATION_POLICY_READ_ONLY         AutomationPolicy = 1
 	AutomationPolicy_AUTOMATION_POLICY_APPROVAL_REQUIRED AutomationPolicy = 2
+	// Every tool approval a run raises is approved automatically; ask_user pauses cancel the run.
+	AutomationPolicy_AUTOMATION_POLICY_AUTO_APPROVE AutomationPolicy = 3
 )
 
 // Enum value maps for AutomationPolicy.
@@ -36,11 +38,13 @@ var (
 		0: "AUTOMATION_POLICY_UNSPECIFIED",
 		1: "AUTOMATION_POLICY_READ_ONLY",
 		2: "AUTOMATION_POLICY_APPROVAL_REQUIRED",
+		3: "AUTOMATION_POLICY_AUTO_APPROVE",
 	}
 	AutomationPolicy_value = map[string]int32{
 		"AUTOMATION_POLICY_UNSPECIFIED":       0,
 		"AUTOMATION_POLICY_READ_ONLY":         1,
 		"AUTOMATION_POLICY_APPROVAL_REQUIRED": 2,
+		"AUTOMATION_POLICY_AUTO_APPROVE":      3,
 	}
 )
 
@@ -1276,11 +1280,12 @@ const file_harness_v1_automation_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"i\n" +
 	"\x1aListAutomationRunsResponse\x12#\n" +
 	"\x04runs\x18\x01 \x03(\v2\x0f.harness.v1.RunR\x04runs\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\x7f\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xa3\x01\n" +
 	"\x10AutomationPolicy\x12!\n" +
 	"\x1dAUTOMATION_POLICY_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bAUTOMATION_POLICY_READ_ONLY\x10\x01\x12'\n" +
-	"#AUTOMATION_POLICY_APPROVAL_REQUIRED\x10\x022\xe4\x06\n" +
+	"#AUTOMATION_POLICY_APPROVAL_REQUIRED\x10\x02\x12\"\n" +
+	"\x1eAUTOMATION_POLICY_AUTO_APPROVE\x10\x032\xe4\x06\n" +
 	"\x11AutomationService\x12]\n" +
 	"\x10CreateAutomation\x12#.harness.v1.CreateAutomationRequest\x1a$.harness.v1.CreateAutomationResponse\x12Z\n" +
 	"\x0fListAutomations\x12\".harness.v1.ListAutomationsRequest\x1a#.harness.v1.ListAutomationsResponse\x12T\n" +

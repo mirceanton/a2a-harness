@@ -68,6 +68,9 @@ type Identity struct {
 	IsAdmin bool
 	// Token returns the caller's access token for calls to the gateway.
 	Token func() (string, error)
+	// Via names the automatic mechanism deciding on the owner's behalf (an automation policy), or is empty for a
+	// person. It is written to the audit entry so automatic decisions are traceable.
+	Via string
 }
 
 func (i Identity) token() (string, error) {
@@ -261,6 +264,11 @@ func (s *Service) Approve(ctx context.Context, who Identity, id uuid.UUID) (*har
 	return s.decideTools(ctx, who, id, true, "")
 }
 
+// ApproveWithReason approves like Approve and records why; automation policies use it to say who decided.
+func (s *Service) ApproveWithReason(ctx context.Context, who Identity, id uuid.UUID, reason string) (*harnessv1.Approval, error) {
+	return s.decideTools(ctx, who, id, true, reason)
+}
+
 // Reject lets the owner reject every pending tool call; the reason reaches the model.
 func (s *Service) Reject(ctx context.Context, who Identity, id uuid.UUID, reason string) (*harnessv1.Approval, error) {
 	return s.decideTools(ctx, who, id, false, reason)
@@ -286,7 +294,7 @@ func (s *Service) decideTools(ctx context.Context, who Identity, id uuid.UUID, a
 	if !approve {
 		to, action = "REJECTED", "reject"
 	}
-	return s.settle(ctx, rec, outcome{to: to, action: action, actor: who.UserID, reason: reason, send: func(ctx context.Context, r Responder) error {
+	return s.settle(ctx, rec, outcome{to: to, action: action, actor: who.UserID, reason: reason, via: who.Via, send: func(ctx context.Context, r Responder) error {
 		token, err := who.token()
 		if err != nil {
 			return err
@@ -331,7 +339,7 @@ func (s *Service) Cancel(ctx context.Context, who Identity, id uuid.UUID) (*harn
 	if rec.State != "PENDING" {
 		return nil, &StateError{State: stateOf(rec.State)}
 	}
-	return s.settle(ctx, rec, outcome{to: "CANCELED", action: "cancel", actor: who.UserID, send: func(ctx context.Context, r Responder) error {
+	return s.settle(ctx, rec, outcome{to: "CANCELED", action: "cancel", actor: who.UserID, via: who.Via, send: func(ctx context.Context, r Responder) error {
 		token, err := who.token()
 		if err != nil {
 			return err
@@ -345,6 +353,7 @@ type outcome struct {
 	to, action string
 	actor      uuid.UUID
 	reason     string
+	via        string
 	send       func(context.Context, Responder) error
 }
 
@@ -377,7 +386,7 @@ func (s *Service) settle(ctx context.Context, rec record, o outcome) (*harnessv1
 		return nil, err
 	}
 	rec.Approval = row
-	s.record(ctx, rec, o.action, o.actor, o.reason)
+	s.record(ctx, rec, o.action, o.actor, o.reason, o.via)
 	return s.toCallerProto(ctx, rec, o.actor)
 }
 
@@ -408,7 +417,7 @@ func (s *Service) finish(ctx context.Context, rec record, from, to, reason strin
 		return
 	}
 	rec.Approval = row
-	s.record(ctx, rec, "expire", uuid.Nil, reason)
+	s.record(ctx, rec, "expire", uuid.Nil, reason, "")
 }
 
 // expire rejects a pending approval nobody answered (ask_user pauses have no refusal, so their task is cancelled).
@@ -480,9 +489,9 @@ func (s *Service) responder() Responder {
 }
 
 // record writes the audit entry and the chat event for a finished transition. Neither may undo the decision.
-func (s *Service) record(ctx context.Context, rec record, action string, actor uuid.UUID, reason string) {
+func (s *Service) record(ctx context.Context, rec record, action string, actor uuid.UUID, reason, via string) {
 	ctx = context.WithoutCancel(ctx)
-	details := fmt.Sprintf(`{"kind":%q,"agent":%q,"member":%q,"reason":%q,"chat":%q}`, rec.Kind, rec.RequestingAgent, rec.MemberAgent, reason, rec.thread)
+	details := fmt.Sprintf(`{"kind":%q,"agent":%q,"member":%q,"reason":%q,"chat":%q,"via":%q}`, rec.Kind, rec.RequestingAgent, rec.MemberAgent, reason, rec.thread, via)
 	entry := db.CreateAuditLogEntryParams{Action: "approval." + action, SubjectType: "approval", SubjectID: fromPG(rec.ID).String(), Details: []byte(details)}
 	if actor != uuid.Nil {
 		entry.ActorID = pg(actor)

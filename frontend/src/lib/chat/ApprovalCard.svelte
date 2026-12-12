@@ -101,6 +101,9 @@
   </div>
   {#if adminOnly}<p>Owner: {approval.ownerDisplayName || "Unknown"}</p>{/if}
   {#if approval.description}<p>{approval.description}</p>{/if}
+  {#if !pending && approval.decisionReason}<small class="decision"
+      >{approval.decisionReason}</small
+    >{/if}
   {#if approval.kind === ApprovalKind.ASK_USER}
     {#each approval.questions as question, i (i)}
       <fieldset disabled={!pending || busy || adminOnly}>

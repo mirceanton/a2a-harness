@@ -95,8 +95,8 @@ func (m *Module) Runs() approvals.Runs {
 	return &Runs{svc: m.svc, identity: m.identity}
 }
 
-// ApprovalNotifier wraps the approval notifier so a read-only run's approvals, which are rejected at once, do
-// not notify their owner.
+// ApprovalNotifier wraps the approval notifier so the approvals of a read-only or auto-approve run, which
+// are settled at once, do not notify their owner.
 func (m *Module) ApprovalNotifier(inner approvals.Notifier) approvals.Notifier {
 	return quietNotifier{inner: inner, m: m}
 }
@@ -107,7 +107,7 @@ type quietNotifier struct {
 }
 
 func (n quietNotifier) ApprovalNeeded(ctx context.Context, owner, approval, thread uuid.UUID, title string) error {
-	if n.m.svc != nil && n.m.svc.ReadOnlyThread(ctx, thread) {
+	if n.m.svc != nil && n.m.svc.AutoDecidedThread(ctx, thread) {
 		return nil
 	}
 	return n.inner.ApprovalNeeded(ctx, owner, approval, thread, title)
