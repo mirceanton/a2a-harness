@@ -17,6 +17,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/branding"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats"
 	"github.com/mirceanton/a2a-harness/backend/internal/chats/generic"
+	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
@@ -25,8 +26,9 @@ import (
 // job workers and periodic jobs on Deps.Jobs before the River
 // client is built.
 func All() []app.Module {
+	notifications := notify.NewModule()
 	userTokens := auth.NewUserTokenProvider()
-	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens))
+	a2aModule := a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat := generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -40,8 +42,9 @@ func All() []app.Module {
 	)
 	attachmentModule := attachments.NewModule()
 	return []app.Module{
-		auth.NewModule(userTokens),
+		auth.NewModuleWithNotifications(userTokens, notifications.Service),
 		branding.Module{},
+		notifications,
 		a2aModule,
 		catalogModule,
 		attachmentModule,

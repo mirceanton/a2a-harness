@@ -3,9 +3,11 @@ package auth
 import (
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,5 +230,36 @@ func TestCleanupRunnerDeletesExpiredSessions(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("cleanup runner did not stop after cancellation")
+	}
+}
+
+type notificationTestStub struct {
+	err     error
+	id      uuid.UUID
+	channel string
+}
+
+func (s *notificationTestStub) Test(_ context.Context, id uuid.UUID, channel string) error {
+	s.id = id
+	s.channel = channel
+	return s.err
+}
+func TestProfileTestNotification(t *testing.T) {
+	id := uuid.New()
+	stub := &notificationTestStub{}
+	h := profileHandler{notifications: stub}
+	req := connect.NewRequest(&harnessv1.TestNotificationRequest{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY})
+	if _, err := h.TestNotification(context.Background(), req); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatal(err)
+	}
+	ctx := context.WithValue(context.Background(), identityKey{}, identity{user: User{ID: id.String()}})
+	res, err := h.TestNotification(ctx, req)
+	if err != nil || !res.Msg.Sent || stub.id != id || stub.channel != "ntfy" {
+		t.Fatalf("%v %v %+v", res, err, stub)
+	}
+	stub.err = errors.New("secret")
+	res, err = h.TestNotification(ctx, req)
+	if err != nil || res.Msg.Sent || strings.Contains(res.Msg.Message, "secret") {
+		t.Fatalf("%v %v", res, err)
 	}
 }

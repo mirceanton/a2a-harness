@@ -28,6 +28,7 @@ const loginCookieName = "__Host-harness_login"
 type module struct {
 	insecureCookies bool // test-only; production constructor always leaves this false.
 	userTokens      *UserTokenProvider
+	notifications   NotificationTester
 }
 
 func NewModule(tokenProviders ...*UserTokenProvider) app.Module {
@@ -36,6 +37,9 @@ func NewModule(tokenProviders ...*UserTokenProvider) app.Module {
 		m.userTokens = tokenProviders[0]
 	}
 	return m
+}
+func NewModuleWithNotifications(tokens *UserTokenProvider, notifications NotificationTester) app.Module {
+	return module{userTokens: tokens, notifications: notifications}
 }
 func (module) Name() string { return "auth" }
 func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
@@ -111,7 +115,7 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	if err != nil {
 		return err
 	}
-	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{realm: realmFromIssuer(settings.Issuer)}, connect.WithInterceptors(otel, Interceptor()))
+	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{realm: realmFromIssuer(settings.Issuer), notifications: m.notifications}, connect.WithInterceptors(otel, Interceptor()))
 	if err = r.Service(path, profile); err != nil {
 		return err
 	}

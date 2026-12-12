@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
@@ -20,7 +21,8 @@ import (
 // extend this type for their profile RPCs, not register a second service.
 type profileHandler struct {
 	harnessv1connect.UnimplementedProfileServiceHandler
-	realm string
+	realm         string
+	notifications NotificationTester
 }
 
 func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harnessv1.GetProfileRequest]) (*connect.Response[harnessv1.GetProfileResponse], error) {
@@ -37,6 +39,33 @@ func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harne
 		Initials:    profileInitials(user.Name),
 		IsAdmin:     user.IsAdmin,
 	}), nil
+}
+
+// NotificationTester is supplied by the notifications module.
+type NotificationTester interface {
+	Test(context.Context, uuid.UUID, string) error
+}
+
+func (h profileHandler) TestNotification(ctx context.Context, req *connect.Request[harnessv1.TestNotificationRequest]) (*connect.Response[harnessv1.TestNotificationResponse], error) {
+	user, ok := FromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+	}
+	id, err := uuid.Parse(user.ID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("invalid user identity"))
+	}
+	if h.notifications == nil {
+		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: "Notification service unavailable"}), nil
+	}
+	channel := ""
+	if req.Msg.Channel == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY {
+		channel = "ntfy"
+	}
+	if err := h.notifications.Test(ctx, id, channel); err != nil {
+		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: "Notification delivery failed"}), nil
+	}
+	return connect.NewResponse(&harnessv1.TestNotificationResponse{Sent: true, Message: "Test notification sent"}), nil
 }
 
 func profileInitials(name string) string {
