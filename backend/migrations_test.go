@@ -126,7 +126,8 @@ func TestAutoApprovePolicyMigration(t *testing.T) {
 	if err := insert("AUTO_APPROVE"); err == nil {
 		t.Fatal("the old schema accepted AUTO_APPROVE")
 	}
-	if err := goose.Up(db, dir); err != nil {
+	// Stop at the migration under test: Down below must undo it, not whatever migration came after.
+	if err := goose.UpTo(db, dir, 8); err != nil {
 		t.Fatalf("migrate up: %v", err)
 	}
 	if err := insert("AUTO_APPROVE"); err != nil {

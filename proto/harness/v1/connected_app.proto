@@ -37,6 +37,8 @@ message ConnectedApp {
   google.protobuf.Timestamp added_at = 9;
   google.protobuf.Timestamp last_used_at = 10;
   google.protobuf.Timestamp rejected_at = 11;
+  // Account name the provider reported for the token (for example the GitHub login); empty until known.
+  string account_name = 12;
 }
 
 // ListConnectedAppsRequest requests a page of configured apps.

@@ -28,8 +28,36 @@ func (q *Queries) DeleteConnectedApp(ctx context.Context, arg DeleteConnectedApp
 	return result.RowsAffected(), nil
 }
 
+const getConnectedApp = `-- name: GetConnectedApp :one
+SELECT id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at, account_name FROM connected_apps WHERE owner_id=$1 AND app_id=$2
+`
+
+type GetConnectedAppParams struct {
+	OwnerID pgtype.UUID `json:"owner_id"`
+	AppID   string      `json:"app_id"`
+}
+
+func (q *Queries) GetConnectedApp(ctx context.Context, arg GetConnectedAppParams) (ConnectedApp, error) {
+	row := q.db.QueryRow(ctx, getConnectedApp, arg.OwnerID, arg.AppID)
+	var i ConnectedApp
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.AppID,
+		&i.CredentialType,
+		&i.Status,
+		&i.Scopes,
+		&i.McpServerIds,
+		&i.AddedAt,
+		&i.LastUsedAt,
+		&i.RejectedAt,
+		&i.AccountName,
+	)
+	return i, err
+}
+
 const listConnectedApps = `-- name: ListConnectedApps :many
-SELECT id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at FROM connected_apps WHERE owner_id=$1 ORDER BY added_at,id
+SELECT id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at, account_name FROM connected_apps WHERE owner_id=$1 ORDER BY added_at,id
 `
 
 func (q *Queries) ListConnectedApps(ctx context.Context, ownerID pgtype.UUID) ([]ConnectedApp, error) {
@@ -52,6 +80,7 @@ func (q *Queries) ListConnectedApps(ctx context.Context, ownerID pgtype.UUID) ([
 			&i.AddedAt,
 			&i.LastUsedAt,
 			&i.RejectedAt,
+			&i.AccountName,
 		); err != nil {
 			return nil, err
 		}
@@ -63,9 +92,121 @@ func (q *Queries) ListConnectedApps(ctx context.Context, ownerID pgtype.UUID) ([
 	return items, nil
 }
 
+const markConnectedAppExpired = `-- name: MarkConnectedAppExpired :execrows
+UPDATE connected_apps SET status='EXPIRED',rejected_at=now() WHERE owner_id=$1 AND app_id=$2 AND status<>'EXPIRED'
+`
+
+type MarkConnectedAppExpiredParams struct {
+	OwnerID pgtype.UUID `json:"owner_id"`
+	AppID   string      `json:"app_id"`
+}
+
+func (q *Queries) MarkConnectedAppExpired(ctx context.Context, arg MarkConnectedAppExpiredParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markConnectedAppExpired, arg.OwnerID, arg.AppID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const putConnectedApp = `-- name: PutConnectedApp :one
+INSERT INTO connected_apps (owner_id,app_id,credential_type,status,scopes,mcp_server_ids,account_name)
+VALUES ($1,$2,$3,'CONNECTED',$4,$5,$6)
+ON CONFLICT (owner_id,app_id) DO UPDATE SET credential_type=EXCLUDED.credential_type,status='CONNECTED',
+    scopes=EXCLUDED.scopes,mcp_server_ids=EXCLUDED.mcp_server_ids,account_name=EXCLUDED.account_name,rejected_at=NULL
+RETURNING id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at, account_name
+`
+
+type PutConnectedAppParams struct {
+	OwnerID        pgtype.UUID `json:"owner_id"`
+	AppID          string      `json:"app_id"`
+	CredentialType string      `json:"credential_type"`
+	Scopes         []byte      `json:"scopes"`
+	McpServerIds   []byte      `json:"mcp_server_ids"`
+	AccountName    string      `json:"account_name"`
+}
+
+// Connect or replace: the status returns to CONNECTED; added_at keeps the first connection time.
+func (q *Queries) PutConnectedApp(ctx context.Context, arg PutConnectedAppParams) (ConnectedApp, error) {
+	row := q.db.QueryRow(ctx, putConnectedApp,
+		arg.OwnerID,
+		arg.AppID,
+		arg.CredentialType,
+		arg.Scopes,
+		arg.McpServerIds,
+		arg.AccountName,
+	)
+	var i ConnectedApp
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.AppID,
+		&i.CredentialType,
+		&i.Status,
+		&i.Scopes,
+		&i.McpServerIds,
+		&i.AddedAt,
+		&i.LastUsedAt,
+		&i.RejectedAt,
+		&i.AccountName,
+	)
+	return i, err
+}
+
+const setConnectedAppAccount = `-- name: SetConnectedAppAccount :one
+UPDATE connected_apps SET status='CONNECTED',rejected_at=NULL,account_name=$3,scopes=$4
+WHERE owner_id=$1 AND app_id=$2 RETURNING id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at, account_name
+`
+
+type SetConnectedAppAccountParams struct {
+	OwnerID     pgtype.UUID `json:"owner_id"`
+	AppID       string      `json:"app_id"`
+	AccountName string      `json:"account_name"`
+	Scopes      []byte      `json:"scopes"`
+}
+
+// A successful Test: the app is CONNECTED again and the provider-reported identity is refreshed.
+func (q *Queries) SetConnectedAppAccount(ctx context.Context, arg SetConnectedAppAccountParams) (ConnectedApp, error) {
+	row := q.db.QueryRow(ctx, setConnectedAppAccount,
+		arg.OwnerID,
+		arg.AppID,
+		arg.AccountName,
+		arg.Scopes,
+	)
+	var i ConnectedApp
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.AppID,
+		&i.CredentialType,
+		&i.Status,
+		&i.Scopes,
+		&i.McpServerIds,
+		&i.AddedAt,
+		&i.LastUsedAt,
+		&i.RejectedAt,
+		&i.AccountName,
+	)
+	return i, err
+}
+
+const touchConnectedApp = `-- name: TouchConnectedApp :exec
+UPDATE connected_apps SET last_used_at=now() WHERE owner_id=$1 AND app_id=$2
+`
+
+type TouchConnectedAppParams struct {
+	OwnerID pgtype.UUID `json:"owner_id"`
+	AppID   string      `json:"app_id"`
+}
+
+func (q *Queries) TouchConnectedApp(ctx context.Context, arg TouchConnectedAppParams) error {
+	_, err := q.db.Exec(ctx, touchConnectedApp, arg.OwnerID, arg.AppID)
+	return err
+}
+
 const upsertConnectedApp = `-- name: UpsertConnectedApp :one
 INSERT INTO connected_apps (owner_id,app_id,credential_type,status,scopes,mcp_server_ids) VALUES ($1,$2,$3,$4,$5,$6)
-ON CONFLICT (owner_id,app_id) DO UPDATE SET credential_type=EXCLUDED.credential_type,status=EXCLUDED.status,scopes=EXCLUDED.scopes,mcp_server_ids=EXCLUDED.mcp_server_ids RETURNING id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at
+ON CONFLICT (owner_id,app_id) DO UPDATE SET credential_type=EXCLUDED.credential_type,status=EXCLUDED.status,scopes=EXCLUDED.scopes,mcp_server_ids=EXCLUDED.mcp_server_ids RETURNING id, owner_id, app_id, credential_type, status, scopes, mcp_server_ids, added_at, last_used_at, rejected_at, account_name
 `
 
 type UpsertConnectedAppParams struct {
@@ -98,6 +239,7 @@ func (q *Queries) UpsertConnectedApp(ctx context.Context, arg UpsertConnectedApp
 		&i.AddedAt,
 		&i.LastUsedAt,
 		&i.RejectedAt,
+		&i.AccountName,
 	)
 	return i, err
 }
