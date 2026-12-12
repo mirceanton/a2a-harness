@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/inbox.proto.
  */
 export const file_harness_v1_inbox: GenFile = /*@__PURE__*/
-  fileDesc("ChZoYXJuZXNzL3YxL2luYm94LnByb3RvEgpoYXJuZXNzLnYxIj0KFExpc3RBcHByb3ZhbHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInAKFUxpc3RBcHByb3ZhbHNSZXNwb25zZRInCglhcHByb3ZhbHMYASADKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIVCg10b3RhbF9wZW5kaW5nGAMgASgFIl4KD0xpc3RSdW5zUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRIkCgVzdGF0ZRgDIAEoDjIVLmhhcm5lc3MudjEuVGFza1N0YXRlIkoKEExpc3RSdW5zUmVzcG9uc2USHQoEcnVucxgBIAMoCzIPLmhhcm5lc3MudjEuUnVuEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIlCg5BcHByb3ZlUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCSI5Cg9BcHByb3ZlUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsIjQKDVJlamVjdFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIjgKDlJlamVjdFJlc3BvbnNlEiYKCGFwcHJvdmFsGAEgASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbCIiChBDYW5jZWxSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSIxChFDYW5jZWxSdW5SZXNwb25zZRIcCgNydW4YASABKAsyDy5oYXJuZXNzLnYxLlJ1bjL6AgoMSW5ib3hTZXJ2aWNlElQKDUxpc3RBcHByb3ZhbHMSIC5oYXJuZXNzLnYxLkxpc3RBcHByb3ZhbHNSZXF1ZXN0GiEuaGFybmVzcy52MS5MaXN0QXBwcm92YWxzUmVzcG9uc2USRQoITGlzdFJ1bnMSGy5oYXJuZXNzLnYxLkxpc3RSdW5zUmVxdWVzdBocLmhhcm5lc3MudjEuTGlzdFJ1bnNSZXNwb25zZRJCCgdBcHByb3ZlEhouaGFybmVzcy52MS5BcHByb3ZlUmVxdWVzdBobLmhhcm5lc3MudjEuQXBwcm92ZVJlc3BvbnNlEj8KBlJlamVjdBIZLmhhcm5lc3MudjEuUmVqZWN0UmVxdWVzdBoaLmhhcm5lc3MudjEuUmVqZWN0UmVzcG9uc2USSAoJQ2FuY2VsUnVuEhwuaGFybmVzcy52MS5DYW5jZWxSdW5SZXF1ZXN0Gh0uaGFybmVzcy52MS5DYW5jZWxSdW5SZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_harness_v1_common]);
+  fileDesc("ChZoYXJuZXNzL3YxL2luYm94LnByb3RvEgpoYXJuZXNzLnYxImcKFExpc3RBcHByb3ZhbHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEg8KB2NoYXRfaWQYAyABKAkSFwoPaW5jbHVkZV9kZWNpZGVkGAQgASgIInAKFUxpc3RBcHByb3ZhbHNSZXNwb25zZRInCglhcHByb3ZhbHMYASADKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIVCg10b3RhbF9wZW5kaW5nGAMgASgFIl4KD0xpc3RSdW5zUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRIkCgVzdGF0ZRgDIAEoDjIVLmhhcm5lc3MudjEuVGFza1N0YXRlIkoKEExpc3RSdW5zUmVzcG9uc2USHQoEcnVucxgBIAMoCzIPLmhhcm5lc3MudjEuUnVuEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIlCg5BcHByb3ZlUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCSI5Cg9BcHByb3ZlUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsIjQKDVJlamVjdFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIjgKDlJlamVjdFJlc3BvbnNlEiYKCGFwcHJvdmFsGAEgASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbCIiChBDYW5jZWxSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSIxChFDYW5jZWxSdW5SZXNwb25zZRIcCgNydW4YASABKAsyDy5oYXJuZXNzLnYxLlJ1biIpChJHZXRBcHByb3ZhbFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkiPQoTR2V0QXBwcm92YWxSZXNwb25zZRImCghhcHByb3ZhbBgBIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWwiWQoVQW5zd2VyQXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJEisKB2Fuc3dlcnMYAiADKAsyGi5oYXJuZXNzLnYxLkFwcHJvdmFsQW5zd2VyIiAKDkFwcHJvdmFsQW5zd2VyEg4KBnZhbHVlcxgBIAMoCSJAChZBbnN3ZXJBcHByb3ZhbFJlc3BvbnNlEiYKCGFwcHJvdmFsGAEgASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbCIsChVDYW5jZWxBcHByb3ZhbFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkiQAoWQ2FuY2VsQXBwcm92YWxSZXNwb25zZRImCghhcHByb3ZhbBgBIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWwy/AQKDEluYm94U2VydmljZRJUCg1MaXN0QXBwcm92YWxzEiAuaGFybmVzcy52MS5MaXN0QXBwcm92YWxzUmVxdWVzdBohLmhhcm5lc3MudjEuTGlzdEFwcHJvdmFsc1Jlc3BvbnNlEkUKCExpc3RSdW5zEhsuaGFybmVzcy52MS5MaXN0UnVuc1JlcXVlc3QaHC5oYXJuZXNzLnYxLkxpc3RSdW5zUmVzcG9uc2USQgoHQXBwcm92ZRIaLmhhcm5lc3MudjEuQXBwcm92ZVJlcXVlc3QaGy5oYXJuZXNzLnYxLkFwcHJvdmVSZXNwb25zZRI/CgZSZWplY3QSGS5oYXJuZXNzLnYxLlJlamVjdFJlcXVlc3QaGi5oYXJuZXNzLnYxLlJlamVjdFJlc3BvbnNlEkgKCUNhbmNlbFJ1bhIcLmhhcm5lc3MudjEuQ2FuY2VsUnVuUmVxdWVzdBodLmhhcm5lc3MudjEuQ2FuY2VsUnVuUmVzcG9uc2USTgoLR2V0QXBwcm92YWwSHi5oYXJuZXNzLnYxLkdldEFwcHJvdmFsUmVxdWVzdBofLmhhcm5lc3MudjEuR2V0QXBwcm92YWxSZXNwb25zZRJXCg5BbnN3ZXJBcHByb3ZhbBIhLmhhcm5lc3MudjEuQW5zd2VyQXBwcm92YWxSZXF1ZXN0GiIuaGFybmVzcy52MS5BbnN3ZXJBcHByb3ZhbFJlc3BvbnNlElcKDkNhbmNlbEFwcHJvdmFsEiEuaGFybmVzcy52MS5DYW5jZWxBcHByb3ZhbFJlcXVlc3QaIi5oYXJuZXNzLnYxLkNhbmNlbEFwcHJvdmFsUmVzcG9uc2VCRFpCZ2l0aHViLmNvbS9taXJjZWFudG9uL2EyYS1oYXJuZXNzL2JhY2tlbmQvZ2VuL2hhcm5lc3MvdjE7aGFybmVzc3YxYgZwcm90bzM", [file_harness_v1_common]);
 
 /**
  * ListApprovalsRequest lists pending approvals owned by the caller.
@@ -33,6 +33,20 @@ export type ListApprovalsRequest = Message<"harness.v1.ListApprovalsRequest"> & 
    * @generated from field: string page_token = 2;
    */
   pageToken: string;
+
+  /**
+   * Optional chat ID: only that chat's approvals (the chat view resolves an approval_requested event to its ID this way).
+   *
+   * @generated from field: string chat_id = 3;
+   */
+  chatId: string;
+
+  /**
+   * Also return decided and expired approvals, after the pending ones.
+   *
+   * @generated from field: bool include_decided = 4;
+   */
+  includeDecided: boolean;
 };
 
 /**
@@ -256,6 +270,146 @@ export const CancelRunResponseSchema: GenMessage<CancelRunResponse> = /*@__PURE_
   messageDesc(file_harness_v1_inbox, 9);
 
 /**
+ * GetApprovalRequest identifies one of the caller's approvals.
+ *
+ * @generated from message harness.v1.GetApprovalRequest
+ */
+export type GetApprovalRequest = Message<"harness.v1.GetApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message harness.v1.GetApprovalRequest.
+ * Use `create(GetApprovalRequestSchema)` to create a new message.
+ */
+export const GetApprovalRequestSchema: GenMessage<GetApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 10);
+
+/**
+ * GetApprovalResponse contains the approval.
+ *
+ * @generated from message harness.v1.GetApprovalResponse
+ */
+export type GetApprovalResponse = Message<"harness.v1.GetApprovalResponse"> & {
+  /**
+   * @generated from field: harness.v1.Approval approval = 1;
+   */
+  approval?: Approval;
+};
+
+/**
+ * Describes the message harness.v1.GetApprovalResponse.
+ * Use `create(GetApprovalResponseSchema)` to create a new message.
+ */
+export const GetApprovalResponseSchema: GenMessage<GetApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 11);
+
+/**
+ * AnswerApprovalRequest answers an ASK_USER approval.
+ *
+ * @generated from message harness.v1.AnswerApprovalRequest
+ */
+export type AnswerApprovalRequest = Message<"harness.v1.AnswerApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+
+  /**
+   * One entry per question, in order; several values for a multiple-choice question.
+   *
+   * @generated from field: repeated harness.v1.ApprovalAnswer answers = 2;
+   */
+  answers: ApprovalAnswer[];
+};
+
+/**
+ * Describes the message harness.v1.AnswerApprovalRequest.
+ * Use `create(AnswerApprovalRequestSchema)` to create a new message.
+ */
+export const AnswerApprovalRequestSchema: GenMessage<AnswerApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 12);
+
+/**
+ * ApprovalAnswer is the owner's answer to one question.
+ *
+ * @generated from message harness.v1.ApprovalAnswer
+ */
+export type ApprovalAnswer = Message<"harness.v1.ApprovalAnswer"> & {
+  /**
+   * @generated from field: repeated string values = 1;
+   */
+  values: string[];
+};
+
+/**
+ * Describes the message harness.v1.ApprovalAnswer.
+ * Use `create(ApprovalAnswerSchema)` to create a new message.
+ */
+export const ApprovalAnswerSchema: GenMessage<ApprovalAnswer> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 13);
+
+/**
+ * AnswerApprovalResponse contains the resulting approval state.
+ *
+ * @generated from message harness.v1.AnswerApprovalResponse
+ */
+export type AnswerApprovalResponse = Message<"harness.v1.AnswerApprovalResponse"> & {
+  /**
+   * @generated from field: harness.v1.Approval approval = 1;
+   */
+  approval?: Approval;
+};
+
+/**
+ * Describes the message harness.v1.AnswerApprovalResponse.
+ * Use `create(AnswerApprovalResponseSchema)` to create a new message.
+ */
+export const AnswerApprovalResponseSchema: GenMessage<AnswerApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 14);
+
+/**
+ * CancelApprovalRequest identifies a pending approval to cancel.
+ *
+ * @generated from message harness.v1.CancelApprovalRequest
+ */
+export type CancelApprovalRequest = Message<"harness.v1.CancelApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message harness.v1.CancelApprovalRequest.
+ * Use `create(CancelApprovalRequestSchema)` to create a new message.
+ */
+export const CancelApprovalRequestSchema: GenMessage<CancelApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 15);
+
+/**
+ * CancelApprovalResponse contains the resulting approval state.
+ *
+ * @generated from message harness.v1.CancelApprovalResponse
+ */
+export type CancelApprovalResponse = Message<"harness.v1.CancelApprovalResponse"> & {
+  /**
+   * @generated from field: harness.v1.Approval approval = 1;
+   */
+  approval?: Approval;
+};
+
+/**
+ * Describes the message harness.v1.CancelApprovalResponse.
+ * Use `create(CancelApprovalResponseSchema)` to create a new message.
+ */
+export const CancelApprovalResponseSchema: GenMessage<CancelApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 16);
+
+/**
  * @generated from service harness.v1.InboxService
  */
 export const InboxService: GenService<{
@@ -298,6 +452,36 @@ export const InboxService: GenService<{
     methodKind: "unary";
     input: typeof CancelRunRequestSchema;
     output: typeof CancelRunResponseSchema;
+  },
+  /**
+   * GetApproval returns one of the caller's approvals, pending or decided.
+   *
+   * @generated from rpc harness.v1.InboxService.GetApproval
+   */
+  getApproval: {
+    methodKind: "unary";
+    input: typeof GetApprovalRequestSchema;
+    output: typeof GetApprovalResponseSchema;
+  },
+  /**
+   * AnswerApproval answers an ASK_USER approval. Only its owner may answer.
+   *
+   * @generated from rpc harness.v1.InboxService.AnswerApproval
+   */
+  answerApproval: {
+    methodKind: "unary";
+    input: typeof AnswerApprovalRequestSchema;
+    output: typeof AnswerApprovalResponseSchema;
+  },
+  /**
+   * CancelApproval cancels the waiting task. Its owner or an administrator may cancel; an administrator never approves.
+   *
+   * @generated from rpc harness.v1.InboxService.CancelApproval
+   */
+  cancelApproval: {
+    methodKind: "unary";
+    input: typeof CancelApprovalRequestSchema;
+    output: typeof CancelApprovalResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_harness_v1_inbox, 0);

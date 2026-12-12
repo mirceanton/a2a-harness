@@ -11,28 +11,53 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPendingApprovals = `-- name: CountPendingApprovals :one
+SELECT count(*) FROM approvals WHERE owner_id=$1 AND state='PENDING'
+`
+
+func (q *Queries) CountPendingApprovals(ctx context.Context, ownerID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingApprovals, ownerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createApproval = `-- name: CreateApproval :one
-INSERT INTO approvals (task_id,owner_id,requesting_agent,title,description,diff,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at
+INSERT INTO approvals (task_id,owner_id,requesting_agent,member_agent,title,description,kind,fingerprint,request_id,tools,questions,expires_at)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+ON CONFLICT (task_id,fingerprint) DO NOTHING
+RETURNING id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at, kind, fingerprint, request_id, tools, questions, member_agent, decision_reason
 `
 
 type CreateApprovalParams struct {
 	TaskID          pgtype.UUID        `json:"task_id"`
 	OwnerID         pgtype.UUID        `json:"owner_id"`
 	RequestingAgent string             `json:"requesting_agent"`
+	MemberAgent     string             `json:"member_agent"`
 	Title           string             `json:"title"`
 	Description     string             `json:"description"`
-	Diff            pgtype.Text        `json:"diff"`
+	Kind            string             `json:"kind"`
+	Fingerprint     string             `json:"fingerprint"`
+	RequestID       string             `json:"request_id"`
+	Tools           []byte             `json:"tools"`
+	Questions       []byte             `json:"questions"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 }
 
+// One row per pause: a repeated snapshot of a pause already stored (decided or not) inserts nothing.
 func (q *Queries) CreateApproval(ctx context.Context, arg CreateApprovalParams) (Approval, error) {
 	row := q.db.QueryRow(ctx, createApproval,
 		arg.TaskID,
 		arg.OwnerID,
 		arg.RequestingAgent,
+		arg.MemberAgent,
 		arg.Title,
 		arg.Description,
-		arg.Diff,
+		arg.Kind,
+		arg.Fingerprint,
+		arg.RequestID,
+		arg.Tools,
+		arg.Questions,
 		arg.ExpiresAt,
 	)
 	var i Approval
@@ -48,23 +73,48 @@ func (q *Queries) CreateApproval(ctx context.Context, arg CreateApprovalParams) 
 		&i.ExpiresAt,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.Kind,
+		&i.Fingerprint,
+		&i.RequestID,
+		&i.Tools,
+		&i.Questions,
+		&i.MemberAgent,
+		&i.DecisionReason,
 	)
 	return i, err
 }
 
-const decideApproval = `-- name: DecideApproval :one
-UPDATE approvals SET state=$3,decided_at=now() WHERE id=$1 AND owner_id=$2 AND state='PENDING' RETURNING id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at
+const getApproval = `-- name: GetApproval :one
+SELECT a.id, a.task_id, a.owner_id, a.requesting_agent, a.title, a.description, a.diff, a.state, a.expires_at, a.created_at, a.decided_at, a.kind, a.fingerprint, a.request_id, a.tools, a.questions, a.member_agent, a.decision_reason, k.thread_id, k.a2a_task_id, k.a2a_context_id FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE a.id=$1
 `
 
-type DecideApprovalParams struct {
-	ID      pgtype.UUID `json:"id"`
-	OwnerID pgtype.UUID `json:"owner_id"`
-	State   string      `json:"state"`
+type GetApprovalRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	TaskID          pgtype.UUID        `json:"task_id"`
+	OwnerID         pgtype.UUID        `json:"owner_id"`
+	RequestingAgent string             `json:"requesting_agent"`
+	Title           string             `json:"title"`
+	Description     string             `json:"description"`
+	Diff            pgtype.Text        `json:"diff"`
+	State           string             `json:"state"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
+	Kind            string             `json:"kind"`
+	Fingerprint     string             `json:"fingerprint"`
+	RequestID       string             `json:"request_id"`
+	Tools           []byte             `json:"tools"`
+	Questions       []byte             `json:"questions"`
+	MemberAgent     string             `json:"member_agent"`
+	DecisionReason  string             `json:"decision_reason"`
+	ThreadID        pgtype.UUID        `json:"thread_id"`
+	A2aTaskID       string             `json:"a2a_task_id"`
+	A2aContextID    string             `json:"a2a_context_id"`
 }
 
-func (q *Queries) DecideApproval(ctx context.Context, arg DecideApprovalParams) (Approval, error) {
-	row := q.db.QueryRow(ctx, decideApproval, arg.ID, arg.OwnerID, arg.State)
-	var i Approval
+func (q *Queries) GetApproval(ctx context.Context, id pgtype.UUID) (GetApprovalRow, error) {
+	row := q.db.QueryRow(ctx, getApproval, id)
+	var i GetApprovalRow
 	err := row.Scan(
 		&i.ID,
 		&i.TaskID,
@@ -77,22 +127,156 @@ func (q *Queries) DecideApproval(ctx context.Context, arg DecideApprovalParams) 
 		&i.ExpiresAt,
 		&i.CreatedAt,
 		&i.DecidedAt,
+		&i.Kind,
+		&i.Fingerprint,
+		&i.RequestID,
+		&i.Tools,
+		&i.Questions,
+		&i.MemberAgent,
+		&i.DecisionReason,
+		&i.ThreadID,
+		&i.A2aTaskID,
+		&i.A2aContextID,
 	)
 	return i, err
 }
 
-const listPendingApprovals = `-- name: ListPendingApprovals :many
-SELECT id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at FROM approvals WHERE owner_id=$1 AND state='PENDING' ORDER BY expires_at,id LIMIT $2 OFFSET $3
+const listApprovalsForOwner = `-- name: ListApprovalsForOwner :many
+SELECT a.id, a.task_id, a.owner_id, a.requesting_agent, a.title, a.description, a.diff, a.state, a.expires_at, a.created_at, a.decided_at, a.kind, a.fingerprint, a.request_id, a.tools, a.questions, a.member_agent, a.decision_reason, k.thread_id, k.a2a_task_id, k.a2a_context_id FROM approvals a JOIN tasks k ON k.id=a.task_id
+WHERE a.owner_id=$1
+  AND ($2::uuid IS NULL OR k.thread_id=$2::uuid)
+  AND ($3::bool OR a.state='PENDING')
+ORDER BY (a.state='PENDING') DESC,
+  CASE WHEN a.state='PENDING' THEN a.expires_at END ASC,
+  a.created_at DESC, a.id
+LIMIT $5 OFFSET $4
 `
 
-type ListPendingApprovalsParams struct {
-	OwnerID pgtype.UUID `json:"owner_id"`
-	Limit   int32       `json:"limit"`
-	Offset  int32       `json:"offset"`
+type ListApprovalsForOwnerParams struct {
+	OwnerID        pgtype.UUID `json:"owner_id"`
+	ChatID         pgtype.UUID `json:"chat_id"`
+	IncludeDecided bool        `json:"include_decided"`
+	PageOffset     int32       `json:"page_offset"`
+	PageSize       int32       `json:"page_size"`
 }
 
-func (q *Queries) ListPendingApprovals(ctx context.Context, arg ListPendingApprovalsParams) ([]Approval, error) {
-	rows, err := q.db.Query(ctx, listPendingApprovals, arg.OwnerID, arg.Limit, arg.Offset)
+type ListApprovalsForOwnerRow struct {
+	ID              pgtype.UUID        `json:"id"`
+	TaskID          pgtype.UUID        `json:"task_id"`
+	OwnerID         pgtype.UUID        `json:"owner_id"`
+	RequestingAgent string             `json:"requesting_agent"`
+	Title           string             `json:"title"`
+	Description     string             `json:"description"`
+	Diff            pgtype.Text        `json:"diff"`
+	State           string             `json:"state"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	DecidedAt       pgtype.Timestamptz `json:"decided_at"`
+	Kind            string             `json:"kind"`
+	Fingerprint     string             `json:"fingerprint"`
+	RequestID       string             `json:"request_id"`
+	Tools           []byte             `json:"tools"`
+	Questions       []byte             `json:"questions"`
+	MemberAgent     string             `json:"member_agent"`
+	DecisionReason  string             `json:"decision_reason"`
+	ThreadID        pgtype.UUID        `json:"thread_id"`
+	A2aTaskID       string             `json:"a2a_task_id"`
+	A2aContextID    string             `json:"a2a_context_id"`
+}
+
+// Pending first (soonest expiry first), then decided newest first. chat_id and include_decided narrow or widen it.
+func (q *Queries) ListApprovalsForOwner(ctx context.Context, arg ListApprovalsForOwnerParams) ([]ListApprovalsForOwnerRow, error) {
+	rows, err := q.db.Query(ctx, listApprovalsForOwner,
+		arg.OwnerID,
+		arg.ChatID,
+		arg.IncludeDecided,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListApprovalsForOwnerRow
+	for rows.Next() {
+		var i ListApprovalsForOwnerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.OwnerID,
+			&i.RequestingAgent,
+			&i.Title,
+			&i.Description,
+			&i.Diff,
+			&i.State,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.Kind,
+			&i.Fingerprint,
+			&i.RequestID,
+			&i.Tools,
+			&i.Questions,
+			&i.MemberAgent,
+			&i.DecisionReason,
+			&i.ThreadID,
+			&i.A2aTaskID,
+			&i.A2aContextID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDueApprovals = `-- name: ListDueApprovals :many
+SELECT a.id FROM approvals a WHERE a.state='PENDING' AND a.expires_at<=$1::timestamptz ORDER BY a.expires_at LIMIT $2::int
+`
+
+type ListDueApprovalsParams struct {
+	Now      pgtype.Timestamptz `json:"now"`
+	RowLimit int32              `json:"row_limit"`
+}
+
+func (q *Queries) ListDueApprovals(ctx context.Context, arg ListDueApprovalsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listDueApprovals, arg.Now, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resolvePendingApprovalsForTask = `-- name: ResolvePendingApprovalsForTask :many
+UPDATE approvals SET state=$1,decided_at=now(),decision_reason=$2
+FROM tasks k WHERE k.id=approvals.task_id AND k.a2a_task_id=$3 AND k.owner_id=approvals.owner_id AND approvals.state='PENDING'
+RETURNING approvals.id, approvals.task_id, approvals.owner_id, approvals.requesting_agent, approvals.title, approvals.description, approvals.diff, approvals.state, approvals.expires_at, approvals.created_at, approvals.decided_at, approvals.kind, approvals.fingerprint, approvals.request_id, approvals.tools, approvals.questions, approvals.member_agent, approvals.decision_reason
+`
+
+type ResolvePendingApprovalsForTaskParams struct {
+	ToState   string `json:"to_state"`
+	Reason    string `json:"reason"`
+	A2aTaskID string `json:"a2a_task_id"`
+}
+
+// The task moved on without an answer from the app (cancelled in the chat, finished, resumed elsewhere).
+func (q *Queries) ResolvePendingApprovalsForTask(ctx context.Context, arg ResolvePendingApprovalsForTaskParams) ([]Approval, error) {
+	rows, err := q.db.Query(ctx, resolvePendingApprovalsForTask, arg.ToState, arg.Reason, arg.A2aTaskID)
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +296,13 @@ func (q *Queries) ListPendingApprovals(ctx context.Context, arg ListPendingAppro
 			&i.ExpiresAt,
 			&i.CreatedAt,
 			&i.DecidedAt,
+			&i.Kind,
+			&i.Fingerprint,
+			&i.RequestID,
+			&i.Tools,
+			&i.Questions,
+			&i.MemberAgent,
+			&i.DecisionReason,
 		); err != nil {
 			return nil, err
 		}
@@ -121,4 +312,67 @@ func (q *Queries) ListPendingApprovals(ctx context.Context, arg ListPendingAppro
 		return nil, err
 	}
 	return items, nil
+}
+
+const revertApproval = `-- name: RevertApproval :execrows
+UPDATE approvals SET state='PENDING',decided_at=NULL,decision_reason=''
+WHERE id=$1 AND state=$2
+`
+
+type RevertApprovalParams struct {
+	ID        pgtype.UUID `json:"id"`
+	FromState string      `json:"from_state"`
+}
+
+// Puts an approval back to PENDING when sending the decision to the agent failed, so it can be retried.
+func (q *Queries) RevertApproval(ctx context.Context, arg RevertApprovalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revertApproval, arg.ID, arg.FromState)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const transitionApproval = `-- name: TransitionApproval :one
+UPDATE approvals SET state=$1,decided_at=now(),decision_reason=$2
+WHERE id=$3 AND state=$4 RETURNING id, task_id, owner_id, requesting_agent, title, description, diff, state, expires_at, created_at, decided_at, kind, fingerprint, request_id, tools, questions, member_agent, decision_reason
+`
+
+type TransitionApprovalParams struct {
+	ToState   string      `json:"to_state"`
+	Reason    string      `json:"reason"`
+	ID        pgtype.UUID `json:"id"`
+	FromState string      `json:"from_state"`
+}
+
+// The single guard against two deciders (owner, admin cancel, expiry job, task update): only a row still in from_state moves.
+func (q *Queries) TransitionApproval(ctx context.Context, arg TransitionApprovalParams) (Approval, error) {
+	row := q.db.QueryRow(ctx, transitionApproval,
+		arg.ToState,
+		arg.Reason,
+		arg.ID,
+		arg.FromState,
+	)
+	var i Approval
+	err := row.Scan(
+		&i.ID,
+		&i.TaskID,
+		&i.OwnerID,
+		&i.RequestingAgent,
+		&i.Title,
+		&i.Description,
+		&i.Diff,
+		&i.State,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.DecidedAt,
+		&i.Kind,
+		&i.Fingerprint,
+		&i.RequestID,
+		&i.Tools,
+		&i.Questions,
+		&i.MemberAgent,
+		&i.DecisionReason,
+	)
+	return i, err
 }

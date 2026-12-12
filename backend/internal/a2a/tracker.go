@@ -285,7 +285,9 @@ func (t *Tracker) start(ctx context.Context, rs *runState, open func(context.Con
 		if err == nil {
 			err = errors.New("a2a: agent returned no events")
 		}
-		t.recordFailure(ctx, rs, err)
+		if !IsAlreadyDecided(err) { // a decision that came too late is reported to the decider, not to the chat
+			t.recordFailure(ctx, rs, err)
+		}
 		return abort(err)
 	}
 	// The first event registers the task before Send returns, so the caller can already decide on or cancel it.
