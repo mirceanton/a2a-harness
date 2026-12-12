@@ -63,4 +63,36 @@ func TestWebhookPassesCSRFThroughTheComposedHandler(t *testing.T) {
 	if w := post("/api/automations/"+a.Id+"/other", ""); w.Code != http.StatusForbidden {
 		t.Errorf("sibling route under the webhook's prefix: %d", w.Code)
 	}
+	if w := post("/api/harness.v1.AutomationService/CreateAutomation", ""); w.Code != http.StatusForbidden {
+		t.Errorf("state-changing RPC without Origin: %d", w.Code)
+	}
+	// Path tricks must not widen the exemption. The mux matches on EscapedPath and redirects unclean paths
+	// (307) before any handler runs; the middleware sees the decoded Path, so a %2F or case variant that the
+	// mux would route elsewhere fails closed (403) instead of inheriting the webhook's exemption.
+	for _, tc := range []struct {
+		name, path string
+		want       int
+	}{
+		{"double-slash", "/api/automations//" + a.Id + "/webhook", http.StatusTemporaryRedirect},
+		{"dot-segment", "/api/automations/./" + a.Id + "/webhook", http.StatusTemporaryRedirect},
+		{"empty-id", "/api/automations//webhook", http.StatusTemporaryRedirect},
+		{"trailing-slash", url + "/", http.StatusForbidden},
+		{"encoded-slash-in-id", "/api/automations/" + a.Id + "%2Fx/webhook", http.StatusForbidden},
+		{"case", "/api/Automations/" + a.Id + "/webhook", http.StatusForbidden},
+	} {
+		if w := post(tc.path, "Bearer "+secret); w.Code != tc.want {
+			t.Errorf("%s: got %d, want %d (body %q)", tc.name, w.Code, tc.want, w.Body.String())
+		}
+	}
+	// Same Alertmanager body again: the groupKey dedupe answers 200 duplicate through the composed handler.
+	if w := post(url, "Bearer "+secret); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "duplicate") {
+		t.Errorf("valid bearer after tricks: %d %s", w.Code, w.Body)
+	}
+	// PUT is not exempt: the /api/ subtree catches it and CSRF refuses (403), it never reaches the webhook.
+	r := httptest.NewRequest(http.MethodPut, url, strings.NewReader(alertmanagerBody))
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("PUT on the webhook path without Origin: %d, want 403", w.Code)
+	}
 }
