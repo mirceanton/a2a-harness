@@ -264,7 +264,7 @@
 </script>
 
 <div class="layout">
-  <main>
+  <div class="content">
     <header>
       <div>
         <h1>Automations</h1>
@@ -308,7 +308,7 @@
           No automations yet. Create one to get started.
         </p>{/each}
     </div>
-  </main>
+  </div>
   {#if editing}<aside aria-label="Automation editor">
       <div class="asidehead">
         <h2>{selected ? "Edit automation" : "New automation"}</h2>
@@ -482,7 +482,7 @@
     display: flex;
     min-height: 100%;
   }
-  main {
+  .content {
     padding: 32px;
     flex: 1;
     min-width: 0;
@@ -662,7 +662,7 @@
     .layout {
       display: block;
     }
-    main {
+    .content {
       padding: 20px;
     }
     aside {
