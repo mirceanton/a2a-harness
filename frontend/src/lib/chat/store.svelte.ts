@@ -129,8 +129,8 @@ export class ChatStore {
     // Persisted messages have database UUIDs, while events carry A2A artifact IDs.
     // Count completed event messages by task, agent and content to pair each
     // persisted copy once without hiding repeated identical replies.
-    const completed = new Map<string, number>();
-    const completedIds = new Set<string>();
+    const completed: Record<string, number> = {};
+    const completedIds: Record<string, boolean> = {};
     let next = 0;
     const flushUsersBefore = (limit: number) => {
       while (next < users.length && ms(users[next].createdAt) <= limit) {
@@ -145,17 +145,17 @@ export class ChatStore {
         ev.event.case === "messageCompleted"
           ? ev.event.value.message
           : undefined;
-      if (message?.taskId && message.id && !completedIds.has(message.id)) {
-        completedIds.add(message.id);
+      if (message?.taskId && message.id && !completedIds[message.id]) {
+        completedIds[message.id] = true;
         const key = messageKey(message);
-        completed.set(key, (completed.get(key) ?? 0) + 1);
+        completed[key] = (completed[key] ?? 0) + 1;
       }
     }
     flushUsersBefore(Infinity);
     for (const m of agentMessages) {
       const key = messageKey(m);
-      const copies = m.taskId ? (completed.get(key) ?? 0) : 0;
-      if (copies) completed.set(key, copies - 1);
+      const copies = m.taskId ? (completed[key] ?? 0) : 0;
+      if (copies) completed[key] = copies - 1;
       if (known[m.id] || copies) continue;
       this.items.push({
         kind: "agent",
