@@ -352,10 +352,25 @@
               </div></label
             ><button type="button" onclick={rotate}>Rotate secret</button
             >{:else}<small>Webhook URL will be available after creation.</small
-            >{/if}<small
-            >Alertmanager: send <code>Authorization: Bearer &lt;secret&gt;</code
-            >. Other clients can use an HMAC signature header.</small
-          >{#if secret}<div class="secret">
+            >{/if}<small>
+            Bearer: <code>Authorization: Bearer &lt;secret&gt;</code>.
+            Alertmanager:
+            <code
+              >http_config.authorization: &#123;type: Bearer, credentials_file:
+              …&#125;</code
+            >.
+          </small><small>
+            HMAC: <code
+              >X-Harness-Signature: sha256=&lt;lowercase hex HMAC-SHA256(secret,
+              raw body)&gt;</code
+            >. Use the full secret string as the key, including its
+            <code>whsec_</code>
+            prefix. Optionally send
+            <code>X-Harness-Timestamp: &lt;unix seconds&gt;</code>
+            and sign <code>"&lt;timestamp&gt;." + body</code>; the timestamp
+            must be within ±5 minutes. Optionally send
+            <code>Idempotency-Key</code>.
+          </small>{#if secret}<div class="secret">
               <strong>Save this secret now. It will not be shown again.</strong>
               <div class="copy">
                 <input
