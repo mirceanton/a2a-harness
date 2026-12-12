@@ -1,0 +1,2 @@
+  12 {"path": "/mcp", "received": {"authorization": "Bearer fake-firefly-PAT-ALICE", "x-upstream-authorization": null, "x-credential-user": "b2b696bd-d71c-48a0-8ceb-7bd47bf58730"}}
+   9 {"path": "/mcp", "received": {"authorization": "Bearer fake-firefly-PAT-BOB", "x-upstream-authorization": null, "x-credential-user": "e181c246-1ff1-43c5-b0d6-fbbdf49b1267"}}

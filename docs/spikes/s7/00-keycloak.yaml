@@ -1,0 +1,45 @@
+# S7: two test users + a public login client (stands in for the harness login client).
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUser
+metadata: {name: spike-s7-alice, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  username: spike-s7-alice
+  clusterRealmRef: {name: homelab-utils}
+  definition: {enabled: true, email: spike-s7-alice@example.invalid, emailVerified: true, firstName: Spike, lastName: alice}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUserCredential
+metadata: {name: spike-s7-alice, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  userRef: {name: spike-s7-alice}
+  userSecret: {create: true, secretName: spike-s7-alice-credentials, usernameKey: username, passwordKey: password, passwordPolicy: {length: 24}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUser
+metadata: {name: spike-s7-bob, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  username: spike-s7-bob
+  clusterRealmRef: {name: homelab-utils}
+  definition: {enabled: true, email: spike-s7-bob@example.invalid, emailVerified: true, firstName: Spike, lastName: bob}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakUserCredential
+metadata: {name: spike-s7-bob, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  userRef: {name: spike-s7-bob}
+  userSecret: {create: true, secretName: spike-s7-bob-credentials, usernameKey: username, passwordKey: password, passwordPolicy: {length: 24}}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakClient
+metadata: {name: spike-s7-frontend, namespace: harness-spikes, labels: {app.kubernetes.io/part-of: harness-spikes}}
+spec:
+  clientId: spike-s7-frontend
+  clusterRealmRef: {name: homelab-utils}
+  definition:
+    name: Spike S7 frontend
+    protocol: openid-connect
+    publicClient: true
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: true
+    defaultClientScopes: [basic, profile, roles, agentgateway-audience]

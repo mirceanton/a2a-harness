@@ -1,0 +1,8 @@
+{"sub": "b2b696bd\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "server/discover", "tool": null, "has_token": false, "authorization_header_seen": null}
+{"sub": "b2b696bd\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "initialize", "tool": null, "has_token": false, "authorization_header_seen": null}
+{"sub": "b2b696bd\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "server/discover", "tool": null, "has_token": true, "authorization_header_seen": null}
+{"sub": "e181c246\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "server/discover", "tool": null, "has_token": true, "authorization_header_seen": null}
+{"sub": "e181c246\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "server/discover", "tool": null, "has_token": false, "authorization_header_seen": null}
+{"sub": "e181c246\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "tools/call", "tool": "whoami", "has_token": false, "authorization_header_seen": null}
+{"sub": "e181c246\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "server/discover", "tool": null, "has_token": false, "authorization_header_seen": null}
+{"sub": "e181c246\u2026", "azp": "spike-s7-frontend", "act": "", "mcp_method": "initialize", "tool": null, "has_token": false, "authorization_header_seen": null}

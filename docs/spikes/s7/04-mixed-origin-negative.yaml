@@ -1,0 +1,36 @@
+# Negative test: a static-header MCP server on the SAME origin as the tokenPassthrough server (what firefly+utils would be).
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: spike-s7-static
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  description: S7 static-token server on the same origin
+  protocol: STREAMABLE_HTTP
+  url: https://mcp-gw.home.mirceanton.com/spike-s7-mcp-agent
+  headersFrom:
+    - name: Authorization
+      valueFrom: { type: Secret, name: spike-s7-agent-token, key: authorization }
+---
+# Applied over MY OWN agent spike-s7-agent (adds the second binding), then reverted by re-applying 03-agent.yaml.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: spike-s7-agent
+  namespace: ai-agents
+  labels: {app.kubernetes.io/part-of: harness-spikes}
+spec:
+  harnessRef: { name: spike-s7-agent }
+  template:
+    inline:
+      description: S7 spike agent (negative test)
+      modelConfig: { name: spike-s7-agent }
+      systemPromptFrom: { name: spike-s7-agent-prompt, key: prompt.md }
+      tools:
+        - mcp:
+            server: { kind: RemoteMCPServer, name: spike-s7-echo }
+            tools: [echo_whoami]
+        - mcp:
+            server: { kind: RemoteMCPServer, name: spike-s7-static }
+            tools: [echo_whoami]
