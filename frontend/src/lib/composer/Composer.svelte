@@ -1021,9 +1021,13 @@
   }
   .item-name {
     font-weight: 500;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .item-desc {
+    min-width: 0;
     flex-grow: 1;
     font-size: var(--text-xs);
     color: var(--color-text-subtle);
@@ -1254,6 +1258,7 @@
     overflow-y: auto;
   }
   .sheet-handle {
+    flex-shrink: 0;
     width: 40px;
     height: 5px;
     border-radius: 3px;
@@ -1262,15 +1267,18 @@
     margin-bottom: 10px;
   }
   .sheet-heading {
+    flex-shrink: 0;
     padding: 4px 8px;
   }
   .sheet-item {
     width: 100%;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    flex-shrink: 0;
     gap: 12px;
     min-height: 52px;
-    padding: 0 8px;
+    padding: 8px;
+    box-sizing: border-box;
     border: 0;
     border-radius: 10px;
     background: transparent;
@@ -1301,9 +1309,17 @@
   .sheet-name {
     display: block;
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .sheet-desc {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
     font-size: var(--text-xs);
     color: var(--color-text-subtle);
   }
