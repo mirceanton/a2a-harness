@@ -16,6 +16,7 @@ import (
 
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
+	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 )
 
@@ -95,6 +96,9 @@ func (s *Service) start(ctx context.Context, run db.Run, a db.Automation, payloa
 	if err != nil || token == "" {
 		return &fatal{"Your sign-in session expired, so the run could not act as you. Sign in to the app again."}
 	}
+	if err := s.preflight(ctx, owner, entry); err != nil {
+		return err
+	}
 	prompt, err := render(a.PromptTemplate, payload)
 	if err != nil {
 		return &fatal{err.Error()}
@@ -125,6 +129,27 @@ func (s *Service) start(ctx context.Context, run db.Run, a db.Automation, payloa
 		s.finish(ctx, fromPG(run.ID), runFailed, reason)
 	}
 	return nil
+}
+
+// preflight fails the run when the agent acts through an app the owner has not connected (or whose credential
+// expired). A disabled credential store or a failed lookup lets the run start: the gateway still refuses it.
+func (s *Service) preflight(ctx context.Context, owner uuid.UUID, entry catalog.Entry) error {
+	if s.cfg.Connections == nil {
+		return nil
+	}
+	checker := s.cfg.Connections()
+	if checker == nil {
+		return nil
+	}
+	gaps, err := checker.Check(ctx, owner, entry.UserMCPServers)
+	if err != nil {
+		checker.Log("automation agent "+entry.Name, err)
+		return nil
+	}
+	if len(gaps) == 0 {
+		return nil
+	}
+	return &fatal{gaps[0].Reason("the "+entry.Name+" agent") + " Open Profile → Connected apps, then run the automation again."}
 }
 
 func (s *Service) runner() Runner {

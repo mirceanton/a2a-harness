@@ -23,6 +23,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/chats/generic"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/inject"
+	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
@@ -50,6 +51,14 @@ func All() []app.Module {
 		}),
 		inject.WithModes(access.LazyModes(slog.Default())),
 	)
+	// The pre-flight check stops a turn whose agent acts through an app the user has not connected (S7). It reads
+	// the credential service per call: the store may be off, and then the gateway's FailClosed hook decides.
+	connections := preflight.New(func() preflight.Credentials {
+		if s := credentialModule.Service(); s != nil {
+			return s
+		}
+		return nil
+	}, slog.Default())
 	// Approvals watch the tracker for pauses, so they are built first and registered before a2a.
 	var a2aModule *a2a.Module
 	var catalogModule *catalog.Module
@@ -70,6 +79,7 @@ func All() []app.Module {
 		automations.WithApprovals(func() *approvals.Service { return approvalModule.Service() }),
 		automations.WithTokens(userTokens),
 		automations.WithNotifier(notifications.Service),
+		automations.WithConnections(func() automations.Connections { return connections }),
 		automations.WithKeyring(func() (automations.Sealer, error) { return auth.ConfiguredKeyring() }),
 		automations.WithTargetCheck(func(namespace, name string) error { return genericChat.CheckAutomationTarget(namespace, name) }),
 	)
@@ -108,7 +118,7 @@ func All() []app.Module {
 		attachmentModule,
 		genericChat,
 		automationModule,
-		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat))...),
+		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat), chats.WithConnections(func() chats.Connections { return connections }))...),
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		credentialModule,
 		credentialHook,

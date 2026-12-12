@@ -385,6 +385,7 @@
                       code={item.code}
                       message={item.message}
                       appId={item.appId}
+                      serverId={item.serverId}
                       connectUrl={item.connectUrl}
                       {connect}
                       onretry={retry}

@@ -19,6 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 // agent builds a Kagent Agent resource the way the cluster serves it.
@@ -378,5 +379,66 @@ func TestHandlerOptionsApply(t *testing.T) {
 }
 
 func listKinds() map[schema.GroupVersionResource]string {
-	return map[schema.GroupVersionResource]string{agentsGVR: "AgentList"}
+	return map[schema.GroupVersionResource]string{agentsGVR: "AgentList", mcpServersGVR: "RemoteMCPServerList"}
+}
+
+func remoteServer(ns, name, url string, passthrough bool) *unstructured.Unstructured {
+	spec := map[string]any{"url": url, "protocol": "STREAMABLE_HTTP"}
+	if passthrough {
+		spec["tokenPassthrough"] = true
+	}
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "api.kagent.dev/v1alpha3", "kind": "RemoteMCPServer",
+		"metadata": map[string]any{"name": name, "namespace": ns}, "spec": spec}}
+}
+
+func TestUserMCPServersFromPassthroughRemoteServers(t *testing.T) {
+	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), listKinds(),
+		// The RemoteMCPServer is called "firefly" in Kagent and "firefly-user" on the gateway (S7).
+		remoteServer("ai-agents", "firefly", "https://mcp-gw.example/mcp/firefly-user", true),
+		remoteServer("ai-agents", "utils", "https://mcp-gw.example/mcp/utils", true),
+		remoteServer("ai-agents", "flux", "https://mcp-gw.example/mcp/flux", false),
+		remoteServer("ai-agents", "controller", "http://kagent-controller.ai-system:8083/mcp", true),
+		remoteServer("other", "elsewhere", "https://mcp-gw.example/mcp/elsewhere", true),
+		agent("ai-agents", "firefly", 1, 1, true, nil,
+			mcp("firefly", false, "firefly-user_get_summary"), mcp("firefly", true, "firefly-user_create_tag"), mcp("utils", false, "utils_calculate")),
+		agent("ai-agents", "plain", 1, 1, true, nil, mcp("flux", false, "flux_get_flux_instance")),
+		agent("ai-agents", "lead", 1, 1, true,
+			map[string]any{AnnotationTeamMembers: `[{"name":"firefly"}]`}, mcp("controller", false, "invoke_agent")),
+		agent("ai-agents", "crossns", 1, 1, true, nil,
+			map[string]any{"mcp": map[string]any{"server": map[string]any{"kind": "RemoteMCPServer", "name": "elsewhere", "namespace": "other"}, "tools": []any{"x"}}}),
+	)
+	c := New(dyn, nil, Config{Namespaces: []string{"ai-agents", "other"}})
+	entries, err := c.List(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, e := range entries {
+		got[e.Name] = e.UserMCPServers
+	}
+	want := map[string][]string{
+		"firefly": {"firefly-user", "utils"}, // utils is passthrough too; the pre-flight ignores servers no app serves
+		"plain":   nil,
+		"lead":    {"firefly-user", "utils"}, // a team needs its members' servers
+		"crossns": {"elsewhere"},
+	}
+	for name, w := range want {
+		if fmt.Sprint(got[name]) != fmt.Sprint(w) {
+			t.Errorf("%s: UserMCPServers = %v, want %v", name, got[name], w)
+		}
+	}
+}
+
+func TestRemoteMCPServerListFailureDoesNotBreakTheCatalog(t *testing.T) {
+	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), listKinds(),
+		agent("ai-agents", "firefly", 1, 1, true, nil, mcp("firefly", false, "t")))
+	dyn.PrependReactor("list", "remotemcpservers", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, errors.New("forbidden")
+	})
+	c := New(dyn, nil, Config{})
+	e, err := c.Lookup(context.Background(), "firefly")
+	if err != nil || len(e.UserMCPServers) != 0 || !e.Ready {
+		t.Fatalf("entry = %+v, err = %v", e, err)
+	}
 }

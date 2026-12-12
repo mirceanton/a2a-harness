@@ -46,7 +46,13 @@ const (
 	StatusNotReady = "not_ready" // the Agent resource is not Ready yet (or its status is stale)
 )
 
-var agentsGVR = schema.GroupVersionResource{Group: Group, Version: Version, Resource: "agents"}
+var (
+	agentsGVR     = schema.GroupVersionResource{Group: Group, Version: Version, Resource: "agents"}
+	mcpServersGVR = schema.GroupVersionResource{Group: Group, Version: Version, Resource: "remotemcpservers"}
+)
+
+// gatewayPath is where AgentGateway serves an MCP server: https://<mcp-gw>/mcp/<server>.
+const gatewayPath = "/mcp/"
 
 // Entry is one catalog item.
 type Entry struct {
@@ -61,9 +67,13 @@ type Entry struct {
 	Ready             bool
 	Tools             []*harnessv1.ToolSelection
 	MCPServerIDs      []string
-	Members           []string
-	Teams             []string
-	AcceptedInput     []string
+	// UserMCPServers names the gateway MCP servers (the /mcp/<server> path) the agent calls with the caller's own
+	// token (RemoteMCPServer.spec.tokenPassthrough, S7). A team lists its members' too. The pre-flight check maps
+	// them to connected apps; servers no app serves (a passthrough utils) are ignored there.
+	UserMCPServers []string
+	Members        []string
+	Teams          []string
+	AcceptedInput  []string
 }
 
 // CardFetcher reads an agent card through the gateway (a2a.Gateway implements it).
@@ -92,6 +102,11 @@ type Catalog struct {
 	list     []*unstructured.Unstructured
 	listedAt time.Time
 	cache    map[a2a.AgentRef]cached
+
+	// passthrough maps namespace/name of each tokenPassthrough RemoteMCPServer to its gateway server name. It is
+	// read with the Agent list, so one cache interval covers both.
+	passthrough map[string]string
+	serversErr  bool // the last read failed; logged once per outage
 }
 
 type cached struct {
@@ -198,12 +213,59 @@ func (c *Catalog) agents(ctx context.Context) ([]*unstructured.Unstructured, err
 		}
 	}
 	c.list, c.listedAt = all, c.cfg.Now()
+	c.passthrough = c.readPassthrough(ctx)
 	return all, nil
+}
+
+// readPassthrough lists the RemoteMCPServers that forward the caller's token. A failure (the harness may lack
+// the RBAC, or the CRD is older) is logged once and treated as none: the pre-flight check is then skipped and the
+// gateway's FailClosed hook still refuses an unconnected user.
+func (c *Catalog) readPassthrough(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	failed := false
+	for _, ns := range c.cfg.Namespaces {
+		l, err := c.dyn.Resource(mcpServersGVR).Namespace(ns).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			failed = true
+			if !c.serversErr {
+				c.cfg.Logger.Warn("cannot list RemoteMCPServers; the connected-apps pre-flight check is off", "namespace", ns, "error", err)
+			}
+			continue
+		}
+		for i := range l.Items {
+			o := &l.Items[i]
+			if on, _, _ := unstructured.NestedBool(o.Object, "spec", "tokenPassthrough"); !on {
+				continue
+			}
+			rawURL, _, _ := unstructured.NestedString(o.Object, "spec", "url")
+			if server := gatewayServer(rawURL); server != "" {
+				out[o.GetNamespace()+"/"+o.GetName()] = server
+			}
+		}
+	}
+	c.serversErr = failed
+	return out
+}
+
+// gatewayServer extracts <server> from a .../mcp/<server> URL; "" for anything else.
+func gatewayServer(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	rest, ok := strings.CutPrefix(u.Path, gatewayPath)
+	if !ok || rest == "" || strings.Contains(rest, "/") {
+		return ""
+	}
+	return rest
 }
 
 type member struct{ Namespace, Name string }
 
 func (c *Catalog) build(objs []*unstructured.Unstructured) []Entry {
+	c.mu.Lock()
+	passthrough := c.passthrough
+	c.mu.Unlock()
 	type parsed struct {
 		entry   Entry
 		members []member
@@ -219,7 +281,7 @@ func (c *Catalog) build(objs []*unstructured.Unstructured) []Entry {
 			continue
 		}
 		seen[o.GetName()] = true
-		e, members := parse(o)
+		e, members := parse(o, passthrough)
 		all = append(all, parsed{e, members})
 	}
 	teamsOf := map[a2a.AgentRef][]string{}
@@ -232,10 +294,21 @@ func (c *Catalog) build(objs []*unstructured.Unstructured) []Entry {
 			teamsOf[ref] = append(teamsOf[ref], p.entry.Name)
 		}
 	}
+	own := map[a2a.AgentRef][]string{}
+	for _, p := range all {
+		own[p.entry.Ref] = p.entry.UserMCPServers
+	}
 	entries := make([]Entry, 0, len(all))
 	for _, p := range all {
 		p.entry.Teams = teamsOf[p.entry.Ref]
 		sort.Strings(p.entry.Teams)
+		// A team's members run with the same caller token, so their user-mode servers are the team's too.
+		for _, m := range p.members {
+			for _, s := range own[a2a.AgentRef{Namespace: m.Namespace, Name: m.Name}] {
+				p.entry.UserMCPServers = appendUnique(p.entry.UserMCPServers, s)
+			}
+		}
+		sort.Strings(p.entry.UserMCPServers)
 		entries = append(entries, p.entry)
 	}
 	return entries
@@ -245,7 +318,7 @@ func hidden(o *unstructured.Unstructured) bool {
 	return o.GetAnnotations()[AnnotationHidden] == "true" || o.GetLabels()[AnnotationHidden] == "true"
 }
 
-func parse(o *unstructured.Unstructured) (Entry, []member) {
+func parse(o *unstructured.Unstructured, passthrough map[string]string) (Entry, []member) {
 	name, ns := o.GetName(), o.GetNamespace()
 	e := Entry{Ref: a2a.AgentRef{Namespace: ns, Name: name}, Name: name, IconURL: "/api/agents/" + url.PathEscape(name) + "/icon",
 		DisplayName: o.GetAnnotations()[AnnotationDisplayName], AnnotationIconURL: o.GetAnnotations()[AnnotationIconURL],
@@ -284,6 +357,15 @@ func parse(o *unstructured.Unstructured) (Entry, []member) {
 			continue
 		}
 		e.MCPServerIDs = appendUnique(e.MCPServerIDs, serverName)
+		if kind, _ := server["kind"].(string); kind == "" || kind == "RemoteMCPServer" {
+			serverNS, _ := server["namespace"].(string)
+			if serverNS == "" {
+				serverNS = ns
+			}
+			if gw, ok := passthrough[serverNS+"/"+serverName]; ok {
+				e.UserMCPServers = appendUnique(e.UserMCPServers, gw)
+			}
+		}
 		e.Tools = addTools(e.Tools, serverName, tools)
 	}
 	members = append(members, teamMembers(o)...)

@@ -50,6 +50,7 @@ export type Item =
       code: ChatErrorCode;
       message: string;
       appId: string;
+      serverId: string;
       connectUrl: string;
     };
 
@@ -233,6 +234,7 @@ export class ChatStore {
           code: e.value.code,
           message: e.value.message,
           appId: e.value.appId,
+          serverId: e.value.serverId,
           connectUrl: e.value.connectUrl,
         });
         break;
@@ -366,6 +368,7 @@ export class ChatStore {
       code,
       message,
       appId: "",
+      serverId: "",
       connectUrl: "",
     });
   }

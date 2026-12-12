@@ -188,6 +188,16 @@ Not done: reading gateway access logs or `extProc` (S6 options c and d).
 
 The existing ClusterRole `harness` already lets the API read `agentgatewaypolicies` and `agentgatewaybackends`, which is all the mode cross-check needs.
 
+## Pre-flight "connected?" check (S7)
+
+Before a turn is sent, the backend checks that the user has connected every app the turn acts through; otherwise the chat shows the Connect prompt (Connect + Retry) and an automation run fails with a clear reason and a notification, instead of the agent seeing the hook's bare `Forbidden`.
+
+- **Agent chats and automations:** the Agent CRD's tool bindings are resolved to their `RemoteMCPServer`s; those with `tokenPassthrough: true` and a `…/mcp/<server>` URL are the agent's user-mode servers (`catalog.Entry.UserMCPServers`, a team inherits its members'), and the credentials catalog maps each server to its app. Servers no app serves (a passthrough `utils`) are ignored.
+- **Model chats:** the selected MCP servers that a catalog app serves.
+- **Not connected or Expired** blocks the turn: the user's message is stored (the prompt's Retry resends it) and a `NOT_CONNECTED` chat error is appended with `app_id` (the app), `server_id` (the MCP server) and `connect_url` (`/profile/apps?connect=<app>`).
+- **Never blocks on its own failures:** with the credential store disabled, or when the lookup fails, the turn is sent and the gateway's FailClosed hook decides.
+- **RBAC:** the catalog now also reads `remotemcpservers` (`api.kagent.dev`, `get/list/watch`) in the agent namespaces. Add it to the `harness` ClusterRole next to `agents`. Without it the check logs `cannot list RemoteMCPServers; the connected-apps pre-flight check is off` once and stays off, which is safe.
+
 ## Home-ops changes for Checkpoint 5
 
 1. **1Password:** add field `extauth_secret` (`openssl rand -hex 32`) to `Harness - Keys`. Two ExternalSecrets read it: the harness one (env `HARNESS_EXTAUTH_SECRET`, file or key) and one in the namespace of the Flux Kustomization that applies the user-mode MCP manifests, exposing it as key `HARNESS_EXTAUTH_SECRET`.

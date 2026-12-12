@@ -169,11 +169,13 @@ type env struct {
 	mu      sync.Mutex
 	now     time.Time
 	generic *generic.Generic
+	conn    Connections // the pre-flight check; nil leaves it off
 }
 
 var agents = fakeAgents{
 	"gitops-fixer":            entry("gitops-fixer", harnessv1.AgentKind_AGENT_KIND_AGENT),
 	"sre-team":                entry("sre-team", harnessv1.AgentKind_AGENT_KIND_TEAM),
+	"firefly":                 withUserServers(entry("firefly", harnessv1.AgentKind_AGENT_KIND_AGENT), "firefly-user", "utils"),
 	generic.DefaultAgent.Name: entry(generic.DefaultAgent.Name, harnessv1.AgentKind_AGENT_KIND_AGENT),
 }
 
@@ -205,7 +207,7 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) newService(jobs Jobs) *Service {
 	return New(Config{Pool: e.pool, Jobs: jobs, Sealer: e.sealer, Agents: func() Agents { return agents }, Runner: func() Runner { return e.runner },
-		Tokens: e.tokens, Notifier: e.notes, CheckTarget: e.generic.CheckAutomationTarget, PublicURL: "https://harness.test",
+		Tokens: e.tokens, Notifier: e.notes, Connections: func() Connections { return e.conn }, CheckTarget: e.generic.CheckAutomationTarget, PublicURL: "https://harness.test",
 		Now: e.clock, Logger: nil})
 }
 
@@ -319,3 +321,8 @@ func uuidOf(t *testing.T, s string) uuid.UUID {
 }
 
 func connectReq[T any](m *T) *connect.Request[T] { return connect.NewRequest(m) }
+
+func withUserServers(e catalog.Entry, servers ...string) catalog.Entry {
+	e.UserMCPServers = servers
+	return e
+}

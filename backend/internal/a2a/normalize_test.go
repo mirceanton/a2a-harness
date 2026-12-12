@@ -320,7 +320,7 @@ func TestFailedTaskBecomesChatError(t *testing.T) {
 				ce = x
 			}
 		}
-		if ce == nil || ce.GetCode() != tc.code || ce.GetAppId() != tc.app {
+		if ce == nil || ce.GetCode() != tc.code || ce.GetAppId() != tc.app || (tc.code == harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED && ce.GetServerId() == "" && strings.Contains(tc.text, `"server"`)) {
 			t.Fatalf("%q -> %v", tc.text, ce)
 		}
 	}

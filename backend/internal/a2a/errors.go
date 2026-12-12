@@ -54,11 +54,19 @@ func ChatErrorFromError(err error) *harnessv1.ChatError {
 func classifyText(text string) *harnessv1.ChatError {
 	switch {
 	case notConnectedText.MatchString(text):
-		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, Message: text, AppId: appID(text)}
+		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_NOT_CONNECTED, Message: text, AppId: appID(text), ServerId: serverID(text)}
 	case budgetText.MatchString(text):
 		return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_BUDGET_REACHED, Message: text}
 	}
 	return &harnessv1.ChatError{Code: harnessv1.ChatErrorCode_CHAT_ERROR_CODE_OTHER, Message: text}
+}
+
+// serverID is the MCP server the credential service names in its body, when it does.
+func serverID(text string) string {
+	if m := serverField.FindStringSubmatch(text); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 func appID(text string) string {

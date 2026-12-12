@@ -36,7 +36,7 @@ func TestAPIStartsWithAttachmentsDisabled(t *testing.T) {
 			t.Setenv("HARNESS_S3_BUCKET", tc.bucket)
 			t.Setenv("HARNESS_S3_ENDPOINT", tc.endpoint)
 			dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(),
-				map[schema.GroupVersionResource]string{{Group: "api.kagent.dev", Version: "v1alpha3", Resource: "agents"}: "AgentList"})
+				map[schema.GroupVersionResource]string{{Group: "api.kagent.dev", Version: "v1alpha3", Resource: "agents"}: "AgentList", {Group: "api.kagent.dev", Version: "v1alpha3", Resource: "remotemcpservers"}: "RemoteMCPServerList"})
 			deps := app.Deps{Mode: "api", Config: &config.Config{Environment: "development"},
 				Logger: slog.New(slog.DiscardHandler), DB: &database.Database{Pool: pool, Queries: db.New(pool)}}
 			module := NewModule()
