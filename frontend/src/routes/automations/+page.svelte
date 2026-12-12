@@ -37,11 +37,15 @@
   let testRun: Run | undefined = $state();
   const example = JSON.stringify(
     {
+      groupKey: '{}/{alertname="HighCPU"}',
       status: "firing",
+      receiver: "harness",
+      commonLabels: { alertname: "HighCPU" },
       alerts: [
         {
           labels: { alertname: "HighCPU", instance: "server-1" },
           annotations: { summary: "CPU is high" },
+          startsAt: "2026-01-01T12:00:00Z",
         },
       ],
     },
@@ -397,10 +401,19 @@
         <label
           >Prompt template<textarea bind:value={prompt} required rows="6"
           ></textarea></label
-        ><small
-          >Variables: Alertmanager alert labels and annotations; cron fire time.
-          Available fields depend on the trigger payload.</small
-        >
+        ><small>
+          Schedule variables: <code>.automation</code>,
+          <code>.scheduledAt</code>,
+          <code>.scheduledDate</code>, <code>.scheduledTime</code>,
+          <code>.timeZone</code>. Webhook payload fields are available as-is;
+          objects print as JSON. Functions:
+          <code>json upper lower trim join truncate default</code>. For optional
+          objects use
+          <code
+            >&#123;&#123; with .commonLabels &#125;&#125;…&#123;&#123; end
+            &#125;&#125;</code
+          >.
+        </small>
         <fieldset>
           <legend>Policy</legend><label class="check"
             ><input
