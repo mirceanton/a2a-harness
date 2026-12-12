@@ -72,11 +72,7 @@ func (s *Service) probe(ctx context.Context, app App, token string) (probeResult
 
 // splitScopes accepts the comma form (GitHub's headers) and the space form (RFC 6749).
 func splitScopes(s string) []string {
-	out := []string{}
-	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
-		out = append(out, f)
-	}
-	return out
+	return append([]string{}, strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })...)
 }
 
 // oauthError is a provider's refusal. Only the RFC 6749 error code is kept: the provider's description and

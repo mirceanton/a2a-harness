@@ -18,12 +18,6 @@ import (
 
 const callbackURL = "https://harness.test" + CallbackPath
 
-// oauthRun drives the browser side of a flow against the service.
-type oauthRun struct {
-	f    *fixture
-	user uuid.UUID
-}
-
 func (f *fixture) handler(user *uuid.UUID) http.Handler {
 	return f.svc.CallbackHandler(func(context.Context) (uuid.UUID, error) {
 		if *user == uuid.Nil {
@@ -271,7 +265,7 @@ func TestCallbackKeepsTheQueryOutOfTraces(t *testing.T) {
 		t.Fatalf("%d spans", len(ended))
 	}
 	for _, a := range ended[0].Attributes() {
-		if v := a.Value.Emit(); strings.Contains(v, "ONE-TIME-CODE") || strings.Contains(v, "STATE-VALUE") {
+		if v := a.Value.String(); strings.Contains(v, "ONE-TIME-CODE") || strings.Contains(v, "STATE-VALUE") {
 			t.Errorf("span attribute %s = %s", a.Key, v)
 		}
 	}
