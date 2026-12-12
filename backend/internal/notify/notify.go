@@ -13,7 +13,15 @@ const (
 	WeeklySummaryEvent  Event = "weekly_usage"
 )
 
-type Recipient struct{ Topic string }
+// Recipient holds per-channel destinations; a channel ignores the fields it does not use.
+type Recipient struct{ Topic, PushoverKey string }
+
+// PermanentError marks a delivery failure that retrying cannot fix (bad credentials, invalid request).
+type PermanentError struct{ Err error }
+
+func (e *PermanentError) Error() string { return e.Err.Error() }
+func (e *PermanentError) Unwrap() error { return e.Err }
+
 type Action struct {
 	Label string `json:"label"`
 	URL   string `json:"url"`

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +22,9 @@ type Service struct {
 	jobs                    *worker.Registry
 	channels                map[string]Channel
 	defaultTopic, publicURL string
+	// defaultPushoverKey is the owner's key; see Settings.pushoverKey for who may use it.
+	defaultPushoverKey string
+	pushoverForAll     bool
 }
 type JobArgs struct {
 	UserID  uuid.UUID `json:"user_id"`
@@ -55,13 +59,41 @@ func (s *Service) settings(ctx context.Context, id uuid.UUID) (Settings, error) 
 	}
 	return decodeSettings(row.Channels, row.EventMatrix, row.QuietHours)
 }
+
+// recipient resolves the user's destination for every configured channel.
+func (s *Service) recipient(ctx context.Context, userID uuid.UUID, settings Settings) (Recipient, error) {
+	r := Recipient{Topic: settings.topic(s.defaultTopic)}
+	if _, ok := s.channels["pushover"]; ok {
+		user, err := s.queries.GetUser(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+		if err != nil {
+			return r, err
+		}
+		r.PushoverKey = settings.pushoverKey(s.defaultPushoverKey, user.IsAdmin, s.pushoverForAll)
+	}
+	return r, nil
+}
+
+// available lists the channels that can reach the recipient.
+func (s *Service) available(r Recipient) []string {
+	var out []string
+	if _, ok := s.channels["ntfy"]; ok && r.Topic != "" {
+		out = append(out, "ntfy")
+	}
+	if _, ok := s.channels["pushover"]; ok && r.PushoverKey != "" {
+		out = append(out, "pushover")
+	}
+	return out
+}
 func (s *Service) deliver(ctx context.Context, args JobArgs) error {
 	settings, err := s.settings(ctx, args.UserID)
 	if err != nil {
 		return err
 	}
-	topic := settings.topic(s.defaultTopic)
-	routes := settings.routes(args.Event, topic)
+	recipient, err := s.recipient(ctx, args.UserID, settings)
+	if err != nil {
+		return err
+	}
+	routes := settings.routes(args.Event, s.available(recipient))
 	if len(routes) == 0 {
 		return nil
 	}
@@ -76,14 +108,29 @@ func (s *Service) deliver(ctx context.Context, args JobArgs) error {
 			}
 		}
 	}
+	// Try every channel so one failing channel does not block the others. A transient failure retries
+	// the job; only when all failures are permanent is the job cancelled.
+	var transient, permanent error
 	for _, name := range routes {
 		c, ok := s.channels[name]
-		if !ok {
+		if !ok || (name == "pushover" && recipient.PushoverKey == "") {
 			continue
 		}
-		if err := c.Send(ctx, Recipient{Topic: topic}, args.Message); err != nil {
-			return fmt.Errorf("%s delivery: %w", name, err)
+		if err := c.Send(ctx, recipient, args.Message); err != nil {
+			err = fmt.Errorf("%s delivery: %w", name, err)
+			var p *PermanentError
+			if errors.As(err, &p) {
+				permanent = errors.Join(permanent, err)
+			} else {
+				transient = errors.Join(transient, err)
+			}
 		}
+	}
+	if transient != nil {
+		return transient
+	}
+	if permanent != nil {
+		return river.JobCancel(permanent)
 	}
 	return nil
 }
@@ -101,11 +148,14 @@ func (s *Service) Test(ctx context.Context, userID uuid.UUID, channel string) er
 	if !ok {
 		return errors.New("channel not available")
 	}
-	topic := settings.topic(s.defaultTopic)
-	if topic == "" {
+	recipient, err := s.recipient(ctx, userID, settings)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(s.available(recipient), channel) {
 		return errors.New("channel not configured")
 	}
-	return c.Send(ctx, Recipient{Topic: topic}, Message{Title: "Test notification", Body: "Notifications are working.", ClickURL: s.publicURL})
+	return c.Send(ctx, recipient, Message{Title: "Test notification", Body: "Notifications are working.", ClickURL: s.publicURL})
 }
 func (s *Service) link(path string) string {
 	if s.publicURL == "" {

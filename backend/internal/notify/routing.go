@@ -49,10 +49,30 @@ func (s Settings) topic(fallback string) string {
 	}
 	return fallback
 }
-func (s Settings) routes(event Event, topic string) []string {
+
+// pushoverKey resolves the Pushover user key: the user's own key wins. Without one, the deployment's
+// default key (the owner's) applies only to admins, or to everyone when defaultForAll is set, so other
+// users' events never reach the owner's device. An explicitly disabled channel yields no key.
+func (s Settings) pushoverKey(defaultKey string, admin, defaultForAll bool) string {
+	c, ok := s.Channels["pushover"]
+	if ok && !c.Enabled {
+		return ""
+	}
+	if ok && c.Destination != "" {
+		return c.Destination
+	}
+	if admin || defaultForAll {
+		return defaultKey
+	}
+	return ""
+}
+
+// routes returns the channels for an event. available names the channels that have a destination for
+// this user; with an empty matrix, approvals and failed runs go to all of them.
+func (s Settings) routes(event Event, available []string) []string {
 	if len(s.Matrix) == 0 {
-		if topic != "" && (event == ApprovalNeededEvent || event == RunFailedEvent) {
-			return []string{"ntfy"}
+		if event == ApprovalNeededEvent || event == RunFailedEvent {
+			return available
 		}
 		return nil
 	}

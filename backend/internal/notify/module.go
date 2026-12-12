@@ -2,10 +2,12 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -35,6 +37,24 @@ func (m *Module) Register(_ context.Context, d app.Deps, _ *app.Registry) error 
 	if err != nil {
 		return err
 	}
+	pushoverToken, err := get("PUSHOVER_TOKEN")
+	if err != nil {
+		return err
+	}
+	pushoverKey, err := get("PUSHOVER_USER_KEY")
+	if err != nil {
+		return err
+	}
+	pushoverAll, err := get("PUSHOVER_DEFAULT_FOR_ALL")
+	if err != nil {
+		return err
+	}
+	forAll := false
+	if pushoverAll != "" {
+		if forAll, err = strconv.ParseBool(pushoverAll); err != nil {
+			return errors.New("HARNESS_PUSHOVER_DEFAULT_FOR_ALL must be boolean")
+		}
+	}
 	origin, err := get("PUBLIC_URL")
 	if err != nil {
 		return err
@@ -54,6 +74,11 @@ func (m *Module) Register(_ context.Context, d app.Deps, _ *app.Registry) error 
 	s.defaultTopic = topic
 	s.publicURL = strings.TrimRight(origin, "/")
 	s.channels = map[string]Channel{"ntfy": &Ntfy{Server: server, Token: token, Username: username, Password: password}}
+	if pushoverToken != "" {
+		s.channels["pushover"] = &Pushover{Token: pushoverToken}
+		s.defaultPushoverKey = pushoverKey
+		s.pushoverForAll = forAll
+	}
 	worker.RegisterWorker(d.Jobs, &deliveryWorker{service: s})
 	return nil
 }

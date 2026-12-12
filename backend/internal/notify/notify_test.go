@@ -18,12 +18,13 @@ func TestRouting(t *testing.T) {
 		event Event
 		want  []string
 	}{{ApprovalNeededEvent, nil}, {RunFinishedEvent, []string{"ntfy"}}, {RunFailedEvent, nil}} {
-		if got := s.routes(tt.event, s.topic("fallback")); !reflect.DeepEqual(got, tt.want) {
+		if got := s.routes(tt.event, []string{"ntfy"}); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: %v", tt.event, got)
 		}
 	}
 	defaults := Settings{}
-	if len(defaults.routes(ApprovalNeededEvent, "topic")) != 1 || len(defaults.routes(RunFailedEvent, "topic")) != 1 || len(defaults.routes(RunFinishedEvent, "topic")) != 0 || len(defaults.routes(RunFailedEvent, "")) != 0 {
+	both := []string{"ntfy", "pushover"}
+	if len(defaults.routes(ApprovalNeededEvent, both)) != 2 || len(defaults.routes(RunFailedEvent, []string{"pushover"})) != 1 || len(defaults.routes(RunFinishedEvent, both)) != 0 || len(defaults.routes(RunFailedEvent, nil)) != 0 {
 		t.Fatal("incorrect defaults")
 	}
 }
