@@ -368,7 +368,7 @@
         <label
           >Target agent or team<select bind:value={target} required
             ><option value="">Select a target</option
-            >{#each agents as agent}<option value={agent.name}
+            >{#each agents as agent (agent.name)}<option value={agent.name}
                 >{agent.kind === AgentKind.TEAM ? "◈" : "●"}
                 {agent.displayName || agent.name}</option
               >{/each}</select
