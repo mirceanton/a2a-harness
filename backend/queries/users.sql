@@ -8,3 +8,6 @@ SELECT * FROM users WHERE id=$1;
 
 -- name: DeleteUser :exec
 DELETE FROM users WHERE id=$1;
+
+-- name: SetUserAdmin :exec
+UPDATE users SET is_admin=$2 WHERE id=$1;

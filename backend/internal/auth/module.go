@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/db"
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
 )
@@ -244,6 +246,10 @@ func (s *serverState) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	userID, e := s.store.UpsertUser(r.Context(), idToken.Subject, claims.PreferredUsername, name, claims.Email)
 	if e != nil {
+		fail()
+		return
+	}
+	if e = s.store.queries.SetUserAdmin(r.Context(), db.SetUserAdminParams{ID: userID, IsAdmin: slices.Contains(tokenRoles(tok.AccessToken, s.settings.ClientID), s.settings.AdminRole)}); e != nil {
 		fail()
 		return
 	}
