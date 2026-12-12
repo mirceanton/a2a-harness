@@ -818,6 +818,7 @@ dependencies = [
     { name = "httpx" },
     { name = "kagent-adk" },
     { name = "kagent-proto" },
+    { name = "opentelemetry-api" },
     { name = "pypdf" },
 ]
 
@@ -836,6 +837,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "kagent-adk", specifier = "==1.0.1" },
     { name = "kagent-proto", git = "https://github.com/kagent-dev/kagent?subdirectory=python%2Fpackages%2Fkagent-proto&tag=v1.0.1" },
+    { name = "opentelemetry-api", specifier = ">=1.42,<2" },
     { name = "pypdf", specifier = ">=5,<7" },
 ]
 

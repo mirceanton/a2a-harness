@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/telemetry/usage"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -166,6 +167,8 @@ type Turn struct {
 	// Model marks a model chat served by a generic agent (T17): the thread targets a model, not Agent, so the
 	// thread check expects a MODEL target and AgentName stays empty (messages carry no agent attribution).
 	Model bool
+	// ModelID is the model selected for this turn of a generic chat.
+	ModelID string
 	// Metadata is attached to the user message (the generic agent reads its per-turn config there).
 	Metadata map[string]any
 }
@@ -201,11 +204,13 @@ func (t *Tracker) tokens(owner uuid.UUID, initial string) TokenSource {
 	}
 }
 
-func (t *Tracker) newState(owner, thread uuid.UUID, agentName string, ref AgentRef, token string) *runState {
+func (t *Tracker) newState(owner, thread uuid.UUID, agentName, model string, ref AgentRef, token string) *runState {
 	n := NewNormalizer(agentName, "")
 	n.Now = t.o.Now
 	return &runState{owner: owner, thread: thread, agentName: agentName, ref: ref, norm: n,
-		agent: t.o.Gateway.Agent(ref, t.tokens(owner, token))}
+		agent: t.o.Gateway.agent(ref, t.tokens(owner, token), usage.Attribution{
+			Owner: owner.String(), Chat: thread.String(), Agent: ref.Name, Model: model,
+		})}
 }
 
 func (t *Tracker) agentThread(ctx context.Context, owner, thread uuid.UUID, turn Turn) (db.Thread, error) {
@@ -261,7 +266,7 @@ func (t *Tracker) Send(ctx context.Context, turn Turn) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.Agent, turn.Token)
+	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token)
 	return t.start(ctx, rs, func(ctx context.Context) iter.Seq2[a2a.Event, error] {
 		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata})
 	})
@@ -577,9 +582,9 @@ func (t *Tracker) StartLong(ctx context.Context, turn Turn) (TaskRef, error) {
 	if err != nil {
 		return TaskRef{}, err
 	}
-	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.Agent, turn.Token)
+	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token)
 	rs.pushOnly, rs.pushToken = true, token
-	res, err := rs.agent.Send(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, ReturnImmediately: true,
+	res, err := rs.agent.Send(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata, ReturnImmediately: true,
 		PushURL: strings.TrimRight(t.o.PushBaseURL, "/") + "/api/a2a/push/" + token})
 	if err != nil {
 		t.recordFailure(ctx, rs, err)
@@ -634,7 +639,7 @@ func (t *Tracker) respond(ctx context.Context, owner, thread uuid.UUID, taskID, 
 		return nil, err
 	}
 	ref := AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}
-	rs := t.newState(owner, thread, th.AgentName.String, ref, token)
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, ref, token)
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	if err := t.seed(ctx, rs); err != nil {
@@ -669,7 +674,7 @@ func (t *Tracker) Cancel(ctx context.Context, owner, thread uuid.UUID, token str
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, token)
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, token)
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	task, err := rs.agent.Cancel(ctx, row.A2aTaskID)
@@ -727,7 +732,7 @@ func (t *Tracker) resumeTask(row db.Task) error {
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	rs.pushOnly = row.PushTokenHash != nil || Paused(rs.state)
@@ -788,7 +793,7 @@ func (t *Tracker) reconcile(row db.Task) error {
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
 	rs.task, rs.state, rs.contextBound, rs.pushOnly = &row, StateFromDB(row.State), true, true
 	rs.norm.taskID = row.A2aTaskID
 	if err := t.seed(ctx, rs); err != nil {
