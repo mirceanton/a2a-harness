@@ -50,7 +50,7 @@ func agentResource(ns, name string, annotations map[string]any) *unstructured.Un
 func iconFakeClient(objs ...runtime.Object) *dynamicfake.FakeDynamicClient {
 	agentsGVR := schema.GroupVersionResource{Group: "api.kagent.dev", Version: "v1alpha3", Resource: "agents"}
 	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(),
-		map[schema.GroupVersionResource]string{agentsGVR: "AgentList"}, objs...)
+		map[schema.GroupVersionResource]string{agentsGVR: "AgentList", {Group: agentsGVR.Group, Version: agentsGVR.Version, Resource: "remotemcpservers"}: "RemoteMCPServerList"}, objs...)
 }
 
 // requireAuth is a stand-in for T05's auth middleware.
