@@ -8,7 +8,6 @@ import pytest
 from conftest import AGENT_CLIENT, make_settings, user_token
 from mocks import FakeKeycloak, claims_of, serve
 
-from harness_generic_agent import exchange as exchange_module
 from harness_generic_agent.errors import HarnessError
 from harness_generic_agent.exchange import TokenExchanger
 from harness_generic_agent.settings import CLIENT_AUTH_EGRESS, EGRESS_PLACEHOLDER
@@ -22,8 +21,9 @@ async def keycloak():
         yield fake
 
 
-def exchanger_for(keycloak, **overrides) -> TokenExchanger:
-    return TokenExchanger(make_settings(keycloak.url, "http://unused", **overrides))
+def exchanger_for(keycloak, clock=None, **overrides) -> TokenExchanger:
+    extra = {"clock": clock} if clock else {}
+    return TokenExchanger(make_settings(keycloak.url, "http://unused", **overrides), **extra)
 
 
 async def test_exchanged_token_names_the_user_and_this_agent(keycloak) -> None:
@@ -48,11 +48,10 @@ async def test_secret_is_sent_in_the_form_or_left_to_the_egress_gateway(keycloak
     assert "client_secret" not in placeholder["form"] and "client_id" not in placeholder["form"]
 
 
-async def test_one_exchange_serves_a_user_token_until_the_exchanged_one_expires(keycloak, monkeypatch) -> None:
-    now = [1000.0]
-    monkeypatch.setattr(exchange_module.time, "monotonic", lambda: now[0])
+async def test_one_exchange_serves_a_user_token_until_the_exchanged_one_expires(keycloak) -> None:
+    now = [1000.0]  # only the exchanger's clock moves; the event loop and the mock servers keep real time
     keycloak.lifetime = 300
-    exchanger = exchanger_for(keycloak)  # skew 30s
+    exchanger = exchanger_for(keycloak, clock=lambda: now[0])  # skew 30s
     token = user_token("alice")
 
     first = await exchanger.exchange(token)
