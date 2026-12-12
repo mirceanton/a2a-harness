@@ -11,3 +11,7 @@ DELETE FROM users WHERE id=$1;
 
 -- name: SetUserAdmin :exec
 UPDATE users SET is_admin=$2 WHERE id=$1;
+
+-- name: GetUserIDBySubject :one
+-- Credential injection maps the gateway's Keycloak subject to the user row on every MCP request.
+SELECT id FROM users WHERE keycloak_subject=$1;

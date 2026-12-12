@@ -270,3 +270,62 @@ func TestCallbackKeepsTheQueryOutOfTraces(t *testing.T) {
 		}
 	}
 }
+
+// A GitHub App's user-to-server tokens: no scopes (the app's permissions apply), an 8 hour access token, a
+// refresh token that rotates, and errors answered with HTTP 200.
+func TestGitHubAppUserTokenFlow(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	alice := newUser(t, f.pool, "alice")
+	h := f.handler(&alice)
+	f.p.appStyle, f.p.expiresIn = true, 28800
+	f.svc.catalog.apps[0].OAuth.Scopes = nil
+
+	authURL, cookie, err := f.svc.StartOAuth(alice, "github")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(authURL)
+	if u.Query().Has("scope") || u.Query().Get("code_challenge_method") != "S256" {
+		t.Fatalf("authorization URL = %s", authURL)
+	}
+	f.p.mintCode("app-code", u.Query().Get("code_challenge"), "alice-gh")
+	if loc := location(t, f.callback(h, cookie, url.Values{"code": {"app-code"}, "state": {u.Query().Get("state")}})); loc.Query().Get("connected") != "github" {
+		t.Fatalf("redirect = %s", loc)
+	}
+	apps, _ := f.svc.List(ctx, alice)
+	if gh := apps[0]; gh.Row.AccountName != "alice-gh" || len(decodeStrings(gh.Row.Scopes)) != 0 {
+		t.Errorf("metadata: %+v", gh.Row)
+	}
+	first, _, _ := f.svc.TokenFor(ctx, alice, "github")
+
+	// Eight hours later the access token is due; the refresh rotates both tokens.
+	f.advance(8 * time.Hour)
+	second, st, err := f.svc.TokenFor(ctx, alice, "github")
+	if err != nil || st != StateConnected || second == first {
+		t.Fatalf("after 8h: %q %v %v", second, st, err)
+	}
+	f.advance(8 * time.Hour)
+	if third, _, err := f.svc.TokenFor(ctx, alice, "github"); err != nil || third == second {
+		t.Fatalf("the rotated refresh token was not stored: %q %v", third, err)
+	}
+
+	// A refusal that is not about the user's grant (wrong client secret: HTTP 200 with an error) fails the
+	// lookup but does not expire the app.
+	f.advance(8 * time.Hour)
+	f.svc.catalog.apps[0].clientSecret = "rotated-away"
+	if tok, _, err := f.svc.TokenFor(ctx, alice, "github"); err == nil || tok != "" {
+		t.Fatalf("a client misconfiguration returned %q, %v", tok, err)
+	}
+	if apps, _ = f.svc.List(ctx, alice); apps[0].State != StateConnected {
+		t.Error("a client misconfiguration expired the user's app")
+	}
+	// A revoked refresh token does expire it.
+	f.svc.catalog.apps[0].clientSecret = "csecret"
+	f.p.mu.Lock()
+	f.p.refresh = map[string]string{}
+	f.p.mu.Unlock()
+	if _, st, err := f.svc.TokenFor(ctx, alice, "github"); err != nil || st != StateExpired {
+		t.Errorf("revoked refresh token: %v %v", st, err)
+	}
+}

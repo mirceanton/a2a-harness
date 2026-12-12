@@ -57,6 +57,9 @@ type Observer interface {
 // Options configure a Tracker. Gateway and Store are required.
 type Options struct {
 	OnRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
+	// OnChatError sees every chat error event stored for a run, with the run's owner (T25 turns an upstream
+	// 401 into an Expired check). It must return quickly; start slow work in a goroutine.
+	OnChatError func(ctx context.Context, owner uuid.UUID, e *harnessv1.ChatError)
 	Gateway     *Gateway
 	Store       *Store
 	Tokens      UserTokens
@@ -358,6 +361,13 @@ func (t *Tracker) apply(ctx context.Context, rs *runState, u Update) error {
 	}
 	if err := t.o.Store.Commit(sctx, rs.thread, rs.task, state, u.Events); err != nil {
 		return fmt.Errorf("store events: %w", err)
+	}
+	if t.o.OnChatError != nil {
+		for _, e := range u.Events {
+			if ce := e.GetError(); ce != nil {
+				t.o.OnChatError(sctx, rs.owner, ce)
+			}
+		}
 	}
 	if changed && u.State == a2a.TaskStateFailed && t.o.OnRunFailed != nil {
 		if err := t.o.OnRunFailed(sctx, rs.owner, rs.thread, "Run failed", "The agent run failed."); err != nil {
