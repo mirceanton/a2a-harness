@@ -82,9 +82,7 @@ export const mockApprovals = [
     state: ApprovalState.PENDING,
     kind: ApprovalKind.TOOL_APPROVAL,
     expiresAt: expires(5400),
-    tools: [
-      { id: "other-tool", name: "deploy", args: { environment: "production" } },
-    ],
+    tools: [{ id: "other-tool", name: "deploy" }],
   }),
 ];
 export function mockGet(id: string) {

@@ -131,10 +131,10 @@
   {:else}
     {#each approval.tools as tool (tool.id)}<div>
         Run <strong class="mono">{tool.name}</strong>
-        <details>
-          <summary>Arguments preview</summary>
-          <pre>{JSON.stringify(tool.args ?? {}, null, 2)}</pre>
-        </details>
+        {#if !adminOnly}<details>
+            <summary>Arguments preview</summary>
+            <pre>{JSON.stringify(tool.args ?? {}, null, 2)}</pre>
+          </details>{/if}
       </div>{/each}
     {#if !approval.tools.length && !approval.description}<p>
         {approval.title}

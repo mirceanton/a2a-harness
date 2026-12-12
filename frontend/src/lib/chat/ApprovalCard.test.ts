@@ -27,6 +27,7 @@ describe("ApprovalCard", () => {
       .mockResolvedValue({ ...a, state: ApprovalState.APPROVED });
     const changed = vi.fn();
     render(ApprovalCard, { approval: a, onchange: changed });
+    expect(screen.getByText("Arguments preview")).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(action).toHaveBeenCalledWith("a");
@@ -87,6 +88,8 @@ describe("ApprovalCard", () => {
       .mockResolvedValue({ ...a, state: ApprovalState.CANCELED });
     render(ApprovalCard, { approval: a, adminOnly: true });
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.getByText("run")).toBeTruthy();
+    expect(screen.queryByText("Arguments preview")).toBeNull();
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(action).toHaveBeenCalledWith("a");
   });

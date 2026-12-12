@@ -167,6 +167,9 @@ func (s *Service) toCallerProto(ctx context.Context, rec record, caller uuid.UUI
 	if a.OwnerDisplayName == "" {
 		a.OwnerDisplayName = user.Username
 	}
+	if !a.IsOwn {
+		redactArgs(a)
+	}
 	return a, nil
 }
 
@@ -202,6 +205,9 @@ func (s *Service) List(ctx context.Context, who Identity, o ListOptions) ([]*har
 		a.OwnerDisplayName = r.OwnerDisplayName
 		if a.OwnerDisplayName == "" {
 			a.OwnerDisplayName = r.OwnerUsername
+		}
+		if !a.IsOwn {
+			redactArgs(a)
 		}
 		out = append(out, a)
 	}
