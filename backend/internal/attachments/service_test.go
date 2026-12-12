@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -198,4 +200,22 @@ func (f fakeStore) PresignGet(_ context.Context, key string, _ time.Duration) (s
 func (f fakeStore) Remove(_ context.Context, key string) error {
 	delete(f, key)
 	return nil
+}
+
+type failedUploadReader struct{}
+
+func (failedUploadReader) Read([]byte) (int, error) {
+	return 0, errors.New("temporary storage unavailable")
+}
+
+func TestUploadLogsMultipartParseFailure(t *testing.T) {
+	var logs bytes.Buffer
+	svc := New(Config{Store: fakeStore{}, Identity: func(context.Context) (uuid.UUID, error) { return uuid.New(), nil }, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	req := httptest.NewRequest(http.MethodPost, route, failedUploadReader{})
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=example")
+	w := httptest.NewRecorder()
+	svc.handleUpload(w, req)
+	if w.Code != http.StatusBadRequest || !strings.Contains(logs.String(), "temporary storage unavailable") || !strings.Contains(logs.String(), "WARN") {
+		t.Fatalf("status=%d logs=%q", w.Code, logs.String())
+	}
 }

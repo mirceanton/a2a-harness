@@ -311,3 +311,16 @@ describe("Composer", () => {
     ).toBe(true);
   });
 });
+
+it("restores focus and puts the caret at the end after a failed submit", async () => {
+  render(Composer, { mode: "new", onsubmit: async () => false });
+  await screen.findByText("Sonnet 5.5");
+  const box = screen.getByLabelText("Message") as HTMLTextAreaElement;
+  await fireEvent.input(box, { target: { value: "draft text" } });
+  box.setSelectionRange(2, 2);
+  await fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(document.activeElement).toBe(box));
+  expect(box.value).toBe("draft text");
+  expect(box.selectionStart).toBe(box.value.length);
+  expect(box.selectionEnd).toBe(box.value.length);
+});

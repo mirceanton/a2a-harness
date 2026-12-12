@@ -27,6 +27,7 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		return err
 	}
 	cfg.Queries = d.DB.Queries
+	cfg.Logger = d.Logger
 	cfg.Identity = func(ctx context.Context) (uuid.UUID, error) {
 		user, ok := auth.FromContext(ctx)
 		if !ok {

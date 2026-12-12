@@ -50,6 +50,7 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &tooLarge) {
 			http.Error(w, "file too large", http.StatusRequestEntityTooLarge)
 		} else {
+			s.cfg.Logger.WarnContext(ctx, "parse upload form", "error", err)
 			http.Error(w, "invalid upload form", http.StatusBadRequest)
 		}
 		return

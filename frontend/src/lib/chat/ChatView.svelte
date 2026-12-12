@@ -182,6 +182,9 @@
         // Only model chats can change target after the first message.
         target: modelTarget || !chat?.targetLocked ? msg.target : undefined,
       });
+      if (chat && modelTarget && msg.target.target.case === "model") {
+        chat = { ...chat, target: msg.target };
+      }
       store.confirmUser(requestId, res.message);
       store.markSubmitted();
       onactivity?.();

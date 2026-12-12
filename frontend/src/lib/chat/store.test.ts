@@ -168,3 +168,106 @@ describe("ChatStore", () => {
     expect(store.items[1]).toMatchObject({ failed: true });
   });
 });
+
+it("reconciles database message IDs with artifact events across reload and replay", () => {
+  const store = new ChatStore();
+  const message = {
+    id: "artifact-1",
+    taskId: "task-1",
+    agentName: "agent",
+    parts: text("Done."),
+  };
+  const start = event(1, { case: "messageStarted", value: { message } });
+  const delta = event(2, {
+    case: "messageDelta",
+    value: { messageId: "artifact-1", text: "Done.", append: false },
+  });
+  const done = event(3, { case: "messageCompleted", value: { message } });
+  store.load(
+    snapshot({
+      messages: [
+        { ...message, id: "database-uuid", author: MessageAuthor.AGENT },
+      ],
+      events: [start, delta, done],
+    }),
+  );
+  store.apply(done); // overlap on reconnect
+  store.apply(event(4, { case: "messageCompleted", value: { message } })); // repeated final status
+  expect(
+    store.items
+      .filter((i) => i.kind === "agent")
+      .map((i) => i.kind === "agent" && i.text),
+  ).toEqual(["Done."]);
+});
+
+it("does not suppress a separate identical message without a matching event", () => {
+  const store = new ChatStore();
+  const message = { taskId: "task-1", agentName: "agent", parts: text("Yes") };
+  store.load(
+    snapshot({
+      messages: [
+        { ...message, id: "db-1", author: MessageAuthor.AGENT },
+        { ...message, id: "db-2", author: MessageAuthor.AGENT },
+      ],
+      events: [
+        event(1, {
+          case: "messageCompleted",
+          value: { message: { ...message, id: "artifact-1" } },
+        }),
+      ],
+    }),
+  );
+  expect(store.items.filter((i) => i.kind === "agent")).toHaveLength(2);
+});
+
+it("keeps both copies of a repeated identical reply within one task", () => {
+  const store = new ChatStore();
+  const reply = { taskId: "task-1", agentName: "agent", parts: text("Same.") };
+  store.load(
+    snapshot({
+      messages: [
+        { ...reply, id: "db-1", author: MessageAuthor.AGENT },
+        { ...reply, id: "db-2", author: MessageAuthor.AGENT },
+      ],
+      events: [
+        event(1, {
+          case: "messageCompleted",
+          value: { message: { ...reply, id: "artifact-1" } },
+        }),
+        event(2, {
+          case: "messageCompleted",
+          value: { message: { ...reply, id: "artifact-2" } },
+        }),
+      ],
+    }),
+  );
+  // Counting (not a set) pairs each persisted copy with one distinct artifact:
+  // two identical replies in two turns both survive, neither hidden nor doubled.
+  expect(
+    store.items
+      .filter((i) => i.kind === "agent")
+      .map((i) => i.kind === "agent" && i.text),
+  ).toEqual(["Same.", "Same."]);
+});
+
+it("does not let one task's event hide an identical reply persisted in another task", () => {
+  const store = new ChatStore();
+  const reply = { agentName: "agent", parts: text("Hi.") };
+  store.load(
+    snapshot({
+      messages: [
+        { ...reply, taskId: "task-1", id: "db-1", author: MessageAuthor.AGENT },
+        { ...reply, taskId: "task-2", id: "db-2", author: MessageAuthor.AGENT },
+      ],
+      events: [
+        event(1, {
+          case: "messageCompleted",
+          value: { message: { ...reply, taskId: "task-1", id: "artifact-1" } },
+        }),
+      ],
+    }),
+  );
+  // task-2's reply has no event of its own; the task id in the key keeps task-1's
+  // event from consuming it, so it is still shown.
+  expect(store.items.filter((i) => i.kind === "agent")).toHaveLength(2);
+});

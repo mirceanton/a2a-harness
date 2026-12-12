@@ -7,6 +7,9 @@ Start with the [Checkpoint 1 deployment](checkpoint-1.md).
 Set these variables on the API. If either the endpoint or bucket is unset,
 the API still starts and the composer disables Attach.
 
+The API container needs a writable `/tmp` (for example, an `emptyDir` mount)
+for multipart uploads larger than 1 MiB.
+
 | Environment variable | Value or default |
 | --- | --- |
 | `HARNESS_S3_ENDPOINT` | `https://s3.eu-central-003.backblazeb2.com` |
