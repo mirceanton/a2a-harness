@@ -249,7 +249,7 @@ func TestApprovalSplit(t *testing.T) {
 	}
 	var doc map[string]any
 	// agent.yaml is ModelConfig + RemoteMCPServer + Agent; take the last doc.
-	dec := yaml.NewDecoder(bytes.NewReader(files["app/agent.yaml"]))
+	dec := yaml.NewDecoder(bytes.NewReader(files["agent.yaml"]))
 	for {
 		var v any
 		if err := dec.Decode(&v); err != nil {
@@ -275,5 +275,40 @@ func TestApprovalSplit(t *testing.T) {
 	free := tools[0].(map[string]any)["mcp"].(map[string]any)
 	if _, ok := free["requireApproval"]; ok {
 		t.Fatal("free binding must not set requireApproval")
+	}
+}
+
+// The repository has one Flux Kustomization: a bundle is plain objects plus a kustomize config, never a per-agent
+// Flux Kustomization, and identity objects stay prune-disabled.
+func TestBundleHasNoFluxKustomizationAndIsFlat(t *testing.T) {
+	agent, err := Agent(AgentInput{Name: "flat-agent", Description: "d", Instructions: "i"}, DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	team, err := Team(TeamInput{Name: "flat-team", Description: "d", Members: []Member{{Name: "flat-agent", Description: "d", Instructions: "i"}}}, DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, files := range map[string]Files{"agent": agent, "team": team} {
+		for path, content := range files {
+			if strings.Contains(path, "/") || path == "app.ks.yaml" {
+				t.Errorf("%s: %s: bundle files live directly in the directory", name, path)
+			}
+			if bytes.Contains(content, []byte("apiVersion: kustomize.toolkit.fluxcd.io")) {
+				t.Errorf("%s: %s: a Flux Kustomization must not be rendered", name, path)
+			}
+		}
+		kust := string(files["kustomization.yaml"])
+		if !strings.Contains(kust, "namespace: ai-agents") {
+			t.Errorf("%s: the kustomization must set the namespace itself:\n%s", name, kust)
+		}
+		for path := range files {
+			if path != "kustomization.yaml" && !strings.Contains(kust, "./"+path) {
+				t.Errorf("%s: kustomization does not list %s", name, path)
+			}
+		}
+		if !strings.Contains(string(files["identity.yaml"]), "kustomize.toolkit.fluxcd.io/prune: disabled") {
+			t.Errorf("%s: identity objects must stay prune-disabled", name)
+		}
 	}
 }

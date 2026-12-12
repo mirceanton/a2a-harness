@@ -63,6 +63,10 @@ func TestInvalidExamplesFail(t *testing.T) {
 		{"bad-icon", "not an absolute http(s) URL"},
 		{"missing-kind", "missing the harness.mirceanton.com/kind annotation"},
 		{"missing-template", "which is not in the repo"},
+		{"flux-kustomization-in-bundle", "single Flux Kustomization"},
+		{"not-in-aggregator", "is not listed in the aggregator"},
+		{"file-not-listed", "not listed in kustomization.yaml"},
+		{"missing-bundle-kustomization", "list the bundle's YAML files here"},
 	}
 	catalog := loadTestCatalog(t)
 	for _, tc := range cases {

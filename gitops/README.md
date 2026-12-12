@@ -17,37 +17,45 @@ PR. The app never touches the cluster: it opens PRs against the gitops repo
 
 ## Directory convention (owner's gitops repo)
 
-The app's GitHub App may only write under `agents/` and `teams/`. Each agent
-or team is one self-contained directory, mirroring the owner's per-app pattern
-(`apps/ai-agents/kagent-truenas/`):
+The app's GitHub App may only write under `agents/<name>/`, `teams/<name>/` and
+the two aggregators `agents/kustomization.yaml` and `teams/kustomization.yaml`.
+The repository has **one Flux Kustomization** for everything (plain CRDs applied
+together, `wait: false`, following `main`); the harness tracks each Agent's
+`Ready` itself. So an agent or team is plain objects in one flat directory, with
+no per-agent Flux Kustomization:
 
 ```
+agents/kustomization.yaml   # aggregator maintained by the app: - ./<name>
 agents/<name>/
-  kustomization.yaml        # applies only app.ks.yaml (namespace ai-agents)
-  app.ks.yaml               # Flux Kustomization: path ./agents/<name>/app,
-                            # targetNamespace ai-agents, dependsOn kagent,
-                            # substrate, agentgateway-app/models, ESO store,
-                            # keycloak-homelab (the proven list)
-  app/
-    kustomization.yaml      # the bundle below
-    identity.yaml           # Password+ES oidc, KeycloakClient (+exchange attr,
+  kustomization.yaml        # kustomize config: namespace ai-agents + the files below
+  identity.yaml             # Password+ES oidc, KeycloakClient (+exchange attr,
                             # act mapper), Webhook+ES token, role mappings
-    runtime.yaml            # worker SA, WorkerPool (gvisor), Harness
-    agent.yaml              # ModelConfig, RemoteMCPServers, Agent
-    credential-access.yaml  # credential-provider Role/Binding (+credentialRef)
-    prompt.configmap.yaml   # prompt.md
-teams/<name>/               # same, plus app/members.yaml (AgentTemplates)
+  runtime.yaml              # worker SA, WorkerPool (gvisor), Harness
+  agent.yaml                # ModelConfig, RemoteMCPServers, Agent
+  credential-access.yaml    # credential-provider Role/Binding (+credentialRef)
+  prompt.configmap.yaml     # prompt.md
+teams/kustomization.yaml    # aggregator, same shape
+teams/<name>/               # same, plus members.yaml (AgentTemplates)
 ```
 
-**Owner wiring (one-time):** add `- ./agents` and `- ./teams` to the kustomize
-tree that Flux already reconciles (e.g. next to `apps/ai-agents`), with
-`agents/kustomization.yaml` / `teams/kustomization.yaml` aggregators listing
-each directory. The app maintains those two aggregators (they are inside its
-write paths); every PR adds/removes one directory and one aggregator line.
-Each directory brings its own Flux Kustomization, so no per-agent Flux edits
-are needed. Identity/token objects carry `kustomize.toolkit.fluxcd.io/prune:
-disabled` (owner convention) — deleting an agent prunes its runtime but keeps
-the Keycloak client state; full removal deletes the client CR explicitly.
+There is no `app.ks.yaml`, no `app/` subdirectory and no `targetNamespace` or
+`dependsOn` per agent: the namespace is set by the directory's own
+`kustomization.yaml`, and cross-Kustomization ordering (Kagent, Substrate,
+AgentGateway, the ESO store, Keycloak) is the single Kustomization's concern.
+Objects an agent needs that are not ready yet resolve themselves (Kagent reports
+`ResolvedRefs`), which the app surfaces in the PR card.
+
+**Owner wiring (one-time):** the repository's root `kustomization.yaml` lists
+`./agents` and `./teams`, and the single Flux Kustomization builds the root.
+The app maintains the two aggregators; every PR adds or removes one directory
+and one aggregator line.
+
+**Pruning:** deleting a directory removes its objects from the single
+Kustomization's inventory, so Flux prunes them (Agent, ModelConfig, runtime,
+prompt, RBAC). The identity and token objects carry
+`kustomize.toolkit.fluxcd.io/prune: disabled` (owner convention), so Flux leaves
+the KeycloakClient, role mappings, the OIDC/token ExternalSecrets and generators
+in the cluster; remove them explicitly for a full cleanup.
 
 Names: Agent/ModelConfig `<name>`; KeycloakClient/WorkerPool/Harness
 `kagent-<name>`; worker SA `kagent-<name>-worker`; prompt `kagent-<name>-prompt`;
@@ -64,8 +72,11 @@ go run ./cmd/check -repo <gitops-repo> -paths agents,teams -catalog <catalog.jso
 go test ./...        # golden render tests + invalid-case table
 ```
 
-`cmd/check` verifies (with actionable `ERROR file: message` lines, exit 1):
-members exist in the repo and are agents, never teams (≤1 level; an agent with
+`cmd/check` verifies (with actionable `ERROR file: message` lines, exit 1): the
+single-Kustomization layout (no Flux `Kustomization` object or `app.ks.yaml` in
+an agent or team directory; every directory is listed in its root's aggregator,
+has a `kustomization.yaml`, and that file lists every YAML file of the
+directory, since an unlisted file would never be applied); members exist in the repo and are agents, never teams (≤1 level; an agent with
 `subAgent` tools or a template nesting another template also fails); every
 `subAgent` templateRef, mcp server ref, modelConfig and harnessRef resolves in
 the repo; catalog servers exist and unknown tools warn-and-skip; credential

@@ -2,7 +2,9 @@ name: GitOps validate
 
 # Reusable validation for the gitops repo (homelab-gitops):
 #   uses: mirceanton/a2a-harness/.github/workflows/gitops-validate.yml@main
-# Runs the semantic checker (members exist and are not teams, MCP servers /
+# Runs the semantic checker (single-Kustomization layout: no Flux Kustomization
+# or app.ks.yaml in agent directories, every directory in its aggregator and its
+# own kustomization.yaml; members exist and are not teams, MCP servers /
 # tools / credential references exist, names unique, annotations well-formed)
 # and kubeconform against the Kagent + Keycloak-operator + external-secrets
 # CRD schemas bundled with a2a-harness (or a caller-provided schema location).

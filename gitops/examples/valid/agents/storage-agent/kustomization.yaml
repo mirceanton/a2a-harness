@@ -1,7 +1,12 @@
-# Top-level kustomization: applies only the Flux Kustomization below; the
-# bundle itself is reconciled by Flux from ./app (owner's per-app pattern).
+# Kustomize config for this bundle. The repository's single Flux Kustomization
+# builds ./agents and ./teams; each directory brings its own objects, so the
+# namespace lives here (no per-agent Flux Kustomization, no targetNamespace).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ai-agents
 resources:
-  - ./app.ks.yaml
+  - ./identity.yaml
+  - ./runtime.yaml
+  - ./agent.yaml
+  - ./credential-access.yaml
+  - ./prompt.configmap.yaml

@@ -144,6 +144,7 @@ func Run(opts Options) ([]Issue, error) {
 		return nil, err
 	}
 	r.checkObjects()
+	r.checkLayout()
 	return r.issues, nil
 }
 
@@ -266,6 +267,8 @@ func (r *runner) add(o *object) {
 		r.idx.harnesses[o.key()] = true
 	case o.kind == "Secret":
 		r.idx.secrets[o.name] = true
+	case o.kind == "Kustomization" && strings.HasPrefix(o.apiVersion, "kustomize.toolkit.fluxcd.io/"):
+		r.errorf(o.file, "Flux Kustomization %s: agent and team directories are applied by the repository's single Flux Kustomization; remove this per-agent Kustomization (no app.ks.yaml)", o.key())
 	}
 }
 
@@ -593,4 +596,103 @@ func refNS(ref map[string]any, fallback string) string {
 		return ns
 	}
 	return fallback
+}
+
+// checkLayout enforces the single-Kustomization layout: every directory under a manifest root is listed in the
+// root's kustomization.yaml aggregator, has its own kustomization.yaml, and that kustomization lists every YAML file
+// of the directory (a file it does not list would never be applied).
+func (r *runner) checkLayout() {
+	for _, root := range r.opts.Paths {
+		abs := filepath.Join(r.opts.Repo, root)
+		entries, err := os.ReadDir(abs)
+		if err != nil {
+			continue
+		}
+		listed, haveAggregator := kustomizeResources(filepath.Join(abs, "kustomization.yaml"))
+		inAggregator := map[string]bool{}
+		for _, res := range listed {
+			inAggregator[strings.TrimSuffix(strings.TrimPrefix(res, "./"), "/")] = true
+		}
+		dirs := map[string]bool{}
+		for _, e := range entries {
+			if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || !hasYAML(filepath.Join(abs, e.Name())) {
+				continue
+			}
+			dirs[e.Name()] = true
+			rel := filepath.ToSlash(filepath.Join(root, e.Name()))
+			if !haveAggregator {
+				r.errorf(filepath.ToSlash(filepath.Join(root, "kustomization.yaml")), "missing: the single Flux Kustomization builds %s through this file; list ./%s in it", root, e.Name())
+				haveAggregator = true // one message per root
+			} else if !inAggregator[e.Name()] {
+				r.errorf(filepath.ToSlash(filepath.Join(root, "kustomization.yaml")), "%s/ is not listed in the aggregator, so Flux would never apply it; add `- ./%s`", rel, e.Name())
+			}
+			r.checkBundle(rel, filepath.Join(abs, e.Name()))
+		}
+		for name := range inAggregator {
+			if !dirs[name] {
+				if _, err := os.Stat(filepath.Join(abs, name)); err != nil {
+					r.errorf(filepath.ToSlash(filepath.Join(root, "kustomization.yaml")), "lists ./%s, which does not exist", name)
+				}
+			}
+		}
+	}
+}
+
+// checkBundle verifies one agent or team directory's own kustomization.
+func (r *runner) checkBundle(rel, abs string) {
+	covered := map[string]bool{}
+	var walk func(dir string, depth int) bool
+	walk = func(dir string, depth int) bool {
+		res, ok := kustomizeResources(filepath.Join(dir, "kustomization.yaml"))
+		if !ok {
+			return false
+		}
+		covered[filepath.Join(dir, "kustomization.yaml")] = true
+		for _, item := range res {
+			p := filepath.Join(dir, filepath.FromSlash(item))
+			if st, err := os.Stat(p); err == nil && st.IsDir() {
+				if depth < 3 {
+					walk(p, depth+1)
+				}
+				continue
+			}
+			covered[p] = true
+		}
+		return true
+	}
+	if !walk(abs, 0) {
+		r.errorf(rel+"/kustomization.yaml", "missing: list the bundle's YAML files here (namespace: ai-agents) so the single Flux Kustomization can build %s/", rel)
+		return
+	}
+	_ = filepath.WalkDir(abs, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || (filepath.Ext(p) != ".yaml" && filepath.Ext(p) != ".yml") || covered[p] {
+			return nil
+		}
+		r.errorf(r.rel(p), "not listed in kustomization.yaml, so Flux would never apply it")
+		return nil
+	})
+}
+
+func hasYAML(dir string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && (filepath.Ext(p) == ".yaml" || filepath.Ext(p) == ".yml") {
+			found = true
+		}
+		return nil
+	})
+	return found
+}
+
+// kustomizeResources reads the resources list of a kustomization.yaml; ok is false when the file is missing.
+func kustomizeResources(file string) ([]string, bool) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, false
+	}
+	var doc struct {
+		Resources []string `yaml:"resources"`
+	}
+	_ = yaml.Unmarshal(data, &doc)
+	return doc.Resources, true
 }
