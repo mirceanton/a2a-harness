@@ -110,6 +110,16 @@ type ConnectedApp struct {
 	AddedAt        pgtype.Timestamptz `json:"added_at"`
 	LastUsedAt     pgtype.Timestamptz `json:"last_used_at"`
 	RejectedAt     pgtype.Timestamptz `json:"rejected_at"`
+	AccountName    string             `json:"account_name"`
+}
+
+type Credential struct {
+	OwnerID    pgtype.UUID        `json:"owner_id"`
+	AppID      string             `json:"app_id"`
+	KekID      string             `json:"kek_id"`
+	WrappedDek []byte             `json:"wrapped_dek"`
+	Ciphertext []byte             `json:"ciphertext"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Message struct {

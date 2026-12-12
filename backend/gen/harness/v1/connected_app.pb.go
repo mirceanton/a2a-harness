@@ -137,8 +137,10 @@ type ConnectedApp struct {
 	AddedAt         *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
 	LastUsedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	RejectedAt      *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=rejected_at,json=rejectedAt,proto3" json:"rejected_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Account name the provider reported for the token (for example the GitHub login); empty until known.
+	AccountName   string `protobuf:"bytes,12,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectedApp) Reset() {
@@ -246,6 +248,13 @@ func (x *ConnectedApp) GetRejectedAt() *timestamppb.Timestamp {
 		return x.RejectedAt
 	}
 	return nil
+}
+
+func (x *ConnectedApp) GetAccountName() string {
+	if x != nil {
+		return x.AccountName
+	}
+	return ""
 }
 
 // ListConnectedAppsRequest requests a page of configured apps.
@@ -833,7 +842,7 @@ var File_harness_v1_connected_app_proto protoreflect.FileDescriptor
 const file_harness_v1_connected_app_proto_rawDesc = "" +
 	"\n" +
 	"\x1eharness/v1/connected_app.proto\x12\n" +
-	"harness.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xec\x03\n" +
+	"harness.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x04\n" +
 	"\fConnectedApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -848,7 +857,8 @@ const file_harness_v1_connected_app_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12;\n" +
 	"\vrejected_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"rejectedAt\"V\n" +
+	"rejectedAt\x12!\n" +
+	"\faccount_name\x18\f \x01(\tR\vaccountName\"V\n" +
 	"\x18ListConnectedAppsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
