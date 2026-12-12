@@ -69,17 +69,17 @@ apps:
     name: GitHub
     description: Repos, issues and pull requests as you
     credentialType: OAUTH            # OAUTH (Connect button) or TOKEN (pasted token)
-    mcpServers: [github]             # MCP servers (AgentGateway targets) whose credential mode is "user"; one server, one app
+    mcpServers: [github-user]        # MCP servers (AgentGateway targets) whose credential mode is "user"; one server, one app
     authScheme: Bearer               # optional, default Bearer: the Authorization scheme T25 injects
     oauth:                           # OAUTH apps only
       authorizeURL: https://github.com/login/oauth/authorize
       tokenURL: https://github.com/login/oauth/access_token
-      scopes: [repo, read:org]
+      # scopes: [repo, read:org]    # OAuth Apps only. A GitHub App ignores scopes (its permissions apply), so none here
       pkce: true                     # S256 code challenge
     test:                            # the request that proves a token works
       url: https://api.github.com/user
       accountField: login            # JSON field shown as the account name
-      scopesHeader: X-OAuth-Scopes   # response header listing the token's scopes (optional)
+      scopesHeader: X-OAuth-Scopes   # response header listing the token's scopes (optional; GitHub Apps send none)
       headers: {Accept: application/vnd.github+json}   # optional extra request headers
   - id: grafana
     name: Grafana
@@ -92,15 +92,22 @@ Unknown keys, duplicate ids, a server listed under two apps, and non-http(s) URL
 
 **One source of truth for the credential mode.** The mode (`agent` or `user`) of each MCP server is read from the AgentGateway policies in Git (the access module). The catalog only says which app serves a user-mode server. `Catalog.CrossCheck(modes)` compares the two and reports a catalog server that is missing or not in user mode, and a user-mode server no app serves; T25 runs it where it reads the modes.
 
-## Creating the GitHub OAuth App
+## GitHub: reuse the existing GitHub App (`mr-borboto`)
 
-1. GitHub → *Settings → Developer settings → OAuth Apps → New OAuth App* (under your account or an organisation).
-2. Application name `harness`; Homepage URL `https://harness.home.mirceanton.com`; **Authorization callback URL `https://harness.home.mirceanton.com/api/connected-apps/oauth/callback`** (it must match `{HARNESS_PUBLIC_URL}/api/connected-apps/oauth/callback` exactly). Leave device flow off.
-3. Register, copy the **Client ID**, *Generate a new client secret* and copy it (shown once).
-4. 1Password: item `Harness - GitHub OAuth` with fields `client_id` and `client_secret`. An ExternalSecret maps them to a Secret `harness-github-oauth`, mounted as files and read through `HARNESS_CONNECTED_APP_GITHUB_CLIENT_ID_FILE` and `HARNESS_CONNECTED_APP_GITHUB_CLIENT_SECRET_FILE`.
-5. The `scopes` in the catalog are what users are asked to grant; `repo read:org` lets the GitHub MCP server read and write on the user's behalf. Narrow them to taste.
+Decision: no new OAuth App. The GitHub App that the GitHub MCP server and Hermes already use (App ID `900136`, installation `53131225`; home-ops `apps/development/github-mcp/app/`) also issues **user access tokens** (user-to-server): the same `https://github.com/login/oauth/authorize` and `/login/oauth/access_token` endpoints, with the app's Client ID and a client secret. Differences from an OAuth App, all handled by the store:
 
-OAuth Apps issue tokens that do not expire and no refresh token. A **GitHub App** (user-to-server tokens, 8-hour expiry with refresh tokens) also works with this catalog entry: the store refreshes access tokens a minute before they expire, under a row lock so two replicas never spend the same refresh token, and marks the app Expired when the provider refuses the refresh.
+- **Scopes are ignored.** A user token's permissions are the app's permissions intersected with what the user can do, so the catalog entry has no `scopes` and the authorize URL carries no `scope` parameter. The Connected apps tab therefore shows no scopes for GitHub.
+- **Tokens expire.** With "Expire user authorization tokens" on, an access token lasts 8 hours and comes with a refresh token valid 6 months (`expires_in`, `refresh_token`, `refresh_token_expires_in`). The store refreshes a minute before expiry; GitHub **rotates** the refresh token on every use and the new one is stored. A refresh the provider refuses with `bad_refresh_token` or `invalid_grant` (revoked or expired) marks the app Expired. GitHub answers OAuth errors with HTTP 200 and an `error` field; this is handled (tested), and other refusals (for example a wrong client secret) fail the lookup with a 500 and expire nobody.
+- **PKCE (S256)** is supported and on in the example.
+- The app's existing installation-token use (the agent credential) is untouched.
+
+Owner steps:
+
+1. **GitHub App settings** (*Settings → Developer settings → GitHub Apps → mr-borboto → Edit*): under *Identifying and authorizing users* add the **Callback URL** `https://harness.home.mirceanton.com/api/connected-apps/oauth/callback` (it must match `{HARNESS_PUBLIC_URL}/api/connected-apps/oauth/callback` exactly; the list may keep other URLs); make sure **Expire user authorization tokens** is checked; *Generate a new client secret* and copy it (shown once); note the **Client ID** (`Iv23…`). "Request user authorization (OAuth) during installation" is irrelevant. Check the app's *Permissions* cover what the GitHub MCP tools need for users (a user token can do nothing the app lacks) and that the app is installed on the accounts or repositories users work in.
+2. **1Password** (proposal): a new item **`Harness - GitHub App OAuth`** in vault `kubernetes-home-ops-manual` with fields `client_id` and `client_secret`. Do not touch `Renovate Operator - GitHub App PEM`. An ExternalSecret maps them to a Secret `harness-github-oauth`, mounted as files and read through `HARNESS_CONNECTED_APP_GITHUB_CLIENT_ID_FILE` and `HARNESS_CONNECTED_APP_GITHUB_CLIENT_SECRET_FILE` (the catalog id is `github`).
+3. **Do not switch the existing GitHub MCP route to user mode.** Replacing the `backend.auth.secretRef` of backend `github-mcp` with the credential hook changes who the server acts as for **every** caller (Hermes, the repo-engineer agent). The safe path, used below: a second backend and route `/mcp/github-user` (target `github-user`, role `mcp.github-user`) in user mode for the harness, on the same GitHub MCP Service. The catalog entry therefore lists `mcpServers: [github-user]`, and the chat's MCP picker offers `github-user` for tools that act as the user.
+
+Setting the catalog entry up with an **OAuth App** instead still works: add `scopes`, and expect non-expiring tokens without a refresh token.
 
 ## Behaviour
 
@@ -186,9 +193,9 @@ The existing ClusterRole `harness` already lets the API read `agentgatewaypolici
 1. **1Password:** add field `extauth_secret` (`openssl rand -hex 32`) to `Harness - Keys`. Two ExternalSecrets read it: the harness one (env `HARNESS_EXTAUTH_SECRET`, file or key) and one in the namespace of the Flux Kustomization that applies the user-mode MCP manifests, exposing it as key `HARNESS_EXTAUTH_SECRET`.
 2. **Harness release (`ai`):** the secret above, the T24 settings, the catalog ConfigMap, and the container port `8082` named `hook` on the API controller (no change to the public Service or HTTPRoute).
 3. **Objects from `examples/agentgateway/mcp/`:** `credential-service.yaml` (Service `harness-credentials` on 8082 selecting the API pods, plus a NetworkPolicy that admits only the gateway pods `gateway.networking.k8s.io/gateway-name=agentgateway` in `ai-system`; it complements the existing `harness-web` policy, which admits only the public gateway on 8080) and `referencegrant-credentials.yaml` (in `ai`, `from` each namespace with a user-mode policy: `ai-system`, `development`).
-4. **Switch GitHub MCP to user mode:** replace the policy `github-mcp` in `development` with `user-credential-github.yaml`: it removes `backend.auth.secretRef` (the agent's key, secret `github-mcp-secret`) and adds `backend.extAuth`, keeping the `mcp.authorization` rule. One backend, one mode. The Flux Kustomization applying it needs `postBuild.substituteFrom` the Secret from step 1 (the policy contains `${HARNESS_EXTAUTH_SECRET}`; CEL cannot read a Secret). The GitHub server runs in HTTP mode (`github-mcp-server http`), which takes the token from each request's `Authorization` header, so it works with the injected header; if you rely on a server-wide token in the pod, it must not be set. Add `github` to the catalog `mcpServers` (done in the T24 example).
+4. **Add the user-mode GitHub route (the existing one stays):** apply `user-credential-github.yaml` in `development`: backend `github-user-mcp` (same GitHub MCP Service as `github-mcp`), route `/mcp/github-user`, a policy with `backend.extAuth` and the same `mcp.authorization` rule, and the role `mcp.github-user` (map it to the same group as `mcp.github` with a `KeycloakRoleMapping`, for example `/development`). `/mcp/github`, the `github-mcp` policy and its app installation token (`github-mcp-secret`) are not modified; Hermes and the repo-engineer agent keep acting as the GitHub App. The Flux Kustomization applying the new file needs `postBuild.substituteFrom` of a Secret in its own namespace carrying `HARNESS_EXTAUTH_SECRET` (the policy contains `${HARNESS_EXTAUTH_SECRET}`; CEL cannot read a Secret; no Kustomization in home-ops uses substitution yet). The GitHub server runs in HTTP mode (`github-mcp-server http`), which takes the token from each request's `Authorization` header, so it works with the injected user token. Add `{"id":"github-user","name":"GitHub (as you)","description":"Repos, issues and pull requests as your own GitHub account","credentialMode":"user"}` to `HARNESS_GENERIC_MCP_SERVERS` (the chat's MCP picker); its `credentialMode` must say `user`, like the gateway policy.
 5. **Egress:** harness pods (api, worker) to `github.com` and `api.github.com` (443) for OAuth and Test, if the namespace restricts egress. Agent calls to the GitHub MCP server stay as they are.
-6. Roles are unchanged: users still need `mcp.github` (or per-tool roles) in Keycloak.
+6. Users need the Keycloak role `mcp.github-user` (or per-tool roles `tool.github-user.<tool>`).
 
 ## Live check
 
@@ -196,5 +203,5 @@ The existing ClusterRole `harness` already lets the API read `agentgatewaypolici
 2. As a user who has **not** connected: call `initialize` on `https://mcp-gw.home.mirceanton.com/mcp/echo-user` with an agent's exchanged token. Expect `403`, `x-harness-error: not_connected` and the JSON body with `connect_url`.
 3. Connect the app (Profile → Connected apps, pasted token). Call `tools/call whoami` within ~1 s (the denial was not cached): `sha256_prefix` equals `printf %s "$TOKEN" | sha256sum | cut -c1-12` and `scheme` is `Bearer`.
 4. Scale the API to 0 (or stop the hook): the next call returns `500` with JSON-RPC `-32603`, and the echo server logs no request.
-5. Switch GitHub MCP (step 4 above), connect GitHub with OAuth, and ask a chat agent to call a GitHub tool: it acts as you. A user without a token gets the Connect prompt. Revoke the grant on GitHub, call a tool, and see Reconnect; the app shows Expired within about a minute (or press Test).
+5. With the GitHub route from step 4 applied and the catalog entry `mcpServers: [github-user]`, connect GitHub (GitHub App user token) and ask a chat agent using `github-user` to call a GitHub tool such as `get_me`: it returns you, not `mr-borboto[bot]`, while `/mcp/github` still acts as the app. A user without a token gets the Connect prompt. Revoke the authorization on GitHub (*Settings → Applications → Authorized GitHub Apps*), call a tool, and see Reconnect; the app shows Expired within about a minute (or press Test).
 6. Grep the gateway, hook and echo logs for the token: no hit.
