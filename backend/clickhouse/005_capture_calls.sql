@@ -8,7 +8,6 @@ SELECT
         nullIf(SpanAttributes['agw.ai.original_model'], ''),
         SpanAttributes['gen_ai.request.model']
     ) AS model,
-    SpanAttributes['harness.actor'] AS actor,
     toUInt64OrZero(SpanAttributes['gen_ai.usage.input_tokens']) AS input_tokens,
     toUInt64OrZero(SpanAttributes['gen_ai.usage.output_tokens']) AS output_tokens
 FROM telemetry.otel_traces

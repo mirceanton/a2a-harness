@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextvars
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 import httpx2
@@ -12,6 +13,8 @@ from google.adk.agents import BaseAgent, LlmAgent
 from google.adk.tools.mcp_tool.mcp_session_manager import StreamableHTTPConnectionParams
 from google.adk.tools.mcp_tool.mcp_toolset import McpToolset
 from kagent.adk.models._openai import BaseOpenAI
+from opentelemetry import context as otel_context
+from opentelemetry import trace
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from pydantic import ConfigDict, Field
 
@@ -32,6 +35,23 @@ class Turn:
 
 current_turn: contextvars.ContextVar[Turn | None] = contextvars.ContextVar("generic_agent_turn", default=None)
 trace_context = TraceContextTextMapPropagator()
+
+
+def trace_from_headers(headers: Any) -> otel_context.Context | None:
+    """The caller's W3C trace context from the request headers/metadata Kagent hands to the executor.
+
+    Kagent's own instrumentation only extracts it when a trace or metric exporter is enabled, which the worker pools
+    switch off; reading the header here keeps usage attribution independent of that. A current valid span (set by
+    the instrumentation) wins; baggage is never taken.
+    """
+    if not isinstance(headers, dict) or trace.get_current_span().get_span_context().is_valid:
+        return None
+    carrier = {k.lower(): v for k, v in headers.items() if isinstance(k, str) and isinstance(v, str)}
+    wanted = {k: carrier[k] for k in ("traceparent", "tracestate") if k in carrier}
+    if "traceparent" not in wanted:
+        return None
+    ctx = trace_context.extract(wanted)
+    return ctx if trace.get_current_span(ctx).get_span_context().is_valid else None
 
 
 async def forward_trace(request: httpx.Request | httpx2.Request) -> None:

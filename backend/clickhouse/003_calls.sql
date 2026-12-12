@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS harness_usage.model_calls
     span_id String,
     called_at DateTime64(9, 'UTC'),
     model LowCardinality(String),
-    actor LowCardinality(String),
     input_tokens UInt64,
     output_tokens UInt64
 )

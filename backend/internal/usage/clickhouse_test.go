@@ -67,7 +67,7 @@ func TestClickHouseUsage(t *testing.T) {
 			'POST /v1/chat/completions', {kind:String}, 'agentgateway', map(
 			'agw.ai.original_model', {model:String}, 'gen_ai.request.model', 'upstream',
 			'gen_ai.usage.input_tokens', '11', 'gen_ai.usage.output_tokens', '35',
-			'http.response.status_code', '200', 'harness.actor', 'kagent-member')`,
+			'http.response.status_code', '200')`,
 			map[string]string{"trace": id, "span": span, "model": model, "kind": kind, "at": stamp.Format(time.DateTime)})
 	}
 	// Member call arrives first and is retried by the exporter. Gateway client

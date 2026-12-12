@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -137,8 +139,8 @@ func queryRows[T any](ctx context.Context, db queryDB, sql string, params map[st
 	}
 }
 
-// Configured returns nil if usage is disabled. Apply the schema before
-// registering the API, using the same "auto migrate" setting as Postgres.
+// Configured returns nil if usage is disabled. The schema is applied on first use with the same "auto migrate"
+// setting as Postgres.
 func Configured(ctx context.Context, conf *config.Config) (*Service, error) {
 	endpoint, err := config.String("CLICKHOUSE_URL")
 	if err != nil || endpoint == "" {
@@ -156,10 +158,47 @@ func Configured(ctx context.Context, conf *config.Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	q := Querier(newQuerier(client, conf.UsageModelPrices))
 	if conf.MigrateOnStart("api") {
-		if err := client.Migrate(ctx); err != nil {
-			return nil, err
-		}
+		// The schema reads telemetry.otel_traces, which the collector creates on its first export, and ClickHouse
+		// may be down at start: applying it lazily keeps usage's availability from gating the whole API.
+		q = &migrating{Querier: q, migrate: client.Migrate}
 	}
-	return New(newQuerier(client, conf.UsageModelPrices)), nil
+	return New(q), nil
+}
+
+// migrating applies the schema before the first query that succeeds in doing so, retrying after a failure.
+type migrating struct {
+	Querier
+	migrate func(context.Context) error
+	mu      sync.Mutex
+	done    bool
+}
+
+func (m *migrating) prepare(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.done {
+		return nil
+	}
+	if err := m.migrate(ctx); err != nil {
+		slog.Warn("usage schema is not applied yet", "error", err)
+		return err
+	}
+	m.done = true
+	return nil
+}
+
+func (m *migrating) Range(ctx context.Context, owner uuid.UUID, start, end time.Time) ([]Group, error) {
+	if err := m.prepare(ctx); err != nil {
+		return nil, err
+	}
+	return m.Querier.Range(ctx, owner, start, end)
+}
+
+func (m *migrating) Activity(ctx context.Context, owner uuid.UUID, year int) ([]Day, error) {
+	if err := m.prepare(ctx); err != nil {
+		return nil, err
+	}
+	return m.Querier.Activity(ctx, owner, year)
 }

@@ -1,11 +1,21 @@
 # Usage storage
 
-The API applies the embedded numbered SQL statements in order when ClickHouse
-is configured and automatic migrations are enabled. The worker does not need
-a ClickHouse login. The deployer provisions the user and grants on
-`harness_usage.*` and SELECT on `telemetry.otel_traces`; the collector must have
-created `otel_traces` before the first migration. Keep the statements idempotent
-and add a new file to evolve the schema.
+The API applies the embedded numbered SQL statements in order, on the first
+usage request, when ClickHouse is configured and automatic migrations are
+enabled; a failure (ClickHouse down, `otel_traces` not created yet by the
+collector) makes that request "unavailable" and is retried on the next one, it
+never stops the API from starting. The worker does not need a ClickHouse login.
+The deployer provisions the user with exactly:
+
+```sql
+GRANT SELECT, INSERT, CREATE DATABASE, CREATE TABLE, CREATE VIEW, DROP TABLE ON harness_usage.* TO harness_usage;
+GRANT SELECT ON telemetry.otel_traces TO harness_usage;
+```
+
+The views are created with the default `SQL SECURITY DEFINER`, so the
+collector's own user needs nothing beyond its INSERT on `otel_traces`: the
+capture views write as the harness user. Keep the statements idempotent and add
+a new file to evolve the schema.
 
 The collector retains the original spans for seven days. The two insert-time
 views persist only the fields needed for usage for 400 days. A gateway span
@@ -41,3 +51,20 @@ window. Usage totals include unpriced requests, but their cost contribution
 is zero. Set the rates for every billed alias before using spend as an
 estimate. Updating a rate changes historical estimates; these figures are
 not a provider invoice.
+
+## Checking attribution
+
+Usage counts only gateway model calls whose trace was started by the
+Harness backend (the `harness.a2a` span). If the agent runtime drops the
+`traceparent` it receives, the call is recorded by the gateway but cannot be
+assigned to a chat. This lists model spans that no Harness span claims, per
+day, which should stay near zero for traffic that comes from chats (scheduled
+agents and other clients legitimately appear here too):
+
+```sql
+SELECT toDate(called_at) AS day, count() AS unattributed
+FROM harness_usage.model_calls FINAL
+WHERE trace_id NOT IN (SELECT trace_id FROM harness_usage.trace_owners)
+  AND called_at < now() - INTERVAL 10 MINUTE
+GROUP BY day ORDER BY day DESC
+```

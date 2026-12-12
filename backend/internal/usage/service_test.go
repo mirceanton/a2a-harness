@@ -83,3 +83,30 @@ func TestUsageErrors(t *testing.T) {
 		t.Fatalf("upstream errors must stay private: %v", err)
 	}
 }
+
+func TestMigratingRetriesUntilTheSchemaIsApplied(t *testing.T) {
+	var attempts int
+	inner := fakeQuerier{
+		rangeQuery:    func(uuid.UUID, time.Time, time.Time) ([]Group, error) { return nil, nil },
+		activityQuery: func(uuid.UUID, int) ([]Day, error) { return nil, nil },
+	}
+	m := &migrating{Querier: inner, migrate: func(context.Context) error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("otel_traces does not exist yet")
+		}
+		return nil
+	}}
+	svc := New(m)
+	if _, err := svc.Get(t.Context(), uuid.New(), &harnessv1.GetUsageRequest{}); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("first request must be unavailable while the schema is missing, got %v", err)
+	}
+	for range 2 {
+		if _, err := svc.Get(t.Context(), uuid.New(), &harnessv1.GetUsageRequest{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if attempts != 2 {
+		t.Fatalf("migration ran %d times, want 2 (one failure, one success, then never again)", attempts)
+	}
+}

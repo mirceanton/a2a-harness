@@ -15,8 +15,9 @@ from google.protobuf.struct_pb2 import Value
 from kagent.adk._agent_executor import A2aAgentExecutor, A2aAgentExecutorConfig
 from kagent.adk._bearer_token import extract_bearer_token
 from kagent.core.a2a import now_timestamp
+from opentelemetry import context as otel_context
 
-from .agent import Turn, build_toolset, current_turn
+from .agent import Turn, build_toolset, current_turn, trace_from_headers
 from .attachments import normalize_message
 from .errors import MCP_UNAVAILABLE, UNAUTHENTICATED, HarnessError
 from .exchange import TokenExchanger
@@ -85,9 +86,13 @@ class GenericAgentExecutor(A2aAgentExecutor):
             return
         logger.info("turn model=%s mcp_servers=%s", turn.config.model, list(turn.config.mcp_servers))
         reset = current_turn.set(turn)
+        incoming = trace_from_headers(getattr(context.call_context, "state", {}).get("headers", {}))
+        detach = otel_context.attach(incoming) if incoming is not None else None
         try:
             await super().execute(context, _ErrorReportingQueue(event_queue, sink))
         finally:
+            if detach is not None:
+                otel_context.detach(detach)
             current_turn.reset(reset)
 
     async def _prepare(self, context: RequestContext, sink: ErrorSink) -> Turn:
