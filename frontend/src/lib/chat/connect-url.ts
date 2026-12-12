@@ -5,13 +5,13 @@
  * Moved out of Notice.svelte (T17) so the T26 Connect prompt shares the check.
  */
 export function safeConnectHref(connectUrl: string, fallback: string): string {
-  if (connectUrl.startsWith("/")) {
+  // The credential hook sends an absolute URL on the public origin (T25), the chat a plain path.
+  // Either is accepted when, parsed the way the browser parses it, it stays on this origin.
+  if (connectUrl.startsWith("/") || /^https?:\/\//i.test(connectUrl)) {
     try {
-      if (
-        new URL(connectUrl, window.location.origin).origin ===
-        window.location.origin
-      ) {
-        return connectUrl;
+      const url = new URL(connectUrl, window.location.origin);
+      if (url.origin === window.location.origin) {
+        return url.pathname + url.search + url.hash;
       }
     } catch {
       // not a usable URL: fall back
@@ -20,7 +20,19 @@ export function safeConnectHref(connectUrl: string, fallback: string): string {
   return fallback;
 }
 
-/** Full-page redirect, used for the OAuth authorization URL. */
+/**
+ * Full-page redirect to the provider's authorization URL, as the server returned it. Only http(s) is
+ * followed: a javascript: or data: URL there would run in this page's origin.
+ */
 export function redirect(url: string): void {
-  window.location.assign(url);
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new Error("The server returned an unusable authorization URL.");
+  }
+  if (target.protocol !== "https:" && target.protocol !== "http:") {
+    throw new Error("The server returned an unusable authorization URL.");
+  }
+  window.location.assign(target.href);
 }

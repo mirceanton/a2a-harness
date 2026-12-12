@@ -57,7 +57,9 @@
   onMount(() => {
     if (startOpen && app.credentialType === CredentialType.TOKEN)
       formOpen = true;
-    if (autoConnect && oauth) void connect();
+    // Never re-run the provider flow for an app that is already connected (a stale link or prompt).
+    if (autoConnect && oauth && app.status !== ConnectedAppStatus.CONNECTED)
+      void connect();
   });
 
   async function connect() {
@@ -110,11 +112,12 @@
       };
       if (saved.app) onchanged?.(saved.app);
       formOpen = false;
-      token = "";
       note = "";
     } catch (e) {
       error = connectedAppError(e);
     } finally {
+      // Write-only: whatever the outcome, the pasted token does not stay in the page's state.
+      token = "";
       busy = false;
     }
   }

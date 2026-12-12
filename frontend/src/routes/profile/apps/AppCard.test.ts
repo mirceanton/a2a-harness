@@ -375,6 +375,23 @@ describe("AppCard", () => {
     // The form stays open so the user can paste another token.
     expect(screen.getByLabelText("Long-lived access token")).toBeTruthy();
     expect(document.body.textContent).not.toContain("bad-token");
+    // Even after a refusal the pasted token is gone from the input.
+    expect(
+      (screen.getByLabelText("Long-lived access token") as HTMLInputElement)
+        .value,
+    ).toBe("");
+  });
+
+  it("the token field is a password input with autocomplete off", async () => {
+    render(AppCard, {
+      app: tokenApp({ status: ConnectedAppStatus.NOT_CONNECTED }),
+      startOpen: true,
+    });
+    const input = (await screen.findByLabelText(
+      "Long-lived access token",
+    )) as HTMLInputElement;
+    expect(input.type).toBe("password");
+    expect(input.autocomplete).toBe("off");
   });
 
   it("surfaces AlreadyExists and FailedPrecondition from the backend", async () => {

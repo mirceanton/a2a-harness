@@ -215,6 +215,7 @@
 
   /** T26 Connect prompt Retry: resend the last user message after connecting. */
   async function retry() {
+    if (sending) return; // a double click must not send the message twice
     const last = [...store.items]
       .reverse()
       .find((i) => i.kind === "user" && i.text);

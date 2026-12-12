@@ -26,6 +26,15 @@
     unavailable: "The credential store is unavailable. Try again later.",
   };
 
+  /** #<id> entry point; a malformed escape must not break the page. */
+  function hashId(hash: string): string {
+    try {
+      return decodeURIComponent(hash.slice(1));
+    } catch {
+      return "";
+    }
+  }
+
   let apps = $state<ConnectedApp[]>([]);
   let loading = $state(true);
   let error = $state("");
@@ -36,23 +45,20 @@
     const params = page.url.searchParams;
     const connectedId = params.get("connected") ?? "";
     const oauthError = params.get("error") ?? "";
-    const connectId =
-      params.get("connect") ?? decodeURIComponent(page.url.hash.slice(1));
+    const connectId = params.get("connect") ?? hashId(page.url.hash);
     if (connectedId || oauthError || connectId) {
       // One-shot params: strip them so a refresh does not replay the banner.
       replaceState("/profile/apps", {});
     }
     focusId = connectId;
     await refresh();
-    if (connectedId)
-      banner = {
-        kind: "ok",
-        text: `${apps.find((a) => a.id === connectedId)?.name ?? connectedId} connected.`,
-      };
+    // Banner text comes from fixed strings and the catalog, never from the URL.
+    const done = apps.find((a) => a.id === connectedId);
+    if (done) banner = { kind: "ok", text: `${done.name} connected.` };
     if (oauthError)
       banner = {
         kind: "err",
-        text: OAUTH_ERRORS[oauthError] ?? `Connection failed (${oauthError}).`,
+        text: OAUTH_ERRORS[oauthError] ?? "The connection failed. Try again.",
       };
   });
 
@@ -64,6 +70,14 @@
     } finally {
       loading = false;
     }
+  }
+
+  /** ?connect= names an app, or the MCP server the chat's Connect prompt knows (ChatError.app_id). */
+  function focuses(app: ConnectedApp): boolean {
+    return (
+      focusId !== "" &&
+      (app.id === focusId || app.mcpServerIds.includes(focusId))
+    );
   }
 
   function changed(app: ConnectedApp) {
@@ -120,9 +134,9 @@
           {app}
           onchanged={changed}
           onremoved={removed}
-          startOpen={focusId === app.id &&
+          startOpen={focuses(app) &&
             app.credentialType === CredentialType.TOKEN}
-          autoConnect={focusId === app.id &&
+          autoConnect={focuses(app) &&
             app.credentialType === CredentialType.OAUTH}
         />
       {:else}

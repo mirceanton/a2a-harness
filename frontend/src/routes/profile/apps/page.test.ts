@@ -102,7 +102,7 @@ describe("Connected apps tab", () => {
       ["provider_error", "provider reported an error"],
       ["exchange_failed", "Could not complete the connection"],
       ["unavailable", "credential store is unavailable"],
-      ["something_new", "Connection failed (something_new)."],
+      ["something_new", "The connection failed. Try again."],
     ];
     for (const [code, message] of cases) {
       nav.url = new URL(`http://localhost/profile/apps?error=${code}`);
@@ -111,6 +111,51 @@ describe("Connected apps tab", () => {
       expect(replaceState).toHaveBeenCalledWith("/profile/apps", {});
       unmount();
     }
+  });
+
+  it("never echoes URL text into a banner", async () => {
+    nav.url = new URL(
+      "http://localhost/profile/apps?error=%3Cb%3Ephish%3C%2Fb%3E&connected=evil",
+    );
+    render(AppsPage);
+    expect((await screen.findByRole("alert")).textContent).not.toContain(
+      "phish",
+    );
+    expect(document.body.textContent).not.toContain("evil");
+  });
+
+  it("a malformed #escape does not break the page", async () => {
+    nav.url = new URL("http://localhost/profile/apps#%E0%A4%A");
+    render(AppsPage);
+    expect(await screen.findByText("GitHub")).toBeTruthy();
+  });
+
+  it("?connect= takes the MCP server name the chat prompt carries", async () => {
+    nav.url = new URL(
+      "http://localhost/profile/apps?connect=homeassistant-mcp",
+    );
+    vi.spyOn(connectedApps, "list").mockResolvedValue(
+      rows.map((r) =>
+        r.id === "homeassistant"
+          ? create(ConnectedAppSchema, {
+              ...r,
+              mcpServerIds: ["homeassistant-mcp"],
+            })
+          : r,
+      ),
+    );
+    render(AppsPage);
+    expect(
+      await screen.findByLabelText("Long-lived access token"),
+    ).toBeTruthy();
+  });
+
+  it("?connect= on an already connected OAuth app does not start the flow", async () => {
+    const start = vi.spyOn(connectedApps, "startOAuth");
+    nav.url = new URL("http://localhost/profile/apps?connect=github");
+    render(AppsPage);
+    await screen.findByText("GitHub");
+    expect(start).not.toHaveBeenCalled();
   });
 
   it("?connect= opens the token form of a not-connected token app", async () => {
