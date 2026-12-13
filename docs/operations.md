@@ -709,7 +709,7 @@ The gateway authorizes on role names, matched exactly (there are no wildcards). 
 | `model.<alias>` | client role on `agentgateway` | May use that model; `<alias>` is the `AgentgatewayModel` name. |
 | `mcp.<target>` | realm | All tools of an MCP server (`<target>` is the target name in the gateway backend). |
 | `tool.<target>.<tool>` | realm | One tool. |
-| `audio.transcribe`, `audio.speak` | realm | Speech-to-text and text-to-speech respectively ([section 13](#13-voice)). |
+| `audio.transcribe`, `audio.speak` | realm | Optional speech-to-text / text-to-speech authorization, enforced only if you apply the optional policy in [`examples/agentgateway/speech/`](../examples/agentgateway/speech/). The homelab's `audio` listener currently accepts any valid user token ([section 13](#13-voice)). |
 | `harness-admin` | realm (`HARNESS_ADMIN_ROLE`) | Administrator: cancel any run or approval, edit and delete app-managed agents. Admins never approve for someone else. Assign it to individuals; mapping it to the whole user group makes everyone an admin. |
 | `access` | client role on `harness` (optional) | A browser flow that denies login without it keeps strangers out of the app entirely. |
 
@@ -1038,7 +1038,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://audio-gw.example.com/v1/models 
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://audio-gw.example.com/v1/models   # 200
 ```
 
-Authorization beyond "any valid user token" is optional. [`examples/agentgateway/speech/`](../examples/agentgateway/speech/) shows the stricter variant on the `a2a` listener with the realm roles `audio.transcribe` and `audio.speak` per path; if you apply it, grant those roles to the users who should have voice. Keep the request timeout at the gateway long enough for inference (the harness waits up to five minutes). Passthrough audio routes do not emit LLM token counts, so speech does not use chat token budgets and does not appear in the Usage tab. When the gateway answers 429, the harness tells a budget denial from upstream throttling with the same classification as chat.
+Authorization beyond "any valid user token" is optional, and in the homelab today it is not applied: the Gateway-wide JWT policy is the only gate on the `audio` listener, so **any signed-in user can use speech**. [`examples/agentgateway/speech/`](../examples/agentgateway/speech/) shows a stricter variant (on the `a2a` listener) that requires the realm roles `audio.transcribe` and `audio.speak` per path; it is not applied to the audio routes. If voice should be limited to specific users, apply such a policy to the audio listener or backend in home-ops and grant those roles through groups — a possible follow-up, not a requirement. The harness adds no role check of its own: it forwards the user's token and surfaces the gateway's answer (a 403 becomes `NOT_ALLOWED` in the UI). Keep the request timeout at the gateway long enough for inference (the harness waits up to five minutes). Passthrough audio routes do not emit LLM token counts, so speech does not use chat token budgets and does not appear in the Usage tab. When the gateway answers 429, the harness tells a budget denial from upstream throttling with the same classification as chat.
 
 
 ---
