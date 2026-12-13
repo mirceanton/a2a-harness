@@ -76,9 +76,9 @@
         <Icon name="menu" size={20} />
       </button>
       <span class="title">{title}</span>
-      <a class="icon" href="/" aria-label="New chat"
-        ><Icon name="plus" size={20} /></a
-      >
+      <a class="icon" href="/" aria-label="New chat">
+        <Icon name="plus" size={20} />
+      </a>
     </header>
     <main>{@render children()}</main>
   </div>

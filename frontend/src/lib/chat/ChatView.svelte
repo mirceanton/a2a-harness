@@ -482,22 +482,25 @@
                     stroke-width="1.75"
                     stroke-linecap="round"
                     stroke-linejoin="round"
-                    ><path
-                      d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
-                    /><path d="M14 3v5h5" /></svg
                   >
+                    <path
+                      d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
+                    /><path d="M14 3v5h5" />
+                  </svg>
                   {#if !file.expired && file.downloadUrl}
-                    <a class="mono" href={file.downloadUrl} download={file.name}
-                      >{file.name}</a
+                    <a
+                      class="mono"
+                      href={file.downloadUrl}
+                      download={file.name}
                     >
+                      {file.name}
+                    </a>
                   {:else}
                     <span class="mono">{file.name}</span>
                   {/if}
-                  <span class="size"
-                    >{file.expired
-                      ? "Expired"
-                      : formatSize(file.sizeBytes)}</span
-                  >
+                  <span class="size">
+                    {file.expired ? "Expired" : formatSize(file.sizeBytes)}
+                  </span>
                 </div>
               {/each}
               {#if turn.item.text}<div class="bubble">
@@ -556,10 +559,11 @@
                         stroke-width="1.75"
                         stroke-linecap="round"
                         stroke-linejoin="round"
-                        ><rect x="9" y="9" width="11" height="11" rx="2" /><path
-                          d="M5 15V5a2 2 0 0 1 2-2h10"
-                        /></svg
                       >
+                        <rect x="9" y="9" width="11" height="11" rx="2" /><path
+                          d="M5 15V5a2 2 0 0 1 2-2h10"
+                        />
+                      </svg>
                     </button>
                     {#if turn.items.every((item) => item.kind !== "agent" || item.done)}
                       <button
@@ -598,8 +602,10 @@
                     {/if}
                     {#if playbackId === turn.id}<span
                         class="playback-status"
-                        role="status">{playbackStatus}</span
-                      >{/if}
+                        role="status"
+                      >
+                        {playbackStatus}
+                      </span>{/if}
                   </div>
                 {/if}
               </div>

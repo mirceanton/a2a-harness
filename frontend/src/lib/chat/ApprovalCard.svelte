@@ -92,25 +92,25 @@
 
 <section class="approval" class:done={!pending} aria-label="Approval request">
   <div class="top">
-    <span class="who"
-      ><AgentAvatar name={approval.agentName || "agent"} size={20} />
+    <span class="who">
+      <AgentAvatar name={approval.agentName || "agent"} size={20} />
       {pending ? "Approval needed" : "Approval"}{approval.agentName
         ? ` · ${approval.agentName}`
-        : ""}</span
-    ><span class="state">{stateLabel}</span>
+        : ""}
+    </span><span class="state">{stateLabel}</span>
   </div>
   {#if adminOnly}<p>Owner: {approval.ownerDisplayName || "Unknown"}</p>{/if}
   {#if approval.description}<p>{approval.description}</p>{/if}
-  {#if !pending && approval.decisionReason}<small class="decision"
-      >{approval.decisionReason}</small
-    >{/if}
+  {#if !pending && approval.decisionReason}<small class="decision">
+      {approval.decisionReason}
+    </small>{/if}
   {#if approval.kind === ApprovalKind.ASK_USER}
     {#each approval.questions as question, i (i)}
       <fieldset disabled={!pending || busy || adminOnly}>
         <legend>{question.question}</legend>
         {#if question.choices.length}
-          {#each question.choices as choice (choice)}<label
-              ><input
+          {#each question.choices as choice (choice)}<label>
+              <input
                 type={question.multiple ? "checkbox" : "radio"}
                 name={`question-${approval.id}-${i}`}
                 value={choice}
@@ -122,8 +122,8 @@
                     e.currentTarget.checked,
                   )}
               />
-              {choice}</label
-            >{/each}
+              {choice}
+            </label>{/each}
         {:else}<input
             aria-label={question.question}
             type="text"
@@ -143,19 +143,21 @@
         {approval.title}
       </p>{/if}
   {/if}
-  {#if remaining !== undefined && pending}<small
-      >Expires {remaining ? `in ${remaining} min` : "soon"}</small
-    >{/if}
+  {#if remaining !== undefined && pending}<small>
+      Expires {remaining ? `in ${remaining} min` : "soon"}
+    </small>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
-  {#if rejecting && pending}<label
-      >Reason (optional)<textarea bind:value={reason}></textarea></label
-    >{/if}
+  {#if rejecting && pending}<label>
+      Reason (optional)<textarea bind:value={reason}></textarea>
+    </label>{/if}
   {#if pending}<div class="actions">
       {#if adminOnly}<button
           class="reject"
           disabled={busy || !approval.id}
-          onclick={() => act("cancel")}>Cancel</button
+          onclick={() => act("cancel")}
         >
+          Cancel
+        </button>
       {:else if approval.kind === ApprovalKind.ASK_USER}<button
           class="approve"
           disabled={busy ||
@@ -163,20 +165,25 @@
             approval.questions.some(
               (_, i) => !answers[i]?.some((v) => v.trim()),
             )}
-          onclick={() => act("answer")}>Submit answer</button
+          onclick={() => act("answer")}
         >
+          Submit answer
+        </button>
       {:else}<button
           class="approve"
           disabled={busy || !approval.id}
-          onclick={() => act("approve")}>Approve</button
-        ><button class="diff" onclick={() => (showArgs = true)}
-          >View diff</button
-        ><button
+          onclick={() => act("approve")}
+        >
+          Approve
+        </button><button class="diff" onclick={() => (showArgs = true)}>
+          View diff
+        </button><button
           class="reject"
           disabled={busy || !approval.id}
           onclick={() => (rejecting ? act("reject") : (rejecting = true))}
-          >{rejecting ? "Confirm reject" : "Reject"}</button
-        >{/if}
+        >
+          {rejecting ? "Confirm reject" : "Reject"}
+        </button>{/if}
     </div>{/if}
   {#if showArgs}<div class="overlay" role="presentation">
       <div
@@ -190,8 +197,10 @@
         {#each approval.tools as tool (tool.id)}<h3>{tool.name}</h3>
           <pre>{JSON.stringify(tool.args ?? {}, null, 2)}</pre>{/each}<button
           class="diff"
-          onclick={() => (showArgs = false)}>Close</button
+          onclick={() => (showArgs = false)}
         >
+          Close
+        </button>
       </div>
     </div>{/if}
 </section>

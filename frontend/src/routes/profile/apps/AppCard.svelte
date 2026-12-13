@@ -198,8 +198,10 @@
     <span
       class="icon"
       style="background:{icon.colors[1]};color:{icon.colors[0]}"
-      aria-hidden="true">{icon.initials}</span
+      aria-hidden="true"
     >
+      {icon.initials}
+    </span>
     <div class="who">
       <div class="line">
         <span class="name">{app.name}</span>
@@ -220,8 +222,10 @@
           <button
             type="button"
             disabled={busy}
-            onclick={() => (confirming = true)}>Disconnect</button
+            onclick={() => (confirming = true)}
           >
+            Disconnect
+          </button>
         {:else}
           <button
             type="button"
@@ -229,13 +233,17 @@
             onclick={() => {
               formOpen = true;
               error = "";
-            }}>Replace</button
+            }}
           >
+            Replace
+          </button>
           <button
             type="button"
             disabled={busy}
-            onclick={() => (confirming = true)}>Remove</button
+            onclick={() => (confirming = true)}
           >
+            Remove
+          </button>
         {/if}
       {:else if app.status === ConnectedAppStatus.EXPIRED}
         <button
@@ -246,12 +254,14 @@
             error = "";
             if (oauth) void connect();
             else formOpen = true;
-          }}>Reconnect</button
+          }}
         >
+          Reconnect
+        </button>
       {:else if oauth}
-        <button type="button" class="primary" disabled={busy} onclick={connect}
-          >{busy ? "Connecting…" : "Connect"}</button
-        >
+        <button type="button" class="primary" disabled={busy} onclick={connect}>
+          {busy ? "Connecting…" : "Connect"}
+        </button>
       {:else}
         <button
           type="button"
@@ -260,8 +270,10 @@
           onclick={() => {
             formOpen = !formOpen;
             error = "";
-          }}>{formOpen ? "Cancel" : "Add token"}</button
+          }}
         >
+          {formOpen ? "Cancel" : "Add token"}
+        </button>
       {/if}
     </div>
   </div>
@@ -277,12 +289,12 @@
     <div class="confirm">
       <span>Remove {app.name}? The agent loses access to its tools.</span>
       <div class="actions">
-        <button type="button" class="danger" disabled={busy} onclick={remove}
-          >Confirm remove</button
-        >
-        <button type="button" onclick={() => (confirming = false)}
-          >Cancel</button
-        >
+        <button type="button" class="danger" disabled={busy} onclick={remove}>
+          Confirm remove
+        </button>
+        <button type="button" onclick={() => (confirming = false)}>
+          Cancel
+        </button>
       </div>
     </div>
   {/if}

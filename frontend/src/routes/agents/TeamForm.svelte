@@ -284,21 +284,22 @@
               aria-label="Icon URL"
             />
           </span>
-          {#if fieldErrors.iconUrl}<small class="fielderror"
-              >{fieldErrors.iconUrl}</small
-            >{/if}
-          {#if edit && !iconUrl}<small
-              >Blank removes the icon; initials are shown.</small
-            >{/if}
+          {#if fieldErrors.iconUrl}<small class="fielderror">
+              {fieldErrors.iconUrl}
+            </small>{/if}
+          {#if edit && !iconUrl}<small>
+              Blank removes the icon; initials are shown.
+            </small>{/if}
         </label>
         <label>
           Name
           <input bind:value={name} disabled={!!edit} required />
-          {#if fieldErrors.name}<small class="fielderror"
-              >{fieldErrors.name}</small
-            >{/if}
-          {#if edit}<small>The name is fixed; renaming means a new team.</small
-            >{/if}
+          {#if fieldErrors.name}<small class="fielderror">
+              {fieldErrors.name}
+            </small>{/if}
+          {#if edit}<small>
+              The name is fixed; renaming means a new team.
+            </small>{/if}
         </label>
         <label>
           Lead model
@@ -314,9 +315,9 @@
       <label>
         Description, published in the team card
         <input bind:value={description} required />
-        {#if fieldErrors.description}<small class="fielderror"
-            >{fieldErrors.description}</small
-          >{/if}
+        {#if fieldErrors.description}<small class="fielderror">
+            {fieldErrors.description}
+          </small>{/if}
       </label>
 
       <label>
@@ -333,9 +334,9 @@
       <fieldset class="style">
         <legend>How the lead runs the members</legend>
         {#if edit}
-          <small class="note"
-            >The style is not stored in Git as a field; choose it again.</small
-          >
+          <small class="note">
+            The style is not stored in Git as a field; choose it again.
+          </small>
         {/if}
         <label class="option" class:on={strategy === TeamStrategy.PARALLEL}>
           <input
@@ -358,9 +359,9 @@
           />
           <span>
             <strong>Sequential</strong>
-            <small
-              >Members run one after another, each seeing the previous result.</small
-            >
+            <small>
+              Members run one after another, each seeing the previous result.
+            </small>
           </span>
         </label>
       </fieldset>
@@ -368,9 +369,9 @@
       <div class="group">
         <span class="grouplabel">Members · agents from Git</span>
         <MemberPicker {agents} bind:selected />
-        {#if fieldErrors.members}<small class="fielderror"
-            >{fieldErrors.members}</small
-          >{/if}
+        {#if fieldErrors.members}<small class="fielderror">
+            {fieldErrors.members}
+          </small>{/if}
         {#each selected as member (member)}
           {@const known = agents.find((a) => a.name === member)}
           <p class="role">

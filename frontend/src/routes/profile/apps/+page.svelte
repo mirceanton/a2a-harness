@@ -99,8 +99,10 @@
       <button
         type="button"
         aria-label="Dismiss"
-        onclick={() => (banner = undefined)}>×</button
+        onclick={() => (banner = undefined)}
       >
+        ×
+      </button>
     </p>
   {/if}
 
@@ -114,8 +116,10 @@
       stroke="currentColor"
       stroke-width="1.75"
       stroke-linecap="round"
-      stroke-linejoin="round"><path d="M5 12l5 5L20 7" /></svg
+      stroke-linejoin="round"
     >
+      <path d="M5 12l5 5L20 7" />
+    </svg>
     <span>
       Some tools act as you, so they need your own account. Tokens are stored
       encrypted and added to tool calls by AgentGateway. Agents and models never
