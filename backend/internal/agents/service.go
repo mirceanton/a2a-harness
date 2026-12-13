@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -103,18 +103,18 @@ func New(cfg Config) *Service {
 
 func (s *Service) who(ctx context.Context) (Identity, error) {
 	if s.identity == nil {
-		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	id, err := s.identity(ctx)
 	if err != nil {
-		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	return id, nil
 }
 
 func (s *Service) needGit() error {
 	if s.git == nil {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("agent management is not configured: set HARNESS_GITOPS_REPO and the GitHub App"))
+		return connect.NewError(connect.CodeFailedPrecondition, "agent management is not configured: set HARNESS_GITOPS_REPO and the GitHub App")
 	}
 	return nil
 }
@@ -122,13 +122,13 @@ func (s *Service) needGit() error {
 func toConnect(err error) error {
 	var pe *planError
 	if errors.As(err, &pe) {
-		return connect.NewError(pe.code, errors.New(pe.msg))
+		return connect.NewError(pe.code, pe.msg)
 	}
 	var ce *connect.Error
 	if errors.As(err, &ce) {
 		return err
 	}
-	return connect.NewError(connect.CodeUnavailable, errors.New("the gitops repository is temporarily unavailable"))
+	return connect.NewError(connect.CodeUnavailable, "the gitops repository is temporarily unavailable")
 }
 
 // ---- catalog data ----------------------------------------------------------------------------------------------
@@ -139,7 +139,7 @@ func (s *Service) McpCatalog(ctx context.Context) ([]*harnessv1.McpServer, error
 }
 
 // ListCredentialReferences lists the Secrets that exist in Git and can be referenced by an agent.
-func (s *Service) ListCredentialReferences(ctx context.Context, _ *connect.Request[harnessv1.ListCredentialReferencesRequest]) (*connect.Response[harnessv1.ListCredentialReferencesResponse], error) {
+func (s *Service) ListCredentialReferences(ctx context.Context, _ *harnessv1.ListCredentialReferencesRequest) (*harnessv1.ListCredentialReferencesResponse, error) {
 	if _, err := s.who(ctx); err != nil {
 		return nil, err
 	}
@@ -151,11 +151,11 @@ func (s *Service) ListCredentialReferences(ctx context.Context, _ *connect.Reque
 		s.log.Warn("read the gitops repository", "error", err)
 		return nil, toConnect(err)
 	}
-	return connect.NewResponse(&harnessv1.ListCredentialReferencesResponse{References: sn.credentialRefs()}), nil
+	return &harnessv1.ListCredentialReferencesResponse{References: sn.credentialRefs()}, nil
 }
 
 // GetAgentDefinition reads an agent or team back from Git.
-func (s *Service) GetAgentDefinition(ctx context.Context, req *connect.Request[harnessv1.GetAgentDefinitionRequest]) (*connect.Response[harnessv1.GetAgentDefinitionResponse], error) {
+func (s *Service) GetAgentDefinition(ctx context.Context, req *harnessv1.GetAgentDefinitionRequest) (*harnessv1.GetAgentDefinitionResponse, error) {
 	if _, err := s.who(ctx); err != nil {
 		return nil, err
 	}
@@ -167,18 +167,18 @@ func (s *Service) GetAgentDefinition(ctx context.Context, req *connect.Request[h
 		s.log.Warn("read the gitops repository", "error", err)
 		return nil, toConnect(err)
 	}
-	d, _, err := sn.readDefinition(req.Msg.GetName())
+	d, _, err := sn.readDefinition(req.GetName())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%q is not in %s", req.Msg.GetName(), s.git.Repo()))
+		return nil, connect.Errorf(connect.CodeNotFound, "%q is not in %s", req.GetName(), s.git.Repo())
 	}
-	return connect.NewResponse(&harnessv1.GetAgentDefinitionResponse{Definition: definitionProto(d), AppManaged: d.Managed}), nil
+	return &harnessv1.GetAgentDefinitionResponse{Definition: definitionProto(d), AppManaged: d.Managed}, nil
 }
 
 // ---- preview and open ------------------------------------------------------------------------------------------
 
 func (s *Service) authorize(id Identity, op harnessv1.ChangeOperation) error {
 	if op != harnessv1.ChangeOperation_CHANGE_OPERATION_CREATE && !id.IsAdmin {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only administrators can edit or delete agents and teams; anyone can propose a new one"))
+		return connect.NewError(connect.CodePermissionDenied, "only administrators can edit or delete agents and teams; anyone can propose a new one")
 	}
 	return nil
 }
@@ -228,7 +228,7 @@ func (s *Service) prepare(ctx context.Context, id Identity, spec *harnessv1.Agen
 			}
 		}
 		if !allowed {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("model %q is not in the allowlist; pick one of the offered models", model))
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "model %q is not in the allowlist; pick one of the offered models", model)
 		}
 	}
 	sn, err := s.snaps.get(ctx)
@@ -243,7 +243,7 @@ func (s *Service) prepare(ctx context.Context, id Identity, spec *harnessv1.Agen
 	// Every path the change touches must be inside agents/ and teams/ before anyone is shown a preview.
 	for _, p := range append(pl.changed(), pl.deletes...) {
 		if err := github.ValidatePath(p); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 		}
 	}
 	// Server and tool references are checked against the cluster catalog. If the catalog cannot be read the
@@ -256,12 +256,12 @@ func (s *Service) prepare(ctx context.Context, id Identity, spec *harnessv1.Agen
 	case errors.Is(err, errNoCatalog):
 		// No cluster configured (development); the checker runs without tool references.
 	case spec.GetOperation() != harnessv1.ChangeOperation_CHANGE_OPERATION_DELETE:
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the MCP catalog is temporarily unavailable; preview again in a moment"))
+		return nil, connect.NewError(connect.CodeUnavailable, "the MCP catalog is temporarily unavailable; preview again in a moment")
 	}
 	msgs, err := s.validate(ctx, sn, pl, cc)
 	if err != nil {
 		s.log.Error("validate agent change", "error", err)
-		return nil, connect.NewError(connect.CodeInternal, errors.New("the change could not be validated"))
+		return nil, connect.NewError(connect.CodeInternal, "the change could not be validated")
 	}
 	return &prepared{plan: pl, snap: sn, messages: msgs}, nil
 }
@@ -312,49 +312,49 @@ func (s *Service) validate(ctx context.Context, sn *snapshot, p *plan, cc *check
 }
 
 // PreviewAgentChange renders the files of a change and checks them without opening a PR.
-func (s *Service) PreviewAgentChange(ctx context.Context, req *connect.Request[harnessv1.PreviewAgentChangeRequest]) (*connect.Response[harnessv1.PreviewAgentChangeResponse], error) {
+func (s *Service) PreviewAgentChange(ctx context.Context, req *harnessv1.PreviewAgentChangeRequest) (*harnessv1.PreviewAgentChangeResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	spec := req.Msg.GetChange()
+	spec := req.GetChange()
 	pr, err := s.prepare(ctx, id, spec)
 	if err != nil {
 		return nil, err
 	}
 	token, err := s.sign.issue(id.UserID, spec)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot issue a preview token"))
+		return nil, connect.NewError(connect.CodeInternal, "cannot issue a preview token")
 	}
 	resp := &harnessv1.PreviewAgentChangeResponse{PreviewToken: token, Messages: pr.messages, DeletedPaths: pr.plan.deletes}
 	for _, p := range pr.plan.changed() {
 		resp.Files = append(resp.Files, &harnessv1.PreviewFile{Path: p, Yaml: string(pr.plan.writes[p])})
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // OpenAgentChange opens the PR for a change that was previewed with the same token.
-func (s *Service) OpenAgentChange(ctx context.Context, req *connect.Request[harnessv1.OpenAgentChangeRequest]) (*connect.Response[harnessv1.OpenAgentChangeResponse], error) {
+func (s *Service) OpenAgentChange(ctx context.Context, req *harnessv1.OpenAgentChangeRequest) (*harnessv1.OpenAgentChangeResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	spec := req.Msg.GetChange()
+	spec := req.GetChange()
 	if err := s.needGit(); err != nil {
 		return nil, err
 	}
 	if err := s.authorize(id, spec.GetOperation()); err != nil {
 		return nil, err
 	}
-	if err := s.sign.verify(req.Msg.GetPreviewToken(), id.UserID, spec); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	if err := s.sign.verify(req.GetPreviewToken(), id.UserID, spec); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
 	pr, err := s.prepare(ctx, id, spec)
 	if err != nil {
 		return nil, err
 	}
 	if pr.hasErrors() {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the change has validation errors: %s", firstError(pr.messages)))
+		return nil, connect.Errorf(connect.CodeFailedPrecondition, "the change has validation errors: %s", firstError(pr.messages))
 	}
 	pl := pr.plan
 	changeID := uuid.New()
@@ -367,21 +367,21 @@ func (s *Service) OpenAgentChange(ctx context.Context, req *connect.Request[harn
 	}
 	specJSON, err := protojson.Marshal(spec)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	row, err := s.q.CreateAgentChange(ctx, db.CreateAgentChangeParams{ID: pgUUID(changeID), Kind: strings.ToUpper(pl.kind), Name: pl.name,
 		Operation: opName(pl.op), RequestedBy: pgUUID(id.UserID), RequesterName: id.Username, Branch: branch, BaseGeneration: baseGen, Spec: specJSON})
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("there is already an open change for %q; finish or close it first", pl.name))
+			return nil, connect.Errorf(connect.CodeAlreadyExists, "there is already an open change for %q; finish or close it first", pl.name)
 		}
-		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot record the change"))
+		return nil, connect.NewError(connect.CodeInternal, "cannot record the change")
 	}
 	fail := func(cause error, message string) error {
 		_ = s.q.FailAgentChangeOpen(context.WithoutCancel(ctx), db.FailAgentChangeOpenParams{ID: row.ID, Message: message})
 		s.log.Error("open agent change", "name", pl.name, "error", cause)
-		return connect.NewError(connect.CodeUnavailable, errors.New("the pull request could not be opened: "+message))
+		return connect.NewError(connect.CodeUnavailable, "the pull request could not be opened: "+message)
 	}
 	var changes []github.Change
 	for _, p := range pl.changed() {
@@ -407,23 +407,23 @@ func (s *Service) OpenAgentChange(ctx context.Context, req *connect.Request[harn
 		_ = s.git.DeleteBranch(context.WithoutCancel(ctx), branch)
 		return nil, fail(err, "the PR was opened but could not be recorded; it was closed again")
 	}
-	return connect.NewResponse(&harnessv1.OpenAgentChangeResponse{Change: changeProto(row)}), nil
+	return &harnessv1.OpenAgentChangeResponse{Change: changeProto(row)}, nil
 }
 
 // GetAgentChange returns one tracked change.
-func (s *Service) GetAgentChange(ctx context.Context, req *connect.Request[harnessv1.GetAgentChangeRequest]) (*connect.Response[harnessv1.GetAgentChangeResponse], error) {
+func (s *Service) GetAgentChange(ctx context.Context, req *harnessv1.GetAgentChangeRequest) (*harnessv1.GetAgentChangeResponse, error) {
 	if _, err := s.who(ctx); err != nil {
 		return nil, err
 	}
-	id, err := uuid.Parse(req.Msg.GetChangeId())
+	id, err := uuid.Parse(req.GetChangeId())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid change id"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid change id")
 	}
 	row, err := s.q.GetAgentChange(ctx, pgUUID(id))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("no such change"))
+		return nil, connect.NewError(connect.CodeNotFound, "no such change")
 	}
-	return connect.NewResponse(&harnessv1.GetAgentChangeResponse{Change: changeProto(row)}), nil
+	return &harnessv1.GetAgentChangeResponse{Change: changeProto(row)}, nil
 }
 
 // ---- listing ---------------------------------------------------------------------------------------------------

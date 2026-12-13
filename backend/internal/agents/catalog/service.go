@@ -2,10 +2,9 @@ package catalog
 
 import (
 	"context"
-	"errors"
 	"strconv"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
@@ -31,11 +30,11 @@ type Changes interface {
 	Overlay(ctx context.Context, agents []*harnessv1.Agent) ([]*harnessv1.Agent, error)
 	// McpCatalog lists the cluster's MCP servers and tools for building an agent.
 	McpCatalog(ctx context.Context) ([]*harnessv1.McpServer, error)
-	ListCredentialReferences(context.Context, *connect.Request[harnessv1.ListCredentialReferencesRequest]) (*connect.Response[harnessv1.ListCredentialReferencesResponse], error)
-	PreviewAgentChange(context.Context, *connect.Request[harnessv1.PreviewAgentChangeRequest]) (*connect.Response[harnessv1.PreviewAgentChangeResponse], error)
-	OpenAgentChange(context.Context, *connect.Request[harnessv1.OpenAgentChangeRequest]) (*connect.Response[harnessv1.OpenAgentChangeResponse], error)
-	GetAgentChange(context.Context, *connect.Request[harnessv1.GetAgentChangeRequest]) (*connect.Response[harnessv1.GetAgentChangeResponse], error)
-	GetAgentDefinition(context.Context, *connect.Request[harnessv1.GetAgentDefinitionRequest]) (*connect.Response[harnessv1.GetAgentDefinitionResponse], error)
+	ListCredentialReferences(context.Context, *harnessv1.ListCredentialReferencesRequest) (*harnessv1.ListCredentialReferencesResponse, error)
+	PreviewAgentChange(context.Context, *harnessv1.PreviewAgentChangeRequest) (*harnessv1.PreviewAgentChangeResponse, error)
+	OpenAgentChange(context.Context, *harnessv1.OpenAgentChangeRequest) (*harnessv1.OpenAgentChangeResponse, error)
+	GetAgentChange(context.Context, *harnessv1.GetAgentChangeRequest) (*harnessv1.GetAgentChangeResponse, error)
+	GetAgentDefinition(context.Context, *harnessv1.GetAgentDefinitionRequest) (*harnessv1.GetAgentDefinitionResponse, error)
 }
 
 // Service implements AgentService.ListAgents, and ListModels and ListMcpServers when given Pickers. The other
@@ -69,65 +68,65 @@ func (s *Service) authenticate(ctx context.Context) error {
 	switch {
 	case s.tokens != nil:
 		if _, err := s.tokens(ctx); err != nil {
-			return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+			return connect.NewError(connect.CodeUnauthenticated, "sign in required")
 		}
 	case !s.open:
-		return connect.NewError(connect.CodeUnauthenticated, errors.New("authentication is not configured"))
+		return connect.NewError(connect.CodeUnauthenticated, "authentication is not configured")
 	}
 	return nil
 }
 
 // ListModels returns the models the generic agent serves.
-func (s *Service) ListModels(ctx context.Context, _ *connect.Request[harnessv1.ListModelsRequest]) (*connect.Response[harnessv1.ListModelsResponse], error) {
+func (s *Service) ListModels(ctx context.Context, _ *harnessv1.ListModelsRequest) (*harnessv1.ListModelsResponse, error) {
 	if s.pickers == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("model chats are not configured"))
+		return nil, connect.NewError(connect.CodeUnimplemented, "model chats are not configured")
 	}
 	if err := s.authenticate(ctx); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&harnessv1.ListModelsResponse{Models: s.pickers.Models(ctx)}), nil
+	return &harnessv1.ListModelsResponse{Models: s.pickers.Models(ctx)}, nil
 }
 
 // ListMcpServers returns the MCP servers a model chat may use.
-func (s *Service) ListMcpServers(ctx context.Context, req *connect.Request[harnessv1.ListMcpServersRequest]) (*connect.Response[harnessv1.ListMcpServersResponse], error) {
-	if req.Msg.GetCatalog() {
+func (s *Service) ListMcpServers(ctx context.Context, req *harnessv1.ListMcpServersRequest) (*harnessv1.ListMcpServersResponse, error) {
+	if req.GetCatalog() {
 		ch := s.changeService()
 		if ch == nil {
-			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent management is not configured"))
+			return nil, connect.NewError(connect.CodeUnimplemented, "agent management is not configured")
 		}
 		if err := s.authenticate(ctx); err != nil {
 			return nil, err
 		}
 		servers, err := ch.McpCatalog(ctx)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("the MCP catalog is temporarily unavailable"))
+			return nil, connect.NewError(connect.CodeUnavailable, "the MCP catalog is temporarily unavailable")
 		}
-		return connect.NewResponse(&harnessv1.ListMcpServersResponse{Servers: servers}), nil
+		return &harnessv1.ListMcpServersResponse{Servers: servers}, nil
 	}
 	if s.pickers == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("model chats are not configured"))
+		return nil, connect.NewError(connect.CodeUnimplemented, "model chats are not configured")
 	}
 	if err := s.authenticate(ctx); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&harnessv1.ListMcpServersResponse{Servers: s.pickers.McpServers(ctx)}), nil
+	return &harnessv1.ListMcpServersResponse{Servers: s.pickers.McpServers(ctx)}, nil
 }
 
 // ListAgents returns teams first, then agents, each by name.
-func (s *Service) ListAgents(ctx context.Context, req *connect.Request[harnessv1.ListAgentsRequest]) (*connect.Response[harnessv1.ListAgentsResponse], error) {
+func (s *Service) ListAgents(ctx context.Context, req *harnessv1.ListAgentsRequest) (*harnessv1.ListAgentsResponse, error) {
 	tokens := s.tokens
 	if err := s.authenticate(ctx); err != nil {
 		return nil, err
 	}
 	offset := 0
-	if tok := req.Msg.GetPageToken(); tok != "" {
+	if tok := req.GetPageToken(); tok != "" {
 		n, err := strconv.Atoi(tok)
 		if err != nil || n < 0 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page token"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid page token")
 		}
 		offset = n
 	}
-	size := int(req.Msg.GetPageSize())
+	size := int(req.GetPageSize())
 	if size <= 0 {
 		size = defaultPageSize
 	}
@@ -135,7 +134,7 @@ func (s *Service) ListAgents(ctx context.Context, req *connect.Request[harnessv1
 
 	entries, err := s.catalog.List(ctx, tokens)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("agents are temporarily unavailable"))
+		return nil, connect.NewError(connect.CodeUnavailable, "agents are temporarily unavailable")
 	}
 	list := make([]*harnessv1.Agent, 0, len(entries))
 	for _, e := range entries {
@@ -153,39 +152,39 @@ func (s *Service) ListAgents(ctx context.Context, req *connect.Request[harnessv1
 	if end < len(list) {
 		resp.NextPageToken = strconv.Itoa(end)
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // ListCredentialReferences lists the credential references that exist in Git.
-func (s *Service) ListCredentialReferences(ctx context.Context, req *connect.Request[harnessv1.ListCredentialReferencesRequest]) (*connect.Response[harnessv1.ListCredentialReferencesResponse], error) {
+func (s *Service) ListCredentialReferences(ctx context.Context, req *harnessv1.ListCredentialReferencesRequest) (*harnessv1.ListCredentialReferencesResponse, error) {
 	return delegate(ctx, s, req, Changes.ListCredentialReferences)
 }
 
 // PreviewAgentChange renders and checks a change without opening a PR.
-func (s *Service) PreviewAgentChange(ctx context.Context, req *connect.Request[harnessv1.PreviewAgentChangeRequest]) (*connect.Response[harnessv1.PreviewAgentChangeResponse], error) {
+func (s *Service) PreviewAgentChange(ctx context.Context, req *harnessv1.PreviewAgentChangeRequest) (*harnessv1.PreviewAgentChangeResponse, error) {
 	return delegate(ctx, s, req, Changes.PreviewAgentChange)
 }
 
 // OpenAgentChange opens the PR for a previewed change.
-func (s *Service) OpenAgentChange(ctx context.Context, req *connect.Request[harnessv1.OpenAgentChangeRequest]) (*connect.Response[harnessv1.OpenAgentChangeResponse], error) {
+func (s *Service) OpenAgentChange(ctx context.Context, req *harnessv1.OpenAgentChangeRequest) (*harnessv1.OpenAgentChangeResponse, error) {
 	return delegate(ctx, s, req, Changes.OpenAgentChange)
 }
 
 // GetAgentChange returns the tracked state of one change.
-func (s *Service) GetAgentChange(ctx context.Context, req *connect.Request[harnessv1.GetAgentChangeRequest]) (*connect.Response[harnessv1.GetAgentChangeResponse], error) {
+func (s *Service) GetAgentChange(ctx context.Context, req *harnessv1.GetAgentChangeRequest) (*harnessv1.GetAgentChangeResponse, error) {
 	return delegate(ctx, s, req, Changes.GetAgentChange)
 }
 
 // GetAgentDefinition returns an agent or team's definition from Git.
-func (s *Service) GetAgentDefinition(ctx context.Context, req *connect.Request[harnessv1.GetAgentDefinitionRequest]) (*connect.Response[harnessv1.GetAgentDefinitionResponse], error) {
+func (s *Service) GetAgentDefinition(ctx context.Context, req *harnessv1.GetAgentDefinitionRequest) (*harnessv1.GetAgentDefinitionResponse, error) {
 	return delegate(ctx, s, req, Changes.GetAgentDefinition)
 }
 
-func delegate[Req, Resp any](ctx context.Context, s *Service, req *connect.Request[Req],
-	call func(Changes, context.Context, *connect.Request[Req]) (*connect.Response[Resp], error)) (*connect.Response[Resp], error) {
+func delegate[Req, Resp any](ctx context.Context, s *Service, req *Req,
+	call func(Changes, context.Context, *Req) (*Resp, error)) (*Resp, error) {
 	ch := s.changeService()
 	if ch == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent management is not configured"))
+		return nil, connect.NewError(connect.CodeUnimplemented, "agent management is not configured")
 	}
 	if err := s.authenticate(ctx); err != nil {
 		return nil, err

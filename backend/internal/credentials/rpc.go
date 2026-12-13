@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -33,14 +33,14 @@ type handler struct {
 
 func (h *handler) begin(ctx context.Context) (*Service, uuid.UUID, error) {
 	if h.svc == nil {
-		return nil, uuid.Nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the credential store is not configured"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeFailedPrecondition, "the credential store is not configured")
 	}
 	if h.identity == nil {
-		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication is not configured"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, "authentication is not configured")
 	}
 	user, err := h.identity(ctx)
 	if err != nil {
-		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	return h.svc, user, nil
 }
@@ -51,18 +51,18 @@ func fail(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, ErrNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
+		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
 	case errors.Is(err, ErrInvalid), errors.Is(err, ErrRejected):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	case errors.Is(err, ErrExists):
-		return connect.NewError(connect.CodeAlreadyExists, err)
+		return connect.NewError(connect.CodeAlreadyExists, err.Error()).WithCause(err)
 	case errors.Is(err, ErrNotConnected), errors.Is(err, ErrUnconfigured):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
-	return connect.NewError(connect.CodeInternal, errors.New("connected app request failed"))
+	return connect.NewError(connect.CodeInternal, "connected app request failed")
 }
 
-func (h *handler) ListConnectedApps(ctx context.Context, req *connect.Request[harnessv1.ListConnectedAppsRequest]) (*connect.Response[harnessv1.ListConnectedAppsResponse], error) {
+func (h *handler) ListConnectedApps(ctx context.Context, req *harnessv1.ListConnectedAppsRequest) (*harnessv1.ListConnectedAppsResponse, error) {
 	svc, user, err := h.begin(ctx)
 	if err != nil {
 		return nil, err
@@ -71,15 +71,15 @@ func (h *handler) ListConnectedApps(ctx context.Context, req *connect.Request[ha
 	if err != nil {
 		return nil, fail(err)
 	}
-	size := int(req.Msg.GetPageSize())
+	size := int(req.GetPageSize())
 	if size <= 0 {
 		size = defaultPage
 	}
 	size = min(size, maxPage)
 	offset := 0
-	if tok := req.Msg.GetPageToken(); tok != "" {
+	if tok := req.GetPageToken(); tok != "" {
 		if offset, err = strconv.Atoi(tok); err != nil || offset < 0 || offset > len(all) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page token"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid page token")
 		}
 	}
 	end, next := min(offset+size, len(all)), ""
@@ -90,68 +90,69 @@ func (h *handler) ListConnectedApps(ctx context.Context, req *connect.Request[ha
 	for _, st := range all[offset:end] {
 		res.Apps = append(res.Apps, appMessage(st))
 	}
-	return connect.NewResponse(res), nil
-}
-
-func (h *handler) AddToken(ctx context.Context, req *connect.Request[harnessv1.AddTokenRequest]) (*connect.Response[harnessv1.AddTokenResponse], error) {
-	svc, user, err := h.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	st, err := svc.SaveToken(ctx, user, req.Msg.GetAppId(), req.Msg.GetToken(), false)
-	if err != nil {
-		return nil, fail(err)
-	}
-	return connect.NewResponse(&harnessv1.AddTokenResponse{App: appMessage(st)}), nil
-}
-
-func (h *handler) ReplaceToken(ctx context.Context, req *connect.Request[harnessv1.ReplaceTokenRequest]) (*connect.Response[harnessv1.ReplaceTokenResponse], error) {
-	svc, user, err := h.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	st, err := svc.SaveToken(ctx, user, req.Msg.GetAppId(), req.Msg.GetToken(), true)
-	if err != nil {
-		return nil, fail(err)
-	}
-	return connect.NewResponse(&harnessv1.ReplaceTokenResponse{App: appMessage(st)}), nil
-}
-
-func (h *handler) StartOAuth(ctx context.Context, req *connect.Request[harnessv1.StartOAuthRequest]) (*connect.Response[harnessv1.StartOAuthResponse], error) {
-	svc, user, err := h.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	authURL, cookie, err := svc.StartOAuth(user, req.Msg.GetAppId())
-	if err != nil {
-		return nil, fail(err)
-	}
-	res := connect.NewResponse(&harnessv1.StartOAuthResponse{AuthorizationUrl: authURL})
-	res.Header().Add("Set-Cookie", cookie.String())
 	return res, nil
 }
 
-func (h *handler) TestConnectedApp(ctx context.Context, req *connect.Request[harnessv1.TestConnectedAppRequest]) (*connect.Response[harnessv1.TestConnectedAppResponse], error) {
+func (h *handler) AddToken(ctx context.Context, req *harnessv1.AddTokenRequest) (*harnessv1.AddTokenResponse, error) {
 	svc, user, err := h.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	r, err := svc.Test(ctx, user, req.Msg.GetAppId())
+	st, err := svc.SaveToken(ctx, user, req.GetAppId(), req.GetToken(), false)
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.TestConnectedAppResponse{App: appMessage(r.Status), Success: r.Success, Message: r.Message}), nil
+	return &harnessv1.AddTokenResponse{App: appMessage(st)}, nil
 }
 
-func (h *handler) RemoveConnectedApp(ctx context.Context, req *connect.Request[harnessv1.RemoveConnectedAppRequest]) (*connect.Response[harnessv1.RemoveConnectedAppResponse], error) {
+func (h *handler) ReplaceToken(ctx context.Context, req *harnessv1.ReplaceTokenRequest) (*harnessv1.ReplaceTokenResponse, error) {
 	svc, user, err := h.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := svc.Remove(ctx, user, req.Msg.GetAppId()); err != nil {
+	st, err := svc.SaveToken(ctx, user, req.GetAppId(), req.GetToken(), true)
+	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.RemoveConnectedAppResponse{}), nil
+	return &harnessv1.ReplaceTokenResponse{App: appMessage(st)}, nil
+}
+
+func (h *handler) StartOAuth(ctx context.Context, req *harnessv1.StartOAuthRequest) (*harnessv1.StartOAuthResponse, error) {
+	info, _ := connect.CallInfoForServerContext(ctx)
+	svc, user, err := h.begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	authURL, cookie, err := svc.StartOAuth(user, req.GetAppId())
+	if err != nil {
+		return nil, fail(err)
+	}
+	res := &harnessv1.StartOAuthResponse{AuthorizationUrl: authURL}
+	info.ResponseHeader().Add("Set-Cookie", cookie.String())
+	return res, nil
+}
+
+func (h *handler) TestConnectedApp(ctx context.Context, req *harnessv1.TestConnectedAppRequest) (*harnessv1.TestConnectedAppResponse, error) {
+	svc, user, err := h.begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	r, err := svc.Test(ctx, user, req.GetAppId())
+	if err != nil {
+		return nil, fail(err)
+	}
+	return &harnessv1.TestConnectedAppResponse{App: appMessage(r.Status), Success: r.Success, Message: r.Message}, nil
+}
+
+func (h *handler) RemoveConnectedApp(ctx context.Context, req *harnessv1.RemoveConnectedAppRequest) (*harnessv1.RemoveConnectedAppResponse, error) {
+	svc, user, err := h.begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := svc.Remove(ctx, user, req.GetAppId()); err != nil {
+		return nil, fail(err)
+	}
+	return &harnessv1.RemoveConnectedAppResponse{}, nil
 }
 
 func appMessage(st AppStatus) *harnessv1.ConnectedApp {

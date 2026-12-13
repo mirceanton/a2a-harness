@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -30,12 +30,12 @@ type profileHandler struct {
 	access        func() AccessService
 }
 
-func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harnessv1.GetProfileRequest]) (*connect.Response[harnessv1.GetProfileResponse], error) {
+func (h profileHandler) GetProfile(ctx context.Context, _ *harnessv1.GetProfileRequest) (*harnessv1.GetProfileResponse, error) {
 	user, ok := FromContext(ctx)
 	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "authentication required")
 	}
-	return connect.NewResponse(&harnessv1.GetProfileResponse{
+	return &harnessv1.GetProfileResponse{
 		DisplayName: user.Name,
 		Username:    cmp.Or(user.Username, user.Subject), // Pre-migration users learn their username at next login.
 		Email:       user.Email,
@@ -43,7 +43,7 @@ func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harne
 		Roles:       append([]string(nil), user.Roles...),
 		Initials:    profileInitials(user.Name),
 		IsAdmin:     user.IsAdmin,
-	}), nil
+	}, nil
 }
 
 // NotificationTester is supplied by the notifications module.
@@ -64,42 +64,42 @@ type AccessService interface {
 	ListAccess(context.Context, *harnessv1.ListAccessRequest) (*harnessv1.ListAccessResponse, error)
 }
 
-func (h profileHandler) ListAccess(ctx context.Context, req *connect.Request[harnessv1.ListAccessRequest]) (*connect.Response[harnessv1.ListAccessResponse], error) {
+func (h profileHandler) ListAccess(ctx context.Context, req *harnessv1.ListAccessRequest) (*harnessv1.ListAccessResponse, error) {
 	if _, ok := FromContext(ctx); !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "authentication required")
 	}
 	var svc AccessService
 	if h.access != nil {
 		svc = h.access()
 	}
 	if svc == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("access information is unavailable"))
+		return nil, connect.NewError(connect.CodeUnavailable, "access information is unavailable")
 	}
-	resp, err := svc.ListAccess(ctx, req.Msg)
+	resp, err := svc.ListAccess(ctx, req)
 	if err != nil {
 		return nil, internalUnlessConnect(err)
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 func (h profileHandler) settingsFor(ctx context.Context) (SettingsService, uuid.UUID, error) {
 	user, ok := FromContext(ctx)
 	if !ok {
-		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, "authentication required")
 	}
 	id, err := uuid.Parse(user.ID)
 	if err != nil {
-		return nil, uuid.Nil, connect.NewError(connect.CodeInternal, errors.New("invalid user identity"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeInternal, "invalid user identity")
 	}
 	if h.settings != nil {
 		if svc := h.settings(); svc != nil {
 			return svc, id, nil
 		}
 	}
-	return nil, uuid.Nil, connect.NewError(connect.CodeUnavailable, errors.New("settings are unavailable"))
+	return nil, uuid.Nil, connect.NewError(connect.CodeUnavailable, "settings are unavailable")
 }
 
-func (h profileHandler) GetSettings(ctx context.Context, _ *connect.Request[harnessv1.GetSettingsRequest]) (*connect.Response[harnessv1.GetSettingsResponse], error) {
+func (h profileHandler) GetSettings(ctx context.Context, _ *harnessv1.GetSettingsRequest) (*harnessv1.GetSettingsResponse, error) {
 	svc, id, err := h.settingsFor(ctx)
 	if err != nil {
 		return nil, err
@@ -108,19 +108,19 @@ func (h profileHandler) GetSettings(ctx context.Context, _ *connect.Request[harn
 	if err != nil {
 		return nil, internalUnlessConnect(err)
 	}
-	return connect.NewResponse(&harnessv1.GetSettingsResponse{Settings: settings}), nil
+	return &harnessv1.GetSettingsResponse{Settings: settings}, nil
 }
 
-func (h profileHandler) UpdateSettings(ctx context.Context, req *connect.Request[harnessv1.UpdateSettingsRequest]) (*connect.Response[harnessv1.UpdateSettingsResponse], error) {
+func (h profileHandler) UpdateSettings(ctx context.Context, req *harnessv1.UpdateSettingsRequest) (*harnessv1.UpdateSettingsResponse, error) {
 	svc, id, err := h.settingsFor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	settings, err := svc.Update(ctx, id, req.Msg.Settings)
+	settings, err := svc.Update(ctx, id, req.Settings)
 	if err != nil {
 		return nil, internalUnlessConnect(err)
 	}
-	return connect.NewResponse(&harnessv1.UpdateSettingsResponse{Settings: settings}), nil
+	return &harnessv1.UpdateSettingsResponse{Settings: settings}, nil
 }
 
 // internalUnlessConnect keeps a service's coded error and hides anything else behind a generic internal error.
@@ -129,26 +129,26 @@ func internalUnlessConnect(err error) error {
 	if errors.As(err, &ce) {
 		return ce
 	}
-	return connect.NewError(connect.CodeInternal, errors.New("request failed"))
+	return connect.NewError(connect.CodeInternal, "request failed")
 }
 
-func (h profileHandler) TestNotification(ctx context.Context, req *connect.Request[harnessv1.TestNotificationRequest]) (*connect.Response[harnessv1.TestNotificationResponse], error) {
+func (h profileHandler) TestNotification(ctx context.Context, req *harnessv1.TestNotificationRequest) (*harnessv1.TestNotificationResponse, error) {
 	user, ok := FromContext(ctx)
 	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "authentication required")
 	}
 	id, err := uuid.Parse(user.ID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("invalid user identity"))
+		return nil, connect.NewError(connect.CodeInternal, "invalid user identity")
 	}
 	if h.notifications == nil {
-		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: "Notification service unavailable"}), nil
+		return &harnessv1.TestNotificationResponse{Message: "Notification service unavailable"}, nil
 	}
-	channel := notificationChannels[req.Msg.Channel]
+	channel := notificationChannels[req.Channel]
 	if err := h.notifications.Test(ctx, id, channel); err != nil {
-		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: notify.UserMessage(err)}), nil
+		return &harnessv1.TestNotificationResponse{Message: notify.UserMessage(err)}, nil
 	}
-	return connect.NewResponse(&harnessv1.TestNotificationResponse{Sent: true, Message: "Test notification sent"}), nil
+	return &harnessv1.TestNotificationResponse{Sent: true, Message: "Test notification sent"}, nil
 }
 
 func profileInitials(name string) string {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	sdk "github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,11 +31,11 @@ type handler struct {
 
 func (h *handler) who(ctx context.Context) (Identity, error) {
 	if h.identity == nil {
-		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication is not configured"))
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, "authentication is not configured")
 	}
 	id, err := h.identity(ctx)
 	if err != nil {
-		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	return id, nil
 }
@@ -46,21 +46,21 @@ func fail(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, ErrNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
+		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
 	case errors.Is(err, ErrInvalid):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	case errors.Is(err, ErrUnavailable):
-		return connect.NewError(connect.CodeUnavailable, err)
+		return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	case errors.Is(err, errFinished):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
-	return connect.NewError(connect.CodeInternal, errors.New("automation request failed"))
+	return connect.NewError(connect.CodeInternal, "automation request failed")
 }
 
 func automationID(s string) (uuid.UUID, error) {
 	id, err := uuid.Parse(s)
 	if err != nil {
-		return uuid.Nil, connect.NewError(connect.CodeInvalidArgument, errors.New("automation_id must be a UUID"))
+		return uuid.Nil, connect.NewError(connect.CodeInvalidArgument, "automation_id must be a UUID")
 	}
 	return id, nil
 }
@@ -75,7 +75,7 @@ func page(size int32, token string) (limit, offset int32, err error) {
 	if token != "" {
 		n, perr := strconv.ParseInt(token, 10, 32)
 		if perr != nil || n < 0 {
-			return 0, 0, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page_token"))
+			return 0, 0, connect.NewError(connect.CodeInvalidArgument, "invalid page_token")
 		}
 		offset = int32(n)
 	}
@@ -89,24 +89,24 @@ func nextToken(n int, limit, offset int32) string {
 	return ""
 }
 
-func (h *handler) CreateAutomation(ctx context.Context, req *connect.Request[harnessv1.CreateAutomationRequest]) (*connect.Response[harnessv1.CreateAutomationResponse], error) {
+func (h *handler) CreateAutomation(ctx context.Context, req *harnessv1.CreateAutomationRequest) (*harnessv1.CreateAutomationResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	a, secret, err := h.svc.Create(ctx, who, req.Msg.GetAutomation())
+	a, secret, err := h.svc.Create(ctx, who, req.GetAutomation())
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.CreateAutomationResponse{Automation: a, WebhookSecret: secret}), nil
+	return &harnessv1.CreateAutomationResponse{Automation: a, WebhookSecret: secret}, nil
 }
 
-func (h *handler) ListAutomations(ctx context.Context, req *connect.Request[harnessv1.ListAutomationsRequest]) (*connect.Response[harnessv1.ListAutomationsResponse], error) {
+func (h *handler) ListAutomations(ctx context.Context, req *harnessv1.ListAutomationsRequest) (*harnessv1.ListAutomationsResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	limit, offset, err := page(req.Msg.GetPageSize(), req.Msg.GetPageToken())
+	limit, offset, err := page(req.GetPageSize(), req.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -114,15 +114,15 @@ func (h *handler) ListAutomations(ctx context.Context, req *connect.Request[harn
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.ListAutomationsResponse{Automations: list, NextPageToken: nextToken(len(list), limit, offset)}), nil
+	return &harnessv1.ListAutomationsResponse{Automations: list, NextPageToken: nextToken(len(list), limit, offset)}, nil
 }
 
-func (h *handler) GetAutomation(ctx context.Context, req *connect.Request[harnessv1.GetAutomationRequest]) (*connect.Response[harnessv1.GetAutomationResponse], error) {
+func (h *handler) GetAutomation(ctx context.Context, req *harnessv1.GetAutomationRequest) (*harnessv1.GetAutomationResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := automationID(req.Msg.GetAutomationId())
+	id, err := automationID(req.GetAutomationId())
 	if err != nil {
 		return nil, err
 	}
@@ -130,58 +130,58 @@ func (h *handler) GetAutomation(ctx context.Context, req *connect.Request[harnes
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.GetAutomationResponse{Automation: a}), nil
+	return &harnessv1.GetAutomationResponse{Automation: a}, nil
 }
 
-func (h *handler) UpdateAutomation(ctx context.Context, req *connect.Request[harnessv1.UpdateAutomationRequest]) (*connect.Response[harnessv1.UpdateAutomationResponse], error) {
+func (h *handler) UpdateAutomation(ctx context.Context, req *harnessv1.UpdateAutomationRequest) (*harnessv1.UpdateAutomationResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	a, err := h.svc.Update(ctx, who, req.Msg.GetAutomation())
+	a, err := h.svc.Update(ctx, who, req.GetAutomation())
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.UpdateAutomationResponse{Automation: a}), nil
+	return &harnessv1.UpdateAutomationResponse{Automation: a}, nil
 }
 
-func (h *handler) DeleteAutomation(ctx context.Context, req *connect.Request[harnessv1.DeleteAutomationRequest]) (*connect.Response[harnessv1.DeleteAutomationResponse], error) {
+func (h *handler) DeleteAutomation(ctx context.Context, req *harnessv1.DeleteAutomationRequest) (*harnessv1.DeleteAutomationResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := automationID(req.Msg.GetAutomationId())
+	id, err := automationID(req.GetAutomationId())
 	if err != nil {
 		return nil, err
 	}
 	if err := h.svc.Delete(ctx, who, id); err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.DeleteAutomationResponse{}), nil
+	return &harnessv1.DeleteAutomationResponse{}, nil
 }
 
-func (h *handler) PauseAutomation(ctx context.Context, req *connect.Request[harnessv1.PauseAutomationRequest]) (*connect.Response[harnessv1.PauseAutomationResponse], error) {
+func (h *handler) PauseAutomation(ctx context.Context, req *harnessv1.PauseAutomationRequest) (*harnessv1.PauseAutomationResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := automationID(req.Msg.GetAutomationId())
+	id, err := automationID(req.GetAutomationId())
 	if err != nil {
 		return nil, err
 	}
-	a, err := h.svc.Pause(ctx, who, id, req.Msg.GetPaused())
+	a, err := h.svc.Pause(ctx, who, id, req.GetPaused())
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.PauseAutomationResponse{Automation: a}), nil
+	return &harnessv1.PauseAutomationResponse{Automation: a}, nil
 }
 
-func (h *handler) RotateWebhookSecret(ctx context.Context, req *connect.Request[harnessv1.RotateWebhookSecretRequest]) (*connect.Response[harnessv1.RotateWebhookSecretResponse], error) {
+func (h *handler) RotateWebhookSecret(ctx context.Context, req *harnessv1.RotateWebhookSecretRequest) (*harnessv1.RotateWebhookSecretResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := automationID(req.Msg.GetAutomationId())
+	id, err := automationID(req.GetAutomationId())
 	if err != nil {
 		return nil, err
 	}
@@ -189,41 +189,41 @@ func (h *handler) RotateWebhookSecret(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.RotateWebhookSecretResponse{Secret: secret}), nil
+	return &harnessv1.RotateWebhookSecretResponse{Secret: secret}, nil
 }
 
-func (h *handler) TestAutomation(ctx context.Context, req *connect.Request[harnessv1.TestAutomationRequest]) (*connect.Response[harnessv1.TestAutomationResponse], error) {
+func (h *handler) TestAutomation(ctx context.Context, req *harnessv1.TestAutomationRequest) (*harnessv1.TestAutomationResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := automationID(req.Msg.GetAutomationId())
+	id, err := automationID(req.GetAutomationId())
 	if err != nil {
 		return nil, err
 	}
 	var sample []byte
-	if p := req.Msg.GetSamplePayload(); p != nil {
+	if p := req.GetSamplePayload(); p != nil {
 		if sample, err = p.MarshalJSON(); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("sample_payload is not valid"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, "sample_payload is not valid")
 		}
 	}
 	run, err := h.svc.Test(ctx, who, id, sample)
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.TestAutomationResponse{Run: run}), nil
+	return &harnessv1.TestAutomationResponse{Run: run}, nil
 }
 
-func (h *handler) ListAutomationRuns(ctx context.Context, req *connect.Request[harnessv1.ListAutomationRunsRequest]) (*connect.Response[harnessv1.ListAutomationRunsResponse], error) {
+func (h *handler) ListAutomationRuns(ctx context.Context, req *harnessv1.ListAutomationRunsRequest) (*harnessv1.ListAutomationRunsResponse, error) {
 	who, err := h.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := automationID(req.Msg.GetAutomationId())
+	id, err := automationID(req.GetAutomationId())
 	if err != nil {
 		return nil, err
 	}
-	limit, offset, err := page(req.Msg.GetPageSize(), req.Msg.GetPageToken())
+	limit, offset, err := page(req.GetPageSize(), req.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (h *handler) ListAutomationRuns(ctx context.Context, req *connect.Request[h
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.ListAutomationRunsResponse{Runs: runs, NextPageToken: nextToken(len(runs), limit, offset)}), nil
+	return &harnessv1.ListAutomationRunsResponse{Runs: runs, NextPageToken: nextToken(len(runs), limit, offset)}, nil
 }
 
 // ---- InboxService: runs ----------------------------------------------------------------------------------
@@ -248,37 +248,37 @@ func (r *Runs) who(ctx context.Context) (Identity, error) {
 }
 
 // ListRuns returns the caller's runs, newest first, optionally only those in one state.
-func (r *Runs) ListRuns(ctx context.Context, req *connect.Request[harnessv1.ListRunsRequest]) (*connect.Response[harnessv1.ListRunsResponse], error) {
+func (r *Runs) ListRuns(ctx context.Context, req *harnessv1.ListRunsRequest) (*harnessv1.ListRunsResponse, error) {
 	who, err := r.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	limit, offset, err := page(req.Msg.GetPageSize(), req.Msg.GetPageToken())
+	limit, offset, err := page(req.GetPageSize(), req.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	runs, err := r.svc.views(ctx, db.ListRunViewsParams{OwnerID: pg(who.UserID), States: statesFor(req.Msg.GetState()), PageSize: limit, PageOffset: offset})
+	runs, err := r.svc.views(ctx, db.ListRunViewsParams{OwnerID: pg(who.UserID), States: statesFor(req.GetState()), PageSize: limit, PageOffset: offset})
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.ListRunsResponse{Runs: runs, NextPageToken: nextToken(len(runs), limit, offset)}), nil
+	return &harnessv1.ListRunsResponse{Runs: runs, NextPageToken: nextToken(len(runs), limit, offset)}, nil
 }
 
 // CancelRun cancels a run. Its owner or an administrator may.
-func (r *Runs) CancelRun(ctx context.Context, req *connect.Request[harnessv1.CancelRunRequest]) (*connect.Response[harnessv1.CancelRunResponse], error) {
+func (r *Runs) CancelRun(ctx context.Context, req *harnessv1.CancelRunRequest) (*harnessv1.CancelRunResponse, error) {
 	who, err := r.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := uuid.Parse(req.Msg.GetRunId())
+	id, err := uuid.Parse(req.GetRunId())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("run_id must be a UUID"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "run_id must be a UUID")
 	}
 	run, err := r.svc.CancelRun(ctx, who, id)
 	if err != nil {
 		return nil, fail(err)
 	}
-	return connect.NewResponse(&harnessv1.CancelRunResponse{Run: run}), nil
+	return &harnessv1.CancelRunResponse{Run: run}, nil
 }
 
 var errFinished = errors.New("the run has already ended")

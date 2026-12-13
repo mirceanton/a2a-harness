@@ -6,11 +6,10 @@ package generic
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
@@ -94,11 +93,11 @@ func (g *Generic) McpServers(context.Context) []*harnessv1.McpServer {
 func (g *Generic) ValidateModelTarget(model string, servers []string) error {
 	cfg := g.config()
 	if !slices.ContainsFunc(cfg.Models, func(o Option) bool { return o.ID == model }) {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("model %q is not available", model))
+		return connect.Errorf(connect.CodeInvalidArgument, "model %q is not available", model)
 	}
 	for _, s := range servers {
 		if !slices.ContainsFunc(cfg.MCPServers, func(o Option) bool { return o.ID == s }) {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("MCP server %q is not available", s))
+			return connect.Errorf(connect.CodeInvalidArgument, "MCP server %q is not available", s)
 		}
 	}
 	return nil

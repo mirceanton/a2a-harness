@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"connectrpc.com/otelconnect"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -22,6 +22,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"github.com/mirceanton/a2a-harness/backend/internal/usage"
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
@@ -130,7 +131,7 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	r.Route("GET /api/auth/callback", http.HandlerFunc(state.callback), false)
 	r.Route("GET /api/auth/logout", http.HandlerFunc(state.logout), false)
 	r.Route("POST /api/auth/logout", http.HandlerFunc(state.logout), false)
-	otel, err := otelconnect.NewInterceptor()
+	otel, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return err
 	}
@@ -138,9 +139,12 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	if err != nil {
 		return fmt.Errorf("configure usage: %w", err)
 	}
-	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{
-		realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings, access: m.access, usageReport: usageReport,
-	}, connect.WithInterceptors(otel, Interceptor()))
+	path := "/" + harnessv1connect.ProfileServiceName + "/"
+	profile := server.ServiceHandler([]connect.ServerInterceptor{otel, Interceptor()}, func(s *connect.Server) {
+		harnessv1connect.RegisterProfileServiceHandler(s, profileHandler{
+			realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings, access: m.access, usageReport: usageReport,
+		})
+	})
 	if err = r.Service(path, profile); err != nil {
 		return err
 	}

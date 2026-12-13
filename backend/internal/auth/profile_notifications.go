@@ -5,7 +5,7 @@ import (
 	"errors"
 	"slices"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
@@ -29,17 +29,17 @@ type notificationDevices interface {
 func (h profileHandler) notificationDevicesFor(ctx context.Context) (notificationDevices, uuid.UUID, error) {
 	user, ok := FromContext(ctx)
 	if !ok {
-		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeUnauthenticated, "authentication required")
 	}
 	id, err := uuid.Parse(user.ID)
 	if err != nil {
-		return nil, uuid.Nil, connect.NewError(connect.CodeInternal, errors.New("invalid user identity"))
+		return nil, uuid.Nil, connect.NewError(connect.CodeInternal, "invalid user identity")
 	}
 	devices, _ := h.notifications.(notificationDevices)
 	return devices, id, nil
 }
 
-func (h profileHandler) GetNotificationCapabilities(ctx context.Context, req *connect.Request[harnessv1.GetNotificationCapabilitiesRequest]) (*connect.Response[harnessv1.GetNotificationCapabilitiesResponse], error) {
+func (h profileHandler) GetNotificationCapabilities(ctx context.Context, req *harnessv1.GetNotificationCapabilitiesRequest) (*harnessv1.GetNotificationCapabilitiesResponse, error) {
 	devices, id, err := h.notificationDevicesFor(ctx)
 	if err != nil {
 		return nil, err
@@ -54,17 +54,17 @@ func (h profileHandler) GetNotificationCapabilities(ctx context.Context, req *co
 		}
 		slices.Sort(out.AvailableChannels)
 		out.VapidPublicKey = devices.VAPIDPublicKey()
-		if endpoint := req.Msg.PushEndpoint; endpoint != "" {
+		if endpoint := req.PushEndpoint; endpoint != "" {
 			out.PushDeviceRegistered, err = devices.PushDeviceRegistered(ctx, id, endpoint)
 			if err != nil {
 				return nil, pushDeviceError(err)
 			}
 		}
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
-func (h profileHandler) RegisterPushDevice(ctx context.Context, req *connect.Request[harnessv1.RegisterPushDeviceRequest]) (*connect.Response[harnessv1.RegisterPushDeviceResponse], error) {
+func (h profileHandler) RegisterPushDevice(ctx context.Context, req *harnessv1.RegisterPushDeviceRequest) (*harnessv1.RegisterPushDeviceResponse, error) {
 	devices, id, err := h.notificationDevicesFor(ctx)
 	if err != nil {
 		return nil, err
@@ -72,14 +72,14 @@ func (h profileHandler) RegisterPushDevice(ctx context.Context, req *connect.Req
 	if devices == nil {
 		return nil, pushDeviceError(notify.ErrPushUnavailable)
 	}
-	msg := req.Msg
+	msg := req
 	if err := devices.RegisterPushDevice(ctx, id, msg.Endpoint, msg.P256Dh, msg.Auth, msg.VapidPublicKey); err != nil {
 		return nil, pushDeviceError(err)
 	}
-	return connect.NewResponse(&harnessv1.RegisterPushDeviceResponse{}), nil
+	return &harnessv1.RegisterPushDeviceResponse{}, nil
 }
 
-func (h profileHandler) RemovePushDevice(ctx context.Context, req *connect.Request[harnessv1.RemovePushDeviceRequest]) (*connect.Response[harnessv1.RemovePushDeviceResponse], error) {
+func (h profileHandler) RemovePushDevice(ctx context.Context, req *harnessv1.RemovePushDeviceRequest) (*harnessv1.RemovePushDeviceResponse, error) {
 	devices, id, err := h.notificationDevicesFor(ctx)
 	if err != nil {
 		return nil, err
@@ -87,21 +87,21 @@ func (h profileHandler) RemovePushDevice(ctx context.Context, req *connect.Reque
 	if devices == nil {
 		return nil, pushDeviceError(notify.ErrPushUnavailable)
 	}
-	if err := devices.RemovePushDevice(ctx, id, req.Msg.Endpoint); err != nil {
+	if err := devices.RemovePushDevice(ctx, id, req.Endpoint); err != nil {
 		return nil, pushDeviceError(err)
 	}
-	return connect.NewResponse(&harnessv1.RemovePushDeviceResponse{}), nil
+	return &harnessv1.RemovePushDeviceResponse{}, nil
 }
 
 func pushDeviceError(err error) error {
 	switch {
 	case errors.Is(err, notify.ErrInvalidPushDevice):
-		return connect.NewError(connect.CodeInvalidArgument, notify.ErrInvalidPushDevice)
+		return connect.NewError(connect.CodeInvalidArgument, notify.ErrInvalidPushDevice.Error()).WithCause(notify.ErrInvalidPushDevice)
 	case errors.Is(err, notify.ErrPushDeviceInUse):
-		return connect.NewError(connect.CodeAlreadyExists, notify.ErrPushDeviceInUse)
+		return connect.NewError(connect.CodeAlreadyExists, notify.ErrPushDeviceInUse.Error()).WithCause(notify.ErrPushDeviceInUse)
 	case errors.Is(err, notify.ErrPushUnavailable):
-		return connect.NewError(connect.CodeUnavailable, notify.ErrPushUnavailable)
+		return connect.NewError(connect.CodeUnavailable, notify.ErrPushUnavailable.Error()).WithCause(notify.ErrPushUnavailable)
 	default:
-		return connect.NewError(connect.CodeInternal, errors.New("push device request failed"))
+		return connect.NewError(connect.CodeInternal, "push device request failed")
 	}
 }

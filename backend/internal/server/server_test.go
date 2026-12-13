@@ -10,7 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	pb "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	rpc "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
@@ -43,8 +44,8 @@ func TestModesWithPostgres(t *testing.T) {
 			if mode != "api" {
 				return
 			}
-			client := rpc.NewChatServiceClient(s.Client(), s.URL+"/api")
-			_, err = client.GetChat(context.Background(), connect.NewRequest(&pb.GetChatRequest{}))
+			client := rpc.NewChatServiceClient(connect.NewClient(connecthttp.NewTransport(s.Client(), s.URL+"/api", connecthttp.WithReadMaxBytes(0))))
+			_, err = client.GetChat(context.Background(), &pb.GetChatRequest{})
 			if connect.CodeOf(err) != connect.CodeUnimplemented {
 				t.Fatalf("GetChat: %v", err)
 			}

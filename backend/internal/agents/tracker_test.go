@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
@@ -24,11 +24,11 @@ func (e *env) track() {
 
 func (e *env) change(id string) *harnessv1.AgentChange {
 	e.t.Helper()
-	r, err := e.svc.GetAgentChange(context.Background(), connect.NewRequest(&harnessv1.GetAgentChangeRequest{ChangeId: id}))
+	r, err := e.svc.GetAgentChange(context.Background(), &harnessv1.GetAgentChangeRequest{ChangeId: id})
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return r.Msg.Change
+	return r.Change
 }
 
 func resolvedRefsFalse(msg string) map[string]any {
@@ -232,11 +232,11 @@ func TestTheJobWorkerRunsTheTracker(t *testing.T) {
 func TestUnknownChangeIsNotFound(t *testing.T) {
 	e := newEnv(t)
 	for _, id := range []string{uuid.NewString()} {
-		if _, err := e.svc.GetAgentChange(context.Background(), connect.NewRequest(&harnessv1.GetAgentChangeRequest{ChangeId: id})); code(err) != connect.CodeNotFound {
+		if _, err := e.svc.GetAgentChange(context.Background(), &harnessv1.GetAgentChangeRequest{ChangeId: id}); code(err) != connect.CodeNotFound {
 			t.Errorf("%s: %v", id, err)
 		}
 	}
-	if _, err := e.svc.GetAgentChange(context.Background(), connect.NewRequest(&harnessv1.GetAgentChangeRequest{ChangeId: "nope"})); code(err) != connect.CodeInvalidArgument {
+	if _, err := e.svc.GetAgentChange(context.Background(), &harnessv1.GetAgentChangeRequest{ChangeId: "nope"}); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("bad id: %v", err)
 	}
 	_ = db.AgentChange{}

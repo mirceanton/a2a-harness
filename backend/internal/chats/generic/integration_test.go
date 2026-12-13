@@ -15,7 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -187,8 +188,8 @@ func newEnv(t *testing.T) *env {
 	srv := httptest.NewServer(reg.Handler("api"))
 	t.Cleanup(srv.Close)
 	return &env{t: t, pool: pool, stub: stub, user: userID,
-		chat:   harnessv1connect.NewChatServiceClient(http.DefaultClient, srv.URL+"/api"),
-		agents: harnessv1connect.NewAgentServiceClient(http.DefaultClient, srv.URL+"/api")}
+		chat:   harnessv1connect.NewChatServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL+"/api", connecthttp.WithReadMaxBytes(0)))),
+		agents: harnessv1connect.NewAgentServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL+"/api", connecthttp.WithReadMaxBytes(0))))}
 }
 
 func schema2(resource string) schema.GroupVersionResource {
@@ -201,16 +202,16 @@ func modelTarget(id string, servers ...string) *harnessv1.Target {
 
 func (e *env) newChat(target *harnessv1.Target) string {
 	e.t.Helper()
-	resp, err := e.chat.CreateChat(context.Background(), connect.NewRequest(&harnessv1.CreateChatRequest{Target: target}))
+	resp, err := e.chat.CreateChat(context.Background(), &harnessv1.CreateChatRequest{Target: target})
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return resp.Msg.Chat.Id
+	return resp.Chat.Id
 }
 
 func (e *env) send(chat, text string, target *harnessv1.Target) error {
-	_, err := e.chat.SendMessage(context.Background(), connect.NewRequest(&harnessv1.SendMessageRequest{
-		ChatId: chat, Target: target, Parts: []*harnessv1.Part{{Content: &harnessv1.Part_Text{Text: text}}}}))
+	_, err := e.chat.SendMessage(context.Background(), &harnessv1.SendMessageRequest{
+		ChatId: chat, Target: target, Parts: []*harnessv1.Part{{Content: &harnessv1.Part_Text{Text: text}}}})
 	return err
 }
 
@@ -230,11 +231,11 @@ func (e *env) settled(chat string) {
 
 func (e *env) events(chat string) []*harnessv1.ChatEvent {
 	e.t.Helper()
-	resp, err := e.chat.GetChat(context.Background(), connect.NewRequest(&harnessv1.GetChatRequest{ChatId: chat}))
+	resp, err := e.chat.GetChat(context.Background(), &harnessv1.GetChatRequest{ChatId: chat})
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return resp.Msg.Events
+	return resp.Events
 }
 
 func TestModelChatReachesTheGenericAgentWithConfigAndToken(t *testing.T) {
@@ -295,7 +296,7 @@ func TestModelAndServersChangeBetweenTurnsInOneContext(t *testing.T) {
 
 func TestOutsideTheAllowlistIsRefusedAndNothingIsSent(t *testing.T) {
 	e := newEnv(t)
-	if _, err := e.chat.CreateChat(context.Background(), connect.NewRequest(&harnessv1.CreateChatRequest{Target: modelTarget("gpt-9")})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.chat.CreateChat(context.Background(), &harnessv1.CreateChatRequest{Target: modelTarget("gpt-9")}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("model: %v", err)
 	}
 	chat := e.newChat(modelTarget("model-a"))
@@ -336,12 +337,12 @@ func TestNotConnectedFromTheAgentBecomesAnActionableError(t *testing.T) {
 
 func TestPickersListTheAllowlist(t *testing.T) {
 	e := newEnv(t)
-	models, err := e.agents.ListModels(context.Background(), connect.NewRequest(&harnessv1.ListModelsRequest{}))
-	if err != nil || len(models.Msg.Models) != 2 || models.Msg.Models[0].Id != "model-a" || models.Msg.Models[0].DisplayName != "Model A" {
+	models, err := e.agents.ListModels(context.Background(), &harnessv1.ListModelsRequest{})
+	if err != nil || len(models.Models) != 2 || models.Models[0].Id != "model-a" || models.Models[0].DisplayName != "Model A" {
 		t.Fatalf("models: %v %v", models, err)
 	}
-	servers, err := e.agents.ListMcpServers(context.Background(), connect.NewRequest(&harnessv1.ListMcpServersRequest{}))
-	if err != nil || len(servers.Msg.Servers) != 2 || servers.Msg.Servers[1].Id != "gh" || servers.Msg.Servers[1].CredentialMode != "user" {
+	servers, err := e.agents.ListMcpServers(context.Background(), &harnessv1.ListMcpServersRequest{})
+	if err != nil || len(servers.Servers) != 2 || servers.Servers[1].Id != "gh" || servers.Servers[1].CredentialMode != "user" {
 		t.Fatalf("servers: %v %v", servers, err)
 	}
 }

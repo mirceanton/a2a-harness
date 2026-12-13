@@ -7,7 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -35,17 +36,17 @@ func TestModuleRegistersChatServiceAndToleratesDisabledAgents(t *testing.T) {
 	}
 	srv := httptest.NewServer(reg.Handler("api"))
 	defer srv.Close()
-	client := harnessv1connect.NewChatServiceClient(http.DefaultClient, srv.URL+"/api")
+	client := harnessv1connect.NewChatServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL+"/api", connecthttp.WithReadMaxBytes(0))))
 
-	resp, err := client.CreateChat(ctx, connect.NewRequest(&harnessv1.CreateChatRequest{}))
+	resp, err := client.CreateChat(ctx, &harnessv1.CreateChatRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = client.SendMessage(ctx, connect.NewRequest(&harnessv1.SendMessageRequest{ChatId: resp.Msg.Chat.Id, Parts: text("@anyone hi")}))
+	_, err = client.SendMessage(ctx, &harnessv1.SendMessageRequest{ChatId: resp.Chat.Id, Parts: text("@anyone hi")})
 	if code(err) != connect.CodeUnavailable {
 		t.Fatalf("agents disabled: %v", err)
 	}
-	if _, err = client.GetChat(ctx, connect.NewRequest(&harnessv1.GetChatRequest{ChatId: uuid.NewString()})); code(err) != connect.CodeNotFound {
+	if _, err = client.GetChat(ctx, &harnessv1.GetChatRequest{ChatId: uuid.NewString()}); code(err) != connect.CodeNotFound {
 		t.Fatalf("unknown chat: %v", err)
 	}
 

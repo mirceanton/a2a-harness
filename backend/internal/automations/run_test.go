@@ -825,7 +825,7 @@ func TestListRunsFiltersByState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return res.Msg
+		return res
 	}
 	if got := list(harnessv1.TaskState_TASK_STATE_UNSPECIFIED, 0, ""); len(got.Runs) != 3 || got.Runs[0].Id != ids[2] {
 		t.Fatalf("all = %v", got.Runs)

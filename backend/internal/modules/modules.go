@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 
-	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
@@ -42,7 +41,7 @@ func All() []app.Module {
 	userTokens := auth.NewUserTokenProvider()
 	credentialModule := credentials.NewModule(
 		credentials.WithIdentity(credentialIdentity),
-		credentials.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		credentials.WithHandlerOptions(auth.Interceptor()),
 		credentials.WithRequire(auth.Require),
 	)
 	// The credential hook serves AgentGateway's per-user token lookups (T25) and checks a user's token with the
@@ -73,7 +72,7 @@ func All() []app.Module {
 	// to keep a read-only run's approvals quiet.
 	automationModule := automations.NewModule(
 		automations.WithIdentity(automationIdentity),
-		automations.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		automations.WithHandlerOptions(auth.Interceptor()),
 		automations.WithTracker(func() *a2a.Tracker { return a2aModule.Tracker() }),
 		automations.WithAgents(func() automations.Agents {
 			if c := catalogModule.Catalog(); c != nil {
@@ -98,7 +97,7 @@ func All() []app.Module {
 		approvals.WithIdentity(approvalIdentity),
 		approvals.WithNotifier(automationModule.ApprovalNotifier(notifications.Service)),
 		approvals.WithRuns(automationModule.Runs),
-		approvals.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		approvals.WithHandlerOptions(auth.Interceptor()),
 	)
 	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithChatErrorHook(credentialHook.OnChatError), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat = generic.New(func() generic.Runner {
@@ -118,7 +117,7 @@ func All() []app.Module {
 		catalog.WithChanges(func() catalog.Changes { return agentModule.Changes() }),
 		catalog.WithPickers(genericChat),
 		catalog.WithTokenSource(auth.AccessToken),
-		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		catalog.WithHandlerOptions(auth.Interceptor()),
 	)
 	attachmentModule := attachments.NewModule()
 	voiceModule := &voice.Module{}
@@ -175,7 +174,7 @@ func All() []app.Module {
 func chatAuth() []chats.Option {
 	return []chats.Option{
 		chats.WithIdentity(chatIdentity),
-		chats.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
+		chats.WithHandlerOptions(auth.Interceptor()),
 	}
 }
 

@@ -5,337 +5,390 @@
 package harnessv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// AutomationServiceName is the fully-qualified name of the AutomationService service.
 	AutomationServiceName = "harness.v1.AutomationService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AutomationServiceCreateAutomationProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServiceCreateAutomationProcedure is the procedure name of the AutomationService's
 	// CreateAutomation RPC.
 	AutomationServiceCreateAutomationProcedure = "/harness.v1.AutomationService/CreateAutomation"
-	// AutomationServiceListAutomationsProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServiceListAutomationsProcedure is the procedure name of the AutomationService's
 	// ListAutomations RPC.
 	AutomationServiceListAutomationsProcedure = "/harness.v1.AutomationService/ListAutomations"
-	// AutomationServiceGetAutomationProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServiceGetAutomationProcedure is the procedure name of the AutomationService's
 	// GetAutomation RPC.
 	AutomationServiceGetAutomationProcedure = "/harness.v1.AutomationService/GetAutomation"
-	// AutomationServiceUpdateAutomationProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServiceUpdateAutomationProcedure is the procedure name of the AutomationService's
 	// UpdateAutomation RPC.
 	AutomationServiceUpdateAutomationProcedure = "/harness.v1.AutomationService/UpdateAutomation"
-	// AutomationServiceDeleteAutomationProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServiceDeleteAutomationProcedure is the procedure name of the AutomationService's
 	// DeleteAutomation RPC.
 	AutomationServiceDeleteAutomationProcedure = "/harness.v1.AutomationService/DeleteAutomation"
-	// AutomationServicePauseAutomationProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServicePauseAutomationProcedure is the procedure name of the AutomationService's
 	// PauseAutomation RPC.
 	AutomationServicePauseAutomationProcedure = "/harness.v1.AutomationService/PauseAutomation"
-	// AutomationServiceRotateWebhookSecretProcedure is the fully-qualified name of the
-	// AutomationService's RotateWebhookSecret RPC.
+	// AutomationServiceRotateWebhookSecretProcedure is the procedure name of the AutomationService's
+	// RotateWebhookSecret RPC.
 	AutomationServiceRotateWebhookSecretProcedure = "/harness.v1.AutomationService/RotateWebhookSecret"
-	// AutomationServiceTestAutomationProcedure is the fully-qualified name of the AutomationService's
+	// AutomationServiceTestAutomationProcedure is the procedure name of the AutomationService's
 	// TestAutomation RPC.
 	AutomationServiceTestAutomationProcedure = "/harness.v1.AutomationService/TestAutomation"
-	// AutomationServiceListAutomationRunsProcedure is the fully-qualified name of the
-	// AutomationService's ListAutomationRuns RPC.
+	// AutomationServiceListAutomationRunsProcedure is the procedure name of the AutomationService's
+	// ListAutomationRuns RPC.
 	AutomationServiceListAutomationRunsProcedure = "/harness.v1.AutomationService/ListAutomationRuns"
+)
+
+var (
+	automationServiceCreateAutomationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("CreateAutomation"),
+			Procedure:  AutomationServiceCreateAutomationProcedure,
+		}
+	})
+	automationServiceListAutomationsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("ListAutomations"),
+			Procedure:  AutomationServiceListAutomationsProcedure,
+		}
+	})
+	automationServiceGetAutomationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("GetAutomation"),
+			Procedure:  AutomationServiceGetAutomationProcedure,
+		}
+	})
+	automationServiceUpdateAutomationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("UpdateAutomation"),
+			Procedure:  AutomationServiceUpdateAutomationProcedure,
+		}
+	})
+	automationServiceDeleteAutomationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("DeleteAutomation"),
+			Procedure:  AutomationServiceDeleteAutomationProcedure,
+		}
+	})
+	automationServicePauseAutomationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("PauseAutomation"),
+			Procedure:  AutomationServicePauseAutomationProcedure,
+		}
+	})
+	automationServiceRotateWebhookSecretSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("RotateWebhookSecret"),
+			Procedure:  AutomationServiceRotateWebhookSecretProcedure,
+		}
+	})
+	automationServiceTestAutomationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("TestAutomation"),
+			Procedure:  AutomationServiceTestAutomationProcedure,
+		}
+	})
+	automationServiceListAutomationRunsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods().ByName("ListAutomationRuns"),
+			Procedure:  AutomationServiceListAutomationRunsProcedure,
+		}
+	})
 )
 
 // AutomationServiceClient is a client for the harness.v1.AutomationService service.
 type AutomationServiceClient interface {
-	CreateAutomation(context.Context, *connect.Request[v1.CreateAutomationRequest]) (*connect.Response[v1.CreateAutomationResponse], error)
-	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
-	GetAutomation(context.Context, *connect.Request[v1.GetAutomationRequest]) (*connect.Response[v1.GetAutomationResponse], error)
-	UpdateAutomation(context.Context, *connect.Request[v1.UpdateAutomationRequest]) (*connect.Response[v1.UpdateAutomationResponse], error)
-	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
-	PauseAutomation(context.Context, *connect.Request[v1.PauseAutomationRequest]) (*connect.Response[v1.PauseAutomationResponse], error)
-	RotateWebhookSecret(context.Context, *connect.Request[v1.RotateWebhookSecretRequest]) (*connect.Response[v1.RotateWebhookSecretResponse], error)
-	TestAutomation(context.Context, *connect.Request[v1.TestAutomationRequest]) (*connect.Response[v1.TestAutomationResponse], error)
-	ListAutomationRuns(context.Context, *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error)
+	CreateAutomation(context.Context, *v1.CreateAutomationRequest) (*v1.CreateAutomationResponse, error)
+	ListAutomations(context.Context, *v1.ListAutomationsRequest) (*v1.ListAutomationsResponse, error)
+	GetAutomation(context.Context, *v1.GetAutomationRequest) (*v1.GetAutomationResponse, error)
+	UpdateAutomation(context.Context, *v1.UpdateAutomationRequest) (*v1.UpdateAutomationResponse, error)
+	DeleteAutomation(context.Context, *v1.DeleteAutomationRequest) (*v1.DeleteAutomationResponse, error)
+	PauseAutomation(context.Context, *v1.PauseAutomationRequest) (*v1.PauseAutomationResponse, error)
+	RotateWebhookSecret(context.Context, *v1.RotateWebhookSecretRequest) (*v1.RotateWebhookSecretResponse, error)
+	TestAutomation(context.Context, *v1.TestAutomationRequest) (*v1.TestAutomationResponse, error)
+	ListAutomationRuns(context.Context, *v1.ListAutomationRunsRequest) (*v1.ListAutomationRunsResponse, error)
 }
 
-// NewAutomationServiceClient constructs a client for the harness.v1.AutomationService service. By
-// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
-// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
-// connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewAutomationServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) AutomationServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	automationServiceMethods := v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods()
-	return &automationServiceClient{
-		createAutomation: connect.NewClient[v1.CreateAutomationRequest, v1.CreateAutomationResponse](
-			httpClient,
-			baseURL+AutomationServiceCreateAutomationProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("CreateAutomation")),
-			connect.WithClientOptions(opts...),
-		),
-		listAutomations: connect.NewClient[v1.ListAutomationsRequest, v1.ListAutomationsResponse](
-			httpClient,
-			baseURL+AutomationServiceListAutomationsProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("ListAutomations")),
-			connect.WithClientOptions(opts...),
-		),
-		getAutomation: connect.NewClient[v1.GetAutomationRequest, v1.GetAutomationResponse](
-			httpClient,
-			baseURL+AutomationServiceGetAutomationProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("GetAutomation")),
-			connect.WithClientOptions(opts...),
-		),
-		updateAutomation: connect.NewClient[v1.UpdateAutomationRequest, v1.UpdateAutomationResponse](
-			httpClient,
-			baseURL+AutomationServiceUpdateAutomationProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("UpdateAutomation")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteAutomation: connect.NewClient[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse](
-			httpClient,
-			baseURL+AutomationServiceDeleteAutomationProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("DeleteAutomation")),
-			connect.WithClientOptions(opts...),
-		),
-		pauseAutomation: connect.NewClient[v1.PauseAutomationRequest, v1.PauseAutomationResponse](
-			httpClient,
-			baseURL+AutomationServicePauseAutomationProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("PauseAutomation")),
-			connect.WithClientOptions(opts...),
-		),
-		rotateWebhookSecret: connect.NewClient[v1.RotateWebhookSecretRequest, v1.RotateWebhookSecretResponse](
-			httpClient,
-			baseURL+AutomationServiceRotateWebhookSecretProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("RotateWebhookSecret")),
-			connect.WithClientOptions(opts...),
-		),
-		testAutomation: connect.NewClient[v1.TestAutomationRequest, v1.TestAutomationResponse](
-			httpClient,
-			baseURL+AutomationServiceTestAutomationProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("TestAutomation")),
-			connect.WithClientOptions(opts...),
-		),
-		listAutomationRuns: connect.NewClient[v1.ListAutomationRunsRequest, v1.ListAutomationRunsResponse](
-			httpClient,
-			baseURL+AutomationServiceListAutomationRunsProcedure,
-			connect.WithSchema(automationServiceMethods.ByName("ListAutomationRuns")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// automationServiceClient implements AutomationServiceClient.
-type automationServiceClient struct {
-	createAutomation    *connect.Client[v1.CreateAutomationRequest, v1.CreateAutomationResponse]
-	listAutomations     *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
-	getAutomation       *connect.Client[v1.GetAutomationRequest, v1.GetAutomationResponse]
-	updateAutomation    *connect.Client[v1.UpdateAutomationRequest, v1.UpdateAutomationResponse]
-	deleteAutomation    *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
-	pauseAutomation     *connect.Client[v1.PauseAutomationRequest, v1.PauseAutomationResponse]
-	rotateWebhookSecret *connect.Client[v1.RotateWebhookSecretRequest, v1.RotateWebhookSecretResponse]
-	testAutomation      *connect.Client[v1.TestAutomationRequest, v1.TestAutomationResponse]
-	listAutomationRuns  *connect.Client[v1.ListAutomationRunsRequest, v1.ListAutomationRunsResponse]
-}
-
-// CreateAutomation calls harness.v1.AutomationService.CreateAutomation.
-func (c *automationServiceClient) CreateAutomation(ctx context.Context, req *connect.Request[v1.CreateAutomationRequest]) (*connect.Response[v1.CreateAutomationResponse], error) {
-	return c.createAutomation.CallUnary(ctx, req)
-}
-
-// ListAutomations calls harness.v1.AutomationService.ListAutomations.
-func (c *automationServiceClient) ListAutomations(ctx context.Context, req *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error) {
-	return c.listAutomations.CallUnary(ctx, req)
-}
-
-// GetAutomation calls harness.v1.AutomationService.GetAutomation.
-func (c *automationServiceClient) GetAutomation(ctx context.Context, req *connect.Request[v1.GetAutomationRequest]) (*connect.Response[v1.GetAutomationResponse], error) {
-	return c.getAutomation.CallUnary(ctx, req)
-}
-
-// UpdateAutomation calls harness.v1.AutomationService.UpdateAutomation.
-func (c *automationServiceClient) UpdateAutomation(ctx context.Context, req *connect.Request[v1.UpdateAutomationRequest]) (*connect.Response[v1.UpdateAutomationResponse], error) {
-	return c.updateAutomation.CallUnary(ctx, req)
-}
-
-// DeleteAutomation calls harness.v1.AutomationService.DeleteAutomation.
-func (c *automationServiceClient) DeleteAutomation(ctx context.Context, req *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error) {
-	return c.deleteAutomation.CallUnary(ctx, req)
-}
-
-// PauseAutomation calls harness.v1.AutomationService.PauseAutomation.
-func (c *automationServiceClient) PauseAutomation(ctx context.Context, req *connect.Request[v1.PauseAutomationRequest]) (*connect.Response[v1.PauseAutomationResponse], error) {
-	return c.pauseAutomation.CallUnary(ctx, req)
-}
-
-// RotateWebhookSecret calls harness.v1.AutomationService.RotateWebhookSecret.
-func (c *automationServiceClient) RotateWebhookSecret(ctx context.Context, req *connect.Request[v1.RotateWebhookSecretRequest]) (*connect.Response[v1.RotateWebhookSecretResponse], error) {
-	return c.rotateWebhookSecret.CallUnary(ctx, req)
-}
-
-// TestAutomation calls harness.v1.AutomationService.TestAutomation.
-func (c *automationServiceClient) TestAutomation(ctx context.Context, req *connect.Request[v1.TestAutomationRequest]) (*connect.Response[v1.TestAutomationResponse], error) {
-	return c.testAutomation.CallUnary(ctx, req)
-}
-
-// ListAutomationRuns calls harness.v1.AutomationService.ListAutomationRuns.
-func (c *automationServiceClient) ListAutomationRuns(ctx context.Context, req *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error) {
-	return c.listAutomationRuns.CallUnary(ctx, req)
+// NewAutomationServiceClient constructs a client for the harness.v1.AutomationService service.
+// Multiple service clients may share a single connect.Client.
+func NewAutomationServiceClient(client *connect.Client) AutomationServiceClient {
+	return &automationServiceClient{client: client}
 }
 
 // AutomationServiceHandler is an implementation of the harness.v1.AutomationService service.
 type AutomationServiceHandler interface {
-	CreateAutomation(context.Context, *connect.Request[v1.CreateAutomationRequest]) (*connect.Response[v1.CreateAutomationResponse], error)
-	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
-	GetAutomation(context.Context, *connect.Request[v1.GetAutomationRequest]) (*connect.Response[v1.GetAutomationResponse], error)
-	UpdateAutomation(context.Context, *connect.Request[v1.UpdateAutomationRequest]) (*connect.Response[v1.UpdateAutomationResponse], error)
-	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
-	PauseAutomation(context.Context, *connect.Request[v1.PauseAutomationRequest]) (*connect.Response[v1.PauseAutomationResponse], error)
-	RotateWebhookSecret(context.Context, *connect.Request[v1.RotateWebhookSecretRequest]) (*connect.Response[v1.RotateWebhookSecretResponse], error)
-	TestAutomation(context.Context, *connect.Request[v1.TestAutomationRequest]) (*connect.Response[v1.TestAutomationResponse], error)
-	ListAutomationRuns(context.Context, *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error)
+	CreateAutomation(context.Context, *v1.CreateAutomationRequest) (*v1.CreateAutomationResponse, error)
+	ListAutomations(context.Context, *v1.ListAutomationsRequest) (*v1.ListAutomationsResponse, error)
+	GetAutomation(context.Context, *v1.GetAutomationRequest) (*v1.GetAutomationResponse, error)
+	UpdateAutomation(context.Context, *v1.UpdateAutomationRequest) (*v1.UpdateAutomationResponse, error)
+	DeleteAutomation(context.Context, *v1.DeleteAutomationRequest) (*v1.DeleteAutomationResponse, error)
+	PauseAutomation(context.Context, *v1.PauseAutomationRequest) (*v1.PauseAutomationResponse, error)
+	RotateWebhookSecret(context.Context, *v1.RotateWebhookSecretRequest) (*v1.RotateWebhookSecretResponse, error)
+	TestAutomation(context.Context, *v1.TestAutomationRequest) (*v1.TestAutomationResponse, error)
+	ListAutomationRuns(context.Context, *v1.ListAutomationRunsRequest) (*v1.ListAutomationRunsResponse, error)
 }
 
-// NewAutomationServiceHandler builds an HTTP handler from the service implementation. It returns
-// the path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewAutomationServiceHandler(svc AutomationServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	automationServiceMethods := v1.File_harness_v1_automation_proto.Services().ByName("AutomationService").Methods()
-	automationServiceCreateAutomationHandler := connect.NewUnaryHandler(
-		AutomationServiceCreateAutomationProcedure,
-		svc.CreateAutomation,
-		connect.WithSchema(automationServiceMethods.ByName("CreateAutomation")),
-		connect.WithHandlerOptions(opts...),
+// RegisterAutomationServiceHandler registers svc as the harness.v1.AutomationService implementation
+// on server.
+func RegisterAutomationServiceHandler(server *connect.Server, svc AutomationServiceHandler) {
+	adapter := automationServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: automationServiceCreateAutomationSpec(), Handler: adapter.createAutomation},
+		connect.Method{Spec: automationServiceListAutomationsSpec(), Handler: adapter.listAutomations},
+		connect.Method{Spec: automationServiceGetAutomationSpec(), Handler: adapter.getAutomation},
+		connect.Method{Spec: automationServiceUpdateAutomationSpec(), Handler: adapter.updateAutomation},
+		connect.Method{Spec: automationServiceDeleteAutomationSpec(), Handler: adapter.deleteAutomation},
+		connect.Method{Spec: automationServicePauseAutomationSpec(), Handler: adapter.pauseAutomation},
+		connect.Method{Spec: automationServiceRotateWebhookSecretSpec(), Handler: adapter.rotateWebhookSecret},
+		connect.Method{Spec: automationServiceTestAutomationSpec(), Handler: adapter.testAutomation},
+		connect.Method{Spec: automationServiceListAutomationRunsSpec(), Handler: adapter.listAutomationRuns},
 	)
-	automationServiceListAutomationsHandler := connect.NewUnaryHandler(
-		AutomationServiceListAutomationsProcedure,
-		svc.ListAutomations,
-		connect.WithSchema(automationServiceMethods.ByName("ListAutomations")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServiceGetAutomationHandler := connect.NewUnaryHandler(
-		AutomationServiceGetAutomationProcedure,
-		svc.GetAutomation,
-		connect.WithSchema(automationServiceMethods.ByName("GetAutomation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServiceUpdateAutomationHandler := connect.NewUnaryHandler(
-		AutomationServiceUpdateAutomationProcedure,
-		svc.UpdateAutomation,
-		connect.WithSchema(automationServiceMethods.ByName("UpdateAutomation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServiceDeleteAutomationHandler := connect.NewUnaryHandler(
-		AutomationServiceDeleteAutomationProcedure,
-		svc.DeleteAutomation,
-		connect.WithSchema(automationServiceMethods.ByName("DeleteAutomation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServicePauseAutomationHandler := connect.NewUnaryHandler(
-		AutomationServicePauseAutomationProcedure,
-		svc.PauseAutomation,
-		connect.WithSchema(automationServiceMethods.ByName("PauseAutomation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServiceRotateWebhookSecretHandler := connect.NewUnaryHandler(
-		AutomationServiceRotateWebhookSecretProcedure,
-		svc.RotateWebhookSecret,
-		connect.WithSchema(automationServiceMethods.ByName("RotateWebhookSecret")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServiceTestAutomationHandler := connect.NewUnaryHandler(
-		AutomationServiceTestAutomationProcedure,
-		svc.TestAutomation,
-		connect.WithSchema(automationServiceMethods.ByName("TestAutomation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	automationServiceListAutomationRunsHandler := connect.NewUnaryHandler(
-		AutomationServiceListAutomationRunsProcedure,
-		svc.ListAutomationRuns,
-		connect.WithSchema(automationServiceMethods.ByName("ListAutomationRuns")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/harness.v1.AutomationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case AutomationServiceCreateAutomationProcedure:
-			automationServiceCreateAutomationHandler.ServeHTTP(w, r)
-		case AutomationServiceListAutomationsProcedure:
-			automationServiceListAutomationsHandler.ServeHTTP(w, r)
-		case AutomationServiceGetAutomationProcedure:
-			automationServiceGetAutomationHandler.ServeHTTP(w, r)
-		case AutomationServiceUpdateAutomationProcedure:
-			automationServiceUpdateAutomationHandler.ServeHTTP(w, r)
-		case AutomationServiceDeleteAutomationProcedure:
-			automationServiceDeleteAutomationHandler.ServeHTTP(w, r)
-		case AutomationServicePauseAutomationProcedure:
-			automationServicePauseAutomationHandler.ServeHTTP(w, r)
-		case AutomationServiceRotateWebhookSecretProcedure:
-			automationServiceRotateWebhookSecretHandler.ServeHTTP(w, r)
-		case AutomationServiceTestAutomationProcedure:
-			automationServiceTestAutomationHandler.ServeHTTP(w, r)
-		case AutomationServiceListAutomationRunsProcedure:
-			automationServiceListAutomationRunsHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedAutomationServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAutomationServiceHandler struct{}
 
-func (UnimplementedAutomationServiceHandler) CreateAutomation(context.Context, *connect.Request[v1.CreateAutomationRequest]) (*connect.Response[v1.CreateAutomationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.CreateAutomation is not implemented"))
+func (UnimplementedAutomationServiceHandler) CreateAutomation(context.Context, *v1.CreateAutomationRequest) (*v1.CreateAutomationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.CreateAutomation is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.ListAutomations is not implemented"))
+func (UnimplementedAutomationServiceHandler) ListAutomations(context.Context, *v1.ListAutomationsRequest) (*v1.ListAutomationsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.ListAutomations is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) GetAutomation(context.Context, *connect.Request[v1.GetAutomationRequest]) (*connect.Response[v1.GetAutomationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.GetAutomation is not implemented"))
+func (UnimplementedAutomationServiceHandler) GetAutomation(context.Context, *v1.GetAutomationRequest) (*v1.GetAutomationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.GetAutomation is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) UpdateAutomation(context.Context, *connect.Request[v1.UpdateAutomationRequest]) (*connect.Response[v1.UpdateAutomationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.UpdateAutomation is not implemented"))
+func (UnimplementedAutomationServiceHandler) UpdateAutomation(context.Context, *v1.UpdateAutomationRequest) (*v1.UpdateAutomationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.UpdateAutomation is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.DeleteAutomation is not implemented"))
+func (UnimplementedAutomationServiceHandler) DeleteAutomation(context.Context, *v1.DeleteAutomationRequest) (*v1.DeleteAutomationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.DeleteAutomation is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) PauseAutomation(context.Context, *connect.Request[v1.PauseAutomationRequest]) (*connect.Response[v1.PauseAutomationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.PauseAutomation is not implemented"))
+func (UnimplementedAutomationServiceHandler) PauseAutomation(context.Context, *v1.PauseAutomationRequest) (*v1.PauseAutomationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.PauseAutomation is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) RotateWebhookSecret(context.Context, *connect.Request[v1.RotateWebhookSecretRequest]) (*connect.Response[v1.RotateWebhookSecretResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.RotateWebhookSecret is not implemented"))
+func (UnimplementedAutomationServiceHandler) RotateWebhookSecret(context.Context, *v1.RotateWebhookSecretRequest) (*v1.RotateWebhookSecretResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.RotateWebhookSecret is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) TestAutomation(context.Context, *connect.Request[v1.TestAutomationRequest]) (*connect.Response[v1.TestAutomationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.TestAutomation is not implemented"))
+func (UnimplementedAutomationServiceHandler) TestAutomation(context.Context, *v1.TestAutomationRequest) (*v1.TestAutomationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.TestAutomation is not implemented")
 }
 
-func (UnimplementedAutomationServiceHandler) ListAutomationRuns(context.Context, *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AutomationService.ListAutomationRuns is not implemented"))
+func (UnimplementedAutomationServiceHandler) ListAutomationRuns(context.Context, *v1.ListAutomationRunsRequest) (*v1.ListAutomationRunsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AutomationService.ListAutomationRuns is not implemented")
+}
+
+type automationServiceClient struct {
+	client *connect.Client
+}
+
+func (c *automationServiceClient) CreateAutomation(ctx context.Context, req *v1.CreateAutomationRequest) (*v1.CreateAutomationResponse, error) {
+	var res v1.CreateAutomationResponse
+	if err := c.client.CallUnary(ctx, automationServiceCreateAutomationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) ListAutomations(ctx context.Context, req *v1.ListAutomationsRequest) (*v1.ListAutomationsResponse, error) {
+	var res v1.ListAutomationsResponse
+	if err := c.client.CallUnary(ctx, automationServiceListAutomationsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) GetAutomation(ctx context.Context, req *v1.GetAutomationRequest) (*v1.GetAutomationResponse, error) {
+	var res v1.GetAutomationResponse
+	if err := c.client.CallUnary(ctx, automationServiceGetAutomationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) UpdateAutomation(ctx context.Context, req *v1.UpdateAutomationRequest) (*v1.UpdateAutomationResponse, error) {
+	var res v1.UpdateAutomationResponse
+	if err := c.client.CallUnary(ctx, automationServiceUpdateAutomationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) DeleteAutomation(ctx context.Context, req *v1.DeleteAutomationRequest) (*v1.DeleteAutomationResponse, error) {
+	var res v1.DeleteAutomationResponse
+	if err := c.client.CallUnary(ctx, automationServiceDeleteAutomationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) PauseAutomation(ctx context.Context, req *v1.PauseAutomationRequest) (*v1.PauseAutomationResponse, error) {
+	var res v1.PauseAutomationResponse
+	if err := c.client.CallUnary(ctx, automationServicePauseAutomationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) RotateWebhookSecret(ctx context.Context, req *v1.RotateWebhookSecretRequest) (*v1.RotateWebhookSecretResponse, error) {
+	var res v1.RotateWebhookSecretResponse
+	if err := c.client.CallUnary(ctx, automationServiceRotateWebhookSecretSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) TestAutomation(ctx context.Context, req *v1.TestAutomationRequest) (*v1.TestAutomationResponse, error) {
+	var res v1.TestAutomationResponse
+	if err := c.client.CallUnary(ctx, automationServiceTestAutomationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *automationServiceClient) ListAutomationRuns(ctx context.Context, req *v1.ListAutomationRunsRequest) (*v1.ListAutomationRunsResponse, error) {
+	var res v1.ListAutomationRunsResponse
+	if err := c.client.CallUnary(ctx, automationServiceListAutomationRunsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type automationServiceHandler struct{ svc AutomationServiceHandler }
+
+func (h automationServiceHandler) createAutomation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateAutomationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateAutomation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) listAutomations(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAutomationsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAutomations(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) getAutomation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAutomationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAutomation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) updateAutomation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateAutomationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateAutomation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) deleteAutomation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteAutomationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteAutomation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) pauseAutomation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PauseAutomationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PauseAutomation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) rotateWebhookSecret(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RotateWebhookSecretRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RotateWebhookSecret(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) testAutomation(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TestAutomationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TestAutomation(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h automationServiceHandler) listAutomationRuns(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAutomationRunsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAutomationRuns(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

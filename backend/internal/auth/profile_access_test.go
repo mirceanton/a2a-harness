@@ -10,10 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/access"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"gopkg.in/yaml.v3"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -71,9 +73,11 @@ func accessTestService(t *testing.T) *access.Service {
 // A middleware stands in for the session: the X-Test-Roles header becomes the signed-in user's roles.
 func profileServer(t *testing.T, h profileHandler) harnessv1connect.ProfileServiceClient {
 	t.Helper()
-	path, handler := harnessv1connect.NewProfileServiceHandler(h, connect.WithInterceptors(Interceptor()))
+	handler := server.ServiceHandler([]connect.ServerInterceptor{Interceptor()}, func(s *connect.Server) {
+		harnessv1connect.RegisterProfileServiceHandler(s, h)
+	})
 	mux := http.NewServeMux()
-	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if roles := r.Header.Get("X-Test-Roles"); roles != "" {
 			user := User{ID: "u", Subject: "alice", Roles: strings.Split(roles, ",")}
 			if client := r.Header.Get("X-Test-Client-Roles"); client != "" {
@@ -85,32 +89,32 @@ func profileServer(t *testing.T, h profileHandler) harnessv1connect.ProfileServi
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return harnessv1connect.NewProfileServiceClient(srv.Client(), srv.URL)
+	return harnessv1connect.NewProfileServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL, connecthttp.WithReadMaxBytes(0))))
 }
 
 func listAccessAs(t *testing.T, c harnessv1connect.ProfileServiceClient, realm, client string) (*harnessv1.ListAccessResponse, error) {
 	t.Helper()
-	req := connect.NewRequest(&harnessv1.ListAccessRequest{})
-	req.Header().Set("X-Test-Roles", realm)
-	req.Header().Set("X-Test-Client-Roles", client)
-	res, err := c.ListAccess(t.Context(), req)
+	ctx, info := connect.NewClientContext(t.Context())
+	info.RequestHeader().Set("X-Test-Roles", realm)
+	info.RequestHeader().Set("X-Test-Client-Roles", client)
+	res, err := c.ListAccess(ctx, &harnessv1.ListAccessRequest{})
 	if err != nil {
 		return nil, err
 	}
-	return res.Msg, nil
+	return res, nil
 }
 
 func listAccess(t *testing.T, c harnessv1connect.ProfileServiceClient, roles string) (*harnessv1.ListAccessResponse, error) {
 	t.Helper()
-	req := connect.NewRequest(&harnessv1.ListAccessRequest{})
+	ctx, info := connect.NewClientContext(t.Context())
 	if roles != "" {
-		req.Header().Set("X-Test-Roles", roles)
+		info.RequestHeader().Set("X-Test-Roles", roles)
 	}
-	res, err := c.ListAccess(t.Context(), req)
+	res, err := c.ListAccess(ctx, &harnessv1.ListAccessRequest{})
 	if err != nil {
 		return nil, err
 	}
-	return res.Msg, nil
+	return res, nil
 }
 
 // ListAccess used to fall through to the generated Unimplemented stub because nothing delegated to the access

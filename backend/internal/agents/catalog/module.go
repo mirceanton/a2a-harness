@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"connectrpc.com/otelconnect"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -31,7 +32,7 @@ import (
 // The backend's service account needs list on agents.api.kagent.dev in those namespaces.
 type Module struct {
 	tokens   a2a.TokenSource
-	handlers []connect.HandlerOption
+	handlers []connect.ServerInterceptor
 	dynamic  dynamic.Interface
 	catalog  *Catalog
 	pickers  Pickers
@@ -43,11 +44,11 @@ type Option func(*Module)
 
 // WithTokenSource supplies the caller's access token from the request context. T05 wiring:
 //
-//	catalog.NewModule(catalog.WithTokenSource(auth.AccessToken), catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())))
+//	catalog.NewModule(catalog.WithTokenSource(auth.AccessToken), catalog.WithHandlerOptions(auth.Interceptor()))
 func WithTokenSource(t a2a.TokenSource) Option { return func(m *Module) { m.tokens = t } }
 
 // WithHandlerOptions adds Connect handler options such as the auth interceptor.
-func WithHandlerOptions(o ...connect.HandlerOption) Option {
+func WithHandlerOptions(o ...connect.ServerInterceptor) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
 
@@ -134,16 +135,19 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	if d.Mode != "api" {
 		return nil
 	}
-	interceptor, err := otelconnect.NewInterceptor()
+	interceptor, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return err
 	}
-	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
+	interceptors := append([]connect.ServerInterceptor{interceptor}, m.handlers...)
 	svc := NewService(m.catalog, m.tokens, d.Config.Environment == "development")
 	svc.pickers = m.pickers
 	svc.changes = m.changes
 	svc.attachmentsAvailable = func() bool { return r.AttachmentsAvailable }
-	path, h := harnessv1connect.NewAgentServiceHandler(svc, opts...)
+	path := "/" + harnessv1connect.AgentServiceName + "/"
+	h := server.ServiceHandler(interceptors, func(s *connect.Server) {
+		harnessv1connect.RegisterAgentServiceHandler(s, svc)
+	})
 	return r.Service(path, h)
 }
 

@@ -5,244 +5,303 @@
 package harnessv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ChatServiceName is the fully-qualified name of the ChatService service.
 	ChatServiceName = "harness.v1.ChatService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ChatServiceCreateChatProcedure is the fully-qualified name of the ChatService's CreateChat RPC.
+	// ChatServiceCreateChatProcedure is the procedure name of the ChatService's CreateChat RPC.
 	ChatServiceCreateChatProcedure = "/harness.v1.ChatService/CreateChat"
-	// ChatServiceListChatsProcedure is the fully-qualified name of the ChatService's ListChats RPC.
+	// ChatServiceListChatsProcedure is the procedure name of the ChatService's ListChats RPC.
 	ChatServiceListChatsProcedure = "/harness.v1.ChatService/ListChats"
-	// ChatServiceGetChatProcedure is the fully-qualified name of the ChatService's GetChat RPC.
+	// ChatServiceGetChatProcedure is the procedure name of the ChatService's GetChat RPC.
 	ChatServiceGetChatProcedure = "/harness.v1.ChatService/GetChat"
-	// ChatServiceSendMessageProcedure is the fully-qualified name of the ChatService's SendMessage RPC.
+	// ChatServiceSendMessageProcedure is the procedure name of the ChatService's SendMessage RPC.
 	ChatServiceSendMessageProcedure = "/harness.v1.ChatService/SendMessage"
-	// ChatServiceStreamChatProcedure is the fully-qualified name of the ChatService's StreamChat RPC.
+	// ChatServiceStreamChatProcedure is the procedure name of the ChatService's StreamChat RPC.
 	ChatServiceStreamChatProcedure = "/harness.v1.ChatService/StreamChat"
-	// ChatServiceCancelTurnProcedure is the fully-qualified name of the ChatService's CancelTurn RPC.
+	// ChatServiceCancelTurnProcedure is the procedure name of the ChatService's CancelTurn RPC.
 	ChatServiceCancelTurnProcedure = "/harness.v1.ChatService/CancelTurn"
+)
+
+var (
+	chatServiceCreateChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("CreateChat"),
+			Procedure:  ChatServiceCreateChatProcedure,
+		}
+	})
+	chatServiceListChatsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("ListChats"),
+			Procedure:  ChatServiceListChatsProcedure,
+		}
+	})
+	chatServiceGetChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("GetChat"),
+			Procedure:  ChatServiceGetChatProcedure,
+		}
+	})
+	chatServiceSendMessageSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("SendMessage"),
+			Procedure:  ChatServiceSendMessageProcedure,
+		}
+	})
+	chatServiceStreamChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("StreamChat"),
+			Procedure:  ChatServiceStreamChatProcedure,
+		}
+	})
+	chatServiceCancelTurnSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("CancelTurn"),
+			Procedure:  ChatServiceCancelTurnProcedure,
+		}
+	})
 )
 
 // ChatServiceClient is a client for the harness.v1.ChatService service.
 type ChatServiceClient interface {
-	CreateChat(context.Context, *connect.Request[v1.CreateChatRequest]) (*connect.Response[v1.CreateChatResponse], error)
-	ListChats(context.Context, *connect.Request[v1.ListChatsRequest]) (*connect.Response[v1.ListChatsResponse], error)
-	GetChat(context.Context, *connect.Request[v1.GetChatRequest]) (*connect.Response[v1.GetChatResponse], error)
-	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
-	StreamChat(context.Context, *connect.Request[v1.StreamChatRequest]) (*connect.ServerStreamForClient[v1.StreamChatResponse], error)
-	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
+	CreateChat(context.Context, *v1.CreateChatRequest) (*v1.CreateChatResponse, error)
+	ListChats(context.Context, *v1.ListChatsRequest) (*v1.ListChatsResponse, error)
+	GetChat(context.Context, *v1.GetChatRequest) (*v1.GetChatResponse, error)
+	SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error)
+	StreamChat(context.Context, *v1.StreamChatRequest) (ChatServiceStreamChatClientStream, error)
+	CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error)
 }
 
-// NewChatServiceClient constructs a client for the harness.v1.ChatService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ChatServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	chatServiceMethods := v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods()
-	return &chatServiceClient{
-		createChat: connect.NewClient[v1.CreateChatRequest, v1.CreateChatResponse](
-			httpClient,
-			baseURL+ChatServiceCreateChatProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("CreateChat")),
-			connect.WithClientOptions(opts...),
-		),
-		listChats: connect.NewClient[v1.ListChatsRequest, v1.ListChatsResponse](
-			httpClient,
-			baseURL+ChatServiceListChatsProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("ListChats")),
-			connect.WithClientOptions(opts...),
-		),
-		getChat: connect.NewClient[v1.GetChatRequest, v1.GetChatResponse](
-			httpClient,
-			baseURL+ChatServiceGetChatProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("GetChat")),
-			connect.WithClientOptions(opts...),
-		),
-		sendMessage: connect.NewClient[v1.SendMessageRequest, v1.SendMessageResponse](
-			httpClient,
-			baseURL+ChatServiceSendMessageProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("SendMessage")),
-			connect.WithClientOptions(opts...),
-		),
-		streamChat: connect.NewClient[v1.StreamChatRequest, v1.StreamChatResponse](
-			httpClient,
-			baseURL+ChatServiceStreamChatProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("StreamChat")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelTurn: connect.NewClient[v1.CancelTurnRequest, v1.CancelTurnResponse](
-			httpClient,
-			baseURL+ChatServiceCancelTurnProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("CancelTurn")),
-			connect.WithClientOptions(opts...),
-		),
+// NewChatServiceClient constructs a client for the harness.v1.ChatService service. Multiple service
+// clients may share a single connect.Client.
+func NewChatServiceClient(client *connect.Client) ChatServiceClient {
+	return &chatServiceClient{client: client}
+}
+
+// ChatServiceStreamChatClientStream is the client stream for the ChatService's StreamChat RPC.
+type ChatServiceStreamChatClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s ChatServiceStreamChatClientStream) Receive() (*v1.StreamChatResponse, error) {
+	var res v1.StreamChatResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
 	}
+	return &res, nil
 }
 
-// chatServiceClient implements ChatServiceClient.
-type chatServiceClient struct {
-	createChat  *connect.Client[v1.CreateChatRequest, v1.CreateChatResponse]
-	listChats   *connect.Client[v1.ListChatsRequest, v1.ListChatsResponse]
-	getChat     *connect.Client[v1.GetChatRequest, v1.GetChatResponse]
-	sendMessage *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
-	streamChat  *connect.Client[v1.StreamChatRequest, v1.StreamChatResponse]
-	cancelTurn  *connect.Client[v1.CancelTurnRequest, v1.CancelTurnResponse]
-}
-
-// CreateChat calls harness.v1.ChatService.CreateChat.
-func (c *chatServiceClient) CreateChat(ctx context.Context, req *connect.Request[v1.CreateChatRequest]) (*connect.Response[v1.CreateChatResponse], error) {
-	return c.createChat.CallUnary(ctx, req)
-}
-
-// ListChats calls harness.v1.ChatService.ListChats.
-func (c *chatServiceClient) ListChats(ctx context.Context, req *connect.Request[v1.ListChatsRequest]) (*connect.Response[v1.ListChatsResponse], error) {
-	return c.listChats.CallUnary(ctx, req)
-}
-
-// GetChat calls harness.v1.ChatService.GetChat.
-func (c *chatServiceClient) GetChat(ctx context.Context, req *connect.Request[v1.GetChatRequest]) (*connect.Response[v1.GetChatResponse], error) {
-	return c.getChat.CallUnary(ctx, req)
-}
-
-// SendMessage calls harness.v1.ChatService.SendMessage.
-func (c *chatServiceClient) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
-	return c.sendMessage.CallUnary(ctx, req)
-}
-
-// StreamChat calls harness.v1.ChatService.StreamChat.
-func (c *chatServiceClient) StreamChat(ctx context.Context, req *connect.Request[v1.StreamChatRequest]) (*connect.ServerStreamForClient[v1.StreamChatResponse], error) {
-	return c.streamChat.CallServerStream(ctx, req)
-}
-
-// CancelTurn calls harness.v1.ChatService.CancelTurn.
-func (c *chatServiceClient) CancelTurn(ctx context.Context, req *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error) {
-	return c.cancelTurn.CallUnary(ctx, req)
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s ChatServiceStreamChatClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // ChatServiceHandler is an implementation of the harness.v1.ChatService service.
 type ChatServiceHandler interface {
-	CreateChat(context.Context, *connect.Request[v1.CreateChatRequest]) (*connect.Response[v1.CreateChatResponse], error)
-	ListChats(context.Context, *connect.Request[v1.ListChatsRequest]) (*connect.Response[v1.ListChatsResponse], error)
-	GetChat(context.Context, *connect.Request[v1.GetChatRequest]) (*connect.Response[v1.GetChatResponse], error)
-	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
-	StreamChat(context.Context, *connect.Request[v1.StreamChatRequest], *connect.ServerStream[v1.StreamChatResponse]) error
-	CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error)
+	CreateChat(context.Context, *v1.CreateChatRequest) (*v1.CreateChatResponse, error)
+	ListChats(context.Context, *v1.ListChatsRequest) (*v1.ListChatsResponse, error)
+	GetChat(context.Context, *v1.GetChatRequest) (*v1.GetChatResponse, error)
+	SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error)
+	StreamChat(context.Context, *v1.StreamChatRequest, ChatServiceStreamChatServerStream) error
+	CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error)
 }
 
-// NewChatServiceHandler builds an HTTP handler from the service implementation. It returns the path
-// on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	chatServiceMethods := v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods()
-	chatServiceCreateChatHandler := connect.NewUnaryHandler(
-		ChatServiceCreateChatProcedure,
-		svc.CreateChat,
-		connect.WithSchema(chatServiceMethods.ByName("CreateChat")),
-		connect.WithHandlerOptions(opts...),
+// RegisterChatServiceHandler registers svc as the harness.v1.ChatService implementation on server.
+func RegisterChatServiceHandler(server *connect.Server, svc ChatServiceHandler) {
+	adapter := chatServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: chatServiceCreateChatSpec(), Handler: adapter.createChat},
+		connect.Method{Spec: chatServiceListChatsSpec(), Handler: adapter.listChats},
+		connect.Method{Spec: chatServiceGetChatSpec(), Handler: adapter.getChat},
+		connect.Method{Spec: chatServiceSendMessageSpec(), Handler: adapter.sendMessage},
+		connect.Method{Spec: chatServiceStreamChatSpec(), Handler: adapter.streamChat},
+		connect.Method{Spec: chatServiceCancelTurnSpec(), Handler: adapter.cancelTurn},
 	)
-	chatServiceListChatsHandler := connect.NewUnaryHandler(
-		ChatServiceListChatsProcedure,
-		svc.ListChats,
-		connect.WithSchema(chatServiceMethods.ByName("ListChats")),
-		connect.WithHandlerOptions(opts...),
-	)
-	chatServiceGetChatHandler := connect.NewUnaryHandler(
-		ChatServiceGetChatProcedure,
-		svc.GetChat,
-		connect.WithSchema(chatServiceMethods.ByName("GetChat")),
-		connect.WithHandlerOptions(opts...),
-	)
-	chatServiceSendMessageHandler := connect.NewUnaryHandler(
-		ChatServiceSendMessageProcedure,
-		svc.SendMessage,
-		connect.WithSchema(chatServiceMethods.ByName("SendMessage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	chatServiceStreamChatHandler := connect.NewServerStreamHandler(
-		ChatServiceStreamChatProcedure,
-		svc.StreamChat,
-		connect.WithSchema(chatServiceMethods.ByName("StreamChat")),
-		connect.WithHandlerOptions(opts...),
-	)
-	chatServiceCancelTurnHandler := connect.NewUnaryHandler(
-		ChatServiceCancelTurnProcedure,
-		svc.CancelTurn,
-		connect.WithSchema(chatServiceMethods.ByName("CancelTurn")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/harness.v1.ChatService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case ChatServiceCreateChatProcedure:
-			chatServiceCreateChatHandler.ServeHTTP(w, r)
-		case ChatServiceListChatsProcedure:
-			chatServiceListChatsHandler.ServeHTTP(w, r)
-		case ChatServiceGetChatProcedure:
-			chatServiceGetChatHandler.ServeHTTP(w, r)
-		case ChatServiceSendMessageProcedure:
-			chatServiceSendMessageHandler.ServeHTTP(w, r)
-		case ChatServiceStreamChatProcedure:
-			chatServiceStreamChatHandler.ServeHTTP(w, r)
-		case ChatServiceCancelTurnProcedure:
-			chatServiceCancelTurnHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
+}
+
+// ChatServiceStreamChatServerStream is the server stream for the ChatService's StreamChat RPC.
+type ChatServiceStreamChatServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s ChatServiceStreamChatServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s ChatServiceStreamChatServerStream) Send(res *v1.StreamChatResponse) error {
+	return s.stream.Send(res)
 }
 
 // UnimplementedChatServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedChatServiceHandler struct{}
 
-func (UnimplementedChatServiceHandler) CreateChat(context.Context, *connect.Request[v1.CreateChatRequest]) (*connect.Response[v1.CreateChatResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.CreateChat is not implemented"))
+func (UnimplementedChatServiceHandler) CreateChat(context.Context, *v1.CreateChatRequest) (*v1.CreateChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.CreateChat is not implemented")
 }
 
-func (UnimplementedChatServiceHandler) ListChats(context.Context, *connect.Request[v1.ListChatsRequest]) (*connect.Response[v1.ListChatsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.ListChats is not implemented"))
+func (UnimplementedChatServiceHandler) ListChats(context.Context, *v1.ListChatsRequest) (*v1.ListChatsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.ListChats is not implemented")
 }
 
-func (UnimplementedChatServiceHandler) GetChat(context.Context, *connect.Request[v1.GetChatRequest]) (*connect.Response[v1.GetChatResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.GetChat is not implemented"))
+func (UnimplementedChatServiceHandler) GetChat(context.Context, *v1.GetChatRequest) (*v1.GetChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.GetChat is not implemented")
 }
 
-func (UnimplementedChatServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.SendMessage is not implemented"))
+func (UnimplementedChatServiceHandler) SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.SendMessage is not implemented")
 }
 
-func (UnimplementedChatServiceHandler) StreamChat(context.Context, *connect.Request[v1.StreamChatRequest], *connect.ServerStream[v1.StreamChatResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.StreamChat is not implemented"))
+func (UnimplementedChatServiceHandler) StreamChat(context.Context, *v1.StreamChatRequest, ChatServiceStreamChatServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.StreamChat is not implemented")
 }
 
-func (UnimplementedChatServiceHandler) CancelTurn(context.Context, *connect.Request[v1.CancelTurnRequest]) (*connect.Response[v1.CancelTurnResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ChatService.CancelTurn is not implemented"))
+func (UnimplementedChatServiceHandler) CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.CancelTurn is not implemented")
+}
+
+type chatServiceClient struct {
+	client *connect.Client
+}
+
+func (c *chatServiceClient) CreateChat(ctx context.Context, req *v1.CreateChatRequest) (*v1.CreateChatResponse, error) {
+	var res v1.CreateChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceCreateChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) ListChats(ctx context.Context, req *v1.ListChatsRequest) (*v1.ListChatsResponse, error) {
+	var res v1.ListChatsResponse
+	if err := c.client.CallUnary(ctx, chatServiceListChatsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) GetChat(ctx context.Context, req *v1.GetChatRequest) (*v1.GetChatResponse, error) {
+	var res v1.GetChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceGetChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) SendMessage(ctx context.Context, req *v1.SendMessageRequest) (*v1.SendMessageResponse, error) {
+	var res v1.SendMessageResponse
+	if err := c.client.CallUnary(ctx, chatServiceSendMessageSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) StreamChat(ctx context.Context, req *v1.StreamChatRequest) (ChatServiceStreamChatClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, chatServiceStreamChatSpec(), req)
+	if err != nil {
+		return ChatServiceStreamChatClientStream{}, err
+	}
+	return ChatServiceStreamChatClientStream{stream: stream}, nil
+}
+
+func (c *chatServiceClient) CancelTurn(ctx context.Context, req *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error) {
+	var res v1.CancelTurnResponse
+	if err := c.client.CallUnary(ctx, chatServiceCancelTurnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type chatServiceHandler struct{ svc ChatServiceHandler }
+
+func (h chatServiceHandler) createChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) listChats(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListChatsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListChats(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) getChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) sendMessage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendMessageRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendMessage(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) streamChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StreamChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.StreamChat(ctx, &req, ChatServiceStreamChatServerStream{stream: stream})
+}
+
+func (h chatServiceHandler) cancelTurn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelTurnRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelTurn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

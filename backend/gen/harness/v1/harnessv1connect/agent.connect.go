@@ -5,308 +5,353 @@
 package harnessv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// AgentServiceName is the fully-qualified name of the AgentService service.
 	AgentServiceName = "harness.v1.AgentService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AgentServiceListModelsProcedure is the fully-qualified name of the AgentService's ListModels RPC.
+	// AgentServiceListModelsProcedure is the procedure name of the AgentService's ListModels RPC.
 	AgentServiceListModelsProcedure = "/harness.v1.AgentService/ListModels"
-	// AgentServiceListAgentsProcedure is the fully-qualified name of the AgentService's ListAgents RPC.
+	// AgentServiceListAgentsProcedure is the procedure name of the AgentService's ListAgents RPC.
 	AgentServiceListAgentsProcedure = "/harness.v1.AgentService/ListAgents"
-	// AgentServiceListMcpServersProcedure is the fully-qualified name of the AgentService's
-	// ListMcpServers RPC.
+	// AgentServiceListMcpServersProcedure is the procedure name of the AgentService's ListMcpServers
+	// RPC.
 	AgentServiceListMcpServersProcedure = "/harness.v1.AgentService/ListMcpServers"
-	// AgentServiceListCredentialReferencesProcedure is the fully-qualified name of the AgentService's
+	// AgentServiceListCredentialReferencesProcedure is the procedure name of the AgentService's
 	// ListCredentialReferences RPC.
 	AgentServiceListCredentialReferencesProcedure = "/harness.v1.AgentService/ListCredentialReferences"
-	// AgentServicePreviewAgentChangeProcedure is the fully-qualified name of the AgentService's
+	// AgentServicePreviewAgentChangeProcedure is the procedure name of the AgentService's
 	// PreviewAgentChange RPC.
 	AgentServicePreviewAgentChangeProcedure = "/harness.v1.AgentService/PreviewAgentChange"
-	// AgentServiceOpenAgentChangeProcedure is the fully-qualified name of the AgentService's
-	// OpenAgentChange RPC.
+	// AgentServiceOpenAgentChangeProcedure is the procedure name of the AgentService's OpenAgentChange
+	// RPC.
 	AgentServiceOpenAgentChangeProcedure = "/harness.v1.AgentService/OpenAgentChange"
-	// AgentServiceGetAgentChangeProcedure is the fully-qualified name of the AgentService's
-	// GetAgentChange RPC.
+	// AgentServiceGetAgentChangeProcedure is the procedure name of the AgentService's GetAgentChange
+	// RPC.
 	AgentServiceGetAgentChangeProcedure = "/harness.v1.AgentService/GetAgentChange"
-	// AgentServiceGetAgentDefinitionProcedure is the fully-qualified name of the AgentService's
+	// AgentServiceGetAgentDefinitionProcedure is the procedure name of the AgentService's
 	// GetAgentDefinition RPC.
 	AgentServiceGetAgentDefinitionProcedure = "/harness.v1.AgentService/GetAgentDefinition"
 )
 
+var (
+	agentServiceListModelsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ListModels"),
+			Procedure:  AgentServiceListModelsProcedure,
+		}
+	})
+	agentServiceListAgentsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ListAgents"),
+			Procedure:  AgentServiceListAgentsProcedure,
+		}
+	})
+	agentServiceListMcpServersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ListMcpServers"),
+			Procedure:  AgentServiceListMcpServersProcedure,
+		}
+	})
+	agentServiceListCredentialReferencesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("ListCredentialReferences"),
+			Procedure:  AgentServiceListCredentialReferencesProcedure,
+		}
+	})
+	agentServicePreviewAgentChangeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("PreviewAgentChange"),
+			Procedure:  AgentServicePreviewAgentChangeProcedure,
+		}
+	})
+	agentServiceOpenAgentChangeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("OpenAgentChange"),
+			Procedure:  AgentServiceOpenAgentChangeProcedure,
+		}
+	})
+	agentServiceGetAgentChangeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("GetAgentChange"),
+			Procedure:  AgentServiceGetAgentChangeProcedure,
+		}
+	})
+	agentServiceGetAgentDefinitionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods().ByName("GetAgentDefinition"),
+			Procedure:  AgentServiceGetAgentDefinitionProcedure,
+		}
+	})
+)
+
 // AgentServiceClient is a client for the harness.v1.AgentService service.
 type AgentServiceClient interface {
-	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
-	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
-	ListMcpServers(context.Context, *connect.Request[v1.ListMcpServersRequest]) (*connect.Response[v1.ListMcpServersResponse], error)
-	ListCredentialReferences(context.Context, *connect.Request[v1.ListCredentialReferencesRequest]) (*connect.Response[v1.ListCredentialReferencesResponse], error)
-	PreviewAgentChange(context.Context, *connect.Request[v1.PreviewAgentChangeRequest]) (*connect.Response[v1.PreviewAgentChangeResponse], error)
-	OpenAgentChange(context.Context, *connect.Request[v1.OpenAgentChangeRequest]) (*connect.Response[v1.OpenAgentChangeResponse], error)
-	GetAgentChange(context.Context, *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error)
+	ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error)
+	ListAgents(context.Context, *v1.ListAgentsRequest) (*v1.ListAgentsResponse, error)
+	ListMcpServers(context.Context, *v1.ListMcpServersRequest) (*v1.ListMcpServersResponse, error)
+	ListCredentialReferences(context.Context, *v1.ListCredentialReferencesRequest) (*v1.ListCredentialReferencesResponse, error)
+	PreviewAgentChange(context.Context, *v1.PreviewAgentChangeRequest) (*v1.PreviewAgentChangeResponse, error)
+	OpenAgentChange(context.Context, *v1.OpenAgentChangeRequest) (*v1.OpenAgentChangeResponse, error)
+	GetAgentChange(context.Context, *v1.GetAgentChangeRequest) (*v1.GetAgentChangeResponse, error)
 	// GetAgentDefinition returns the definition of an agent or team as it is in Git, to prefill the edit form.
-	GetAgentDefinition(context.Context, *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error)
+	GetAgentDefinition(context.Context, *v1.GetAgentDefinitionRequest) (*v1.GetAgentDefinitionResponse, error)
 }
 
-// NewAgentServiceClient constructs a client for the harness.v1.AgentService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) AgentServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	agentServiceMethods := v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods()
-	return &agentServiceClient{
-		listModels: connect.NewClient[v1.ListModelsRequest, v1.ListModelsResponse](
-			httpClient,
-			baseURL+AgentServiceListModelsProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("ListModels")),
-			connect.WithClientOptions(opts...),
-		),
-		listAgents: connect.NewClient[v1.ListAgentsRequest, v1.ListAgentsResponse](
-			httpClient,
-			baseURL+AgentServiceListAgentsProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("ListAgents")),
-			connect.WithClientOptions(opts...),
-		),
-		listMcpServers: connect.NewClient[v1.ListMcpServersRequest, v1.ListMcpServersResponse](
-			httpClient,
-			baseURL+AgentServiceListMcpServersProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("ListMcpServers")),
-			connect.WithClientOptions(opts...),
-		),
-		listCredentialReferences: connect.NewClient[v1.ListCredentialReferencesRequest, v1.ListCredentialReferencesResponse](
-			httpClient,
-			baseURL+AgentServiceListCredentialReferencesProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("ListCredentialReferences")),
-			connect.WithClientOptions(opts...),
-		),
-		previewAgentChange: connect.NewClient[v1.PreviewAgentChangeRequest, v1.PreviewAgentChangeResponse](
-			httpClient,
-			baseURL+AgentServicePreviewAgentChangeProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("PreviewAgentChange")),
-			connect.WithClientOptions(opts...),
-		),
-		openAgentChange: connect.NewClient[v1.OpenAgentChangeRequest, v1.OpenAgentChangeResponse](
-			httpClient,
-			baseURL+AgentServiceOpenAgentChangeProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("OpenAgentChange")),
-			connect.WithClientOptions(opts...),
-		),
-		getAgentChange: connect.NewClient[v1.GetAgentChangeRequest, v1.GetAgentChangeResponse](
-			httpClient,
-			baseURL+AgentServiceGetAgentChangeProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("GetAgentChange")),
-			connect.WithClientOptions(opts...),
-		),
-		getAgentDefinition: connect.NewClient[v1.GetAgentDefinitionRequest, v1.GetAgentDefinitionResponse](
-			httpClient,
-			baseURL+AgentServiceGetAgentDefinitionProcedure,
-			connect.WithSchema(agentServiceMethods.ByName("GetAgentDefinition")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// agentServiceClient implements AgentServiceClient.
-type agentServiceClient struct {
-	listModels               *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
-	listAgents               *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
-	listMcpServers           *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
-	listCredentialReferences *connect.Client[v1.ListCredentialReferencesRequest, v1.ListCredentialReferencesResponse]
-	previewAgentChange       *connect.Client[v1.PreviewAgentChangeRequest, v1.PreviewAgentChangeResponse]
-	openAgentChange          *connect.Client[v1.OpenAgentChangeRequest, v1.OpenAgentChangeResponse]
-	getAgentChange           *connect.Client[v1.GetAgentChangeRequest, v1.GetAgentChangeResponse]
-	getAgentDefinition       *connect.Client[v1.GetAgentDefinitionRequest, v1.GetAgentDefinitionResponse]
-}
-
-// ListModels calls harness.v1.AgentService.ListModels.
-func (c *agentServiceClient) ListModels(ctx context.Context, req *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error) {
-	return c.listModels.CallUnary(ctx, req)
-}
-
-// ListAgents calls harness.v1.AgentService.ListAgents.
-func (c *agentServiceClient) ListAgents(ctx context.Context, req *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error) {
-	return c.listAgents.CallUnary(ctx, req)
-}
-
-// ListMcpServers calls harness.v1.AgentService.ListMcpServers.
-func (c *agentServiceClient) ListMcpServers(ctx context.Context, req *connect.Request[v1.ListMcpServersRequest]) (*connect.Response[v1.ListMcpServersResponse], error) {
-	return c.listMcpServers.CallUnary(ctx, req)
-}
-
-// ListCredentialReferences calls harness.v1.AgentService.ListCredentialReferences.
-func (c *agentServiceClient) ListCredentialReferences(ctx context.Context, req *connect.Request[v1.ListCredentialReferencesRequest]) (*connect.Response[v1.ListCredentialReferencesResponse], error) {
-	return c.listCredentialReferences.CallUnary(ctx, req)
-}
-
-// PreviewAgentChange calls harness.v1.AgentService.PreviewAgentChange.
-func (c *agentServiceClient) PreviewAgentChange(ctx context.Context, req *connect.Request[v1.PreviewAgentChangeRequest]) (*connect.Response[v1.PreviewAgentChangeResponse], error) {
-	return c.previewAgentChange.CallUnary(ctx, req)
-}
-
-// OpenAgentChange calls harness.v1.AgentService.OpenAgentChange.
-func (c *agentServiceClient) OpenAgentChange(ctx context.Context, req *connect.Request[v1.OpenAgentChangeRequest]) (*connect.Response[v1.OpenAgentChangeResponse], error) {
-	return c.openAgentChange.CallUnary(ctx, req)
-}
-
-// GetAgentChange calls harness.v1.AgentService.GetAgentChange.
-func (c *agentServiceClient) GetAgentChange(ctx context.Context, req *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error) {
-	return c.getAgentChange.CallUnary(ctx, req)
-}
-
-// GetAgentDefinition calls harness.v1.AgentService.GetAgentDefinition.
-func (c *agentServiceClient) GetAgentDefinition(ctx context.Context, req *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error) {
-	return c.getAgentDefinition.CallUnary(ctx, req)
+// NewAgentServiceClient constructs a client for the harness.v1.AgentService service. Multiple
+// service clients may share a single connect.Client.
+func NewAgentServiceClient(client *connect.Client) AgentServiceClient {
+	return &agentServiceClient{client: client}
 }
 
 // AgentServiceHandler is an implementation of the harness.v1.AgentService service.
 type AgentServiceHandler interface {
-	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
-	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
-	ListMcpServers(context.Context, *connect.Request[v1.ListMcpServersRequest]) (*connect.Response[v1.ListMcpServersResponse], error)
-	ListCredentialReferences(context.Context, *connect.Request[v1.ListCredentialReferencesRequest]) (*connect.Response[v1.ListCredentialReferencesResponse], error)
-	PreviewAgentChange(context.Context, *connect.Request[v1.PreviewAgentChangeRequest]) (*connect.Response[v1.PreviewAgentChangeResponse], error)
-	OpenAgentChange(context.Context, *connect.Request[v1.OpenAgentChangeRequest]) (*connect.Response[v1.OpenAgentChangeResponse], error)
-	GetAgentChange(context.Context, *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error)
+	ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error)
+	ListAgents(context.Context, *v1.ListAgentsRequest) (*v1.ListAgentsResponse, error)
+	ListMcpServers(context.Context, *v1.ListMcpServersRequest) (*v1.ListMcpServersResponse, error)
+	ListCredentialReferences(context.Context, *v1.ListCredentialReferencesRequest) (*v1.ListCredentialReferencesResponse, error)
+	PreviewAgentChange(context.Context, *v1.PreviewAgentChangeRequest) (*v1.PreviewAgentChangeResponse, error)
+	OpenAgentChange(context.Context, *v1.OpenAgentChangeRequest) (*v1.OpenAgentChangeResponse, error)
+	GetAgentChange(context.Context, *v1.GetAgentChangeRequest) (*v1.GetAgentChangeResponse, error)
 	// GetAgentDefinition returns the definition of an agent or team as it is in Git, to prefill the edit form.
-	GetAgentDefinition(context.Context, *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error)
+	GetAgentDefinition(context.Context, *v1.GetAgentDefinitionRequest) (*v1.GetAgentDefinitionResponse, error)
 }
 
-// NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	agentServiceMethods := v1.File_harness_v1_agent_proto.Services().ByName("AgentService").Methods()
-	agentServiceListModelsHandler := connect.NewUnaryHandler(
-		AgentServiceListModelsProcedure,
-		svc.ListModels,
-		connect.WithSchema(agentServiceMethods.ByName("ListModels")),
-		connect.WithHandlerOptions(opts...),
+// RegisterAgentServiceHandler registers svc as the harness.v1.AgentService implementation on
+// server.
+func RegisterAgentServiceHandler(server *connect.Server, svc AgentServiceHandler) {
+	adapter := agentServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: agentServiceListModelsSpec(), Handler: adapter.listModels},
+		connect.Method{Spec: agentServiceListAgentsSpec(), Handler: adapter.listAgents},
+		connect.Method{Spec: agentServiceListMcpServersSpec(), Handler: adapter.listMcpServers},
+		connect.Method{Spec: agentServiceListCredentialReferencesSpec(), Handler: adapter.listCredentialReferences},
+		connect.Method{Spec: agentServicePreviewAgentChangeSpec(), Handler: adapter.previewAgentChange},
+		connect.Method{Spec: agentServiceOpenAgentChangeSpec(), Handler: adapter.openAgentChange},
+		connect.Method{Spec: agentServiceGetAgentChangeSpec(), Handler: adapter.getAgentChange},
+		connect.Method{Spec: agentServiceGetAgentDefinitionSpec(), Handler: adapter.getAgentDefinition},
 	)
-	agentServiceListAgentsHandler := connect.NewUnaryHandler(
-		AgentServiceListAgentsProcedure,
-		svc.ListAgents,
-		connect.WithSchema(agentServiceMethods.ByName("ListAgents")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceListMcpServersHandler := connect.NewUnaryHandler(
-		AgentServiceListMcpServersProcedure,
-		svc.ListMcpServers,
-		connect.WithSchema(agentServiceMethods.ByName("ListMcpServers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceListCredentialReferencesHandler := connect.NewUnaryHandler(
-		AgentServiceListCredentialReferencesProcedure,
-		svc.ListCredentialReferences,
-		connect.WithSchema(agentServiceMethods.ByName("ListCredentialReferences")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServicePreviewAgentChangeHandler := connect.NewUnaryHandler(
-		AgentServicePreviewAgentChangeProcedure,
-		svc.PreviewAgentChange,
-		connect.WithSchema(agentServiceMethods.ByName("PreviewAgentChange")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceOpenAgentChangeHandler := connect.NewUnaryHandler(
-		AgentServiceOpenAgentChangeProcedure,
-		svc.OpenAgentChange,
-		connect.WithSchema(agentServiceMethods.ByName("OpenAgentChange")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceGetAgentChangeHandler := connect.NewUnaryHandler(
-		AgentServiceGetAgentChangeProcedure,
-		svc.GetAgentChange,
-		connect.WithSchema(agentServiceMethods.ByName("GetAgentChange")),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentServiceGetAgentDefinitionHandler := connect.NewUnaryHandler(
-		AgentServiceGetAgentDefinitionProcedure,
-		svc.GetAgentDefinition,
-		connect.WithSchema(agentServiceMethods.ByName("GetAgentDefinition")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/harness.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case AgentServiceListModelsProcedure:
-			agentServiceListModelsHandler.ServeHTTP(w, r)
-		case AgentServiceListAgentsProcedure:
-			agentServiceListAgentsHandler.ServeHTTP(w, r)
-		case AgentServiceListMcpServersProcedure:
-			agentServiceListMcpServersHandler.ServeHTTP(w, r)
-		case AgentServiceListCredentialReferencesProcedure:
-			agentServiceListCredentialReferencesHandler.ServeHTTP(w, r)
-		case AgentServicePreviewAgentChangeProcedure:
-			agentServicePreviewAgentChangeHandler.ServeHTTP(w, r)
-		case AgentServiceOpenAgentChangeProcedure:
-			agentServiceOpenAgentChangeHandler.ServeHTTP(w, r)
-		case AgentServiceGetAgentChangeProcedure:
-			agentServiceGetAgentChangeHandler.ServeHTTP(w, r)
-		case AgentServiceGetAgentDefinitionProcedure:
-			agentServiceGetAgentDefinitionHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedAgentServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAgentServiceHandler struct{}
 
-func (UnimplementedAgentServiceHandler) ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.ListModels is not implemented"))
+func (UnimplementedAgentServiceHandler) ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.ListModels is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.ListAgents is not implemented"))
+func (UnimplementedAgentServiceHandler) ListAgents(context.Context, *v1.ListAgentsRequest) (*v1.ListAgentsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.ListAgents is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) ListMcpServers(context.Context, *connect.Request[v1.ListMcpServersRequest]) (*connect.Response[v1.ListMcpServersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.ListMcpServers is not implemented"))
+func (UnimplementedAgentServiceHandler) ListMcpServers(context.Context, *v1.ListMcpServersRequest) (*v1.ListMcpServersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.ListMcpServers is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) ListCredentialReferences(context.Context, *connect.Request[v1.ListCredentialReferencesRequest]) (*connect.Response[v1.ListCredentialReferencesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.ListCredentialReferences is not implemented"))
+func (UnimplementedAgentServiceHandler) ListCredentialReferences(context.Context, *v1.ListCredentialReferencesRequest) (*v1.ListCredentialReferencesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.ListCredentialReferences is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) PreviewAgentChange(context.Context, *connect.Request[v1.PreviewAgentChangeRequest]) (*connect.Response[v1.PreviewAgentChangeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.PreviewAgentChange is not implemented"))
+func (UnimplementedAgentServiceHandler) PreviewAgentChange(context.Context, *v1.PreviewAgentChangeRequest) (*v1.PreviewAgentChangeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.PreviewAgentChange is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) OpenAgentChange(context.Context, *connect.Request[v1.OpenAgentChangeRequest]) (*connect.Response[v1.OpenAgentChangeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.OpenAgentChange is not implemented"))
+func (UnimplementedAgentServiceHandler) OpenAgentChange(context.Context, *v1.OpenAgentChangeRequest) (*v1.OpenAgentChangeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.OpenAgentChange is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) GetAgentChange(context.Context, *connect.Request[v1.GetAgentChangeRequest]) (*connect.Response[v1.GetAgentChangeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.GetAgentChange is not implemented"))
+func (UnimplementedAgentServiceHandler) GetAgentChange(context.Context, *v1.GetAgentChangeRequest) (*v1.GetAgentChangeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.GetAgentChange is not implemented")
 }
 
-func (UnimplementedAgentServiceHandler) GetAgentDefinition(context.Context, *connect.Request[v1.GetAgentDefinitionRequest]) (*connect.Response[v1.GetAgentDefinitionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.AgentService.GetAgentDefinition is not implemented"))
+func (UnimplementedAgentServiceHandler) GetAgentDefinition(context.Context, *v1.GetAgentDefinitionRequest) (*v1.GetAgentDefinitionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.AgentService.GetAgentDefinition is not implemented")
+}
+
+type agentServiceClient struct {
+	client *connect.Client
+}
+
+func (c *agentServiceClient) ListModels(ctx context.Context, req *v1.ListModelsRequest) (*v1.ListModelsResponse, error) {
+	var res v1.ListModelsResponse
+	if err := c.client.CallUnary(ctx, agentServiceListModelsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) ListAgents(ctx context.Context, req *v1.ListAgentsRequest) (*v1.ListAgentsResponse, error) {
+	var res v1.ListAgentsResponse
+	if err := c.client.CallUnary(ctx, agentServiceListAgentsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) ListMcpServers(ctx context.Context, req *v1.ListMcpServersRequest) (*v1.ListMcpServersResponse, error) {
+	var res v1.ListMcpServersResponse
+	if err := c.client.CallUnary(ctx, agentServiceListMcpServersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) ListCredentialReferences(ctx context.Context, req *v1.ListCredentialReferencesRequest) (*v1.ListCredentialReferencesResponse, error) {
+	var res v1.ListCredentialReferencesResponse
+	if err := c.client.CallUnary(ctx, agentServiceListCredentialReferencesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) PreviewAgentChange(ctx context.Context, req *v1.PreviewAgentChangeRequest) (*v1.PreviewAgentChangeResponse, error) {
+	var res v1.PreviewAgentChangeResponse
+	if err := c.client.CallUnary(ctx, agentServicePreviewAgentChangeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) OpenAgentChange(ctx context.Context, req *v1.OpenAgentChangeRequest) (*v1.OpenAgentChangeResponse, error) {
+	var res v1.OpenAgentChangeResponse
+	if err := c.client.CallUnary(ctx, agentServiceOpenAgentChangeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) GetAgentChange(ctx context.Context, req *v1.GetAgentChangeRequest) (*v1.GetAgentChangeResponse, error) {
+	var res v1.GetAgentChangeResponse
+	if err := c.client.CallUnary(ctx, agentServiceGetAgentChangeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentServiceClient) GetAgentDefinition(ctx context.Context, req *v1.GetAgentDefinitionRequest) (*v1.GetAgentDefinitionResponse, error) {
+	var res v1.GetAgentDefinitionResponse
+	if err := c.client.CallUnary(ctx, agentServiceGetAgentDefinitionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type agentServiceHandler struct{ svc AgentServiceHandler }
+
+func (h agentServiceHandler) listModels(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListModelsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListModels(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) listAgents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAgentsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAgents(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) listMcpServers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListMcpServersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListMcpServers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) listCredentialReferences(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListCredentialReferencesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListCredentialReferences(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) previewAgentChange(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PreviewAgentChangeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PreviewAgentChange(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) openAgentChange(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenAgentChangeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenAgentChange(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) getAgentChange(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAgentChangeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAgentChange(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentServiceHandler) getAgentDefinition(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAgentDefinitionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAgentDefinition(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

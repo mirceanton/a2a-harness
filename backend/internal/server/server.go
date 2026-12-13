@@ -10,7 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/otelconnect"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -53,23 +54,50 @@ func New(mode string, o Options) http.Handler {
 		w.WriteHeader(http.StatusOK)
 	})
 	if mode == "api" {
-		interceptor, _ := otelconnect.NewInterceptor()
-		opts := []connect.HandlerOption{connect.WithInterceptors(interceptor)}
-		rpc := http.NewServeMux()
-		register := func(path string, h http.Handler) {
-			if replacement, ok := o.Services[path]; ok {
-				h = replacement
-			}
-			rpc.Handle(path, h)
+		var interceptors []connect.ServerInterceptor
+		if interceptor, err := otelconnect.NewServerInterceptor(); err != nil {
+			o.Logger.Warn("otel connect interceptor unavailable", "error", err)
+		} else {
+			interceptors = append(interceptors, interceptor)
 		}
-		register(v1.NewAgentServiceHandler(v1.UnimplementedAgentServiceHandler{}, opts...))
-		register(v1.NewAutomationServiceHandler(v1.UnimplementedAutomationServiceHandler{}, opts...))
-		register(v1.NewChatServiceHandler(v1.UnimplementedChatServiceHandler{}, opts...))
-		register(v1.NewConfigServiceHandler(v1.UnimplementedConfigServiceHandler{}, opts...))
-		register(v1.NewConnectedAppServiceHandler(v1.UnimplementedConnectedAppServiceHandler{}, opts...))
-		register(v1.NewInboxServiceHandler(v1.UnimplementedInboxServiceHandler{}, opts...))
-		register(v1.NewProfileServiceHandler(v1.UnimplementedProfileServiceHandler{}, opts...))
-		register(v1.NewShareServiceHandler(v1.UnimplementedShareServiceHandler{}, opts...))
+		rpc := http.NewServeMux()
+		server := connect.NewServer(interceptors...)
+		mount := false
+		register := func(path string, register func(*connect.Server)) {
+			if replacement, ok := o.Services[path]; ok {
+				rpc.Handle(path, replacement)
+				return
+			}
+			register(server)
+			mount = true
+		}
+		register("/"+v1.AgentServiceName+"/", func(s *connect.Server) {
+			v1.RegisterAgentServiceHandler(s, v1.UnimplementedAgentServiceHandler{})
+		})
+		register("/"+v1.AutomationServiceName+"/", func(s *connect.Server) {
+			v1.RegisterAutomationServiceHandler(s, v1.UnimplementedAutomationServiceHandler{})
+		})
+		register("/"+v1.ChatServiceName+"/", func(s *connect.Server) {
+			v1.RegisterChatServiceHandler(s, v1.UnimplementedChatServiceHandler{})
+		})
+		register("/"+v1.ConfigServiceName+"/", func(s *connect.Server) {
+			v1.RegisterConfigServiceHandler(s, v1.UnimplementedConfigServiceHandler{})
+		})
+		register("/"+v1.ConnectedAppServiceName+"/", func(s *connect.Server) {
+			v1.RegisterConnectedAppServiceHandler(s, v1.UnimplementedConnectedAppServiceHandler{})
+		})
+		register("/"+v1.InboxServiceName+"/", func(s *connect.Server) {
+			v1.RegisterInboxServiceHandler(s, v1.UnimplementedInboxServiceHandler{})
+		})
+		register("/"+v1.ProfileServiceName+"/", func(s *connect.Server) {
+			v1.RegisterProfileServiceHandler(s, v1.UnimplementedProfileServiceHandler{})
+		})
+		register("/"+v1.ShareServiceName+"/", func(s *connect.Server) {
+			v1.RegisterShareServiceHandler(s, v1.UnimplementedShareServiceHandler{})
+		})
+		if mount {
+			connecthttp.Mount(rpc, server, connecthttp.WithReadMaxBytes(0))
+		}
 		mux.Handle("/api/", wrap(http.StripPrefix("/api", rpc), o.Middleware))
 	}
 	for _, route := range o.Routes {
@@ -96,6 +124,17 @@ func wrap(h http.Handler, middleware []Middleware) http.Handler {
 		h = middleware[i](h)
 	}
 	return h
+}
+
+// ServiceHandler mounts the services registered by register on a new server and
+// returns it as an http.Handler. Read limits stay unbounded, matching the v1
+// handlers' behaviour.
+func ServiceHandler(interceptors []connect.ServerInterceptor, register func(*connect.Server)) http.Handler {
+	server := connect.NewServer(interceptors...)
+	register(server)
+	mux := http.NewServeMux()
+	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(0))
+	return mux
 }
 
 // DisableBuffering marks streaming RPC or SSE handlers before they write headers.

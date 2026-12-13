@@ -13,7 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,6 +24,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 )
 
 // ---- Postgres ---------------------------------------------------------------------------------------------
@@ -273,9 +275,11 @@ func newEnv(t *testing.T, models ModelChatSender) *env {
 			return Identity{UserID: id, IsAdmin: e.admins[id], Token: func() (string, error) { return "user-token", nil }}, nil
 		},
 	}, e.hub)
-	path, h := harnessv1connect.NewChatServiceHandler(e.svc)
+	h := server.ServiceHandler(nil, func(s *connect.Server) {
+		harnessv1connect.RegisterChatServiceHandler(s, e.svc)
+	})
 	mux := http.NewServeMux()
-	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u := r.Header.Get("X-Test-User"); u != "" {
 			if id, err := uuid.Parse(u); err == nil {
 				r = r.WithContext(context.WithValue(r.Context(), userKey{}, id))
@@ -285,24 +289,24 @@ func newEnv(t *testing.T, models ModelChatSender) *env {
 	}))
 	e.srv = httptest.NewServer(mux)
 	t.Cleanup(e.srv.Close)
-	e.client = harnessv1connect.NewChatServiceClient(e.srv.Client(), e.srv.URL)
+	e.client = harnessv1connect.NewChatServiceClient(connect.NewClient(connecthttp.NewTransport(e.srv.Client(), e.srv.URL, connecthttp.WithReadMaxBytes(0))))
 	return e
 }
 
 // as sets the caller on a request.
-func as[T any](user uuid.UUID, msg *T) *connect.Request[T] {
-	r := connect.NewRequest(msg)
-	r.Header().Set("X-Test-User", user.String())
-	return r
+func as[T any](ctx context.Context, user uuid.UUID, msg *T) (context.Context, *T) {
+	ctx, info := connect.NewClientContext(ctx)
+	info.RequestHeader().Set("X-Test-User", user.String())
+	return ctx, msg
 }
 
 func (e *env) create(user uuid.UUID, target *harnessv1.Target) string {
 	e.t.Helper()
-	resp, err := e.client.CreateChat(context.Background(), as(user, &harnessv1.CreateChatRequest{Target: target}))
+	resp, err := e.client.CreateChat(as(context.Background(), user, &harnessv1.CreateChatRequest{Target: target}))
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return resp.Msg.Chat.Id
+	return resp.Chat.Id
 }
 
 func agentOf(name string) *harnessv1.Target {
@@ -319,20 +323,20 @@ func text(s string) []*harnessv1.Part {
 
 func (e *env) send(user uuid.UUID, chat, msg string) (*harnessv1.Message, error) {
 	e.t.Helper()
-	resp, err := e.client.SendMessage(context.Background(), as(user, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text(msg)}))
+	resp, err := e.client.SendMessage(as(context.Background(), user, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text(msg)}))
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg.Message, nil
+	return resp.Message, nil
 }
 
 func (e *env) get(user uuid.UUID, chat string) *harnessv1.GetChatResponse {
 	e.t.Helper()
-	resp, err := e.client.GetChat(context.Background(), as(user, &harnessv1.GetChatRequest{ChatId: chat}))
+	resp, err := e.client.GetChat(as(context.Background(), user, &harnessv1.GetChatRequest{ChatId: chat}))
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return resp.Msg
+	return resp
 }
 
 func code(err error) connect.Code {

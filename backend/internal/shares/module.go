@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -14,6 +14,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/attachments"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 )
 
 const downloadRoute = "/api/shares/"
@@ -41,7 +42,10 @@ func (m Module) Register(_ context.Context, d app.Deps, r *app.Registry) error {
 	if m.Attachments != nil && m.Attachments.Service != nil {
 		s.download = m.Attachments.ServeDownload
 	}
-	path, handler := harnessv1connect.NewShareServiceHandler(s, connect.WithInterceptors(auth.Interceptor()))
+	path := "/" + harnessv1connect.ShareServiceName + "/"
+	handler := server.ServiceHandler([]connect.ServerInterceptor{auth.Interceptor()}, func(srv *connect.Server) {
+		harnessv1connect.RegisterShareServiceHandler(srv, s)
+	})
 	r.Route("GET "+downloadRoute+"{share}/attachments/{file}", noStore(auth.Require(http.HandlerFunc(s.serveAttachment))), true)
 	return r.Service(path, noStore(handler))
 }

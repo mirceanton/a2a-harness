@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/gitops/render"
@@ -112,7 +112,7 @@ func TestOpenRefusesAChangeWithErrorsOrABadToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := func(token string, sp *harnessv1.AgentChangeSpec) error {
-		_, err := e.svc.OpenAgentChange(context.Background(), connect.NewRequest(&harnessv1.OpenAgentChangeRequest{Change: sp, PreviewToken: token}))
+		_, err := e.svc.OpenAgentChange(context.Background(), &harnessv1.OpenAgentChangeRequest{Change: sp, PreviewToken: token})
 		return err
 	}
 	if err := open("", good); code(err) != connect.CodeFailedPrecondition {
@@ -175,8 +175,8 @@ func TestOpenCreatesTheBranchCommitPRAndRecordsTheRequester(t *testing.T) {
 	if _, ok := e.gh.Files["agents/log-reader/agent.yaml"]; ok {
 		t.Fatal("the base branch changed before the merge")
 	}
-	got, err := e.svc.GetAgentChange(context.Background(), connect.NewRequest(&harnessv1.GetAgentChangeRequest{ChangeId: ch.Id}))
-	if err != nil || got.Msg.Change.PrNumber != 1 {
+	got, err := e.svc.GetAgentChange(context.Background(), &harnessv1.GetAgentChangeRequest{ChangeId: ch.Id})
+	if err != nil || got.Change.PrNumber != 1 {
 		t.Fatalf("get = %v, %v", got, err)
 	}
 	// A second change for the same name is refused while the first is open.
@@ -347,7 +347,7 @@ func TestEveryWrittenPathStaysInsideAgentsAndTeams(t *testing.T) {
 func TestChangesNeedGitOpsToBeConfigured(t *testing.T) {
 	e := newEnv(t)
 	off := New(Config{Catalog: func() *catalog.Catalog { return e.cl.cat }, Pool: e.db.pool, PreviewKey: []byte("0123456789abcdef"), Identity: func(context.Context) (Identity, error) { return e.user, nil }})
-	if _, err := off.PreviewAgentChange(context.Background(), connect.NewRequest(&harnessv1.PreviewAgentChangeRequest{Change: spec(opCreate, agentDef("x"))})); code(err) != connect.CodeFailedPrecondition {
+	if _, err := off.PreviewAgentChange(context.Background(), &harnessv1.PreviewAgentChangeRequest{Change: spec(opCreate, agentDef("x"))}); code(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("preview: %v", err)
 	}
 	if _, err := off.Overlay(context.Background(), nil); err != nil {
@@ -357,12 +357,12 @@ func TestChangesNeedGitOpsToBeConfigured(t *testing.T) {
 
 func TestDefinitionRoundTripsThroughGit(t *testing.T) {
 	e := newEnv(t)
-	got, err := e.svc.GetAgentDefinition(context.Background(), connect.NewRequest(&harnessv1.GetAgentDefinitionRequest{Name: "util-agent"}))
+	got, err := e.svc.GetAgentDefinition(context.Background(), &harnessv1.GetAgentDefinitionRequest{Name: "util-agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := got.Msg.Definition
-	if !got.Msg.AppManaged || d.Kind != harnessv1.AgentKind_AGENT_KIND_AGENT || d.Description != "Clock and calculator" || d.Instructions != "Use the utils tools." ||
+	d := got.Definition
+	if !got.AppManaged || d.Kind != harnessv1.AgentKind_AGENT_KIND_AGENT || d.Description != "Clock and calculator" || d.Instructions != "Use the utils tools." ||
 		d.ModelId != "deepseek-v4.1-flash" || d.IconUrl != "https://icons.example/u.png" || len(d.Tools) != 1 || d.Tools[0].ServerId != "utils" ||
 		strings.Join(d.Tools[0].ApprovalToolNames, ",") != "utils_calculate" || len(d.Tools[0].ToolNames) != 2 {
 		t.Fatalf("definition = %v", d)
@@ -381,11 +381,11 @@ func TestDefinitionRoundTripsThroughGit(t *testing.T) {
 			t.Errorf("%s changes on an unchanged edit", f.Path)
 		}
 	}
-	legacy, err := e.svc.GetAgentDefinition(context.Background(), connect.NewRequest(&harnessv1.GetAgentDefinitionRequest{Name: "legacy"}))
-	if err != nil || legacy.Msg.AppManaged {
+	legacy, err := e.svc.GetAgentDefinition(context.Background(), &harnessv1.GetAgentDefinitionRequest{Name: "legacy"})
+	if err != nil || legacy.AppManaged {
 		t.Fatalf("legacy = %v, %v", legacy, err)
 	}
-	if _, err := e.svc.GetAgentDefinition(context.Background(), connect.NewRequest(&harnessv1.GetAgentDefinitionRequest{Name: "nope"})); code(err) != connect.CodeNotFound {
+	if _, err := e.svc.GetAgentDefinition(context.Background(), &harnessv1.GetAgentDefinitionRequest{Name: "nope"}); code(err) != connect.CodeNotFound {
 		t.Fatalf("missing: %v", err)
 	}
 }
@@ -417,8 +417,8 @@ func TestMcpCatalogAndCredentialReferences(t *testing.T) {
 	if f := byID["firefly-user"]; f == nil || len(f.Tools) != 1 || f.Tools[0].Name != "firefly-user_get_summary" {
 		t.Fatalf("firefly-user = %v", byID["firefly-user"])
 	}
-	refs, err := e.svc.ListCredentialReferences(context.Background(), connect.NewRequest(&harnessv1.ListCredentialReferencesRequest{}))
-	if err != nil || strings.Join(refs.Msg.References, ",") != "jellyfin-api-key" {
+	refs, err := e.svc.ListCredentialReferences(context.Background(), &harnessv1.ListCredentialReferencesRequest{})
+	if err != nil || strings.Join(refs.References, ",") != "jellyfin-api-key" {
 		t.Fatalf("references = %v, %v", refs, err)
 	}
 }

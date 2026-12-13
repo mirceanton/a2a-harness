@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"connectrpc.com/otelconnect"
 	"github.com/google/uuid"
 
@@ -17,6 +17,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/approvals"
 	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
 
@@ -31,7 +32,7 @@ import (
 // Runs) and registered after the a2a module (whose tracker it observes and runs agents through).
 type Module struct {
 	identity    IdentityFunc
-	handlers    []connect.HandlerOption
+	handlers    []connect.ServerInterceptor
 	tracker     func() *a2a.Tracker
 	agents      func() Agents
 	approvals   func() *approvals.Service
@@ -50,7 +51,7 @@ type Option func(*Module)
 func WithIdentity(f IdentityFunc) Option { return func(m *Module) { m.identity = f } }
 
 // WithHandlerOptions adds Connect handler options such as the auth interceptor.
-func WithHandlerOptions(o ...connect.HandlerOption) Option {
+func WithHandlerOptions(o ...connect.ServerInterceptor) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
 
@@ -165,13 +166,16 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		return err
 	}
 	r.Route("POST /api/automations/{id}/webhook", http.HandlerFunc(m.svc.ServeWebhook), false)
-	interceptor, err := otelconnect.NewInterceptor()
+	interceptor, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return err
 	}
-	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
-	path, handler := harnessv1connect.NewAutomationServiceHandler(&handler{svc: m.svc, identity: m.identity}, opts...)
-	return r.Service(path, handler)
+	interceptors := append([]connect.ServerInterceptor{interceptor}, m.handlers...)
+	path := "/" + harnessv1connect.AutomationServiceName + "/"
+	h := server.ServiceHandler(interceptors, func(s *connect.Server) {
+		harnessv1connect.RegisterAutomationServiceHandler(s, &handler{svc: m.svc, identity: m.identity})
+	})
+	return r.Service(path, h)
 }
 
 // publicURL is HARNESS_PUBLIC_URL, or the origin of the OIDC redirect URL.

@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"slices"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -385,5 +385,5 @@ func toProto(p prefs, n notify.Settings, connected []string) *harnessv1.Settings
 }
 
 func invalid(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
+	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...).Error())
 }

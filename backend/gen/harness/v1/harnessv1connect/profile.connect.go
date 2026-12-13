@@ -5,336 +5,386 @@
 package harnessv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ProfileServiceName is the fully-qualified name of the ProfileService service.
 	ProfileServiceName = "harness.v1.ProfileService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ProfileServiceGetProfileProcedure is the fully-qualified name of the ProfileService's GetProfile
-	// RPC.
+	// ProfileServiceGetProfileProcedure is the procedure name of the ProfileService's GetProfile RPC.
 	ProfileServiceGetProfileProcedure = "/harness.v1.ProfileService/GetProfile"
-	// ProfileServiceGetSettingsProcedure is the fully-qualified name of the ProfileService's
-	// GetSettings RPC.
+	// ProfileServiceGetSettingsProcedure is the procedure name of the ProfileService's GetSettings RPC.
 	ProfileServiceGetSettingsProcedure = "/harness.v1.ProfileService/GetSettings"
-	// ProfileServiceUpdateSettingsProcedure is the fully-qualified name of the ProfileService's
+	// ProfileServiceUpdateSettingsProcedure is the procedure name of the ProfileService's
 	// UpdateSettings RPC.
 	ProfileServiceUpdateSettingsProcedure = "/harness.v1.ProfileService/UpdateSettings"
-	// ProfileServiceTestNotificationProcedure is the fully-qualified name of the ProfileService's
+	// ProfileServiceTestNotificationProcedure is the procedure name of the ProfileService's
 	// TestNotification RPC.
 	ProfileServiceTestNotificationProcedure = "/harness.v1.ProfileService/TestNotification"
-	// ProfileServiceGetNotificationCapabilitiesProcedure is the fully-qualified name of the
-	// ProfileService's GetNotificationCapabilities RPC.
+	// ProfileServiceGetNotificationCapabilitiesProcedure is the procedure name of the ProfileService's
+	// GetNotificationCapabilities RPC.
 	ProfileServiceGetNotificationCapabilitiesProcedure = "/harness.v1.ProfileService/GetNotificationCapabilities"
-	// ProfileServiceRegisterPushDeviceProcedure is the fully-qualified name of the ProfileService's
+	// ProfileServiceRegisterPushDeviceProcedure is the procedure name of the ProfileService's
 	// RegisterPushDevice RPC.
 	ProfileServiceRegisterPushDeviceProcedure = "/harness.v1.ProfileService/RegisterPushDevice"
-	// ProfileServiceRemovePushDeviceProcedure is the fully-qualified name of the ProfileService's
+	// ProfileServiceRemovePushDeviceProcedure is the procedure name of the ProfileService's
 	// RemovePushDevice RPC.
 	ProfileServiceRemovePushDeviceProcedure = "/harness.v1.ProfileService/RemovePushDevice"
-	// ProfileServiceGetUsageProcedure is the fully-qualified name of the ProfileService's GetUsage RPC.
+	// ProfileServiceGetUsageProcedure is the procedure name of the ProfileService's GetUsage RPC.
 	ProfileServiceGetUsageProcedure = "/harness.v1.ProfileService/GetUsage"
-	// ProfileServiceListAccessProcedure is the fully-qualified name of the ProfileService's ListAccess
-	// RPC.
+	// ProfileServiceListAccessProcedure is the procedure name of the ProfileService's ListAccess RPC.
 	ProfileServiceListAccessProcedure = "/harness.v1.ProfileService/ListAccess"
+)
+
+var (
+	profileServiceGetProfileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("GetProfile"),
+			Procedure:  ProfileServiceGetProfileProcedure,
+		}
+	})
+	profileServiceGetSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("GetSettings"),
+			Procedure:  ProfileServiceGetSettingsProcedure,
+		}
+	})
+	profileServiceUpdateSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("UpdateSettings"),
+			Procedure:  ProfileServiceUpdateSettingsProcedure,
+		}
+	})
+	profileServiceTestNotificationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("TestNotification"),
+			Procedure:  ProfileServiceTestNotificationProcedure,
+		}
+	})
+	profileServiceGetNotificationCapabilitiesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("GetNotificationCapabilities"),
+			Procedure:  ProfileServiceGetNotificationCapabilitiesProcedure,
+		}
+	})
+	profileServiceRegisterPushDeviceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("RegisterPushDevice"),
+			Procedure:  ProfileServiceRegisterPushDeviceProcedure,
+		}
+	})
+	profileServiceRemovePushDeviceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("RemovePushDevice"),
+			Procedure:  ProfileServiceRemovePushDeviceProcedure,
+		}
+	})
+	profileServiceGetUsageSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("GetUsage"),
+			Procedure:  ProfileServiceGetUsageProcedure,
+		}
+	})
+	profileServiceListAccessSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods().ByName("ListAccess"),
+			Procedure:  ProfileServiceListAccessProcedure,
+		}
+	})
 )
 
 // ProfileServiceClient is a client for the harness.v1.ProfileService service.
 type ProfileServiceClient interface {
-	GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error)
-	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
-	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
-	TestNotification(context.Context, *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error)
-	GetNotificationCapabilities(context.Context, *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error)
-	RegisterPushDevice(context.Context, *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error)
-	RemovePushDevice(context.Context, *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error)
-	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
-	ListAccess(context.Context, *connect.Request[v1.ListAccessRequest]) (*connect.Response[v1.ListAccessResponse], error)
+	GetProfile(context.Context, *v1.GetProfileRequest) (*v1.GetProfileResponse, error)
+	GetSettings(context.Context, *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error)
+	UpdateSettings(context.Context, *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error)
+	TestNotification(context.Context, *v1.TestNotificationRequest) (*v1.TestNotificationResponse, error)
+	GetNotificationCapabilities(context.Context, *v1.GetNotificationCapabilitiesRequest) (*v1.GetNotificationCapabilitiesResponse, error)
+	RegisterPushDevice(context.Context, *v1.RegisterPushDeviceRequest) (*v1.RegisterPushDeviceResponse, error)
+	RemovePushDevice(context.Context, *v1.RemovePushDeviceRequest) (*v1.RemovePushDeviceResponse, error)
+	GetUsage(context.Context, *v1.GetUsageRequest) (*v1.GetUsageResponse, error)
+	ListAccess(context.Context, *v1.ListAccessRequest) (*v1.ListAccessResponse, error)
 }
 
-// NewProfileServiceClient constructs a client for the harness.v1.ProfileService service. By
-// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
-// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
-// connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewProfileServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ProfileServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	profileServiceMethods := v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods()
-	return &profileServiceClient{
-		getProfile: connect.NewClient[v1.GetProfileRequest, v1.GetProfileResponse](
-			httpClient,
-			baseURL+ProfileServiceGetProfileProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("GetProfile")),
-			connect.WithClientOptions(opts...),
-		),
-		getSettings: connect.NewClient[v1.GetSettingsRequest, v1.GetSettingsResponse](
-			httpClient,
-			baseURL+ProfileServiceGetSettingsProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("GetSettings")),
-			connect.WithClientOptions(opts...),
-		),
-		updateSettings: connect.NewClient[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse](
-			httpClient,
-			baseURL+ProfileServiceUpdateSettingsProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("UpdateSettings")),
-			connect.WithClientOptions(opts...),
-		),
-		testNotification: connect.NewClient[v1.TestNotificationRequest, v1.TestNotificationResponse](
-			httpClient,
-			baseURL+ProfileServiceTestNotificationProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("TestNotification")),
-			connect.WithClientOptions(opts...),
-		),
-		getNotificationCapabilities: connect.NewClient[v1.GetNotificationCapabilitiesRequest, v1.GetNotificationCapabilitiesResponse](
-			httpClient,
-			baseURL+ProfileServiceGetNotificationCapabilitiesProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("GetNotificationCapabilities")),
-			connect.WithClientOptions(opts...),
-		),
-		registerPushDevice: connect.NewClient[v1.RegisterPushDeviceRequest, v1.RegisterPushDeviceResponse](
-			httpClient,
-			baseURL+ProfileServiceRegisterPushDeviceProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("RegisterPushDevice")),
-			connect.WithClientOptions(opts...),
-		),
-		removePushDevice: connect.NewClient[v1.RemovePushDeviceRequest, v1.RemovePushDeviceResponse](
-			httpClient,
-			baseURL+ProfileServiceRemovePushDeviceProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("RemovePushDevice")),
-			connect.WithClientOptions(opts...),
-		),
-		getUsage: connect.NewClient[v1.GetUsageRequest, v1.GetUsageResponse](
-			httpClient,
-			baseURL+ProfileServiceGetUsageProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("GetUsage")),
-			connect.WithClientOptions(opts...),
-		),
-		listAccess: connect.NewClient[v1.ListAccessRequest, v1.ListAccessResponse](
-			httpClient,
-			baseURL+ProfileServiceListAccessProcedure,
-			connect.WithSchema(profileServiceMethods.ByName("ListAccess")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// profileServiceClient implements ProfileServiceClient.
-type profileServiceClient struct {
-	getProfile                  *connect.Client[v1.GetProfileRequest, v1.GetProfileResponse]
-	getSettings                 *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
-	updateSettings              *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
-	testNotification            *connect.Client[v1.TestNotificationRequest, v1.TestNotificationResponse]
-	getNotificationCapabilities *connect.Client[v1.GetNotificationCapabilitiesRequest, v1.GetNotificationCapabilitiesResponse]
-	registerPushDevice          *connect.Client[v1.RegisterPushDeviceRequest, v1.RegisterPushDeviceResponse]
-	removePushDevice            *connect.Client[v1.RemovePushDeviceRequest, v1.RemovePushDeviceResponse]
-	getUsage                    *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
-	listAccess                  *connect.Client[v1.ListAccessRequest, v1.ListAccessResponse]
-}
-
-// GetProfile calls harness.v1.ProfileService.GetProfile.
-func (c *profileServiceClient) GetProfile(ctx context.Context, req *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error) {
-	return c.getProfile.CallUnary(ctx, req)
-}
-
-// GetSettings calls harness.v1.ProfileService.GetSettings.
-func (c *profileServiceClient) GetSettings(ctx context.Context, req *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return c.getSettings.CallUnary(ctx, req)
-}
-
-// UpdateSettings calls harness.v1.ProfileService.UpdateSettings.
-func (c *profileServiceClient) UpdateSettings(ctx context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	return c.updateSettings.CallUnary(ctx, req)
-}
-
-// TestNotification calls harness.v1.ProfileService.TestNotification.
-func (c *profileServiceClient) TestNotification(ctx context.Context, req *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error) {
-	return c.testNotification.CallUnary(ctx, req)
-}
-
-// GetNotificationCapabilities calls harness.v1.ProfileService.GetNotificationCapabilities.
-func (c *profileServiceClient) GetNotificationCapabilities(ctx context.Context, req *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error) {
-	return c.getNotificationCapabilities.CallUnary(ctx, req)
-}
-
-// RegisterPushDevice calls harness.v1.ProfileService.RegisterPushDevice.
-func (c *profileServiceClient) RegisterPushDevice(ctx context.Context, req *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error) {
-	return c.registerPushDevice.CallUnary(ctx, req)
-}
-
-// RemovePushDevice calls harness.v1.ProfileService.RemovePushDevice.
-func (c *profileServiceClient) RemovePushDevice(ctx context.Context, req *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error) {
-	return c.removePushDevice.CallUnary(ctx, req)
-}
-
-// GetUsage calls harness.v1.ProfileService.GetUsage.
-func (c *profileServiceClient) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
-	return c.getUsage.CallUnary(ctx, req)
-}
-
-// ListAccess calls harness.v1.ProfileService.ListAccess.
-func (c *profileServiceClient) ListAccess(ctx context.Context, req *connect.Request[v1.ListAccessRequest]) (*connect.Response[v1.ListAccessResponse], error) {
-	return c.listAccess.CallUnary(ctx, req)
+// NewProfileServiceClient constructs a client for the harness.v1.ProfileService service. Multiple
+// service clients may share a single connect.Client.
+func NewProfileServiceClient(client *connect.Client) ProfileServiceClient {
+	return &profileServiceClient{client: client}
 }
 
 // ProfileServiceHandler is an implementation of the harness.v1.ProfileService service.
 type ProfileServiceHandler interface {
-	GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error)
-	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
-	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
-	TestNotification(context.Context, *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error)
-	GetNotificationCapabilities(context.Context, *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error)
-	RegisterPushDevice(context.Context, *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error)
-	RemovePushDevice(context.Context, *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error)
-	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
-	ListAccess(context.Context, *connect.Request[v1.ListAccessRequest]) (*connect.Response[v1.ListAccessResponse], error)
+	GetProfile(context.Context, *v1.GetProfileRequest) (*v1.GetProfileResponse, error)
+	GetSettings(context.Context, *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error)
+	UpdateSettings(context.Context, *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error)
+	TestNotification(context.Context, *v1.TestNotificationRequest) (*v1.TestNotificationResponse, error)
+	GetNotificationCapabilities(context.Context, *v1.GetNotificationCapabilitiesRequest) (*v1.GetNotificationCapabilitiesResponse, error)
+	RegisterPushDevice(context.Context, *v1.RegisterPushDeviceRequest) (*v1.RegisterPushDeviceResponse, error)
+	RemovePushDevice(context.Context, *v1.RemovePushDeviceRequest) (*v1.RemovePushDeviceResponse, error)
+	GetUsage(context.Context, *v1.GetUsageRequest) (*v1.GetUsageResponse, error)
+	ListAccess(context.Context, *v1.ListAccessRequest) (*v1.ListAccessResponse, error)
 }
 
-// NewProfileServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewProfileServiceHandler(svc ProfileServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	profileServiceMethods := v1.File_harness_v1_profile_proto.Services().ByName("ProfileService").Methods()
-	profileServiceGetProfileHandler := connect.NewUnaryHandler(
-		ProfileServiceGetProfileProcedure,
-		svc.GetProfile,
-		connect.WithSchema(profileServiceMethods.ByName("GetProfile")),
-		connect.WithHandlerOptions(opts...),
+// RegisterProfileServiceHandler registers svc as the harness.v1.ProfileService implementation on
+// server.
+func RegisterProfileServiceHandler(server *connect.Server, svc ProfileServiceHandler) {
+	adapter := profileServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: profileServiceGetProfileSpec(), Handler: adapter.getProfile},
+		connect.Method{Spec: profileServiceGetSettingsSpec(), Handler: adapter.getSettings},
+		connect.Method{Spec: profileServiceUpdateSettingsSpec(), Handler: adapter.updateSettings},
+		connect.Method{Spec: profileServiceTestNotificationSpec(), Handler: adapter.testNotification},
+		connect.Method{Spec: profileServiceGetNotificationCapabilitiesSpec(), Handler: adapter.getNotificationCapabilities},
+		connect.Method{Spec: profileServiceRegisterPushDeviceSpec(), Handler: adapter.registerPushDevice},
+		connect.Method{Spec: profileServiceRemovePushDeviceSpec(), Handler: adapter.removePushDevice},
+		connect.Method{Spec: profileServiceGetUsageSpec(), Handler: adapter.getUsage},
+		connect.Method{Spec: profileServiceListAccessSpec(), Handler: adapter.listAccess},
 	)
-	profileServiceGetSettingsHandler := connect.NewUnaryHandler(
-		ProfileServiceGetSettingsProcedure,
-		svc.GetSettings,
-		connect.WithSchema(profileServiceMethods.ByName("GetSettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceUpdateSettingsHandler := connect.NewUnaryHandler(
-		ProfileServiceUpdateSettingsProcedure,
-		svc.UpdateSettings,
-		connect.WithSchema(profileServiceMethods.ByName("UpdateSettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceTestNotificationHandler := connect.NewUnaryHandler(
-		ProfileServiceTestNotificationProcedure,
-		svc.TestNotification,
-		connect.WithSchema(profileServiceMethods.ByName("TestNotification")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceGetNotificationCapabilitiesHandler := connect.NewUnaryHandler(
-		ProfileServiceGetNotificationCapabilitiesProcedure,
-		svc.GetNotificationCapabilities,
-		connect.WithSchema(profileServiceMethods.ByName("GetNotificationCapabilities")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceRegisterPushDeviceHandler := connect.NewUnaryHandler(
-		ProfileServiceRegisterPushDeviceProcedure,
-		svc.RegisterPushDevice,
-		connect.WithSchema(profileServiceMethods.ByName("RegisterPushDevice")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceRemovePushDeviceHandler := connect.NewUnaryHandler(
-		ProfileServiceRemovePushDeviceProcedure,
-		svc.RemovePushDevice,
-		connect.WithSchema(profileServiceMethods.ByName("RemovePushDevice")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceGetUsageHandler := connect.NewUnaryHandler(
-		ProfileServiceGetUsageProcedure,
-		svc.GetUsage,
-		connect.WithSchema(profileServiceMethods.ByName("GetUsage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	profileServiceListAccessHandler := connect.NewUnaryHandler(
-		ProfileServiceListAccessProcedure,
-		svc.ListAccess,
-		connect.WithSchema(profileServiceMethods.ByName("ListAccess")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/harness.v1.ProfileService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case ProfileServiceGetProfileProcedure:
-			profileServiceGetProfileHandler.ServeHTTP(w, r)
-		case ProfileServiceGetSettingsProcedure:
-			profileServiceGetSettingsHandler.ServeHTTP(w, r)
-		case ProfileServiceUpdateSettingsProcedure:
-			profileServiceUpdateSettingsHandler.ServeHTTP(w, r)
-		case ProfileServiceTestNotificationProcedure:
-			profileServiceTestNotificationHandler.ServeHTTP(w, r)
-		case ProfileServiceGetNotificationCapabilitiesProcedure:
-			profileServiceGetNotificationCapabilitiesHandler.ServeHTTP(w, r)
-		case ProfileServiceRegisterPushDeviceProcedure:
-			profileServiceRegisterPushDeviceHandler.ServeHTTP(w, r)
-		case ProfileServiceRemovePushDeviceProcedure:
-			profileServiceRemovePushDeviceHandler.ServeHTTP(w, r)
-		case ProfileServiceGetUsageProcedure:
-			profileServiceGetUsageHandler.ServeHTTP(w, r)
-		case ProfileServiceListAccessProcedure:
-			profileServiceListAccessHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedProfileServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedProfileServiceHandler struct{}
 
-func (UnimplementedProfileServiceHandler) GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.GetProfile is not implemented"))
+func (UnimplementedProfileServiceHandler) GetProfile(context.Context, *v1.GetProfileRequest) (*v1.GetProfileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.GetProfile is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.GetSettings is not implemented"))
+func (UnimplementedProfileServiceHandler) GetSettings(context.Context, *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.GetSettings is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.UpdateSettings is not implemented"))
+func (UnimplementedProfileServiceHandler) UpdateSettings(context.Context, *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.UpdateSettings is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) TestNotification(context.Context, *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.TestNotification is not implemented"))
+func (UnimplementedProfileServiceHandler) TestNotification(context.Context, *v1.TestNotificationRequest) (*v1.TestNotificationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.TestNotification is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) GetNotificationCapabilities(context.Context, *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.GetNotificationCapabilities is not implemented"))
+func (UnimplementedProfileServiceHandler) GetNotificationCapabilities(context.Context, *v1.GetNotificationCapabilitiesRequest) (*v1.GetNotificationCapabilitiesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.GetNotificationCapabilities is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) RegisterPushDevice(context.Context, *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.RegisterPushDevice is not implemented"))
+func (UnimplementedProfileServiceHandler) RegisterPushDevice(context.Context, *v1.RegisterPushDeviceRequest) (*v1.RegisterPushDeviceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.RegisterPushDevice is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) RemovePushDevice(context.Context, *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.RemovePushDevice is not implemented"))
+func (UnimplementedProfileServiceHandler) RemovePushDevice(context.Context, *v1.RemovePushDeviceRequest) (*v1.RemovePushDeviceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.RemovePushDevice is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.GetUsage is not implemented"))
+func (UnimplementedProfileServiceHandler) GetUsage(context.Context, *v1.GetUsageRequest) (*v1.GetUsageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.GetUsage is not implemented")
 }
 
-func (UnimplementedProfileServiceHandler) ListAccess(context.Context, *connect.Request[v1.ListAccessRequest]) (*connect.Response[v1.ListAccessResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.ListAccess is not implemented"))
+func (UnimplementedProfileServiceHandler) ListAccess(context.Context, *v1.ListAccessRequest) (*v1.ListAccessResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ProfileService.ListAccess is not implemented")
+}
+
+type profileServiceClient struct {
+	client *connect.Client
+}
+
+func (c *profileServiceClient) GetProfile(ctx context.Context, req *v1.GetProfileRequest) (*v1.GetProfileResponse, error) {
+	var res v1.GetProfileResponse
+	if err := c.client.CallUnary(ctx, profileServiceGetProfileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) GetSettings(ctx context.Context, req *v1.GetSettingsRequest) (*v1.GetSettingsResponse, error) {
+	var res v1.GetSettingsResponse
+	if err := c.client.CallUnary(ctx, profileServiceGetSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) UpdateSettings(ctx context.Context, req *v1.UpdateSettingsRequest) (*v1.UpdateSettingsResponse, error) {
+	var res v1.UpdateSettingsResponse
+	if err := c.client.CallUnary(ctx, profileServiceUpdateSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) TestNotification(ctx context.Context, req *v1.TestNotificationRequest) (*v1.TestNotificationResponse, error) {
+	var res v1.TestNotificationResponse
+	if err := c.client.CallUnary(ctx, profileServiceTestNotificationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) GetNotificationCapabilities(ctx context.Context, req *v1.GetNotificationCapabilitiesRequest) (*v1.GetNotificationCapabilitiesResponse, error) {
+	var res v1.GetNotificationCapabilitiesResponse
+	if err := c.client.CallUnary(ctx, profileServiceGetNotificationCapabilitiesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) RegisterPushDevice(ctx context.Context, req *v1.RegisterPushDeviceRequest) (*v1.RegisterPushDeviceResponse, error) {
+	var res v1.RegisterPushDeviceResponse
+	if err := c.client.CallUnary(ctx, profileServiceRegisterPushDeviceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) RemovePushDevice(ctx context.Context, req *v1.RemovePushDeviceRequest) (*v1.RemovePushDeviceResponse, error) {
+	var res v1.RemovePushDeviceResponse
+	if err := c.client.CallUnary(ctx, profileServiceRemovePushDeviceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) GetUsage(ctx context.Context, req *v1.GetUsageRequest) (*v1.GetUsageResponse, error) {
+	var res v1.GetUsageResponse
+	if err := c.client.CallUnary(ctx, profileServiceGetUsageSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *profileServiceClient) ListAccess(ctx context.Context, req *v1.ListAccessRequest) (*v1.ListAccessResponse, error) {
+	var res v1.ListAccessResponse
+	if err := c.client.CallUnary(ctx, profileServiceListAccessSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type profileServiceHandler struct{ svc ProfileServiceHandler }
+
+func (h profileServiceHandler) getProfile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetProfileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetProfile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) getSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) updateSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) testNotification(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TestNotificationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TestNotification(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) getNotificationCapabilities(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetNotificationCapabilitiesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetNotificationCapabilities(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) registerPushDevice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RegisterPushDeviceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RegisterPushDevice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) removePushDevice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemovePushDeviceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemovePushDevice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) getUsage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetUsageRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetUsage(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h profileServiceHandler) listAccess(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAccessRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAccess(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
