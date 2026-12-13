@@ -14,6 +14,7 @@
   import FindingsBlock from "./FindingsBlock.svelte";
   import Markdown from "./Markdown.svelte";
   import Notice from "./Notice.svelte";
+  import ShareDialog from "./ShareDialog.svelte";
   import ToolCallRow from "./ToolCallRow.svelte";
   import { messageParts } from "./attachments";
   import { formatSize } from "./format";
@@ -309,6 +310,7 @@
           </div>
         </div>
         {#if meta}<span class="meta">{meta}</span>{/if}
+        <ShareDialog {chatId} />
       </div>
     </header>
 

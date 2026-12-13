@@ -2,7 +2,7 @@
   import { compactArgs, formatDuration, prettyJson, splitTool } from "./format";
   import type { ToolItem } from "./store.svelte";
 
-  let { call }: { call: ToolItem } = $props();
+  let { call, frozen = false }: { call: ToolItem; frozen?: boolean } = $props();
   const parts = $derived(splitTool(call.serverId, call.toolName));
   const args = $derived(compactArgs(call.args));
   const detail = $derived(
@@ -17,7 +17,9 @@
     {/if}
     <span>{parts.tool}</span>
     {#if args}<span class="args mono">{args}</span>{/if}
-    {#if !call.done}<span class="running">running…</span>{/if}
+    {#if !call.done}<span class="running"
+        >{frozen ? "In progress at share time" : "running…"}</span
+      >{/if}
   </summary>
   <div class="body">
     {#if detail}<div class="mono detail">{detail}</div>{/if}

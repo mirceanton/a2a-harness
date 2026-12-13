@@ -38,6 +38,16 @@ describe("auth guard", () => {
     expect(takeSharedDraft("")).toBe("");
   });
 
+  it("returns an anonymous viewer to the shared chat after sign-in", () => {
+    const navigate = vi.fn();
+    redirectIfUnauthenticated(
+      new ConnectError("sign in required", Code.Unauthenticated),
+      { pathname: "/share/example", search: "", hash: "" },
+      navigate,
+    );
+    expect(navigate).toHaveBeenCalledWith(loginUrl("/share/example"));
+  });
+
   it.each([
     new ConnectError("denied", Code.PermissionDenied),
     new ConnectError("down", Code.Unavailable),

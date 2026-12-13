@@ -17,7 +17,7 @@ registerRoute(
       /^\/(?:\?|$)/,
       /^\/(?:agents(?:\/new)?|teams\/new|automations|inbox)\/?(?:\?|$)/,
       /^\/profile(?:\/(?:settings|apps|access(?:\/(?:agents|mcp))?))?\/?(?:\?|$)/,
-      /^\/(?:chat|share)\/[^/?]+\/?(?:\?|$)/,
+      /^\/chat\/[^/?]+\/?(?:\?|$)/,
     ],
   }),
 );

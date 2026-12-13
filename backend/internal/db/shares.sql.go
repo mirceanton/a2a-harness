@@ -11,30 +11,53 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addShareAttachment = `-- name: AddShareAttachment :exec
+INSERT INTO share_attachments (share_id,attachment_id) VALUES ($1,$2)
+`
+
+type AddShareAttachmentParams struct {
+	ShareID      pgtype.UUID `json:"share_id"`
+	AttachmentID pgtype.UUID `json:"attachment_id"`
+}
+
+func (q *Queries) AddShareAttachment(ctx context.Context, arg AddShareAttachmentParams) error {
+	_, err := q.db.Exec(ctx, addShareAttachment, arg.ShareID, arg.AttachmentID)
+	return err
+}
+
 const createShare = `-- name: CreateShare :one
-INSERT INTO shares (owner_id,thread_id,snapshot,options) VALUES ($1,$2,$3,$4) RETURNING id, owner_id, thread_id, snapshot, options, created_at, revoked_at
+INSERT INTO shares (id,owner_id,thread_id,snapshot,options) VALUES ($1,$2,$3,$4,$5)
+RETURNING id,thread_id,options,created_at,revoked_at
 `
 
 type CreateShareParams struct {
+	ID       pgtype.UUID `json:"id"`
 	OwnerID  pgtype.UUID `json:"owner_id"`
 	ThreadID pgtype.UUID `json:"thread_id"`
 	Snapshot []byte      `json:"snapshot"`
 	Options  []byte      `json:"options"`
 }
 
-func (q *Queries) CreateShare(ctx context.Context, arg CreateShareParams) (Share, error) {
+type CreateShareRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	ThreadID  pgtype.UUID        `json:"thread_id"`
+	Options   []byte             `json:"options"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) CreateShare(ctx context.Context, arg CreateShareParams) (CreateShareRow, error) {
 	row := q.db.QueryRow(ctx, createShare,
+		arg.ID,
 		arg.OwnerID,
 		arg.ThreadID,
 		arg.Snapshot,
 		arg.Options,
 	)
-	var i Share
+	var i CreateShareRow
 	err := row.Scan(
 		&i.ID,
-		&i.OwnerID,
 		&i.ThreadID,
-		&i.Snapshot,
 		&i.Options,
 		&i.CreatedAt,
 		&i.RevokedAt,
@@ -43,26 +66,128 @@ func (q *Queries) CreateShare(ctx context.Context, arg CreateShareParams) (Share
 }
 
 const getActiveShare = `-- name: GetActiveShare :one
-SELECT id, owner_id, thread_id, snapshot, options, created_at, revoked_at FROM shares WHERE id=$1 AND revoked_at IS NULL
+SELECT snapshot FROM shares WHERE id=$1 AND revoked_at IS NULL
 `
 
-func (q *Queries) GetActiveShare(ctx context.Context, id pgtype.UUID) (Share, error) {
+func (q *Queries) GetActiveShare(ctx context.Context, id pgtype.UUID) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getActiveShare, id)
-	var i Share
+	var snapshot []byte
+	err := row.Scan(&snapshot)
+	return snapshot, err
+}
+
+const getOwnedShareRevocation = `-- name: GetOwnedShareRevocation :one
+SELECT revoked_at FROM shares WHERE id=$1 AND owner_id=$2
+`
+
+type GetOwnedShareRevocationParams struct {
+	ID      pgtype.UUID `json:"id"`
+	OwnerID pgtype.UUID `json:"owner_id"`
+}
+
+func (q *Queries) GetOwnedShareRevocation(ctx context.Context, arg GetOwnedShareRevocationParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getOwnedShareRevocation, arg.ID, arg.OwnerID)
+	var revoked_at pgtype.Timestamptz
+	err := row.Scan(&revoked_at)
+	return revoked_at, err
+}
+
+const getSharedAttachment = `-- name: GetSharedAttachment :one
+SELECT a.id, a.owner_id, a.thread_id, a.s3_key, a.name, a.content_type, a.size_bytes, a.expired, a.created_at FROM share_attachments sa
+JOIN shares s ON s.id=sa.share_id
+JOIN attachments a ON a.id=sa.attachment_id AND a.thread_id=s.thread_id AND a.owner_id=s.owner_id
+WHERE s.id=$1 AND a.id=$2 AND s.revoked_at IS NULL
+`
+
+type GetSharedAttachmentParams struct {
+	ShareID      pgtype.UUID `json:"share_id"`
+	AttachmentID pgtype.UUID `json:"attachment_id"`
+}
+
+func (q *Queries) GetSharedAttachment(ctx context.Context, arg GetSharedAttachmentParams) (Attachment, error) {
+	row := q.db.QueryRow(ctx, getSharedAttachment, arg.ShareID, arg.AttachmentID)
+	var i Attachment
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
 		&i.ThreadID,
-		&i.Snapshot,
-		&i.Options,
+		&i.S3Key,
+		&i.Name,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Expired,
 		&i.CreatedAt,
-		&i.RevokedAt,
 	)
 	return i, err
 }
 
+const listOwnedShares = `-- name: ListOwnedShares :many
+SELECT id,thread_id,options,created_at,revoked_at FROM shares s
+WHERE s.thread_id=$1 AND s.owner_id=$2
+  AND ($3::uuid IS NULL OR (s.created_at,s.id) < (
+    SELECT p.created_at,p.id FROM shares p
+    WHERE p.id=$3::uuid AND p.thread_id=s.thread_id AND p.owner_id=s.owner_id
+  ))
+ORDER BY s.created_at DESC,s.id DESC LIMIT $4
+`
+
+type ListOwnedSharesParams struct {
+	ThreadID pgtype.UUID `json:"thread_id"`
+	OwnerID  pgtype.UUID `json:"owner_id"`
+	AfterID  pgtype.UUID `json:"after_id"`
+	PageSize int32       `json:"page_size"`
+}
+
+type ListOwnedSharesRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	ThreadID  pgtype.UUID        `json:"thread_id"`
+	Options   []byte             `json:"options"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+}
+
+func (q *Queries) ListOwnedShares(ctx context.Context, arg ListOwnedSharesParams) ([]ListOwnedSharesRow, error) {
+	rows, err := q.db.Query(ctx, listOwnedShares,
+		arg.ThreadID,
+		arg.OwnerID,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnedSharesRow
+	for rows.Next() {
+		var i ListOwnedSharesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ThreadID,
+			&i.Options,
+			&i.CreatedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const removeShareAttachments = `-- name: RemoveShareAttachments :exec
+DELETE FROM share_attachments WHERE share_id=$1
+`
+
+func (q *Queries) RemoveShareAttachments(ctx context.Context, shareID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, removeShareAttachments, shareID)
+	return err
+}
+
 const revokeOwnedShare = `-- name: RevokeOwnedShare :execrows
-UPDATE shares SET revoked_at=now() WHERE id=$1 AND owner_id=$2 AND revoked_at IS NULL
+UPDATE shares SET revoked_at=now(), snapshot='{}' WHERE id=$1 AND owner_id=$2 AND revoked_at IS NULL
 `
 
 type RevokeOwnedShareParams struct {

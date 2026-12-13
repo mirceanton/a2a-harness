@@ -356,41 +356,50 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 		return nil, internal(err)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	q := s.q.WithTx(tx)
-	row, err := q.GetOwnedChat(ctx, db.GetOwnedChatParams{ID: pg(tid), OwnerID: pg(id.UserID)})
+	resp, err := ReadOwnedSnapshot(ctx, s.q.WithTx(tx), pg(id.UserID), pg(tid))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNotFound
 	}
 	if err != nil {
 		return nil, internal(err)
 	}
-	msgs, err := q.ListThreadMessages(ctx, pg(tid))
-	if err != nil {
-		return nil, internal(err)
-	}
-	events, err := q.ReplayChatEvents(ctx, db.ReplayChatEventsParams{ThreadID: pg(tid), ID: 0})
-	if err != nil {
-		return nil, internal(err)
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, internal(err)
+	}
+	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// ReadOwnedSnapshot reads the owner-scoped chat projection without contacting
+// attachment storage. Supply queries on a repeatable-read transaction.
+func ReadOwnedSnapshot(ctx context.Context, q *db.Queries, owner, thread pgtype.UUID) (*harnessv1.GetChatResponse, error) {
+	row, err := q.GetOwnedChat(ctx, db.GetOwnedChatParams{ID: thread, OwnerID: owner})
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := q.ListThreadMessages(ctx, thread)
+	if err != nil {
+		return nil, err
+	}
+	events, err := q.ReplayChatEvents(ctx, db.ReplayChatEventsParams{ThreadID: thread})
+	if err != nil {
+		return nil, err
 	}
 	resp := &harnessv1.GetChatResponse{Chat: protoChat(rowOfGet(row))}
 	for _, m := range msgs {
 		pm, err := protoMessage(m)
 		if err != nil {
-			return nil, internal(err)
+			return nil, err
 		}
 		resp.Messages = append(resp.Messages, pm)
-	}
-	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
-		return nil, internal(err)
 	}
 	var last int64
 	for _, e := range events {
 		pe, err := protoEvent(e)
 		if err != nil {
-			return nil, internal(err)
+			return nil, err
 		}
 		resp.Events = append(resp.Events, pe)
 		last = e.ID
@@ -398,7 +407,7 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 	if last > 0 {
 		resp.LastEventId = strconv.FormatInt(last, 10)
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUID, messages []*harnessv1.Message) error {

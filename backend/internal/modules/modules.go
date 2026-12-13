@@ -28,6 +28,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/settings"
+	"github.com/mirceanton/a2a-harness/backend/internal/shares"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
@@ -141,6 +142,7 @@ func All() []app.Module {
 		genericChat,
 		automationModule,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat), chats.WithConnections(func() chats.Connections { return connections }))...),
+		shares.Module{Attachments: attachmentModule},
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		credentialModule,
 		credentialHook,

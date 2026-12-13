@@ -22,6 +22,11 @@ LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 -- name: CountPendingApprovals :one
 SELECT count(*) FROM approvals WHERE owner_id=$1 AND state='PENDING';
 
+-- name: ListThreadApprovals :many
+SELECT sqlc.embed(a), k.a2a_task_id FROM approvals a JOIN tasks k ON k.id=a.task_id
+WHERE k.thread_id=$1 AND a.owner_id=$2 AND (sqlc.arg(include_pending)::bool OR a.state<>'PENDING')
+ORDER BY a.created_at,a.id;
+
 -- name: CountAllPendingApprovals :one
 SELECT count(*) FROM approvals WHERE state='PENDING';
 
