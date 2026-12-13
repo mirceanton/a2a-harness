@@ -41,9 +41,9 @@ jobs:
       CATALOG: ${{ inputs.catalog }}
     steps:
       - name: Checkout caller repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Checkout a2a-harness (checker + schemas)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: mirceanton/a2a-harness
           ref: ${{ inputs.harness-ref }}
