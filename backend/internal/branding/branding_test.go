@@ -2,6 +2,7 @@ package branding
 
 import (
 	"encoding/json"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -163,6 +164,13 @@ func TestManifest(t *testing.T) {
 	if st["action"] != "/share-target" {
 		t.Fatalf("share_target.action = %q", st["action"])
 	}
+	if st["method"] != "POST" || st["enctype"] != "multipart/form-data" {
+		t.Fatalf("unexpected share target method or encoding: %v", st)
+	}
+	params, ok := st["params"].(map[string]any)
+	if !ok || len(params) != 3 || params["title"] != "title" || params["text"] != "text" || params["url"] != "url" {
+		t.Fatalf("unexpected share target params: %v", st["params"])
+	}
 }
 
 func TestIcons(t *testing.T) {
@@ -206,7 +214,9 @@ func TestIcons(t *testing.T) {
 	})
 
 	// Sized icons.
-	for _, name := range []string{"icon-192.png", "icon-512.png", "apple-touch-icon.png", "icon.png"} {
+	for name, size := range map[string]int{
+		"icon-192.png": 192, "icon-512.png": 512, "apple-touch-icon.png": 180, "icon.png": 512,
+	} {
 		t.Run(name, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequest("GET", "/api/branding/"+name, nil))
@@ -216,8 +226,12 @@ func TestIcons(t *testing.T) {
 			if ct := w.Header().Get("Content-Type"); ct != "image/png" {
 				t.Fatalf("content-type %q", ct)
 			}
-			if w.Body.Len() == 0 {
-				t.Fatal("empty body")
+			cfg, err := png.DecodeConfig(w.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Width != size || cfg.Height != size {
+				t.Fatalf("icon size %dx%d, want %dx%d", cfg.Width, cfg.Height, size, size)
 			}
 		})
 	}

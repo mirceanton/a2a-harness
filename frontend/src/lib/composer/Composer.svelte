@@ -19,6 +19,7 @@
     target = undefined as Target | undefined,
     locked = false,
     disabled = false,
+    initialText = "",
     attachmentsAvailable,
     onsubmit,
     ontargetchange,
@@ -29,6 +30,7 @@
     target?: Target;
     locked?: boolean;
     disabled?: boolean;
+    initialText?: string;
     attachmentsAvailable?: boolean;
     onsubmit: (msg: {
       text: string;
@@ -41,7 +43,7 @@
   } = $props();
 
   // ── State ─────────────────────────────────────────────────────
-  let text = $state("");
+  let text = $derived(initialText);
   let files = $state<File[]>([]);
   let open = $state<"target" | "mcp" | null>(null);
   let models = $state<Model[]>([]);

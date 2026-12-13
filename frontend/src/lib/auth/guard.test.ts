@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
+import { takeSharedDraft } from "$lib/pwa/share";
 import {
   isUnauthenticated,
   loginUrl,
@@ -22,6 +23,19 @@ describe("auth guard", () => {
     expect(navigate).toHaveBeenCalledWith(
       "/api/auth/login?return_to=" + encodeURIComponent("/chat/abc?q=1 2#m3"),
     );
+  });
+
+  it("keeps a shared draft for this tab without adding it to the login URL", () => {
+    const navigate = vi.fn();
+    const err = new ConnectError("no session", Code.Unauthenticated);
+    redirectIfUnauthenticated(
+      err,
+      { pathname: "/", search: "", hash: "#share:text=Shared+draft" },
+      navigate,
+    );
+    expect(navigate).toHaveBeenCalledWith(loginUrl("/"));
+    expect(takeSharedDraft("")).toBe("Shared draft");
+    expect(takeSharedDraft("")).toBe("");
   });
 
   it.each([

@@ -1,4 +1,5 @@
 import { Code, ConnectError, type Interceptor } from "@connectrpc/connect";
+import { shareReturnHash } from "$lib/pwa/share";
 
 /**
  * Auth contract assumed from the backend (T05): the session is an HttpOnly
@@ -31,7 +32,11 @@ export function redirectIfUnauthenticated(
   navigate: (url: string) => void = (url) => window.location.assign(url),
 ): boolean {
   if (!isUnauthenticated(err)) return false;
-  navigate(loginUrl(loc.pathname + loc.search + loc.hash));
+  navigate(
+    loginUrl(
+      loc.pathname + loc.search + shareReturnHash(loc.pathname, loc.hash),
+    ),
+  );
   return true;
 }
 
