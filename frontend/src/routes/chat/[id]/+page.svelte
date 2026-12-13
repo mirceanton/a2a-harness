@@ -8,6 +8,7 @@
   <ChatView
     chatId={page.params.id ?? ""}
     attachmentsAvailable={page.data.config?.features?.attachments ?? false}
+    voiceCaps={page.data.voice}
     onactivity={() => history.refreshSoon()}
   />
 {/key}

@@ -21,18 +21,16 @@ import (
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
+	"github.com/mirceanton/a2a-harness/backend/internal/voice"
 )
 
-// Allowed values. Voices are the speech model's presets and languages the base codes dictation accepts (T35 owns
-// the speech calls); an empty language means "detect".
 var (
 	themes    = []string{"dark", "light", "system"}
 	densities = []string{"comfortable", "compact"}
-	voices    = []string{"alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"}
-	languages = []string{"ar", "bg", "ca", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "ko", "lt", "lv", "nl", "no", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "tr", "uk", "vi", "zh"}
 
 	accentPattern    = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-	languagePattern  = regexp.MustCompile(`^([a-z]{2})(-[A-Z]{2})?$`)
+	languagePattern  = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
+	voicePattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 	pushoverKeyShape = regexp.MustCompile(`^[A-Za-z0-9]{30}$`) // user keys and application tokens alike
 	topicShape       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
@@ -41,7 +39,6 @@ var (
 const (
 	defaultTheme   = "dark"
 	defaultDensity = "comfortable"
-	defaultVoice   = "alloy"
 )
 
 var channelOrder = []harnessv1.NotificationChannel{
@@ -72,6 +69,7 @@ type Service struct {
 	queries   *db.Queries
 	models    func(context.Context) []*harnessv1.Model
 	connected func(context.Context, uuid.UUID) ([]string, error)
+	voice     func() voice.Capabilities
 }
 
 // prefs is the users.preferences keys this package owns; any other key is kept.
@@ -92,11 +90,20 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID) (*harnessv1.Setting
 	if err != nil {
 		return nil, fmt.Errorf("load user: %w", err)
 	}
-	p := prefs{Theme: defaultTheme, Density: defaultDensity, Voice: defaultVoice}
+	p := prefs{Theme: defaultTheme, Density: defaultDensity}
 	if len(user.Preferences) > 0 {
 		if err := json.Unmarshal(user.Preferences, &p); err != nil {
 			return nil, fmt.Errorf("decode preferences: %w", err)
 		}
+	}
+	// Keep stored preferences while a route is disabled. When enabled with a
+	// different provider, surface the effective values; the next save stores them.
+	audio := s.voice()
+	if audio.Speech {
+		p.Voice = audio.Voice(p.Voice)
+	}
+	if audio.Transcription {
+		p.Language = audio.Language(p.Language)
 	}
 	var n notify.Settings
 	row, err := s.queries.GetNotificationSettings(ctx, id)
@@ -205,9 +212,6 @@ func (s *Service) validatePrefs(ctx context.Context, in *harnessv1.Settings) (pr
 	if p.Density == "" {
 		p.Density = defaultDensity
 	}
-	if p.Voice == "" {
-		p.Voice = defaultVoice
-	}
 	if !slices.Contains(themes, p.Theme) {
 		return p, invalid("theme must be one of %v", themes)
 	}
@@ -217,14 +221,18 @@ func (s *Service) validatePrefs(ctx context.Context, in *harnessv1.Settings) (pr
 	if p.Accent != "" && !accentPattern.MatchString(p.Accent) {
 		return p, invalid("accent color must be #RRGGBB")
 	}
-	if !slices.Contains(voices, p.Voice) {
-		return p, invalid("voice must be one of %v", voices)
+	audio := s.voice()
+	if p.Voice != "" && (!voicePattern.MatchString(p.Voice) || (audio.Speech && !slices.Contains(audio.Voices, p.Voice))) {
+		return p, invalid("voice %q is not available", p.Voice)
 	}
-	if p.Language != "" {
-		m := languagePattern.FindStringSubmatch(p.Language)
-		if m == nil || !slices.Contains(languages, m[1]) {
-			return p, invalid("unknown dictation language %q", p.Language)
-		}
+	if audio.Speech && p.Voice == "" {
+		p.Voice = audio.DefaultVoice
+	}
+	if p.Language != "" && (!languagePattern.MatchString(p.Language) || (audio.Transcription && audio.Language(p.Language) == "")) {
+		return p, invalid("unknown dictation language %q", p.Language)
+	}
+	if audio.Transcription {
+		p.Language = audio.Language(p.Language)
 	}
 	if p.DefaultModel != "" {
 		var ok bool

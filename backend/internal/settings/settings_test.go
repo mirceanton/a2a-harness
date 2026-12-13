@@ -16,6 +16,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/database"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
+	"github.com/mirceanton/a2a-harness/backend/internal/voice"
 )
 
 func newService(t *testing.T) (*Service, uuid.UUID, *db.Queries) {
@@ -58,6 +59,9 @@ func newService(t *testing.T) (*Service, uuid.UUID, *db.Queries) {
 		pool: pool, queries: queries,
 		models:    func(context.Context) []*harnessv1.Model { return []*harnessv1.Model{{Id: "gpt-a"}, {Id: "claude-b"}} },
 		connected: func(context.Context, uuid.UUID) ([]string, error) { return []string{"ntfy"}, nil },
+		voice: func() voice.Capabilities {
+			return voice.Capabilities{Speech: true, Transcription: true, Voices: []string{"af_heart", "af_bella"}, DefaultVoice: "af_heart", Languages: []string{"en", "ro"}}
+		},
 	}
 	return svc, uuid.UUID(user.ID.Bytes), queries
 }
@@ -65,7 +69,7 @@ func newService(t *testing.T) (*Service, uuid.UUID, *db.Queries) {
 func full() *harnessv1.Settings {
 	return &harnessv1.Settings{
 		Theme: "light", AccentColor: "#ff8800", Density: "compact", DefaultModelId: "claude-b",
-		DictationLanguage: "ro", Voice: "nova", ReadAloud: true,
+		DictationLanguage: "ro", Voice: "af_bella", ReadAloud: true,
 		Channels: []*harnessv1.ChannelSettings{
 			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY, Enabled: true, Destination: "my-topic"},
 			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER, Enabled: true, Destination: "abcdefghijklmnopqrstuvwxyz0123", PushoverToken: "zyxwvutsrqponmlkjihgfedcba9876"},
@@ -85,7 +89,7 @@ func TestDefaultsBeforeAnySave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Theme != "dark" || got.Density != "comfortable" || got.Voice != "alloy" || got.ReadAloud || got.DefaultModelId != "" {
+	if got.Theme != "dark" || got.Density != "comfortable" || got.Voice != "af_heart" || got.ReadAloud || got.DefaultModelId != "" {
 		t.Fatalf("defaults: %+v", got)
 	}
 	if len(got.Channels) != 4 || !got.Channels[0].Enabled || !got.Channels[0].Connected || got.Channels[1].Enabled {
@@ -96,6 +100,35 @@ func TestDefaultsBeforeAnySave(t *testing.T) {
 	}
 	if got.QuietHours.Enabled {
 		t.Fatal("quiet hours must default off")
+	}
+}
+
+func TestLegacyVoicePreferencesFollowProvider(t *testing.T) {
+	svc, id, q := newService(t)
+	ctx := t.Context()
+	if err := q.SetUserPreferences(ctx, db.SetUserPreferencesParams{
+		ID:          pgtype.UUID{Bytes: id, Valid: true},
+		Preferences: []byte(`{"voice":"alloy","dictation_language":"en-US","read_aloud":true}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Voice != "af_heart" || got.DictationLanguage != "en" || !got.ReadAloud {
+		t.Fatalf("legacy preferences: %+v", got)
+	}
+	if _, err := svc.Update(ctx, id, got); err != nil {
+		t.Fatal(err)
+	}
+	user, err := q.GetUser(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored prefs
+	if err := json.Unmarshal(user.Preferences, &stored); err != nil || stored.Voice != "af_heart" || stored.Language != "en" {
+		t.Fatalf("migrated preferences: %s (%v)", user.Preferences, err)
 	}
 }
 
@@ -115,7 +148,7 @@ func TestSaveAndLoadEverySetting(t *testing.T) {
 		if got.Theme != "light" || got.AccentColor != "#ff8800" || got.Density != "compact" {
 			t.Errorf("%s appearance: %+v", name, got)
 		}
-		if got.DefaultModelId != "claude-b" || got.DictationLanguage != "ro" || got.Voice != "nova" || !got.ReadAloud {
+		if got.DefaultModelId != "claude-b" || got.DictationLanguage != "ro" || got.Voice != "af_bella" || !got.ReadAloud {
 			t.Errorf("%s model/voice: %+v", name, got)
 		}
 		byChannel := map[harnessv1.NotificationChannel]*harnessv1.ChannelSettings{}

@@ -29,6 +29,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/settings"
 	"github.com/mirceanton/a2a-harness/backend/internal/shares"
+	"github.com/mirceanton/a2a-harness/backend/internal/voice"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker/workermodule"
 )
 
@@ -120,9 +121,11 @@ func All() []app.Module {
 		catalog.WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())),
 	)
 	attachmentModule := attachments.NewModule()
+	voiceModule := &voice.Module{}
 	settingsModule := settings.NewModule(
 		settings.WithModels(func(ctx context.Context) []*harnessv1.Model { return genericChat.Models(ctx) }),
 		settings.WithConnected(notifications.Service.Connected),
+		settings.WithVoice(voiceModule.Capabilities),
 	)
 	return []app.Module{
 		auth.NewModuleWithNotifications(userTokens, notifications.Service, auth.WithSettings(func() auth.SettingsService {
@@ -133,6 +136,7 @@ func All() []app.Module {
 		})),
 		branding.Module{},
 		notifications,
+		voiceModule,
 		settingsModule,
 		approvalModule,
 		a2aModule,

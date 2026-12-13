@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { MOCK_API, clients } from "$lib/api/clients";
 import { redirectIfUnauthenticated } from "$lib/auth/guard";
 import { DEFAULT_CONFIG, loadConfig } from "$lib/config";
+import { voiceCapabilities } from "$lib/voice/api";
 import type { LayoutLoad } from "./$types";
 
 /** A working icon for mock and preview builds, where /api/branding/icon.svg does not exist. */
@@ -38,7 +39,12 @@ export const load: LayoutLoad = async ({ fetch, url }) => {
     : await loadConfig(fetch);
   try {
     const profile = await clients.profile.getProfile({});
-    return { config, profile, redirecting: false };
+    return {
+      config,
+      profile,
+      voice: await voiceCapabilities(),
+      redirecting: false,
+    };
   } catch (err) {
     // A failing root load can bypass the Svelte layout altogether. Render the
     // offline shell explicitly rather than showing the generic error page.

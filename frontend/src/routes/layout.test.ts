@@ -4,6 +4,7 @@ import { createRawSnippet } from "svelte";
 import { expect, it, vi } from "vitest";
 import { history } from "$lib/chat/history.svelte";
 import { DEFAULT_CONFIG } from "$lib/config";
+import { NO_VOICE } from "$lib/voice/api";
 import { GetProfileResponseSchema } from "$lib/gen/harness/v1/profile_pb";
 import Layout from "./+layout.svelte";
 
@@ -25,6 +26,7 @@ it.each([
       render(Layout, {
         data: {
           config: DEFAULT_CONFIG,
+          voice: NO_VOICE,
           profile: create(GetProfileResponseSchema, { displayName, username }),
           redirecting: false,
         },

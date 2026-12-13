@@ -83,6 +83,13 @@
       return false;
     }
   }
+
+  async function createVoiceChat(target: Target, signal: AbortSignal) {
+    const { chat } = await clients.chat.createChat({ target }, { signal });
+    if (!chat) throw new Error("Couldn't open a chat for voice mode.");
+    history.refreshSoon(0);
+    return chat.id;
+  }
 </script>
 
 <svelte:head><title>New chat</title></svelte:head>
@@ -95,6 +102,9 @@
       initialText={sharedDraft}
       target={initialTarget}
       attachmentsAvailable={page.data.config?.features?.attachments ?? false}
+      voiceCaps={page.data?.voice}
+      {createVoiceChat}
+      navigateToVoiceChat={(id) => goto(`/chat/${id}`)}
       {onsubmit}
     />
   </div>

@@ -5,6 +5,8 @@ import { createMockTransport } from "../mock/handlers";
 import { createClient } from "@connectrpc/connect";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import type { Target } from "../gen/harness/v1/common_pb";
+import { NO_VOICE } from "../voice/api";
+import * as audio from "../voice/audio";
 
 // Swap in the mock transport so ListModels/ListAgents/ListMcpServers work
 import { clients } from "../api/clients";
@@ -257,7 +259,7 @@ describe("Composer", () => {
     expect(onsubmit).toHaveBeenCalledTimes(1);
   });
 
-  it("dictate and voice buttons are disabled when no handler", async () => {
+  it("explains disabled voice buttons when speech is unconfigured", async () => {
     render(Composer, { props: { mode: "new", onsubmit, ontargetchange } });
     await waitFor(() => {
       expect(screen.getByText("Sonnet 5.5")).toBeTruthy();
@@ -266,33 +268,32 @@ describe("Composer", () => {
     const voice = screen.getByRole("button", { name: "Voice mode" });
     expect((dictate as HTMLButtonElement).disabled).toBe(true);
     expect((voice as HTMLButtonElement).disabled).toBe(true);
-    expect(dictate.getAttribute("title")).toBe("Coming soon");
-    expect(voice.getAttribute("title")).toBe("Coming soon");
+    expect(dictate.getAttribute("title")).toBe("Dictation is not configured");
+    expect(voice.getAttribute("title")).toContain("configured transcription");
   });
 
-  it("dictate and voice buttons are enabled when handlers provided", async () => {
-    const d = vi.fn();
-    const v = vi.fn();
-    render(Composer, {
-      props: {
-        mode: "new",
-        onsubmit,
-        ontargetchange,
-        ondictate: d,
-        onvoice: v,
-      },
-    });
-    await waitFor(() => {
-      expect(screen.getByText("Sonnet 5.5")).toBeTruthy();
-    });
-    const dictate = screen.getByRole("button", { name: "Dictate" });
-    const voice = screen.getByRole("button", { name: "Voice mode" });
-    expect((dictate as HTMLButtonElement).disabled).toBe(false);
-    expect((voice as HTMLButtonElement).disabled).toBe(false);
-    await fireEvent.click(dictate);
-    expect(d).toHaveBeenCalled();
-    await fireEvent.click(voice);
-    expect(v).toHaveBeenCalled();
+  it("enables microphone controls with transcription even without TTS", async () => {
+    const supported = vi
+      .spyOn(audio, "recordingSupported")
+      .mockReturnValue(true);
+    try {
+      render(Composer, {
+        props: {
+          mode: "chat",
+          onsubmit,
+          voiceCaps: { ...NO_VOICE, transcription: true },
+          onvoiceturn: vi.fn(),
+        },
+      });
+      await screen.findByText("Sonnet 5.5");
+      for (const name of ["Dictate", "Voice mode"]) {
+        expect(
+          (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+        ).toBe(false);
+      }
+    } finally {
+      supported.mockRestore();
+    }
   });
 
   it("disables all controls when disabled prop is true", async () => {

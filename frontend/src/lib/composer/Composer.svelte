@@ -12,6 +12,19 @@
   import { svgPath } from "./icons";
   import { agentInitials, agentAvatarStyle } from "./avatar";
   import PickerAvatar from "./PickerAvatar.svelte";
+  import { NO_VOICE, type VoiceCapabilities } from "$lib/voice/api";
+  import {
+    captureFromGesture,
+    recordingSupported,
+    RECORDING_UNSUPPORTED,
+    type Capture,
+  } from "$lib/voice/audio";
+  import {
+    claimCapture,
+    discardCapture,
+    offerCapture,
+  } from "$lib/voice/handoff";
+  import { VoiceSession, type VoicePhase } from "$lib/voice/session";
 
   // ── Props ─────────────────────────────────────────────────────
   let {
@@ -23,8 +36,12 @@
     attachmentsAvailable,
     onsubmit,
     ontargetchange,
-    ondictate,
-    onvoice,
+    voiceCaps = NO_VOICE,
+    voiceChatId,
+    createVoiceChat,
+    navigateToVoiceChat,
+    onvoiceturn,
+    onvoiceactive,
   }: {
     mode: "new" | "chat";
     target?: Target;
@@ -38,8 +55,16 @@
       attachments: File[];
     }) => void | boolean | Promise<void | boolean>;
     ontargetchange?: (t: Target) => void;
-    ondictate?: () => void;
-    onvoice?: () => void;
+    voiceCaps?: VoiceCapabilities;
+    voiceChatId?: string;
+    createVoiceChat?: (target: Target, signal: AbortSignal) => Promise<string>;
+    navigateToVoiceChat?: (id: string) => Promise<void>;
+    onvoiceturn?: (
+      text: string,
+      target: Target,
+      signal: AbortSignal,
+    ) => Promise<string>;
+    onvoiceactive?: (active: boolean) => void;
   } = $props();
 
   // ── State ─────────────────────────────────────────────────────
@@ -59,6 +84,125 @@
   let targetTrigger = $state<HTMLButtonElement>();
   let mcpTrigger = $state<HTMLButtonElement>();
   let mentionDismissed = $state(false);
+  let voicePhase = $state<VoicePhase>("idle");
+  let voiceError = $state("");
+  let micSupported = $state(false);
+  let voiceActive = $derived(voicePhase !== "idle");
+  const voiceSession = new VoiceSession((phase, error) => {
+    const changed = (phase === "idle") !== (voicePhase === "idle");
+    voicePhase = phase;
+    voiceError = error ?? "";
+    if (changed) onvoiceactive?.(phase !== "idle");
+  });
+  const voiceLabel: Record<VoicePhase, string> = {
+    idle: "",
+    opening: "Opening microphone…",
+    "opening-chat": "Opening chat…",
+    recording: "Recording dictation…",
+    listening: "Listening…",
+    transcribing: "Transcribing…",
+    waiting: "Waiting for a reply…",
+    speaking: "Reading reply aloud…",
+  };
+  let dictateReason = $derived(
+    !voiceCaps.transcription
+      ? "Dictation is not configured"
+      : !micSupported
+        ? RECORDING_UNSUPPORTED
+        : "",
+  );
+  let voiceReason = $derived(
+    !voiceCaps.transcription
+      ? "Voice mode requires a configured transcription service"
+      : !micSupported
+        ? RECORDING_UNSUPPORTED
+        : !target
+          ? "Choose an agent or model to start voice mode"
+          : "",
+  );
+
+  function insertDictation(transcript: string) {
+    const start = textarea?.selectionStart ?? text.length;
+    const end = textarea?.selectionEnd ?? text.length;
+    const left = text.slice(0, start);
+    const right = text.slice(end);
+    const prefix = left && /\S$/.test(left) ? " " : "";
+    const suffix = /^\S/.test(right) && !/^[.,!?;:)]/.test(right) ? " " : "";
+    text = left + prefix + transcript + suffix + right;
+    mentionDismissed = false;
+    void tick().then(() => {
+      if (!textarea) return;
+      autoresize();
+      textarea.focus();
+      const caret = left.length + prefix.length + transcript.length;
+      textarea.setSelectionRange(caret, caret);
+    });
+  }
+
+  function dictate() {
+    if (voicePhase === "recording") {
+      voiceSession.finishRecording();
+      return;
+    }
+    try {
+      void voiceSession.start({
+        kind: "dictation",
+        capture: captureFromGesture(),
+        caps: voiceCaps,
+        insert: insertDictation,
+      });
+    } catch (err) {
+      voiceError = String(err);
+    }
+  }
+
+  function startVoice(capture?: Capture, firstText?: string) {
+    if (
+      !target ||
+      (!onvoiceturn && !(createVoiceChat && navigateToVoiceChat))
+    ) {
+      capture?.close();
+      return;
+    }
+    try {
+      const input = capture ?? captureFromGesture();
+      const activeTarget = target;
+      const send = onvoiceturn;
+      const createChat = createVoiceChat;
+      const navigate = navigateToVoiceChat;
+      if (send) {
+        void voiceSession.start({
+          kind: "voice",
+          capture: input,
+          firstText,
+          caps: voiceCaps,
+          send: (text, signal) => send(text, target ?? activeTarget, signal),
+        });
+      } else if (createChat && navigate) {
+        void voiceSession.start({
+          kind: "new-chat",
+          capture: input,
+          caps: voiceCaps,
+          create: (signal) => createChat(activeTarget, signal),
+          open: async (id, opened, text) => {
+            offerCapture(id, opened, text);
+            try {
+              await navigate(id);
+            } catch (err) {
+              discardCapture(id);
+              throw err;
+            }
+          },
+        });
+      }
+    } catch (err) {
+      voiceError = String(err);
+    }
+  }
+
+  function stopWhenHidden() {
+    if (document.hidden) voiceSession.stop();
+  }
 
   // Sync selectedMcpIds from target prop
   $effect(() => {
@@ -81,6 +225,13 @@
 
   // ── Data loading ──────────────────────────────────────────────
   onMount(() => {
+    micSupported = recordingSupported();
+    const incoming = voiceChatId ? claimCapture(voiceChatId) : undefined;
+    if (incoming) {
+      if (document.hidden) incoming.capture.close();
+      else startVoice(incoming.capture, incoming.text);
+    }
+    document.addEventListener("visibilitychange", stopWhenHidden);
     // Load data in an async IIFE (avoid returning a promise with cleanup)
     void (async () => {
       try {
@@ -143,6 +294,8 @@
       window.removeEventListener("resize", onResize);
       document.removeEventListener("click", outside);
       document.removeEventListener("keydown", escape);
+      document.removeEventListener("visibilitychange", stopWhenHidden);
+      voiceSession.stop();
     };
   });
 
@@ -294,6 +447,7 @@
       (text.trim().length > 0 || files.length > 0) &&
       !(files.length && attachReason) &&
       !disabled &&
+      !voiceActive &&
       !submitting,
   );
 
@@ -610,6 +764,20 @@
       }}
     ></textarea>
 
+    {#if voiceActive}
+      <div class="voice-status">
+        <span role="status">{voiceLabel[voicePhase]}</span>
+        <button
+          type="button"
+          class="pk voice-stop"
+          onclick={() => voiceSession.stop()}
+        >
+          Stop voice
+        </button>
+      </div>
+    {/if}
+    {#if voiceError}<p class="voice-error" role="alert">{voiceError}</p>{/if}
+
     <div class="composer-bar">
       <!-- Attach -->
       <button
@@ -731,10 +899,11 @@
       <button
         type="button"
         class="icon-btn"
-        aria-label="Dictate"
-        title={ondictate ? undefined : "Coming soon"}
-        disabled={!ondictate}
-        onclick={() => ondictate?.()}
+        aria-label={voicePhase === "recording" ? "Finish dictation" : "Dictate"}
+        title={dictateReason || undefined}
+        disabled={voicePhase !== "recording" &&
+          (!!dictateReason || voiceActive || disabled || submitting)}
+        onclick={dictate}
       >
         <svg
           aria-hidden="true"
@@ -757,9 +926,13 @@
         type="button"
         class="icon-btn"
         aria-label="Voice mode"
-        title={onvoice ? undefined : "Coming soon"}
-        disabled={!onvoice}
-        onclick={() => onvoice?.()}
+        title={voiceReason || undefined}
+        disabled={!!voiceReason ||
+          voiceActive ||
+          disabled ||
+          submitting ||
+          !(onvoiceturn || createVoiceChat)}
+        onclick={() => startVoice()}
       >
         <svg
           aria-hidden="true"
@@ -1107,6 +1280,22 @@
   }
   .cmp-input::placeholder {
     color: var(--color-text-subtle);
+  }
+  .voice-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+  .voice-error {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+  .composer-phone .voice-stop {
+    min-height: 44px;
   }
 
   /* ── Bottom bar ─────────────────────────────────────────────── */

@@ -1,13 +1,27 @@
 <script lang="ts">
   import { Code, ConnectError } from "@connectrpc/connect";
-  import { tick, type Snippet } from "svelte";
+  import { onDestroy, tick, type Snippet } from "svelte";
   import { approvals } from "$lib/approvals/client";
   import { refreshInboxCount } from "$lib/layout/inbox-count.svelte";
   import { clients } from "$lib/api/clients";
   import { redirectIfUnauthenticated } from "../auth/guard";
   import type { Agent } from "../gen/harness/v1/agent_pb";
-  import { ChatErrorCode, type Chat } from "../gen/harness/v1/chat_pb";
-  import { AgentKind, type Target } from "../gen/harness/v1/common_pb";
+  import {
+    ChatErrorCode,
+    type Chat,
+    type ChatEvent,
+  } from "../gen/harness/v1/chat_pb";
+  import {
+    AgentKind,
+    TaskState,
+    type Target,
+  } from "../gen/harness/v1/common_pb";
+  import {
+    NO_VOICE,
+    voicePreferences,
+    type VoiceCapabilities,
+  } from "$lib/voice/api";
+  import { playFromGesture } from "$lib/voice/playback";
   import AgentAvatar from "./AgentAvatar.svelte";
   import ApprovalCard from "./ApprovalCard.svelte";
   import Composer from "$lib/composer/Composer.svelte";
@@ -18,6 +32,7 @@
   import ToolCallRow from "./ToolCallRow.svelte";
   import { messageParts } from "./attachments";
   import { formatSize } from "./format";
+  import { renderMarkdown } from "./markdown";
   import { followChat, type ChatClient } from "./stream";
   import { ChatStore, type Item } from "./store.svelte";
 
@@ -26,6 +41,7 @@
     chatClient?: ChatClient;
     agentClient?: Pick<typeof clients.agent, "listAgents">;
     attachmentsAvailable?: boolean;
+    voiceCaps?: VoiceCapabilities;
     /** Called when the chat had activity, so the history list can refresh. */
     onactivity?: () => void;
     /** T26 fills this with the Connect prompt shown for a not-connected app. */
@@ -38,6 +54,7 @@
     chatClient = clients.chat,
     agentClient = clients.agent,
     attachmentsAvailable,
+    voiceCaps = NO_VOICE,
     onactivity,
     connect,
     backoff,
@@ -51,6 +68,13 @@
   let sending = $state(false);
   let timeline = $state<HTMLElement>();
   let pinned = true;
+  let voiceActive = $state(false);
+  let playbackId = $state("");
+  let playbackStatus = $state("");
+  let playbackError = $state("");
+  let playback: AbortController | undefined;
+  let voiceEvent: ((event: ChatEvent) => void) | undefined;
+  onDestroy(() => playback?.abort());
 
   const agentTarget = $derived(
     chat?.target?.target.case === "agent"
@@ -98,6 +122,7 @@
         store,
         signal,
         onActivity: (event) => {
+          voiceEvent?.(event);
           onactivity?.();
           if (
             event.event.case === "approvalRequested" ||
@@ -172,6 +197,7 @@
     attachments: File[];
   }) {
     const requestId = crypto.randomUUID();
+    const cursor = store.cursor;
     sending = true;
     try {
       const parts = await messageParts(chatId, msg.text, msg.attachments);
@@ -187,7 +213,7 @@
         chat = { ...chat, target: msg.target };
       }
       store.confirmUser(requestId, res.message);
-      store.markSubmitted();
+      if (store.cursor === cursor) store.markSubmitted();
       onactivity?.();
       if (!chat?.title) void refreshChat();
     } catch (err) {
@@ -206,6 +232,119 @@
     }
   }
 
+  async function sendVoice(text: string, target: Target, signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (blocked)
+      throw new Error("Wait for this chat to finish before using voice mode.");
+    const before = new Set(store.items.map((item) => item.id));
+    let dispose = () => {};
+    const reply = new Promise<string>((resolve, reject) => {
+      function finish(error?: Error) {
+        dispose();
+        if (error) reject(error);
+        else
+          resolve(
+            spokenText(
+              turnText(store.items.filter((item) => !before.has(item.id))),
+            ),
+          );
+      }
+      const abort = () => finish(signal.reason);
+      function onEvent(event: ChatEvent) {
+        const e = event.event;
+        if (e.case === "error") finish(new Error(e.value.message));
+        if (e.case === "approvalRequested")
+          finish(
+            new Error("Voice mode stopped. Respond to the approval in chat."),
+          );
+        if (e.case !== "taskStateChange") return;
+        switch (e.value.state) {
+          case TaskState.COMPLETED:
+            finish();
+            break;
+          case TaskState.INPUT_REQUIRED:
+          case TaskState.AUTH_REQUIRED:
+            finish(
+              new Error("Voice mode stopped. This chat needs your input."),
+            );
+            break;
+          case TaskState.CANCELED:
+          case TaskState.FAILED:
+          case TaskState.REJECTED:
+            finish(
+              new Error(
+                "The voice turn did not finish. Check the conversation.",
+              ),
+            );
+            break;
+        }
+      }
+      dispose = () => {
+        if (voiceEvent === onEvent) voiceEvent = undefined;
+        signal.removeEventListener("abort", abort);
+      };
+      voiceEvent = onEvent;
+      signal.addEventListener("abort", abort, { once: true });
+    });
+    try {
+      const request = send({ text, target, attachments: [] }).then((sent) => {
+        if (sent === false)
+          throw new Error(
+            "Couldn't send the voice turn. Check the conversation.",
+          );
+      });
+      const [answer] = await Promise.all([reply, request]);
+      return answer;
+    } finally {
+      dispose();
+    }
+  }
+
+  function onVoiceActive(active: boolean) {
+    voiceActive = active;
+    if (active) playback?.abort();
+  }
+
+  async function readAloud(id: string, text: string) {
+    const same = playbackId === id;
+    playback?.abort();
+    if (same) return;
+    const current = new AbortController();
+    playback = current;
+    playbackId = id;
+    playbackStatus = "Preparing audio…";
+    playbackError = "";
+    try {
+      await playFromGesture(
+        spokenText(text),
+        async () => (await voicePreferences(voiceCaps, current.signal)).voice,
+        current.signal,
+        () => {
+          playbackStatus = "Reading aloud…";
+        },
+      );
+    } catch (err) {
+      if (!current.signal.aborted)
+        playbackError =
+          err instanceof Error ? err.message : "Couldn't play this reply.";
+    } finally {
+      if (playback === current) {
+        playback = undefined;
+        playbackId = "";
+        playbackStatus = "";
+      }
+    }
+  }
+
+  function spokenText(text: string) {
+    const template = document.createElement("template");
+    template.innerHTML = renderMarkdown(text).replace(
+      /<\/(p|li|h[1-6]|pre|tr)>/g,
+      "</$1> ",
+    );
+    return template.content.textContent?.trim() ?? "";
+  }
+
   async function refreshChat() {
     try {
       chat = (await chatClient.getChat({ chatId })).chat;
@@ -216,7 +355,7 @@
 
   /** T26 Connect prompt Retry: resend the last user message after connecting. */
   async function retry() {
-    if (sending) return; // a double click must not send the message twice
+    if (sending || voiceActive) return; // a double click must not send the message twice
     const last = [...store.items]
       .reverse()
       .find((i) => i.kind === "user" && i.text);
@@ -289,6 +428,11 @@
   });
 </script>
 
+<svelte:document
+  onvisibilitychange={() => {
+    if (document.hidden) playback?.abort();
+  }}
+/>
 <svelte:head><title>{chat?.title || "Chat"}</title></svelte:head>
 
 <div class="chat" class:agent={!!agentTarget}>
@@ -417,6 +561,44 @@
                         /></svg
                       >
                     </button>
+                    {#if turn.items.every((item) => item.kind !== "agent" || item.done)}
+                      <button
+                        type="button"
+                        class="ib read-aloud"
+                        aria-label={playbackId === turn.id
+                          ? "Stop reading aloud"
+                          : "Read aloud"}
+                        title={voiceCaps.speech
+                          ? undefined
+                          : "Read aloud is not configured"}
+                        disabled={!voiceCaps.speech || voiceActive}
+                        onclick={() => readAloud(turn.id, turnText(turn.items))}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.75"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          {#if playbackId === turn.id}
+                            <rect x="6" y="6" width="12" height="12" rx="1" />
+                          {:else}
+                            <path
+                              d="M11 5 6 9H3v6h3l5 4V5ZM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"
+                            />
+                          {/if}
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if playbackId === turn.id}<span
+                        class="playback-status"
+                        role="status">{playbackStatus}</span
+                      >{/if}
                   </div>
                 {/if}
               </div>
@@ -438,6 +620,7 @@
         {#if lost}
           <p class="lost" role="status">Connection lost. Reconnecting…</p>
         {/if}
+        {#if playbackError}<p class="hint" role="alert">{playbackError}</p>{/if}
         {#if store.pendingApproval}
           <p class="hint">
             Waiting for your approval before this chat continues.
@@ -449,6 +632,10 @@
           locked={chat.targetLocked}
           disabled={blocked}
           {attachmentsAvailable}
+          {voiceCaps}
+          voiceChatId={chatId}
+          onvoiceturn={sendVoice}
+          onvoiceactive={onVoiceActive}
           onsubmit={send}
         />
       </div>
@@ -583,6 +770,7 @@
   }
   .actions {
     display: flex;
+    align-items: center;
     gap: 2px;
     margin-left: -8px;
   }
@@ -598,9 +786,23 @@
     color: var(--color-text-nav);
     cursor: pointer;
   }
-  .ib:hover {
+  .ib:hover:not(:disabled) {
     background: var(--color-surface-active);
     color: var(--color-text);
+  }
+  .ib:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .playback-status {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+  @media (max-width: 639.98px) {
+    .read-aloud {
+      width: 44px;
+      height: 44px;
+    }
   }
   .running {
     display: flex;

@@ -31,7 +31,7 @@ Everything here is derived from the code on `main` (config packages, `config.Str
 10. [Usage: ClickHouse](#10-usage-clickhouse)
 11. [Branding](#11-branding)
 12. [Notifications](#12-notifications)
-13. [Voice](#13-voice-todot35)
+13. [Voice](#13-voice)
 14. [Backups and retention](#14-backups-and-retention)
 15. [Operations](#15-operations): first-run checks, upgrades, key rotation, troubleshooting
 
@@ -709,7 +709,7 @@ The gateway authorizes on role names, matched exactly (there are no wildcards). 
 | `model.<alias>` | client role on `agentgateway` | May use that model; `<alias>` is the `AgentgatewayModel` name. |
 | `mcp.<target>` | realm | All tools of an MCP server (`<target>` is the target name in the gateway backend). |
 | `tool.<target>.<tool>` | realm | One tool. |
-| `audio.transcribe`, `audio.speak` | realm | Speech routes (reserved for T35, [section 13](#13-voice-todot35)). |
+| `audio.transcribe`, `audio.speak` | realm | Speech-to-text and text-to-speech respectively ([section 13](#13-voice)). |
 | `harness-admin` | realm (`HARNESS_ADMIN_ROLE`) | Administrator: cancel any run or approval, edit and delete app-managed agents. Admins never approve for someone else. Assign it to individuals; mapping it to the whole user group makes everyone an admin. |
 | `access` | client role on `harness` (optional) | A browser flow that denies login without it keeps strangers out of the app entirely. |
 
@@ -1027,9 +1027,25 @@ service:
 
 The collector's ClickHouse user needs `CREATE DATABASE, CREATE TABLE, CREATE VIEW, INSERT, SHOW COLUMNS` on `telemetry.*`. The harness's own spans carry user, chat, agent and model as attributes (`harness.owner_id`, `harness.chat_id`, `harness.agent`, `harness.model`) but never message bodies. The redaction step is defence in depth for agent runtimes that attach prompts to spans.
 
-### 6.8 Speech routes: `TODO(T35)`
+### 6.8 Speech routes
 
-Voice (dictation and read-aloud) goes through gateway speech routes, which T35 adds to the backend. Until T35 is merged nothing here is required, and the app has no voice UI. **When T35 merges, fill in this section with:** the backend's variables (expected: the gateway base URL for speech, the transcription and TTS model aliases, default voice and language, upload size limit), the provider choice (the provider is still undecided: any OpenAI-compatible `/v1/audio/transcriptions` and `/v1/audio/speech` server fits the shape below), the Keycloak roles `audio.transcribe` and `audio.speak`, and the live check (dictation fills the composer, a reply is read aloud). The gateway side already has a reference shape: [`examples/agentgateway/speech/`](../examples/agentgateway/speech/) (an `AgentgatewayBackend` for the speech server, a passthrough route for `/v1/audio/transcriptions` and `/v1/audio/speech`, a policy with the upstream key and the two role checks, and an optional edge route so speech shares the `llm` hostname). Speech traffic is metered by neither budgets nor usage in v1.
+The harness calls OpenAI-compatible audio endpoints on AgentGateway. For example, run [speaches](https://github.com/speaches-ai/speaches) (faster-whisper) and [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) on the GPU host. Start from [`examples/agentgateway/speech/`](../examples/agentgateway/speech/): create one `AgentgatewayBackend` per server, using the GPU host DNS name and each server's port. Attach to the authenticated `a2a` listener as in the example, and split the route's `spec.rules` by exact path:
+
+```yaml
+rules:
+  - matches:
+      - path: {type: Exact, value: /v1/audio/transcriptions}
+    backendRefs:
+      - {group: agentgateway.dev, kind: AgentgatewayBackend, name: speaches}
+  - matches:
+      - path: {type: Exact, value: /v1/audio/speech}
+    backendRefs:
+      - {group: agentgateway.dev, kind: AgentgatewayBackend, name: kokoro}
+```
+
+In the corresponding backend policies, configure each path as `Passthrough` under `backend.ai.routes`, and set the upstream key via `backend.auth.secretRef` if the server requires one. Apply the example authorization policy to the route: `/v1/audio/transcriptions` requires the Keycloak realm role `audio.transcribe`; `/v1/audio/speech` requires `audio.speak`. Keep the request timeout long enough for inference (up to five minutes at the harness). If you want one OpenAI API base for chat and voice, the [optional edge route](../examples/agentgateway/speech/optional/envoy-route-llm-gw.yaml) forwards `/v1/audio/*` on the `llm` hostname to this listener.
+
+The gateway receives the same fresh, signed-in user's access token used for chat, so JWT policy, rate limiting, and telemetry can attribute speech requests to that user. Apply any desired limits to the speech route as well. Unlike chat model routes, passthrough does not parse audio usage or emit LLM token counts; speech does not consume chat token budgets by default or appear as tokens in the harness Usage tab. When the gateway rejects a request, the harness distinguishes a budget denial from upstream throttling using the same classification as chat.
 
 ---
 
@@ -1384,9 +1400,26 @@ All three accept `_FILE`. Keep the pair across restarts and upgrades: **if it ch
 
 ---
 
-## 13. Voice: `TODO(T35)`
+## 13. Voice
 
-See [6.8](#68-speech-routes-todot35). The operator-facing pieces to add when T35 merges: the gateway speech routes and their Keycloak roles, the backend variables, the provider choice, per-user language and voice (set in Settings, not by the operator), and the live check.
+Configure the [AgentGateway routes and Keycloak roles](#68-speech-routes), then set these variables on the harness **API** deployment. Each accepts the `_FILE` form.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `HARNESS_GATEWAY_AUDIO_URL` | `${HARNESS_GATEWAY_A2A_URL}/v1` | OpenAI-compatible gateway **base URL**, e.g. `https://a2a-gw.example.com/v1`. The harness appends `/audio/transcriptions` or `/audio/speech`. |
+| `HARNESS_VOICE_STT_MODEL` | unset | Model ID accepted by the transcription provider, e.g. `Systran/faster-whisper-small` with speaches. Setting it enables Dictate and Voice mode. |
+| `HARNESS_VOICE_LANGUAGES` | unset (auto-detect only) | Comma-separated base language codes supported by the STT model, e.g. `en,ro,fr`. Auto-detect omits `language` in the upstream request. |
+| `HARNESS_VOICE_TTS_MODEL` | unset | Model ID accepted by the speech provider, e.g. `kokoro` with Kokoro-FastAPI. Setting it enables Read aloud. |
+| `HARNESS_VOICE_VOICES` | unset | Required with TTS; comma-separated voice IDs exposed to users, e.g. `af_heart,af_bella`. |
+| `HARNESS_VOICE_DEFAULT_VOICE` | first listed voice | Must be in `HARNESS_VOICE_VOICES`. Used until a user chooses one and when a previously saved voice is no longer offered. |
+| `HARNESS_VOICE_MAX_UPLOAD_BYTES` | `12582912` (12 MiB) | Maximum WAV upload including its header (64 KiB–32 MiB). Ensure the harness ingress accepts the configured size. |
+| `HARNESS_VOICE_MAX_RECORD_SECONDS` | `60` | Maximum audio duration (1–120 seconds). The browser stops at whichever upload limit comes first. |
+
+Voice routes can be enabled independently; when transcription is off the microphone controls explain why they are disabled. The API validates the actual length of mono 16-bit PCM WAV uploads, sends them as multipart to the gateway, and streams MP3 synthesis responses back. The harness keeps audio in memory only, and disables response caching. Voice mode sends the transcript as an ordinary chat message.
+
+In **Profile → Settings → Chat and voice**, choose the dictation language (or auto-detect), choose an available voice, and enable **Read replies aloud in voice mode** if desired. Previously saved language variants are reduced to a supported base code; removed languages fall back to auto-detect. Unavailable saved voices (including old OpenAI presets on a Kokoro deployment) use the configured default; the next Settings save stores the new value.
+
+**Live check:** Sign in with both audio roles over HTTPS. Tap **Dictate**, grant microphone access, speak, and tap **Finish dictation**. The transcript should appear at the caret. Send the message, then tap **Read aloud** on the reply and listen for audio. Try **Voice mode** with auto read-aloud enabled: speak, pause until the turn is sent, listen to the answer, then speak again. **Stop voice** releases the microphone and stops playback; an already sent chat turn can be cancelled separately with the chat's **Stop** button. On iOS, repeat from the Home Screen installation: start recording or playback with a tap, and if permission was denied, allow microphone access in browser or device settings and retry.
 
 ---
 

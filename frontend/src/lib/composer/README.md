@@ -16,8 +16,8 @@ attachmentsAvailable?: boolean; // deployment config; defaults to catalog respon
 onsubmit: (msg: { text: string; target: Target; attachments: File[] }) =>
   void | Promise<void>;
 ontargetchange?: (t: Target) => void; // model chats may change model/MCP mid-chat
-ondictate?: () => void;          // presence enables the Dictate button
-onvoice?: () => void;           // presence enables the Voice mode button
+voiceCaps?: VoiceCapabilities;   // deployment's transcription, speech, and audio limits
+onvoiceturn?: (text: string, target: Target, signal: AbortSignal) => Promise<string>;
 ```
 
 ## Behaviour
@@ -45,8 +45,9 @@ onvoice?: () => void;           // presence enables the Voice mode button
   text-only. Selected files show as chips below the input
   (upload itself is T13's).
 
-- **Dictate / Voice**: rendered per the mockup, disabled with a "coming soon"
-  tooltip. When `ondictate` / `onvoice` props are present the buttons are enabled.
+- **Dictate / Voice**: use the deployment's transcription capabilities; disabled
+  with an explanation if unavailable. Dictation inserts at the caret. Voice
+  mode sends turns through the chat and can play each reply before listening again.
 
 - **Keyboard**: Enter sends, Shift+Enter inserts a newline. IME composition is
   ignored (only completed keystrokes trigger send). Textarea autosizes up to
