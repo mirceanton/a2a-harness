@@ -7,7 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jackc/pgx/v5/pgxpool"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -48,17 +49,17 @@ func TestModuleRegistersTheAgentServiceBehindTheSuppliedAuth(t *testing.T) {
 	}
 	srv := httptest.NewServer(reg.Handler("api"))
 	defer srv.Close()
-	client := harnessv1connect.NewAgentServiceClient(http.DefaultClient, srv.URL+"/api")
+	client := harnessv1connect.NewAgentServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL+"/api", connecthttp.WithReadMaxBytes(0))))
 
-	if _, err = client.ListAgents(context.Background(), connect.NewRequest(&harnessv1.ListAgentsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err = client.ListAgents(context.Background(), &harnessv1.ListAgentsRequest{}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("signed out: %v", err)
 	}
 	signedIn = true
-	resp, err := client.ListAgents(context.Background(), connect.NewRequest(&harnessv1.ListAgentsRequest{}))
-	if err != nil || len(resp.Msg.Agents) != 8 { // both namespaces; the hidden agent is excluded
+	resp, err := client.ListAgents(context.Background(), &harnessv1.ListAgentsRequest{})
+	if err != nil || len(resp.Agents) != 8 { // both namespaces; the hidden agent is excluded
 		t.Fatalf("signed in: %v %v", resp, err)
 	}
-	if _, err = client.ListModels(context.Background(), connect.NewRequest(&harnessv1.ListModelsRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err = client.ListModels(context.Background(), &harnessv1.ListModelsRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("other RPCs stay unimplemented: %v", err)
 	}
 }
@@ -73,15 +74,15 @@ func TestAnonymousListAgentsIsRejectedByAuthInterceptor(t *testing.T) {
 	deps := app.Deps{Config: &config.Config{Environment: "development"}, Logger: slog.New(slog.DiscardHandler),
 		DB: &database.Database{Pool: pool}, Mode: "api"}
 	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), listKinds(), fixtureAgents()...)
-	module := NewModule(WithDynamicClient(dyn), WithHandlerOptions(connect.WithInterceptors(auth.Interceptor())))
+	module := NewModule(WithDynamicClient(dyn), WithHandlerOptions(auth.Interceptor()))
 	registry := app.NewRegistry(deps)
 	if err = module.Register(context.Background(), deps, registry); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(registry.Handler("api"))
 	defer server.Close()
-	client := harnessv1connect.NewAgentServiceClient(http.DefaultClient, server.URL+"/api")
-	_, err = client.ListAgents(context.Background(), connect.NewRequest(&harnessv1.ListAgentsRequest{}))
+	client := harnessv1connect.NewAgentServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, server.URL+"/api", connecthttp.WithReadMaxBytes(0))))
+	_, err = client.ListAgents(context.Background(), &harnessv1.ListAgentsRequest{})
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous ListAgents code=%v err=%v", connect.CodeOf(err), err)
 	}

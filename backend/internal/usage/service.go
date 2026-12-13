@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
@@ -29,7 +29,7 @@ func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUs
 	now := s.now().UTC()
 	start, end, year, err := window(now, req)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 	groups, err := s.query.Range(ctx, owner, start, end)
 	if err != nil {
@@ -67,7 +67,7 @@ func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUs
 }
 
 func unavailable() error {
-	return connect.NewError(connect.CodeUnavailable, errors.New("usage data is unavailable"))
+	return connect.NewError(connect.CodeUnavailable, "usage data is unavailable")
 }
 
 func window(now time.Time, req *harnessv1.GetUsageRequest) (time.Time, time.Time, int, error) {

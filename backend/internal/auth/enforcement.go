@@ -7,34 +7,19 @@ import (
 	"strings"
 	"sync"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 )
 
-// Interceptor enforces an authenticated identity for Connect unary and
-// streaming-handler RPCs. The session middleware itself remains anonymous-safe.
-func Interceptor() connect.Interceptor {
-	return authInterceptor{}
-}
-
-type authInterceptor struct{}
-
-func (authInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
-	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if _, ok := FromContext(ctx); !ok {
-			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+// Interceptor enforces an authenticated identity for Connect RPCs. The
+// session middleware itself remains anonymous-safe.
+func Interceptor() connect.ServerInterceptor {
+	return func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+			if _, ok := FromContext(ctx); !ok {
+				return connect.NewError(connect.CodeUnauthenticated, "authentication required")
+			}
+			return next(ctx, spec, stream)
 		}
-		return next(ctx, req)
-	}
-}
-func (authInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
-	return next
-}
-func (authInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
-	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		if _, ok := FromContext(ctx); !ok {
-			return connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
-		}
-		return next(ctx, conn)
 	}
 }
 

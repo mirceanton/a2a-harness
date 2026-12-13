@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
 

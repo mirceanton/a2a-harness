@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -27,7 +27,7 @@ type service struct {
 	download func(http.ResponseWriter, *http.Request, db.Attachment)
 }
 
-var errNotFound = connect.NewError(connect.CodeNotFound, errors.New("chat or share not found"))
+var errNotFound = connect.NewError(connect.CodeNotFound, "chat or share not found")
 
 func pg(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
@@ -42,7 +42,7 @@ func parseID(value string) (pgtype.UUID, error) {
 func (s *service) caller(ctx context.Context) (pgtype.UUID, error) {
 	id, err := s.identity(ctx)
 	if err != nil {
-		return pgtype.UUID{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return pgtype.UUID{}, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	return pg(id), nil
 }
@@ -52,15 +52,15 @@ func (s *service) rpcError(ctx context.Context, err error) error {
 		return errNotFound
 	}
 	s.logger.ErrorContext(ctx, "share operation failed", "error", err)
-	return connect.NewError(connect.CodeInternal, errors.New("share operation failed"))
+	return connect.NewError(connect.CodeInternal, "share operation failed")
 }
 
-func (s *service) CreateShare(ctx context.Context, req *connect.Request[harnessv1.CreateShareRequest]) (*connect.Response[harnessv1.CreateShareResponse], error) {
+func (s *service) CreateShare(ctx context.Context, req *harnessv1.CreateShareRequest) (*harnessv1.CreateShareResponse, error) {
 	owner, err := s.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	thread, err := parseID(req.Msg.GetChatId())
+	thread, err := parseID(req.GetChatId())
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (s *service) CreateShare(ctx context.Context, req *connect.Request[harnessv
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	options := req.Msg.GetOptions()
+	options := req.GetOptions()
 	if options == nil {
 		options = &harnessv1.ShareOptions{}
 	}
@@ -118,32 +118,32 @@ func (s *service) CreateShare(ctx context.Context, req *connect.Request[harnessv
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	return connect.NewResponse(&harnessv1.CreateShareResponse{
+	return &harnessv1.CreateShareResponse{
 		Share: shareMetadata(row.ID, row.ThreadID, options, row.CreatedAt, row.RevokedAt),
-	}), nil
+	}, nil
 }
 
-func (s *service) ListShares(ctx context.Context, req *connect.Request[harnessv1.ListSharesRequest]) (*connect.Response[harnessv1.ListSharesResponse], error) {
+func (s *service) ListShares(ctx context.Context, req *harnessv1.ListSharesRequest) (*harnessv1.ListSharesResponse, error) {
 	owner, err := s.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	thread, err := parseID(req.Msg.GetChatId())
+	thread, err := parseID(req.GetChatId())
 	if err != nil {
 		return nil, err
 	}
-	size := req.Msg.GetPageSize()
+	size := req.GetPageSize()
 	if size == 0 {
 		size = 25
 	}
 	if size < 0 || size > 100 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must be between 0 and 100"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "page_size must be between 0 and 100")
 	}
 	params := db.ListOwnedSharesParams{OwnerID: owner, ThreadID: thread, PageSize: size + 1}
-	if token := req.Msg.GetPageToken(); token != "" {
+	if token := req.GetPageToken(); token != "" {
 		params.AfterID, err = parseID(token)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page token"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid page token")
 		}
 	}
 	if _, err := s.q.GetOwnedThread(ctx, db.GetOwnedThreadParams{ID: thread, OwnerID: owner}); err != nil {
@@ -165,7 +165,7 @@ func (s *service) ListShares(ctx context.Context, req *connect.Request[harnessv1
 		}
 		resp.Shares = append(resp.Shares, shareMetadata(row.ID, row.ThreadID, options, row.CreatedAt, row.RevokedAt))
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 func shareMetadata(id, thread pgtype.UUID, options *harnessv1.ShareOptions, created, revoked pgtype.Timestamptz) *harnessv1.Share {
@@ -181,12 +181,12 @@ func shareMetadata(id, thread pgtype.UUID, options *harnessv1.ShareOptions, crea
 	return out
 }
 
-func (s *service) RevokeShare(ctx context.Context, req *connect.Request[harnessv1.RevokeShareRequest]) (*connect.Response[harnessv1.RevokeShareResponse], error) {
+func (s *service) RevokeShare(ctx context.Context, req *harnessv1.RevokeShareRequest) (*harnessv1.RevokeShareResponse, error) {
 	owner, err := s.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := parseID(req.Msg.GetShareId())
+	id, err := parseID(req.GetShareId())
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +209,7 @@ func (s *service) RevokeShare(ctx context.Context, req *connect.Request[harnessv
 		if !revoked.Valid {
 			return nil, errNotFound
 		}
-		return connect.NewResponse(&harnessv1.RevokeShareResponse{}), nil
+		return &harnessv1.RevokeShareResponse{}, nil
 	}
 	if err := q.RemoveShareAttachments(ctx, id); err != nil {
 		return nil, s.rpcError(ctx, err)
@@ -220,14 +220,14 @@ func (s *service) RevokeShare(ctx context.Context, req *connect.Request[harnessv
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	return connect.NewResponse(&harnessv1.RevokeShareResponse{}), nil
+	return &harnessv1.RevokeShareResponse{}, nil
 }
 
-func (s *service) GetSharedView(ctx context.Context, req *connect.Request[harnessv1.GetSharedViewRequest]) (*connect.Response[harnessv1.GetSharedViewResponse], error) {
+func (s *service) GetSharedView(ctx context.Context, req *harnessv1.GetSharedViewRequest) (*harnessv1.GetSharedViewResponse, error) {
 	if _, err := s.caller(ctx); err != nil {
 		return nil, err
 	}
-	id, err := parseID(req.Msg.GetShareId())
+	id, err := parseID(req.GetShareId())
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,7 @@ func (s *service) GetSharedView(ctx context.Context, req *connect.Request[harnes
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(raw, view); err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	return connect.NewResponse(view), nil
+	return view, nil
 }
 
 func audit(ctx context.Context, q *db.Queries, actor, share pgtype.UUID, action string) error {

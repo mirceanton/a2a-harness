@@ -5,250 +5,279 @@
 package harnessv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ConnectedAppServiceName is the fully-qualified name of the ConnectedAppService service.
 	ConnectedAppServiceName = "harness.v1.ConnectedAppService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ConnectedAppServiceListConnectedAppsProcedure is the fully-qualified name of the
-	// ConnectedAppService's ListConnectedApps RPC.
+	// ConnectedAppServiceListConnectedAppsProcedure is the procedure name of the ConnectedAppService's
+	// ListConnectedApps RPC.
 	ConnectedAppServiceListConnectedAppsProcedure = "/harness.v1.ConnectedAppService/ListConnectedApps"
-	// ConnectedAppServiceAddTokenProcedure is the fully-qualified name of the ConnectedAppService's
-	// AddToken RPC.
+	// ConnectedAppServiceAddTokenProcedure is the procedure name of the ConnectedAppService's AddToken
+	// RPC.
 	ConnectedAppServiceAddTokenProcedure = "/harness.v1.ConnectedAppService/AddToken"
-	// ConnectedAppServiceReplaceTokenProcedure is the fully-qualified name of the ConnectedAppService's
+	// ConnectedAppServiceReplaceTokenProcedure is the procedure name of the ConnectedAppService's
 	// ReplaceToken RPC.
 	ConnectedAppServiceReplaceTokenProcedure = "/harness.v1.ConnectedAppService/ReplaceToken"
-	// ConnectedAppServiceStartOAuthProcedure is the fully-qualified name of the ConnectedAppService's
+	// ConnectedAppServiceStartOAuthProcedure is the procedure name of the ConnectedAppService's
 	// StartOAuth RPC.
 	ConnectedAppServiceStartOAuthProcedure = "/harness.v1.ConnectedAppService/StartOAuth"
-	// ConnectedAppServiceTestConnectedAppProcedure is the fully-qualified name of the
-	// ConnectedAppService's TestConnectedApp RPC.
+	// ConnectedAppServiceTestConnectedAppProcedure is the procedure name of the ConnectedAppService's
+	// TestConnectedApp RPC.
 	ConnectedAppServiceTestConnectedAppProcedure = "/harness.v1.ConnectedAppService/TestConnectedApp"
-	// ConnectedAppServiceRemoveConnectedAppProcedure is the fully-qualified name of the
-	// ConnectedAppService's RemoveConnectedApp RPC.
+	// ConnectedAppServiceRemoveConnectedAppProcedure is the procedure name of the ConnectedAppService's
+	// RemoveConnectedApp RPC.
 	ConnectedAppServiceRemoveConnectedAppProcedure = "/harness.v1.ConnectedAppService/RemoveConnectedApp"
+)
+
+var (
+	connectedAppServiceListConnectedAppsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods().ByName("ListConnectedApps"),
+			Procedure:  ConnectedAppServiceListConnectedAppsProcedure,
+		}
+	})
+	connectedAppServiceAddTokenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods().ByName("AddToken"),
+			Procedure:  ConnectedAppServiceAddTokenProcedure,
+		}
+	})
+	connectedAppServiceReplaceTokenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods().ByName("ReplaceToken"),
+			Procedure:  ConnectedAppServiceReplaceTokenProcedure,
+		}
+	})
+	connectedAppServiceStartOAuthSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods().ByName("StartOAuth"),
+			Procedure:  ConnectedAppServiceStartOAuthProcedure,
+		}
+	})
+	connectedAppServiceTestConnectedAppSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods().ByName("TestConnectedApp"),
+			Procedure:  ConnectedAppServiceTestConnectedAppProcedure,
+		}
+	})
+	connectedAppServiceRemoveConnectedAppSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods().ByName("RemoveConnectedApp"),
+			Procedure:  ConnectedAppServiceRemoveConnectedAppProcedure,
+		}
+	})
 )
 
 // ConnectedAppServiceClient is a client for the harness.v1.ConnectedAppService service.
 type ConnectedAppServiceClient interface {
-	ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error)
-	AddToken(context.Context, *connect.Request[v1.AddTokenRequest]) (*connect.Response[v1.AddTokenResponse], error)
-	ReplaceToken(context.Context, *connect.Request[v1.ReplaceTokenRequest]) (*connect.Response[v1.ReplaceTokenResponse], error)
-	StartOAuth(context.Context, *connect.Request[v1.StartOAuthRequest]) (*connect.Response[v1.StartOAuthResponse], error)
-	TestConnectedApp(context.Context, *connect.Request[v1.TestConnectedAppRequest]) (*connect.Response[v1.TestConnectedAppResponse], error)
-	RemoveConnectedApp(context.Context, *connect.Request[v1.RemoveConnectedAppRequest]) (*connect.Response[v1.RemoveConnectedAppResponse], error)
+	ListConnectedApps(context.Context, *v1.ListConnectedAppsRequest) (*v1.ListConnectedAppsResponse, error)
+	AddToken(context.Context, *v1.AddTokenRequest) (*v1.AddTokenResponse, error)
+	ReplaceToken(context.Context, *v1.ReplaceTokenRequest) (*v1.ReplaceTokenResponse, error)
+	StartOAuth(context.Context, *v1.StartOAuthRequest) (*v1.StartOAuthResponse, error)
+	TestConnectedApp(context.Context, *v1.TestConnectedAppRequest) (*v1.TestConnectedAppResponse, error)
+	RemoveConnectedApp(context.Context, *v1.RemoveConnectedAppRequest) (*v1.RemoveConnectedAppResponse, error)
 }
 
 // NewConnectedAppServiceClient constructs a client for the harness.v1.ConnectedAppService service.
-// By default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped
-// responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
-// connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewConnectedAppServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ConnectedAppServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	connectedAppServiceMethods := v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods()
-	return &connectedAppServiceClient{
-		listConnectedApps: connect.NewClient[v1.ListConnectedAppsRequest, v1.ListConnectedAppsResponse](
-			httpClient,
-			baseURL+ConnectedAppServiceListConnectedAppsProcedure,
-			connect.WithSchema(connectedAppServiceMethods.ByName("ListConnectedApps")),
-			connect.WithClientOptions(opts...),
-		),
-		addToken: connect.NewClient[v1.AddTokenRequest, v1.AddTokenResponse](
-			httpClient,
-			baseURL+ConnectedAppServiceAddTokenProcedure,
-			connect.WithSchema(connectedAppServiceMethods.ByName("AddToken")),
-			connect.WithClientOptions(opts...),
-		),
-		replaceToken: connect.NewClient[v1.ReplaceTokenRequest, v1.ReplaceTokenResponse](
-			httpClient,
-			baseURL+ConnectedAppServiceReplaceTokenProcedure,
-			connect.WithSchema(connectedAppServiceMethods.ByName("ReplaceToken")),
-			connect.WithClientOptions(opts...),
-		),
-		startOAuth: connect.NewClient[v1.StartOAuthRequest, v1.StartOAuthResponse](
-			httpClient,
-			baseURL+ConnectedAppServiceStartOAuthProcedure,
-			connect.WithSchema(connectedAppServiceMethods.ByName("StartOAuth")),
-			connect.WithClientOptions(opts...),
-		),
-		testConnectedApp: connect.NewClient[v1.TestConnectedAppRequest, v1.TestConnectedAppResponse](
-			httpClient,
-			baseURL+ConnectedAppServiceTestConnectedAppProcedure,
-			connect.WithSchema(connectedAppServiceMethods.ByName("TestConnectedApp")),
-			connect.WithClientOptions(opts...),
-		),
-		removeConnectedApp: connect.NewClient[v1.RemoveConnectedAppRequest, v1.RemoveConnectedAppResponse](
-			httpClient,
-			baseURL+ConnectedAppServiceRemoveConnectedAppProcedure,
-			connect.WithSchema(connectedAppServiceMethods.ByName("RemoveConnectedApp")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// connectedAppServiceClient implements ConnectedAppServiceClient.
-type connectedAppServiceClient struct {
-	listConnectedApps  *connect.Client[v1.ListConnectedAppsRequest, v1.ListConnectedAppsResponse]
-	addToken           *connect.Client[v1.AddTokenRequest, v1.AddTokenResponse]
-	replaceToken       *connect.Client[v1.ReplaceTokenRequest, v1.ReplaceTokenResponse]
-	startOAuth         *connect.Client[v1.StartOAuthRequest, v1.StartOAuthResponse]
-	testConnectedApp   *connect.Client[v1.TestConnectedAppRequest, v1.TestConnectedAppResponse]
-	removeConnectedApp *connect.Client[v1.RemoveConnectedAppRequest, v1.RemoveConnectedAppResponse]
-}
-
-// ListConnectedApps calls harness.v1.ConnectedAppService.ListConnectedApps.
-func (c *connectedAppServiceClient) ListConnectedApps(ctx context.Context, req *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error) {
-	return c.listConnectedApps.CallUnary(ctx, req)
-}
-
-// AddToken calls harness.v1.ConnectedAppService.AddToken.
-func (c *connectedAppServiceClient) AddToken(ctx context.Context, req *connect.Request[v1.AddTokenRequest]) (*connect.Response[v1.AddTokenResponse], error) {
-	return c.addToken.CallUnary(ctx, req)
-}
-
-// ReplaceToken calls harness.v1.ConnectedAppService.ReplaceToken.
-func (c *connectedAppServiceClient) ReplaceToken(ctx context.Context, req *connect.Request[v1.ReplaceTokenRequest]) (*connect.Response[v1.ReplaceTokenResponse], error) {
-	return c.replaceToken.CallUnary(ctx, req)
-}
-
-// StartOAuth calls harness.v1.ConnectedAppService.StartOAuth.
-func (c *connectedAppServiceClient) StartOAuth(ctx context.Context, req *connect.Request[v1.StartOAuthRequest]) (*connect.Response[v1.StartOAuthResponse], error) {
-	return c.startOAuth.CallUnary(ctx, req)
-}
-
-// TestConnectedApp calls harness.v1.ConnectedAppService.TestConnectedApp.
-func (c *connectedAppServiceClient) TestConnectedApp(ctx context.Context, req *connect.Request[v1.TestConnectedAppRequest]) (*connect.Response[v1.TestConnectedAppResponse], error) {
-	return c.testConnectedApp.CallUnary(ctx, req)
-}
-
-// RemoveConnectedApp calls harness.v1.ConnectedAppService.RemoveConnectedApp.
-func (c *connectedAppServiceClient) RemoveConnectedApp(ctx context.Context, req *connect.Request[v1.RemoveConnectedAppRequest]) (*connect.Response[v1.RemoveConnectedAppResponse], error) {
-	return c.removeConnectedApp.CallUnary(ctx, req)
+// Multiple service clients may share a single connect.Client.
+func NewConnectedAppServiceClient(client *connect.Client) ConnectedAppServiceClient {
+	return &connectedAppServiceClient{client: client}
 }
 
 // ConnectedAppServiceHandler is an implementation of the harness.v1.ConnectedAppService service.
 type ConnectedAppServiceHandler interface {
-	ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error)
-	AddToken(context.Context, *connect.Request[v1.AddTokenRequest]) (*connect.Response[v1.AddTokenResponse], error)
-	ReplaceToken(context.Context, *connect.Request[v1.ReplaceTokenRequest]) (*connect.Response[v1.ReplaceTokenResponse], error)
-	StartOAuth(context.Context, *connect.Request[v1.StartOAuthRequest]) (*connect.Response[v1.StartOAuthResponse], error)
-	TestConnectedApp(context.Context, *connect.Request[v1.TestConnectedAppRequest]) (*connect.Response[v1.TestConnectedAppResponse], error)
-	RemoveConnectedApp(context.Context, *connect.Request[v1.RemoveConnectedAppRequest]) (*connect.Response[v1.RemoveConnectedAppResponse], error)
+	ListConnectedApps(context.Context, *v1.ListConnectedAppsRequest) (*v1.ListConnectedAppsResponse, error)
+	AddToken(context.Context, *v1.AddTokenRequest) (*v1.AddTokenResponse, error)
+	ReplaceToken(context.Context, *v1.ReplaceTokenRequest) (*v1.ReplaceTokenResponse, error)
+	StartOAuth(context.Context, *v1.StartOAuthRequest) (*v1.StartOAuthResponse, error)
+	TestConnectedApp(context.Context, *v1.TestConnectedAppRequest) (*v1.TestConnectedAppResponse, error)
+	RemoveConnectedApp(context.Context, *v1.RemoveConnectedAppRequest) (*v1.RemoveConnectedAppResponse, error)
 }
 
-// NewConnectedAppServiceHandler builds an HTTP handler from the service implementation. It returns
-// the path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewConnectedAppServiceHandler(svc ConnectedAppServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	connectedAppServiceMethods := v1.File_harness_v1_connected_app_proto.Services().ByName("ConnectedAppService").Methods()
-	connectedAppServiceListConnectedAppsHandler := connect.NewUnaryHandler(
-		ConnectedAppServiceListConnectedAppsProcedure,
-		svc.ListConnectedApps,
-		connect.WithSchema(connectedAppServiceMethods.ByName("ListConnectedApps")),
-		connect.WithHandlerOptions(opts...),
+// RegisterConnectedAppServiceHandler registers svc as the harness.v1.ConnectedAppService
+// implementation on server.
+func RegisterConnectedAppServiceHandler(server *connect.Server, svc ConnectedAppServiceHandler) {
+	adapter := connectedAppServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: connectedAppServiceListConnectedAppsSpec(), Handler: adapter.listConnectedApps},
+		connect.Method{Spec: connectedAppServiceAddTokenSpec(), Handler: adapter.addToken},
+		connect.Method{Spec: connectedAppServiceReplaceTokenSpec(), Handler: adapter.replaceToken},
+		connect.Method{Spec: connectedAppServiceStartOAuthSpec(), Handler: adapter.startOAuth},
+		connect.Method{Spec: connectedAppServiceTestConnectedAppSpec(), Handler: adapter.testConnectedApp},
+		connect.Method{Spec: connectedAppServiceRemoveConnectedAppSpec(), Handler: adapter.removeConnectedApp},
 	)
-	connectedAppServiceAddTokenHandler := connect.NewUnaryHandler(
-		ConnectedAppServiceAddTokenProcedure,
-		svc.AddToken,
-		connect.WithSchema(connectedAppServiceMethods.ByName("AddToken")),
-		connect.WithHandlerOptions(opts...),
-	)
-	connectedAppServiceReplaceTokenHandler := connect.NewUnaryHandler(
-		ConnectedAppServiceReplaceTokenProcedure,
-		svc.ReplaceToken,
-		connect.WithSchema(connectedAppServiceMethods.ByName("ReplaceToken")),
-		connect.WithHandlerOptions(opts...),
-	)
-	connectedAppServiceStartOAuthHandler := connect.NewUnaryHandler(
-		ConnectedAppServiceStartOAuthProcedure,
-		svc.StartOAuth,
-		connect.WithSchema(connectedAppServiceMethods.ByName("StartOAuth")),
-		connect.WithHandlerOptions(opts...),
-	)
-	connectedAppServiceTestConnectedAppHandler := connect.NewUnaryHandler(
-		ConnectedAppServiceTestConnectedAppProcedure,
-		svc.TestConnectedApp,
-		connect.WithSchema(connectedAppServiceMethods.ByName("TestConnectedApp")),
-		connect.WithHandlerOptions(opts...),
-	)
-	connectedAppServiceRemoveConnectedAppHandler := connect.NewUnaryHandler(
-		ConnectedAppServiceRemoveConnectedAppProcedure,
-		svc.RemoveConnectedApp,
-		connect.WithSchema(connectedAppServiceMethods.ByName("RemoveConnectedApp")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/harness.v1.ConnectedAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case ConnectedAppServiceListConnectedAppsProcedure:
-			connectedAppServiceListConnectedAppsHandler.ServeHTTP(w, r)
-		case ConnectedAppServiceAddTokenProcedure:
-			connectedAppServiceAddTokenHandler.ServeHTTP(w, r)
-		case ConnectedAppServiceReplaceTokenProcedure:
-			connectedAppServiceReplaceTokenHandler.ServeHTTP(w, r)
-		case ConnectedAppServiceStartOAuthProcedure:
-			connectedAppServiceStartOAuthHandler.ServeHTTP(w, r)
-		case ConnectedAppServiceTestConnectedAppProcedure:
-			connectedAppServiceTestConnectedAppHandler.ServeHTTP(w, r)
-		case ConnectedAppServiceRemoveConnectedAppProcedure:
-			connectedAppServiceRemoveConnectedAppHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedConnectedAppServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedConnectedAppServiceHandler struct{}
 
-func (UnimplementedConnectedAppServiceHandler) ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ConnectedAppService.ListConnectedApps is not implemented"))
+func (UnimplementedConnectedAppServiceHandler) ListConnectedApps(context.Context, *v1.ListConnectedAppsRequest) (*v1.ListConnectedAppsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ConnectedAppService.ListConnectedApps is not implemented")
 }
 
-func (UnimplementedConnectedAppServiceHandler) AddToken(context.Context, *connect.Request[v1.AddTokenRequest]) (*connect.Response[v1.AddTokenResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ConnectedAppService.AddToken is not implemented"))
+func (UnimplementedConnectedAppServiceHandler) AddToken(context.Context, *v1.AddTokenRequest) (*v1.AddTokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ConnectedAppService.AddToken is not implemented")
 }
 
-func (UnimplementedConnectedAppServiceHandler) ReplaceToken(context.Context, *connect.Request[v1.ReplaceTokenRequest]) (*connect.Response[v1.ReplaceTokenResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ConnectedAppService.ReplaceToken is not implemented"))
+func (UnimplementedConnectedAppServiceHandler) ReplaceToken(context.Context, *v1.ReplaceTokenRequest) (*v1.ReplaceTokenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ConnectedAppService.ReplaceToken is not implemented")
 }
 
-func (UnimplementedConnectedAppServiceHandler) StartOAuth(context.Context, *connect.Request[v1.StartOAuthRequest]) (*connect.Response[v1.StartOAuthResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ConnectedAppService.StartOAuth is not implemented"))
+func (UnimplementedConnectedAppServiceHandler) StartOAuth(context.Context, *v1.StartOAuthRequest) (*v1.StartOAuthResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ConnectedAppService.StartOAuth is not implemented")
 }
 
-func (UnimplementedConnectedAppServiceHandler) TestConnectedApp(context.Context, *connect.Request[v1.TestConnectedAppRequest]) (*connect.Response[v1.TestConnectedAppResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ConnectedAppService.TestConnectedApp is not implemented"))
+func (UnimplementedConnectedAppServiceHandler) TestConnectedApp(context.Context, *v1.TestConnectedAppRequest) (*v1.TestConnectedAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ConnectedAppService.TestConnectedApp is not implemented")
 }
 
-func (UnimplementedConnectedAppServiceHandler) RemoveConnectedApp(context.Context, *connect.Request[v1.RemoveConnectedAppRequest]) (*connect.Response[v1.RemoveConnectedAppResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ConnectedAppService.RemoveConnectedApp is not implemented"))
+func (UnimplementedConnectedAppServiceHandler) RemoveConnectedApp(context.Context, *v1.RemoveConnectedAppRequest) (*v1.RemoveConnectedAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ConnectedAppService.RemoveConnectedApp is not implemented")
+}
+
+type connectedAppServiceClient struct {
+	client *connect.Client
+}
+
+func (c *connectedAppServiceClient) ListConnectedApps(ctx context.Context, req *v1.ListConnectedAppsRequest) (*v1.ListConnectedAppsResponse, error) {
+	var res v1.ListConnectedAppsResponse
+	if err := c.client.CallUnary(ctx, connectedAppServiceListConnectedAppsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *connectedAppServiceClient) AddToken(ctx context.Context, req *v1.AddTokenRequest) (*v1.AddTokenResponse, error) {
+	var res v1.AddTokenResponse
+	if err := c.client.CallUnary(ctx, connectedAppServiceAddTokenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *connectedAppServiceClient) ReplaceToken(ctx context.Context, req *v1.ReplaceTokenRequest) (*v1.ReplaceTokenResponse, error) {
+	var res v1.ReplaceTokenResponse
+	if err := c.client.CallUnary(ctx, connectedAppServiceReplaceTokenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *connectedAppServiceClient) StartOAuth(ctx context.Context, req *v1.StartOAuthRequest) (*v1.StartOAuthResponse, error) {
+	var res v1.StartOAuthResponse
+	if err := c.client.CallUnary(ctx, connectedAppServiceStartOAuthSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *connectedAppServiceClient) TestConnectedApp(ctx context.Context, req *v1.TestConnectedAppRequest) (*v1.TestConnectedAppResponse, error) {
+	var res v1.TestConnectedAppResponse
+	if err := c.client.CallUnary(ctx, connectedAppServiceTestConnectedAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *connectedAppServiceClient) RemoveConnectedApp(ctx context.Context, req *v1.RemoveConnectedAppRequest) (*v1.RemoveConnectedAppResponse, error) {
+	var res v1.RemoveConnectedAppResponse
+	if err := c.client.CallUnary(ctx, connectedAppServiceRemoveConnectedAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type connectedAppServiceHandler struct{ svc ConnectedAppServiceHandler }
+
+func (h connectedAppServiceHandler) listConnectedApps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListConnectedAppsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListConnectedApps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h connectedAppServiceHandler) addToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddTokenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddToken(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h connectedAppServiceHandler) replaceToken(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReplaceTokenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReplaceToken(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h connectedAppServiceHandler) startOAuth(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartOAuthRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartOAuth(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h connectedAppServiceHandler) testConnectedApp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TestConnectedAppRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TestConnectedApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h connectedAppServiceHandler) removeConnectedApp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveConnectedAppRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveConnectedApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

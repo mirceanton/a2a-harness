@@ -2,13 +2,16 @@ package modules
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jackc/pgx/v5/pgxpool"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -41,19 +44,28 @@ func TestChatServiceRejectsAnonymousCallsThroughTheRealWiring(t *testing.T) {
 	}
 	srv := httptest.NewServer(reg.Handler("api"))
 	defer srv.Close()
-	client := harnessv1connect.NewChatServiceClient(http.DefaultClient, srv.URL+"/api")
+	client := harnessv1connect.NewChatServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL+"/api", connecthttp.WithReadMaxBytes(0))))
 
-	_, err = client.ListChats(ctx, connect.NewRequest(&harnessv1.ListChatsRequest{}))
+	_, err = client.ListChats(ctx, &harnessv1.ListChatsRequest{})
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous ListChats: %v", err)
 	}
-	stream, err := client.StreamChat(ctx, connect.NewRequest(&harnessv1.StreamChatRequest{ChatId: "00000000-0000-0000-0000-000000000000"}))
+	stream, err := client.StreamChat(ctx, &harnessv1.StreamChatRequest{ChatId: "00000000-0000-0000-0000-000000000000"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for stream.Receive() {
+	var streamErr error
+	for {
+		_, err := stream.Receive()
+		if err != nil {
+			streamErr = err
+			break
+		}
 	}
-	if connect.CodeOf(stream.Err()) != connect.CodeUnauthenticated {
-		t.Fatalf("anonymous StreamChat: %v", stream.Err())
+	if errors.Is(streamErr, io.EOF) {
+		streamErr = nil
+	}
+	if connect.CodeOf(streamErr) != connect.CodeUnauthenticated {
+		t.Fatalf("anonymous StreamChat: %v", streamErr)
 	}
 }

@@ -15,7 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	_ "time/tzdata" // IANA zones for ListChats even in images without /usr/share/zoneinfo
+
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -27,7 +29,6 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	_ "time/tzdata" // IANA zones for ListChats even in images without /usr/share/zoneinfo
 )
 
 const (
@@ -135,16 +136,16 @@ func New(cfg Config, hub *hub) *Service {
 
 func (s *Service) who(ctx context.Context) (Identity, error) {
 	if s.cfg.Identity == nil {
-		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication is not configured"))
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, "authentication is not configured")
 	}
 	id, err := s.cfg.Identity(ctx)
 	if err != nil {
-		return Identity{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return Identity{}, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	return id, nil
 }
 
-var errNotFound = connect.NewError(connect.CodeNotFound, errors.New("chat not found"))
+var errNotFound = connect.NewError(connect.CodeNotFound, "chat not found")
 
 func chatID(s string) (uuid.UUID, error) {
 	id, err := uuid.Parse(s)
@@ -155,7 +156,7 @@ func chatID(s string) (uuid.UUID, error) {
 }
 
 func internal(err error) error {
-	return connect.NewError(connect.CodeInternal, fmt.Errorf("internal error: %w", err))
+	return connect.NewError(connect.CodeInternal, fmt.Errorf("internal error: %w", err).Error())
 }
 
 // owned loads the caller's chat, or NotFound.
@@ -184,7 +185,7 @@ func (s *Service) lookupAgent(ctx context.Context, name string, token a2a.TokenS
 		agents = s.cfg.Agents()
 	}
 	if agents == nil {
-		return catalog.Entry{}, connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
+		return catalog.Entry{}, connect.NewError(connect.CodeUnavailable, "agents are not available")
 	}
 	var e catalog.Entry
 	var err error
@@ -195,11 +196,11 @@ func (s *Service) lookupAgent(ctx context.Context, name string, token a2a.TokenS
 	}
 	switch {
 	case errors.Is(err, catalog.ErrNotFound):
-		return e, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown agent %q", name))
+		return e, connect.Errorf(connect.CodeInvalidArgument, "unknown agent %q", name)
 	case err != nil:
-		return e, connect.NewError(connect.CodeUnavailable, errors.New("agents are temporarily unavailable"))
+		return e, connect.NewError(connect.CodeUnavailable, "agents are temporarily unavailable")
 	case !e.Ready:
-		return e, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("agent %q is not ready", name))
+		return e, connect.Errorf(connect.CodeFailedPrecondition, "agent %q is not ready", name)
 	}
 	return e, nil
 }
@@ -222,7 +223,7 @@ func (s *Service) checkTarget(ctx context.Context, t *harnessv1.Target) (*harnes
 		return agentTarget(e), nil
 	case *harnessv1.Target_Model:
 		if strings.TrimSpace(v.Model.GetModelId()) == "" {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("model_id is required"))
+			return nil, connect.NewError(connect.CodeInvalidArgument, "model_id is required")
 		}
 		if val, ok := s.cfg.Models.(ModelTargetValidator); ok {
 			if err := val.ValidateModelTarget(v.Model.GetModelId(), v.Model.GetMcpServerIds()); err != nil {
@@ -232,16 +233,16 @@ func (s *Service) checkTarget(ctx context.Context, t *harnessv1.Target) (*harnes
 		return &harnessv1.Target{Target: &harnessv1.Target_Model{Model: &harnessv1.ModelTarget{
 			ModelId: v.Model.GetModelId(), McpServerIds: v.Model.GetMcpServerIds()}}}, nil
 	}
-	return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported target"))
+	return nil, connect.NewError(connect.CodeInvalidArgument, "unsupported target")
 }
 
 // CreateChat creates an empty chat, optionally with its target already chosen.
-func (s *Service) CreateChat(ctx context.Context, req *connect.Request[harnessv1.CreateChatRequest]) (*connect.Response[harnessv1.CreateChatResponse], error) {
+func (s *Service) CreateChat(ctx context.Context, req *harnessv1.CreateChatRequest) (*harnessv1.CreateChatResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	target, err := s.checkTarget(ctx, req.Msg.GetTarget())
+	target, err := s.checkTarget(ctx, req.GetTarget())
 	if err != nil {
 		return nil, err
 	}
@@ -254,33 +255,33 @@ func (s *Service) CreateChat(ctx context.Context, req *connect.Request[harnessv1
 	if err != nil {
 		return nil, internal(err)
 	}
-	return connect.NewResponse(&harnessv1.CreateChatResponse{Chat: protoChat(chatRow{thread: t})}), nil
+	return &harnessv1.CreateChatResponse{Chat: protoChat(chatRow{thread: t})}, nil
 }
 
 // ListChats returns the caller's started chats, newest first, in date groups of the caller's calendar.
-func (s *Service) ListChats(ctx context.Context, req *connect.Request[harnessv1.ListChatsRequest]) (*connect.Response[harnessv1.ListChatsResponse], error) {
+func (s *Service) ListChats(ctx context.Context, req *harnessv1.ListChatsRequest) (*harnessv1.ListChatsResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
 	loc := time.UTC
-	if tz := req.Msg.GetTimeZone(); tz != "" {
+	if tz := req.GetTimeZone(); tz != "" {
 		if loc, err = time.LoadLocation(tz); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown time zone %q", tz))
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "unknown time zone %q", tz)
 		}
 	}
-	size := int(req.Msg.GetPageSize())
+	size := int(req.GetPageSize())
 	if size <= 0 {
 		size = defaultPageSize
 	}
 	size = min(size, maxPageSize)
-	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.Msg.GetModelChats()}
-	if name := req.Msg.GetAgentName(); name != "" {
+	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats()}
+	if name := req.GetAgentName(); name != "" {
 		p.AgentName = pgtype.Text{String: name, Valid: true}
 	}
-	after, err := decodePageToken(req.Msg.GetPageToken())
+	after, err := decodePageToken(req.GetPageToken())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page token"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid page token")
 	}
 	if after != nil {
 		p.AfterActivity = pgtype.Timestamptz{Time: after.at, Valid: true}
@@ -306,7 +307,7 @@ func (s *Service) ListChats(ctx context.Context, req *connect.Request[harnessv1.
 		}
 		current.Chats = append(current.Chats, protoChat(rowOfList(r)))
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 type pageToken struct {
@@ -342,12 +343,12 @@ func decodePageToken(tok string) (*pageToken, error) {
 }
 
 // GetChat returns the chat, its messages and its stored events from one consistent snapshot, with the cursor to resume streaming from.
-func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.GetChatRequest]) (*connect.Response[harnessv1.GetChatResponse], error) {
+func (s *Service) GetChat(ctx context.Context, req *harnessv1.GetChatRequest) (*harnessv1.GetChatResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tid, err := chatID(req.Msg.GetChatId())
+	tid, err := chatID(req.GetChatId())
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +370,7 @@ func (s *Service) GetChat(ctx context.Context, req *connect.Request[harnessv1.Ge
 	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
 		return nil, internal(err)
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // ReadOwnedSnapshot reads the owner-scoped chat projection without contacting
@@ -451,22 +452,22 @@ func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUI
 
 // SendMessage accepts a user turn. The reply is not awaited: it is written to the chat's events as it
 // happens, and StreamChat delivers it. A repeated request_id returns the first message without sending again.
-func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv1.SendMessageRequest]) (*connect.Response[harnessv1.SendMessageResponse], error) {
+func (s *Service) SendMessage(ctx context.Context, req *harnessv1.SendMessageRequest) (*harnessv1.SendMessageResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	thread, err := s.owned(ctx, s.q, id.UserID, req.Msg.GetChatId())
+	thread, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
 	if err != nil {
 		return nil, err
 	}
-	text, attIDs, err := textOf(req.Msg.GetParts())
+	text, attIDs, err := textOf(req.GetParts())
 	if err != nil {
 		return nil, err
 	}
-	requestID := req.Msg.GetRequestId()
+	requestID := req.GetRequestId()
 	if len(requestID) > maxRequestID {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request_id is too long"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "request_id is too long")
 	}
 	if requestID != "" {
 		if m, err := s.q.GetMessageByRequestID(ctx, db.GetMessageByRequestIDParams{ThreadID: thread.ID, RequestID: pgtype.Text{String: requestID, Valid: true}}); err == nil {
@@ -486,34 +487,34 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 				return nil, err
 			}
 			target, text, changed = agentTarget(e), rest, true
-		} else if req.Msg.GetTarget() != nil {
-			if target, err = s.checkTarget(ctx, req.Msg.GetTarget()); err != nil {
+		} else if req.GetTarget() != nil {
+			if target, err = s.checkTarget(ctx, req.GetTarget()); err != nil {
 				return nil, err
 			}
 			changed = true
 		}
-	case req.Msg.GetTarget() != nil:
-		if target, changed, err = s.relock(ctx, thread, req.Msg.GetTarget()); err != nil {
+	case req.GetTarget() != nil:
+		if target, changed, err = s.relock(ctx, thread, req.GetTarget()); err != nil {
 			return nil, err
 		}
 	}
 	if text == "" && len(attIDs) == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the message is empty")
 	}
 	if target == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("choose a model or an agent first"))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "choose a model or an agent first")
 	}
 	if _, model := target.GetTarget().(*harnessv1.Target_Model); model && s.cfg.Models == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("model chats are not available yet: they are served by the generic chat agent"))
+		return nil, connect.NewError(connect.CodeUnimplemented, "model chats are not available yet: they are served by the generic chat agent")
 	}
 	if open, err := s.q.HasOpenTask(ctx, thread.ID); err != nil {
 		return nil, internal(err)
 	} else if open {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a turn is already running or waiting in this chat"))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "a turn is already running or waiting in this chat")
 	}
 	token, err := id.Token()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 
 	// Resolve attachments for delivery to the agent.
@@ -526,11 +527,11 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[harnessv
 				return nil, err
 			}
 			if !e.AcceptsFiles() {
-				return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("agent %q does not accept file attachments", e.Name))
+				return nil, connect.Errorf(connect.CodeInvalidArgument, "agent %q does not accept file attachments", e.Name)
 			}
 		}
 		if s.cfg.Attachments == nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("attachments are unavailable"))
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "attachments are unavailable")
 		}
 		attInfos, files, err = s.cfg.Attachments.Resolve(ctx, id.UserID, fromPG(thread.ID), attIDs)
 		if err != nil {
@@ -574,17 +575,17 @@ func (s *Service) relock(ctx context.Context, thread db.Thread, requested *harne
 	switch cur := current.GetTarget().(type) {
 	case *harnessv1.Target_Agent:
 		if got := requested.GetAgent(); got == nil || got.GetName() != cur.Agent.GetName() {
-			return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("the target of a started chat cannot change"))
+			return nil, false, connect.NewError(connect.CodeFailedPrecondition, "the target of a started chat cannot change")
 		}
 		return current, false, nil
 	case *harnessv1.Target_Model:
 		if requested.GetModel() == nil {
-			return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("the target of a started chat cannot change kind"))
+			return nil, false, connect.NewError(connect.CodeFailedPrecondition, "the target of a started chat cannot change kind")
 		}
 		next, err := s.checkTarget(ctx, requested)
 		return next, err == nil, err
 	}
-	return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("the chat has no target"))
+	return nil, false, connect.NewError(connect.CodeFailedPrecondition, "the chat has no target")
 }
 
 // store writes the target (when it changed) and the user message in one transaction. created is false when the
@@ -686,12 +687,12 @@ func (s *Service) dispatch(ctx context.Context, owner uuid.UUID, thread db.Threa
 			runner = s.cfg.Runner()
 		}
 		if runner == nil {
-			return connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
+			return connect.NewError(connect.CodeUnavailable, "agents are not available")
 		}
 		_, err = runner.Send(ctx, a2a.Turn{Owner: owner, Thread: fromPG(thread.ID), Agent: e.Ref, AgentName: e.Name, Text: text, Token: token, Files: files})
 		return sendError(err)
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, errors.New("the chat has no target"))
+	return connect.NewError(connect.CodeFailedPrecondition, "the chat has no target")
 }
 
 func sendError(err error) error {
@@ -700,35 +701,35 @@ func sendError(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, a2a.ErrBusy):
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("a turn is already running in this chat"))
+		return connect.NewError(connect.CodeFailedPrecondition, "a turn is already running in this chat")
 	case errors.As(err, &status) && status.Status == 429:
 		if a2a.IsBudgetLimit(status.Header, status.Body) {
-			return connect.NewError(connect.CodeResourceExhausted, errors.New("budget reached"))
+			return connect.NewError(connect.CodeResourceExhausted, "budget reached")
 		}
-		return connect.NewError(connect.CodeUnavailable, errors.New("the model is rate limited right now; try again in a moment"))
+		return connect.NewError(connect.CodeUnavailable, "the model is rate limited right now; try again in a moment")
 	case errors.Is(err, a2a.ErrNoToken):
-		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	case errors.Is(err, a2a.ErrNotFound), errors.Is(err, a2a.ErrWrongTarget):
 		return errNotFound
 	}
 	if ce := a2a.ChatErrorFromError(err); ce != nil {
 		switch {
 		case ce.GetMessage() == "You don't have access to this agent":
-			return connect.NewError(connect.CodePermissionDenied, errors.New(ce.GetMessage()))
+			return connect.NewError(connect.CodePermissionDenied, ce.GetMessage())
 		case ce.GetCode() == harnessv1.ChatErrorCode_CHAT_ERROR_CODE_SESSION_EXPIRED:
 			// The gateway rejected the user's token: signing in again fixes it.
-			return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+			return connect.NewError(connect.CodeUnauthenticated, "sign in required")
 		}
 	}
-	return connect.NewError(connect.CodeUnavailable, errors.New("the agent could not take this message"))
+	return connect.NewError(connect.CodeUnavailable, "the agent could not take this message")
 }
 
-func (s *Service) messageResponse(m db.Message) (*connect.Response[harnessv1.SendMessageResponse], error) {
+func (s *Service) messageResponse(m db.Message) (*harnessv1.SendMessageResponse, error) {
 	pm, err := protoMessage(m)
 	if err != nil {
 		return nil, internal(err)
 	}
-	return connect.NewResponse(&harnessv1.SendMessageResponse{Message: pm}), nil
+	return &harnessv1.SendMessageResponse{Message: pm}, nil
 }
 
 // textOf accepts text and attachment parts; it extracts the text and returns attachment IDs.
@@ -743,23 +744,23 @@ func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 		case *harnessv1.Part_File:
 			id, err := uuid.Parse(content.File.GetId())
 			if err != nil {
-				return "", nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid attachment id %q", content.File.GetId()))
+				return "", nil, connect.Errorf(connect.CodeInvalidArgument, "invalid attachment id %q", content.File.GetId())
 			}
 			if seen[id] {
-				return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("duplicate attachment ID"))
+				return "", nil, connect.NewError(connect.CodeInvalidArgument, "duplicate attachment ID")
 			}
 			seen[id] = true
 			attIDs = append(attIDs, id)
 		default:
-			return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported part type"))
+			return "", nil, connect.NewError(connect.CodeInvalidArgument, "unsupported part type")
 		}
 	}
 	text := strings.TrimSpace(b.String())
 	if text == "" && len(attIDs) == 0 {
-		return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is empty"))
+		return "", nil, connect.NewError(connect.CodeInvalidArgument, "the message is empty")
 	}
 	if len(text) > maxMessageBytes {
-		return "", nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message is too long"))
+		return "", nil, connect.NewError(connect.CodeInvalidArgument, "the message is too long")
 	}
 	return text, attIDs, nil
 }
@@ -768,19 +769,19 @@ func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 // It answers at once with an empty response (so the stream opens even when idle) and then, while idle, sends the
 // same keepalive every Heartbeat (20s by default), so proxies do not cut the stream. Delivery is driven by the shared listener plus a read after every wake-up and heartbeat, so
 // no event is skipped or repeated.
-func (s *Service) StreamChat(ctx context.Context, req *connect.Request[harnessv1.StreamChatRequest], stream *connect.ServerStream[harnessv1.StreamChatResponse]) error {
+func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatRequest, stream harnessv1connect.ChatServiceStreamChatServerStream) error {
 	id, err := s.who(ctx)
 	if err != nil {
 		return err
 	}
-	thread, err := s.owned(ctx, s.q, id.UserID, req.Msg.GetChatId())
+	thread, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
 	if err != nil {
 		return err
 	}
 	var cursor int64
-	if after := req.Msg.GetAfterEventId(); after != "" {
+	if after := req.GetAfterEventId(); after != "" {
 		if cursor, err = strconv.ParseInt(after, 10, 64); err != nil || cursor < 0 {
-			return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid after_event_id"))
+			return connect.NewError(connect.CodeInvalidArgument, "invalid after_event_id")
 		}
 	}
 	// Subscribe before the first read, so an event committed in between wakes the loop instead of being missed.
@@ -829,12 +830,12 @@ func (s *Service) StreamChat(ctx context.Context, req *connect.Request[harnessv1
 
 // CancelTurn cancels the chat's running turn. The owner may; so may an administrator, who is the one caller
 // allowed to touch a chat that is not theirs (and never to approve in it).
-func (s *Service) CancelTurn(ctx context.Context, req *connect.Request[harnessv1.CancelTurnRequest]) (*connect.Response[harnessv1.CancelTurnResponse], error) {
+func (s *Service) CancelTurn(ctx context.Context, req *harnessv1.CancelTurnRequest) (*harnessv1.CancelTurnResponse, error) {
 	id, err := s.who(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tid, err := chatID(req.Msg.GetChatId())
+	tid, err := chatID(req.GetChatId())
 	if err != nil {
 		return nil, err
 	}
@@ -851,20 +852,20 @@ func (s *Service) CancelTurn(ctx context.Context, req *connect.Request[harnessv1
 	}
 	token, err := id.Token()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in required")
 	}
 	var runner Runner
 	if s.cfg.Runner != nil {
 		runner = s.cfg.Runner()
 	}
 	if runner == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("agents are not available"))
+		return nil, connect.NewError(connect.CodeUnavailable, "agents are not available")
 	}
 	switch err = runner.Cancel(ctx, owner, tid, token); {
 	case err == nil:
-		return connect.NewResponse(&harnessv1.CancelTurnResponse{}), nil
+		return &harnessv1.CancelTurnResponse{}, nil
 	case errors.Is(err, a2a.ErrNotFound):
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no turn is running in this chat"))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "no turn is running in this chat")
 	}
 	return nil, sendError(err)
 }

@@ -9,13 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"connectrpc.com/otelconnect"
 	"github.com/riverqueue/river"
 
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
 
@@ -31,7 +32,7 @@ import (
 //	PUBLIC_URL            app origin for the OAuth redirect (defaults to the origin of OIDC_REDIRECT_URL)
 type Module struct {
 	identity IdentityFunc
-	handlers []connect.HandlerOption
+	handlers []connect.ServerInterceptor
 	require  func(http.Handler) http.Handler
 	svc      *Service
 }
@@ -43,7 +44,7 @@ type Option func(*Module)
 func WithIdentity(f IdentityFunc) Option { return func(m *Module) { m.identity = f } }
 
 // WithHandlerOptions adds Connect handler options such as the auth interceptor.
-func WithHandlerOptions(o ...connect.HandlerOption) Option {
+func WithHandlerOptions(o ...connect.ServerInterceptor) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
 
@@ -102,12 +103,15 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		}
 		r.Route("GET "+CallbackPath, route, false)
 	}
-	interceptor, err := otelconnect.NewInterceptor()
+	interceptor, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return err
 	}
-	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
-	path, h := harnessv1connect.NewConnectedAppServiceHandler(&handler{svc: m.svc, identity: m.identity}, opts...)
+	interceptors := append([]connect.ServerInterceptor{interceptor}, m.handlers...)
+	path := "/" + harnessv1connect.ConnectedAppServiceName + "/"
+	h := server.ServiceHandler(interceptors, func(s *connect.Server) {
+		harnessv1connect.RegisterConnectedAppServiceHandler(s, &handler{svc: m.svc, identity: m.identity})
+	})
 	return r.Service(path, h)
 }
 

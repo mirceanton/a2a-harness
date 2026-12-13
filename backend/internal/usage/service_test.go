@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"

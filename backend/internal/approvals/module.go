@@ -6,12 +6,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"connectrpc.com/otelconnect"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	a2ahttp "github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
 
@@ -26,7 +27,7 @@ type Module struct {
 	responder func() Responder
 	identity  IdentityFunc
 	notifier  Notifier
-	handlers  []connect.HandlerOption
+	handlers  []connect.ServerInterceptor
 	runs      func() Runs
 	svc       atomic.Pointer[Service]
 }
@@ -44,7 +45,7 @@ func WithIdentity(f IdentityFunc) Option { return func(m *Module) { m.identity =
 func WithNotifier(n Notifier) Option { return func(m *Module) { m.notifier = n } }
 
 // WithHandlerOptions adds Connect handler options such as the auth interceptor.
-func WithHandlerOptions(o ...connect.HandlerOption) Option {
+func WithHandlerOptions(o ...connect.ServerInterceptor) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
 
@@ -88,11 +89,14 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 	if d.Mode != "api" {
 		return nil
 	}
-	interceptor, err := otelconnect.NewInterceptor()
+	interceptor, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return err
 	}
-	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
-	path, handler := harnessv1connect.NewInboxServiceHandler(&handler{svc: svc, identity: m.identity, runs: m.runs}, opts...)
-	return r.Service(path, handler)
+	interceptors := append([]connect.ServerInterceptor{interceptor}, m.handlers...)
+	path := "/" + harnessv1connect.InboxServiceName + "/"
+	h := server.ServiceHandler(interceptors, func(s *connect.Server) {
+		harnessv1connect.RegisterInboxServiceHandler(s, &handler{svc: svc, identity: m.identity, runs: m.runs})
+	})
+	return r.Service(path, h)
 }

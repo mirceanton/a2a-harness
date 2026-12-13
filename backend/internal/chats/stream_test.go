@@ -2,11 +2,13 @@ package chats
 
 import (
 	"context"
+	"errors"
+	"io"
 	"strconv"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
@@ -19,19 +21,25 @@ type received struct {
 // open starts a StreamChat and returns a channel of what arrives, closed when the stream ends.
 func (e *env) open(ctx context.Context, user uuid.UUID, chat, after string) <-chan received {
 	e.t.Helper()
-	stream, err := e.client.StreamChat(ctx, as(user, &harnessv1.StreamChatRequest{ChatId: chat, AfterEventId: after}))
+	stream, err := e.client.StreamChat(as(ctx, user, &harnessv1.StreamChatRequest{ChatId: chat, AfterEventId: after}))
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	out := make(chan received, 256)
 	go func() {
 		defer close(out)
-		for stream.Receive() {
-			out <- received{resp: stream.Msg()}
+		for {
+			msg, err := stream.Receive()
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				out <- received{err: err}
+				break
+			}
+			out <- received{resp: msg}
 		}
-		if err := stream.Err(); err != nil {
-			out <- received{err: err}
-		}
+
 		_ = stream.Close()
 	}()
 	return out
@@ -156,14 +164,23 @@ func TestStreamResumesFromACursorWithoutGapsOrRepeats(t *testing.T) {
 	}
 
 	for _, bad := range []string{"abc", "-1"} {
-		stream, err := e.client.StreamChat(ctx, as(alice, &harnessv1.StreamChatRequest{ChatId: chat, AfterEventId: bad}))
+		stream, err := e.client.StreamChat(as(ctx, alice, &harnessv1.StreamChatRequest{ChatId: chat, AfterEventId: bad}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for stream.Receive() {
+		var streamErr error
+		for {
+			_, err := stream.Receive()
+			if err != nil {
+				streamErr = err
+				break
+			}
 		}
-		if code(stream.Err()) != connect.CodeInvalidArgument {
-			t.Fatalf("cursor %q: %v", bad, stream.Err())
+		if errors.Is(streamErr, io.EOF) {
+			streamErr = nil
+		}
+		if code(streamErr) != connect.CodeInvalidArgument {
+			t.Fatalf("cursor %q: %v", bad, streamErr)
 		}
 	}
 }

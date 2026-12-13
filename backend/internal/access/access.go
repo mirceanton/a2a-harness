@@ -13,14 +13,13 @@ package access
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"sort"
 	"strconv"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
 
@@ -136,11 +135,11 @@ func (s *Service) Readiness(ctx context.Context) error {
 func (s *Service) ListAccess(ctx context.Context, req *harnessv1.ListAccessRequest) (*harnessv1.ListAccessResponse, error) {
 	roles, ok := s.identity(ctx)
 	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign-in required"))
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign-in required")
 	}
 	snap, err := s.cache.get(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}
 	rs := roleSet{realm: roles}
 	if s.clientRoles != nil {
@@ -176,7 +175,7 @@ func (s *Service) ListAccess(ctx context.Context, req *harnessv1.ListAccessReque
 	if tok := req.GetPageToken(); tok != "" {
 		offset, err = strconv.Atoi(tok)
 		if err != nil || offset < 0 || offset > len(entries) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid page token %q", tok))
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "invalid page token %q", tok)
 		}
 	}
 	end := offset + size

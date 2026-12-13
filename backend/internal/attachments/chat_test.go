@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
@@ -40,11 +40,11 @@ func TestChatAttachments(t *testing.T) {
 
 	create := func(target *harnessv1.Target) (string, *harnessv1.Part) {
 		t.Helper()
-		res, err := service.CreateChat(ctx, connect.NewRequest(&harnessv1.CreateChatRequest{Target: target}))
+		res, err := service.CreateChat(ctx, &harnessv1.CreateChatRequest{Target: target})
 		if err != nil {
 			t.Fatal(err)
 		}
-		id := res.Msg.GetChat().GetId()
+		id := res.GetChat().GetId()
 		att, err := q.CreateAttachment(ctx, db.CreateAttachmentParams{
 			OwnerID: pg(owner), ThreadID: pg(uuid.MustParse(id)), S3Key: id,
 			Name: "test.csv", ContentType: "text/csv", SizeBytes: 3,
@@ -58,16 +58,16 @@ func TestChatAttachments(t *testing.T) {
 		return id, &harnessv1.Part{Content: &harnessv1.Part_File{File: &harnessv1.Attachment{Id: fromPG(att.ID).String()}}}
 	}
 	send := func(id string, parts ...*harnessv1.Part) error {
-		_, err := service.SendMessage(ctx, connect.NewRequest(&harnessv1.SendMessageRequest{ChatId: id, Parts: parts}))
+		_, err := service.SendMessage(ctx, &harnessv1.SendMessageRequest{ChatId: id, Parts: parts})
 		return err
 	}
 	history := func(id string) []*harnessv1.Message {
 		t.Helper()
-		res, err := service.GetChat(ctx, connect.NewRequest(&harnessv1.GetChatRequest{ChatId: id}))
+		res, err := service.GetChat(ctx, &harnessv1.GetChatRequest{ChatId: id})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return res.Msg.GetMessages()
+		return res.GetMessages()
 	}
 	model := &harnessv1.Target{Target: &harnessv1.Target_Model{Model: &harnessv1.ModelTarget{ModelId: "test-model"}}}
 	agent := func(name string) *harnessv1.Target {

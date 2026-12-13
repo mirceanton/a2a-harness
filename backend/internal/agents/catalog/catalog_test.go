@@ -11,10 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -294,20 +296,20 @@ func TestListAgentsService(t *testing.T) {
 	}, false)
 	authed := context.WithValue(ctx, authKey{}, true)
 
-	if _, err := svc.ListAgents(ctx, connect.NewRequest(&harnessv1.ListAgentsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := svc.ListAgents(ctx, &harnessv1.ListAgentsRequest{}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthenticated call: %v", err)
 	}
 	var got []string
 	token := ""
 	for pages := 0; ; pages++ {
-		resp, err := svc.ListAgents(authed, connect.NewRequest(&harnessv1.ListAgentsRequest{PageSize: 3, PageToken: token}))
+		resp, err := svc.ListAgents(authed, &harnessv1.ListAgentsRequest{PageSize: 3, PageToken: token})
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, a := range resp.Msg.Agents {
+		for _, a := range resp.Agents {
 			got = append(got, a.GetName())
 		}
-		if token = resp.Msg.NextPageToken; token == "" {
+		if token = resp.NextPageToken; token == "" {
 			if pages != 2 {
 				t.Fatalf("pages = %d", pages+1)
 			}
@@ -317,31 +319,31 @@ func TestListAgentsService(t *testing.T) {
 	if strings.Join(got, ",") != "calc-team,coordinator,broken-card,cluster-doctor,repo-engineer,stale,starting" {
 		t.Fatalf("paged agents = %v", got)
 	}
-	if _, err := svc.ListAgents(authed, connect.NewRequest(&harnessv1.ListAgentsRequest{PageToken: "-1"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := svc.ListAgents(authed, &harnessv1.ListAgentsRequest{PageToken: "-1"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad token: %v", err)
 	}
-	resp, err := svc.ListAgents(authed, connect.NewRequest(&harnessv1.ListAgentsRequest{}))
+	resp, err := svc.ListAgents(authed, &harnessv1.ListAgentsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	doctor := resp.Msg.Agents[3]
+	doctor := resp.Agents[3]
 	if doctor.GetDisplayName() != "Cluster Doctor" || doctor.GetStatus() != StatusReady || len(doctor.GetTools()) != 2 || doctor.GetTeamNames()[0] != "coordinator" ||
 		doctor.GetIconUrl() != "/api/agents/cluster-doctor/icon" || doctor.GetAcceptedInputTypes()[0] != "text" {
 		t.Fatalf("proto = %v", doctor)
 	}
 	// Everything else stays for later tasks.
-	if _, err = svc.ListModels(authed, connect.NewRequest(&harnessv1.ListModelsRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err = svc.ListModels(authed, &harnessv1.ListModelsRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("ListModels: %v", err)
 	}
 
 	// Unconfigured authentication fails closed outside development.
 	closed := NewService(c, nil, false)
-	if _, err = closed.ListAgents(ctx, connect.NewRequest(&harnessv1.ListAgentsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err = closed.ListAgents(ctx, &harnessv1.ListAgentsRequest{}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("no auth configured: %v", err)
 	}
 	open := NewService(c, nil, true)
-	resp, err = open.ListAgents(ctx, connect.NewRequest(&harnessv1.ListAgentsRequest{}))
-	if err != nil || len(resp.Msg.Agents) != 7 {
+	resp, err = open.ListAgents(ctx, &harnessv1.ListAgentsRequest{})
+	if err != nil || len(resp.Agents) != 7 {
 		t.Fatalf("development listing: %v %v", resp, err)
 	}
 }
@@ -352,28 +354,31 @@ type authKey struct{}
 func TestHandlerOptionsApply(t *testing.T) {
 	_, gw := newCardServer(t)
 	c := newCatalog(t, gw, Config{})
-	deny := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			if req.Header().Get("Authorization") == "" {
-				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("no credentials"))
+	deny := func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+			info, _ := connect.CallInfoForServerContext(ctx)
+			if info.RequestHeader().Get("Authorization") == "" {
+				return connect.NewError(connect.CodeUnauthenticated, "no credentials")
 			}
-			return next(ctx, req)
+			return next(ctx, spec, stream)
 		}
+	}
+	h := server.ServiceHandler([]connect.ServerInterceptor{deny}, func(s *connect.Server) {
+		harnessv1connect.RegisterAgentServiceHandler(s, NewService(c, nil, true))
 	})
-	path, h := harnessv1connect.NewAgentServiceHandler(NewService(c, nil, true), connect.WithInterceptors(deny))
 	mux := http.NewServeMux()
-	mux.Handle(path, h)
+	mux.Handle("/", h)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	client := harnessv1connect.NewAgentServiceClient(http.DefaultClient, srv.URL)
+	client := harnessv1connect.NewAgentServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL, connecthttp.WithReadMaxBytes(0))))
 
-	if _, err := client.ListAgents(context.Background(), connect.NewRequest(&harnessv1.ListAgentsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := client.ListAgents(context.Background(), &harnessv1.ListAgentsRequest{}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("interceptor not applied: %v", err)
 	}
-	req := connect.NewRequest(&harnessv1.ListAgentsRequest{})
-	req.Header().Set("Authorization", "Bearer x")
-	resp, err := client.ListAgents(context.Background(), req)
-	if err != nil || len(resp.Msg.Agents) != 7 {
+	ctx, info := connect.NewClientContext(context.Background())
+	info.RequestHeader().Set("Authorization", "Bearer x")
+	resp, err := client.ListAgents(ctx, &harnessv1.ListAgentsRequest{})
+	if err != nil || len(resp.Agents) != 7 {
 		t.Fatalf("authorised call: %v %v", resp, err)
 	}
 }

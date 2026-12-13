@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"errors"
-	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,54 +10,30 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	"connectrpc.com/connect/v2"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
 
-func TestInterceptorUnaryAndStreaming(t *testing.T) {
+func TestInterceptor(t *testing.T) {
 	interceptor := Interceptor()
-	unaryCalled := false
-	unary := interceptor.WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
-		unaryCalled = true
-		return connect.NewResponse(&harnessv1.GetProfileResponse{}), nil
-	})
-	if _, err := unary(context.Background(), connect.NewRequest(&harnessv1.GetProfileRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("anonymous unary code=%v, err=%v", connect.CodeOf(err), err)
-	}
-	if unaryCalled {
-		t.Fatal("anonymous unary handler ran")
-	}
-	ctx := context.WithValue(context.Background(), identityKey{}, identity{user: User{ID: "u"}})
-	if _, err := unary(ctx, connect.NewRequest(&harnessv1.GetProfileRequest{})); err != nil || !unaryCalled {
-		t.Fatalf("authenticated unary: called=%v err=%v", unaryCalled, err)
-	}
-
-	streamCalled := false
-	stream := interceptor.WrapStreamingHandler(func(context.Context, connect.StreamingHandlerConn) error {
-		streamCalled = true
+	called := false
+	handler := interceptor(func(context.Context, connect.Spec, connect.ServerStream) error {
+		called = true
 		return nil
 	})
-	conn := testStreamingConn{}
-	if err := stream(context.Background(), conn); connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("anonymous streaming code=%v, err=%v", connect.CodeOf(err), err)
+	if err := handler(context.Background(), connect.Spec{}, nil); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("anonymous code=%v, err=%v", connect.CodeOf(err), err)
 	}
-	if streamCalled {
-		t.Fatal("anonymous streaming handler ran")
+	if called {
+		t.Fatal("anonymous handler ran")
 	}
-	if err := stream(ctx, conn); err != nil || !streamCalled {
-		t.Fatalf("authenticated streaming: called=%v err=%v", streamCalled, err)
+	ctx := context.WithValue(context.Background(), identityKey{}, identity{user: User{ID: "u"}})
+	if err := handler(ctx, connect.Spec{}, nil); err != nil || !called {
+		t.Fatalf("authenticated: called=%v err=%v", called, err)
 	}
 }
-
-type testStreamingConn struct{}
-
-func (testStreamingConn) Spec() connect.Spec           { return connect.Spec{} }
-func (testStreamingConn) Peer() connect.Peer           { return connect.Peer{} }
-func (testStreamingConn) Receive(any) error            { return errors.New("unused") }
-func (testStreamingConn) RequestHeader() http.Header   { return make(http.Header) }
-func (testStreamingConn) Send(any) error               { return nil }
-func (testStreamingConn) ResponseHeader() http.Header  { return make(http.Header) }
-func (testStreamingConn) ResponseTrailer() http.Header { return make(http.Header) }
 
 func TestRequire(t *testing.T) {
 	called := false
@@ -176,16 +151,16 @@ func TestLogoutDeletesSessionClearsCookieAndRedirects(t *testing.T) {
 
 func TestGetProfileRequiresUserAndMapsProfile(t *testing.T) {
 	handler := profileHandler{realm: "Home"}
-	if _, err := handler.GetProfile(context.Background(), connect.NewRequest(&harnessv1.GetProfileRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := handler.GetProfile(context.Background(), &harnessv1.GetProfileRequest{}); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous GetProfile code=%v err=%v", connect.CodeOf(err), err)
 	}
 	user := User{ID: "u", Subject: "alice-subject", Username: "alice", Name: "Alice Example", Email: "alice@example.test", Roles: []string{"user", "harness-admin"}, IsAdmin: true}
 	ctx := context.WithValue(context.Background(), identityKey{}, identity{user: user})
-	response, err := handler.GetProfile(ctx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
+	response, err := handler.GetProfile(ctx, &harnessv1.GetProfileRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := response.Msg
+	got := response
 	if got.DisplayName != user.Name || got.Username != user.Username || got.Email != user.Email ||
 		got.Realm != "Home" || got.Initials != "AE" || !got.IsAdmin ||
 		len(got.Roles) != 2 || got.Roles[1] != "harness-admin" {
@@ -193,12 +168,12 @@ func TestGetProfileRequiresUserAndMapsProfile(t *testing.T) {
 	}
 	user.Username = ""
 	legacyCtx := context.WithValue(context.Background(), identityKey{}, identity{user: user})
-	response, err = handler.GetProfile(legacyCtx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
+	response, err = handler.GetProfile(legacyCtx, &harnessv1.GetProfileRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Msg.Username != user.Subject {
-		t.Fatalf("legacy username = %q, want subject %q", response.Msg.Username, user.Subject)
+	if response.Username != user.Subject {
+		t.Fatalf("legacy username = %q, want subject %q", response.Username, user.Subject)
 	}
 }
 
@@ -256,18 +231,18 @@ func TestProfileTestNotification(t *testing.T) {
 	id := uuid.New()
 	stub := &notificationTestStub{}
 	h := profileHandler{notifications: stub}
-	req := connect.NewRequest(&harnessv1.TestNotificationRequest{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY})
+	req := &harnessv1.TestNotificationRequest{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY}
 	if _, err := h.TestNotification(context.Background(), req); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatal(err)
 	}
 	ctx := context.WithValue(context.Background(), identityKey{}, identity{user: User{ID: id.String()}})
 	res, err := h.TestNotification(ctx, req)
-	if err != nil || !res.Msg.Sent || stub.id != id || stub.channel != "ntfy" {
+	if err != nil || !res.Sent || stub.id != id || stub.channel != "ntfy" {
 		t.Fatalf("%v %v %+v", res, err, stub)
 	}
 	stub.err = errors.New("secret")
 	res, err = h.TestNotification(ctx, req)
-	if err != nil || res.Msg.Sent || strings.Contains(res.Msg.Message, "secret") {
+	if err != nil || res.Sent || strings.Contains(res.Message, "secret") {
 		t.Fatalf("%v %v", res, err)
 	}
 }

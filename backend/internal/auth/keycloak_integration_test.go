@@ -19,7 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
@@ -104,17 +105,17 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	_, _ = io.Copy(io.Discard, response.Body)
 	_ = response.Body.Close()
 
-	profile := harnessv1connect.NewProfileServiceClient(client, apiURL+"/api")
-	profileResponse, err := profile.GetProfile(ctx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
+	profile := harnessv1connect.NewProfileServiceClient(connect.NewClient(connecthttp.NewTransport(client, apiURL+"/api", connecthttp.WithReadMaxBytes(0))))
+	profileResponse, err := profile.GetProfile(ctx, &harnessv1.GetProfileRequest{})
 	if err != nil {
 		t.Fatalf("GetProfile after login: %v", err)
 	}
-	if profileResponse.Msg.DisplayName != "Alice Harness" ||
-		profileResponse.Msg.Username != "alice" ||
-		profileResponse.Msg.Email != "alice@example.test" ||
-		profileResponse.Msg.Initials != "AH" || !profileResponse.Msg.IsAdmin ||
-		!contains(profileResponse.Msg.Roles, "harness-admin") {
-		t.Fatalf("unexpected Alice profile: %+v", profileResponse.Msg)
+	if profileResponse.DisplayName != "Alice Harness" ||
+		profileResponse.Username != "alice" ||
+		profileResponse.Email != "alice@example.test" ||
+		profileResponse.Initials != "AH" || !profileResponse.IsAdmin ||
+		!contains(profileResponse.Roles, "harness-admin") {
+		t.Fatalf("unexpected Alice profile: %+v", profileResponse)
 	}
 
 	sessionCookie := findCookie(jar.Cookies(mustURL(t, apiURL)), SessionCookieName)
@@ -134,12 +135,12 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	if err = store.UpdateTokens(ctx, hash[:], session.Tokens); err != nil {
 		t.Fatal(err)
 	}
-	profileResponse, err = profile.GetProfile(ctx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
+	profileResponse, err = profile.GetProfile(ctx, &harnessv1.GetProfileRequest{})
 	if err != nil {
 		t.Fatalf("GetProfile after forced refresh: %v", err)
 	}
-	if profileResponse.Msg.Email != "alice@example.test" || profileResponse.Msg.Username != "alice" {
-		t.Fatalf("profile after refresh: %+v", profileResponse.Msg)
+	if profileResponse.Email != "alice@example.test" || profileResponse.Username != "alice" {
+		t.Fatalf("profile after refresh: %+v", profileResponse)
 	}
 	session, err = store.Load(ctx, hash)
 	if err != nil {
@@ -173,7 +174,7 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 	}
 	_, _ = io.Copy(io.Discard, response.Body)
 	_ = response.Body.Close()
-	profileResponse, err = profile.GetProfile(ctx, connect.NewRequest(&harnessv1.GetProfileRequest{}))
+	profileResponse, err = profile.GetProfile(ctx, &harnessv1.GetProfileRequest{})
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("GetProfile after logout: response=%v err=%v code=%v", profileResponse, err, connect.CodeOf(err))
 	}

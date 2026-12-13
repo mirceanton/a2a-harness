@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"connectrpc.com/otelconnect"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/agents/catalog"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/server"
 )
 
 // Module registers ChatService. It takes the a2a and catalog modules, which must be registered before it,
@@ -21,7 +22,7 @@ type Module struct {
 	models      ModelChatSender
 	attachments AttachmentResolver
 	connections func() Connections
-	handlers    []connect.HandlerOption
+	handlers    []connect.ServerInterceptor
 }
 
 // Option customises the module.
@@ -32,7 +33,7 @@ type Option func(*Module)
 func WithIdentity(f IdentityFunc) Option { return func(m *Module) { m.identity = f } }
 
 // WithHandlerOptions adds Connect handler options such as the auth interceptor.
-func WithHandlerOptions(o ...connect.HandlerOption) Option {
+func WithHandlerOptions(o ...connect.ServerInterceptor) Option {
 	return func(m *Module) { m.handlers = append(m.handlers, o...) }
 }
 
@@ -83,11 +84,14 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 			return nil
 		},
 	}, h)
-	interceptor, err := otelconnect.NewInterceptor()
+	interceptor, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return err
 	}
-	opts := append([]connect.HandlerOption{connect.WithInterceptors(interceptor)}, m.handlers...)
-	path, handler := harnessv1connect.NewChatServiceHandler(svc, opts...)
+	interceptors := append([]connect.ServerInterceptor{interceptor}, m.handlers...)
+	path := "/" + harnessv1connect.ChatServiceName + "/"
+	handler := server.ServiceHandler(interceptors, func(s *connect.Server) {
+		harnessv1connect.RegisterChatServiceHandler(s, svc)
+	})
 	return r.Service(path, handler)
 }

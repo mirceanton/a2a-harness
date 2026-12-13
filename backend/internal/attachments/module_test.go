@@ -8,7 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -70,9 +71,9 @@ func TestAPIStartsWithAttachmentsDisabled(t *testing.T) {
 			}
 			srv := httptest.NewServer(handler)
 			defer srv.Close()
-			client := harnessv1connect.NewAgentServiceClient(srv.Client(), srv.URL+"/api")
-			res, err := client.ListAgents(t.Context(), connect.NewRequest(&harnessv1.ListAgentsRequest{}))
-			if err != nil || res.Msg.GetAttachmentsAvailable() {
+			client := harnessv1connect.NewAgentServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL+"/api", connecthttp.WithReadMaxBytes(0))))
+			res, err := client.ListAgents(t.Context(), &harnessv1.ListAgentsRequest{})
+			if err != nil || res.GetAttachmentsAvailable() {
 				t.Fatalf("catalog should report attachments disabled: %v, %v", res, err)
 			}
 		})

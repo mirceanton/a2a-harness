@@ -14,7 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -102,13 +103,16 @@ func registerServices(t *testing.T, pool *pgxpool.Pool) (*httptest.Server, *auth
 	return server, auth.NewStore(q, ring)
 }
 
-func authenticated[T any](cookie string, msg *T) *connect.Request[T] {
-	r := connect.NewRequest(msg)
-	r.Header().Set("Sec-Fetch-Site", "same-origin")
-	if cookie != "" {
-		r.Header().Set("Cookie", cookie)
+func authenticated[T any](ctx context.Context, cookie string, msg *T) (context.Context, *T) {
+	info, ok := connect.CallInfoForClientContext(ctx)
+	if !ok {
+		ctx, info = connect.NewClientContext(ctx)
 	}
-	return r
+	info.RequestHeader().Set("Sec-Fetch-Site", "same-origin")
+	if cookie != "" {
+		info.RequestHeader().Set("Cookie", cookie)
+	}
+	return ctx, msg
 }
 
 func newSession(t *testing.T, store *auth.Store, name string) (pgtype.UUID, string) {
@@ -131,7 +135,7 @@ func expectCode(t *testing.T, want connect.Code, err error) {
 func TestShareSnapshotAndRevocation(t *testing.T) {
 	pool := testPool(t)
 	server, sessions := registerServices(t, pool)
-	client := harnessv1connect.NewShareServiceClient(server.Client(), server.URL+"/api")
+	client := harnessv1connect.NewShareServiceClient(connect.NewClient(connecthttp.NewTransport(server.Client(), server.URL+"/api", connecthttp.WithReadMaxBytes(0))))
 	ctx := t.Context()
 	owner, ownerCookie := newSession(t, sessions, "owner")
 	_, viewerCookie := newSession(t, sessions, "viewer")
@@ -166,12 +170,12 @@ func TestShareSnapshotAndRevocation(t *testing.T) {
 		exec(`INSERT INTO chat_events(thread_id,payload) VALUES ($1,$2)`, thread.ID, ev)
 	}
 
-	_, err := client.CreateShare(ctx, authenticated(viewerCookie, &v1.CreateShareRequest{ChatId: chatID}))
+	_, err := client.CreateShare(authenticated(ctx, viewerCookie, &v1.CreateShareRequest{ChatId: chatID}))
 	expectCode(t, connect.CodeNotFound, err)
-	_, err = client.ListShares(ctx, authenticated(viewerCookie, &v1.ListSharesRequest{ChatId: chatID}))
+	_, err = client.ListShares(authenticated(ctx, viewerCookie, &v1.ListSharesRequest{ChatId: chatID}))
 	expectCode(t, connect.CodeNotFound, err)
 	create := func(options *v1.ShareOptions) *v1.Share {
-		return must(client.CreateShare(ctx, authenticated(ownerCookie, &v1.CreateShareRequest{ChatId: chatID, Options: options}))).Msg.Share
+		return must(client.CreateShare(authenticated(ctx, ownerCookie, &v1.CreateShareRequest{ChatId: chatID, Options: options}))).Share
 	}
 	defaultShare := create(nil)
 	toolsOnly := create(&v1.ShareOptions{IncludeToolDetails: true})
@@ -181,14 +185,15 @@ func TestShareSnapshotAndRevocation(t *testing.T) {
 		t.Fatal("expected a random UUID link")
 	}
 	viewReq := &v1.GetSharedViewRequest{ShareId: full.Id}
-	_, err = client.GetSharedView(ctx, authenticated("", viewReq))
+	_, err = client.GetSharedView(authenticated(ctx, "", viewReq))
 	expectCode(t, connect.CodeUnauthenticated, err)
 	view := func(s *v1.Share) *v1.GetSharedViewResponse {
-		r := must(client.GetSharedView(ctx, authenticated(viewerCookie, &v1.GetSharedViewRequest{ShareId: s.Id})))
-		if r.Header().Get("Cache-Control") != "private, no-store" {
+		callCtx, info := connect.NewClientContext(ctx)
+		r := must(client.GetSharedView(authenticated(callCtx, viewerCookie, &v1.GetSharedViewRequest{ShareId: s.Id})))
+		if info.ResponseHeader().Get("Cache-Control") != "private, no-store" {
 			t.Fatal("snapshot must not be cached")
 		}
-		return r.Msg
+		return r
 	}
 	raw := func(s *v1.Share) string {
 		var data string
@@ -252,7 +257,7 @@ func TestShareSnapshotAndRevocation(t *testing.T) {
 	list := &v1.ListSharesRequest{ChatId: chatID, PageSize: 1}
 	seen := map[string]bool{}
 	for range 4 {
-		p := must(client.ListShares(ctx, authenticated(ownerCookie, list))).Msg
+		p := must(client.ListShares(authenticated(ctx, ownerCookie, list)))
 		if len(p.Shares) != 1 || seen[p.Shares[0].Id] {
 			t.Fatal("listing did not page across distinct owner links")
 		}
@@ -263,11 +268,11 @@ func TestShareSnapshotAndRevocation(t *testing.T) {
 		t.Fatal("unexpected next page")
 	}
 	revoke := &v1.RevokeShareRequest{ShareId: full.Id}
-	_, err = client.RevokeShare(ctx, authenticated(viewerCookie, revoke))
+	_, err = client.RevokeShare(authenticated(ctx, viewerCookie, revoke))
 	expectCode(t, connect.CodeNotFound, err)
-	must(client.RevokeShare(ctx, authenticated(ownerCookie, revoke)))
-	must(client.RevokeShare(ctx, authenticated(ownerCookie, revoke)))
-	_, err = client.GetSharedView(ctx, authenticated(viewerCookie, viewReq))
+	must(client.RevokeShare(authenticated(ctx, ownerCookie, revoke)))
+	must(client.RevokeShare(authenticated(ctx, ownerCookie, revoke)))
+	_, err = client.GetSharedView(authenticated(ctx, viewerCookie, viewReq))
 	expectCode(t, connect.CodeNotFound, err)
 	download(downloadURL, viewerCookie, http.StatusNotFound)
 	if raw(full) != "{}" {
@@ -278,7 +283,7 @@ func TestShareSnapshotAndRevocation(t *testing.T) {
 	if grants != 0 {
 		t.Fatal("revocation left attachment grants")
 	}
-	listed := must(client.ListShares(ctx, authenticated(ownerCookie, &v1.ListSharesRequest{ChatId: chatID}))).Msg.Shares
+	listed := must(client.ListShares(authenticated(ctx, ownerCookie, &v1.ListSharesRequest{ChatId: chatID}))).Shares
 	var revoked *v1.Share
 	for _, share := range listed {
 		if share.Id == full.Id {

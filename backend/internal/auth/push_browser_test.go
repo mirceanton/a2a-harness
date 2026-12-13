@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	a2ahttp "github.com/mirceanton/a2a-harness/backend/internal/a2a"
 	"github.com/mirceanton/a2a-harness/backend/internal/app"
@@ -60,7 +59,7 @@ func TestPushBrowserFixture(t *testing.T) {
 	reg.Middleware(state.middleware)
 	mod := approvals.NewModule(
 		approvals.WithResponder(func() approvals.Responder { return browserResponder{} }),
-		approvals.WithHandlerOptions(connect.WithInterceptors(Interceptor())),
+		approvals.WithHandlerOptions(Interceptor()),
 		approvals.WithIdentity(func(ctx context.Context) (approvals.Identity, error) {
 			user, _ := FromContext(ctx)
 			id, err := uuid.Parse(user.ID)

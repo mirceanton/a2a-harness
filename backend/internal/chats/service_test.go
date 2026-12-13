@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
@@ -17,27 +17,27 @@ func TestCreateChatValidatesTargets(t *testing.T) {
 	alice := e.db.user(t, "alice")
 	ctx := context.Background()
 
-	resp, err := e.client.CreateChat(ctx, as(alice, &harnessv1.CreateChatRequest{}))
-	if err != nil || resp.Msg.Chat.Target != nil || resp.Msg.Chat.TargetLocked || resp.Msg.Chat.Origin != harnessv1.Origin_ORIGIN_CHAT {
+	resp, err := e.client.CreateChat(as(ctx, alice, &harnessv1.CreateChatRequest{}))
+	if err != nil || resp.Chat.Target != nil || resp.Chat.TargetLocked || resp.Chat.Origin != harnessv1.Origin_ORIGIN_CHAT {
 		t.Fatalf("no target: %v %v", resp, err)
 	}
-	resp, err = e.client.CreateChat(ctx, as(alice, &harnessv1.CreateChatRequest{Target: agentOf("coordinator")}))
-	if err != nil || resp.Msg.Chat.Target.GetAgent().GetName() != "coordinator" || resp.Msg.Chat.Target.GetAgent().GetKind() != harnessv1.AgentKind_AGENT_KIND_TEAM {
+	resp, err = e.client.CreateChat(as(ctx, alice, &harnessv1.CreateChatRequest{Target: agentOf("coordinator")}))
+	if err != nil || resp.Chat.Target.GetAgent().GetName() != "coordinator" || resp.Chat.Target.GetAgent().GetKind() != harnessv1.AgentKind_AGENT_KIND_TEAM {
 		t.Fatalf("agent target keeps the catalog's kind: %v %v", resp, err)
 	}
-	resp, err = e.client.CreateChat(ctx, as(alice, &harnessv1.CreateChatRequest{Target: modelOf("deepseek-v4.1-flash", "utils")}))
-	if err != nil || resp.Msg.Chat.Target.GetModel().GetModelId() != "deepseek-v4.1-flash" || resp.Msg.Chat.Target.GetModel().GetMcpServerIds()[0] != "utils" {
+	resp, err = e.client.CreateChat(as(ctx, alice, &harnessv1.CreateChatRequest{Target: modelOf("deepseek-v4.1-flash", "utils")}))
+	if err != nil || resp.Chat.Target.GetModel().GetModelId() != "deepseek-v4.1-flash" || resp.Chat.Target.GetModel().GetMcpServerIds()[0] != "utils" {
 		t.Fatalf("model target: %v %v", resp, err)
 	}
 	for name, target := range map[string]*harnessv1.Target{"unknown or hidden agent": agentOf("generic-chat"), "model without id": modelOf("")} {
-		if _, err = e.client.CreateChat(ctx, as(alice, &harnessv1.CreateChatRequest{Target: target})); code(err) != connect.CodeInvalidArgument {
+		if _, err = e.client.CreateChat(as(ctx, alice, &harnessv1.CreateChatRequest{Target: target})); code(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err = e.client.CreateChat(ctx, as(alice, &harnessv1.CreateChatRequest{Target: agentOf("starting")})); code(err) != connect.CodeFailedPrecondition {
+	if _, err = e.client.CreateChat(as(ctx, alice, &harnessv1.CreateChatRequest{Target: agentOf("starting")})); code(err) != connect.CodeFailedPrecondition {
 		t.Errorf("agent that is not ready: %v", err)
 	}
-	if _, err = e.client.CreateChat(ctx, connect.NewRequest(&harnessv1.CreateChatRequest{})); code(err) != connect.CodeUnauthenticated {
+	if _, err = e.client.CreateChat(ctx, &harnessv1.CreateChatRequest{}); code(err) != connect.CodeUnauthenticated {
 		t.Errorf("anonymous: %v", err)
 	}
 }
@@ -112,7 +112,7 @@ func TestTargetsLockAfterTheFirstMessage(t *testing.T) {
 	alice := e.db.user(t, "alice")
 	ctx := context.Background()
 	send := func(chat string, target *harnessv1.Target, msg string) error {
-		_, err := e.client.SendMessage(ctx, as(alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text(msg), Target: target}))
+		_, err := e.client.SendMessage(as(ctx, alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text(msg), Target: target}))
 		return err
 	}
 
@@ -176,24 +176,23 @@ func TestEveryRPCHidesOtherUsersChats(t *testing.T) {
 	ctx := context.Background()
 
 	checks := map[string]error{}
-	_, checks["GetChat"] = e.client.GetChat(ctx, as(mallory, &harnessv1.GetChatRequest{ChatId: chat}))
-	_, checks["SendMessage"] = e.client.SendMessage(ctx, as(mallory, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("hi")}))
-	_, checks["CancelTurn"] = e.client.CancelTurn(ctx, as(mallory, &harnessv1.CancelTurnRequest{ChatId: chat}))
-	stream, err := e.client.StreamChat(ctx, as(mallory, &harnessv1.StreamChatRequest{ChatId: chat}))
+	_, checks["GetChat"] = e.client.GetChat(as(ctx, mallory, &harnessv1.GetChatRequest{ChatId: chat}))
+	_, checks["SendMessage"] = e.client.SendMessage(as(ctx, mallory, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("hi")}))
+	_, checks["CancelTurn"] = e.client.CancelTurn(as(ctx, mallory, &harnessv1.CancelTurnRequest{ChatId: chat}))
+	stream, err := e.client.StreamChat(as(ctx, mallory, &harnessv1.StreamChatRequest{ChatId: chat}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream.Receive()
-	checks["StreamChat"] = stream.Err()
-	_, checks["malformed id"] = e.client.GetChat(ctx, as(mallory, &harnessv1.GetChatRequest{ChatId: "not-a-uuid"}))
-	_, checks["unknown id"] = e.client.GetChat(ctx, as(mallory, &harnessv1.GetChatRequest{ChatId: uuid.NewString()}))
+	_, checks["StreamChat"] = stream.Receive()
+	_, checks["malformed id"] = e.client.GetChat(as(ctx, mallory, &harnessv1.GetChatRequest{ChatId: "not-a-uuid"}))
+	_, checks["unknown id"] = e.client.GetChat(as(ctx, mallory, &harnessv1.GetChatRequest{ChatId: uuid.NewString()}))
 	for name, err := range checks {
 		if code(err) != connect.CodeNotFound {
 			t.Errorf("%s: %v, want NotFound for ids that are not yours", name, err)
 		}
 	}
-	list, err := e.client.ListChats(ctx, as(mallory, &harnessv1.ListChatsRequest{}))
-	if err != nil || len(list.Msg.Groups) != 0 {
+	list, err := e.client.ListChats(as(ctx, mallory, &harnessv1.ListChatsRequest{}))
+	if err != nil || len(list.Groups) != 0 {
 		t.Fatalf("mallory's list: %v %v", list, err)
 	}
 	if got := e.get(alice, chat); len(got.Messages) == 0 {
@@ -207,11 +206,11 @@ func TestSendIsIdempotentByRequestID(t *testing.T) {
 	chat := e.create(alice, agentOf("cluster-doctor"))
 	ctx := context.Background()
 	send := func(requestID string) *harnessv1.Message {
-		resp, err := e.client.SendMessage(ctx, as(alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("once"), RequestId: requestID}))
+		resp, err := e.client.SendMessage(as(ctx, alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("once"), RequestId: requestID}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return resp.Msg.Message
+		return resp.Message
 	}
 	first := send("req-1")
 	again := send("req-1") // while the first turn may still be running
@@ -225,13 +224,13 @@ func TestSendIsIdempotentByRequestID(t *testing.T) {
 	if sent := e.stub.sent(); len(sent) != 1 || e.messageCount(chat) != 2 { // user message + the agent's reply
 		t.Fatalf("sent %q, messages %d", sent, e.messageCount(chat))
 	}
-	if _, err := e.client.SendMessage(ctx, as(alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("x"), RequestId: strings.Repeat("r", 200)})); code(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.SendMessage(as(ctx, alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("x"), RequestId: strings.Repeat("r", 200)})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("oversized request id: %v", err)
 	}
 	// The same request id in another chat is a different request.
 	other := e.create(alice, agentOf("cluster-doctor"))
-	resp, err := e.client.SendMessage(ctx, as(alice, &harnessv1.SendMessageRequest{ChatId: other, Parts: text("once"), RequestId: "req-1"}))
-	if err != nil || resp.Msg.Message.Id == first.Id {
+	resp, err := e.client.SendMessage(as(ctx, alice, &harnessv1.SendMessageRequest{ChatId: other, Parts: text("once"), RequestId: "req-1"}))
+	if err != nil || resp.Message.Id == first.Id {
 		t.Fatalf("other chat: %v %v", resp, err)
 	}
 }
@@ -241,7 +240,7 @@ func TestOnlyTextPartsAreAccepted(t *testing.T) {
 	alice := e.db.user(t, "alice")
 	chat := e.create(alice, agentOf("cluster-doctor"))
 	file := []*harnessv1.Part{{Content: &harnessv1.Part_File{File: &harnessv1.Attachment{Id: "att"}}}}
-	if _, err := e.client.SendMessage(context.Background(), as(alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: file})); code(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.SendMessage(as(context.Background(), alice, &harnessv1.SendMessageRequest{ChatId: chat, Parts: file})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("attachment: %v", err)
 	}
 	for _, empty := range []string{"", "   \n"} {
@@ -320,7 +319,7 @@ func TestCancelTurn(t *testing.T) {
 	chat := e.create(alice, agentOf("cluster-doctor"))
 	ctx := context.Background()
 	cancel := func(user uuid.UUID) error {
-		_, err := e.client.CancelTurn(ctx, as(user, &harnessv1.CancelTurnRequest{ChatId: chat}))
+		_, err := e.client.CancelTurn(as(ctx, user, &harnessv1.CancelTurnRequest{ChatId: chat}))
 		return err
 	}
 	if err := cancel(alice); code(err) != connect.CodeFailedPrecondition {
@@ -340,7 +339,7 @@ func TestCancelTurn(t *testing.T) {
 	if len(e.stub.cancelled) != 1 {
 		t.Fatalf("cancelled = %v", e.stub.cancelled)
 	}
-	if _, err := e.client.GetChat(ctx, as(admin, &harnessv1.GetChatRequest{ChatId: chat})); code(err) != connect.CodeNotFound {
+	if _, err := e.client.GetChat(as(ctx, admin, &harnessv1.GetChatRequest{ChatId: chat})); code(err) != connect.CodeNotFound {
 		t.Fatalf("admin reading someone's chat: %v", err)
 	}
 	states := ""
@@ -485,11 +484,11 @@ func TestListChatsGroupsFiltersAndPages(t *testing.T) {
 	start(bob, agentOf("cluster-doctor"), "bob's", day(11, 22))
 	draft := e.create(alice, agentOf("cluster-doctor")) // never started: hidden
 	list := func(req *harnessv1.ListChatsRequest) *harnessv1.ListChatsResponse {
-		resp, err := e.client.ListChats(ctx, as(alice, req))
+		resp, err := e.client.ListChats(as(ctx, alice, req))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return resp.Msg
+		return resp
 	}
 	flat := func(r *harnessv1.ListChatsResponse) (out []string) {
 		for _, g := range r.Groups {
@@ -510,7 +509,7 @@ func TestListChatsGroupsFiltersAndPages(t *testing.T) {
 	if nz[0] != "TODAY:"+a1 || nz[1] != "THIS_WEEK:"+m1 {
 		t.Fatalf("Auckland grouping: %v", nz)
 	}
-	if _, err := e.client.ListChats(ctx, as(alice, &harnessv1.ListChatsRequest{TimeZone: "Mars/Olympus"})); code(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.ListChats(as(ctx, alice, &harnessv1.ListChatsRequest{TimeZone: "Mars/Olympus"})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad zone: %v", err)
 	}
 
@@ -551,7 +550,7 @@ func TestListChatsGroupsFiltersAndPages(t *testing.T) {
 	if len(paged) != 4 || paged[0] != a1 || paged[3] != a3 {
 		t.Fatalf("paged = %v", paged)
 	}
-	if _, err := e.client.ListChats(ctx, as(alice, &harnessv1.ListChatsRequest{PageToken: "garbage"})); code(err) != connect.CodeInvalidArgument {
+	if _, err := e.client.ListChats(as(ctx, alice, &harnessv1.ListChatsRequest{PageToken: "garbage"})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad token: %v", err)
 	}
 }
@@ -566,11 +565,11 @@ func TestWaitingForApprovalComesFromPendingApprovals(t *testing.T) {
 	e.finished(chat)
 	ctx := context.Background()
 	waiting := func() bool {
-		resp, err := e.client.ListChats(ctx, as(alice, &harnessv1.ListChatsRequest{}))
+		resp, err := e.client.ListChats(as(ctx, alice, &harnessv1.ListChatsRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return resp.Msg.Groups[0].Chats[0].WaitingForApproval && e.get(alice, chat).Chat.WaitingForApproval
+		return resp.Groups[0].Chats[0].WaitingForApproval && e.get(alice, chat).Chat.WaitingForApproval
 	}
 	if waiting() {
 		t.Fatal("no approval yet")

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
@@ -270,11 +270,11 @@ const (
 
 func (e *env) preview(sp *harnessv1.AgentChangeSpec) (*harnessv1.PreviewAgentChangeResponse, error) {
 	e.t.Helper()
-	r, err := e.svc.PreviewAgentChange(context.Background(), connect.NewRequest(&harnessv1.PreviewAgentChangeRequest{Change: sp}))
+	r, err := e.svc.PreviewAgentChange(context.Background(), &harnessv1.PreviewAgentChangeRequest{Change: sp})
 	if err != nil {
 		return nil, err
 	}
-	return r.Msg, nil
+	return r, nil
 }
 
 // open previews and opens in one step, as the form does.
@@ -284,11 +284,11 @@ func (e *env) open(sp *harnessv1.AgentChangeSpec) (*harnessv1.AgentChange, error
 	if err != nil {
 		return nil, err
 	}
-	r, err := e.svc.OpenAgentChange(context.Background(), connect.NewRequest(&harnessv1.OpenAgentChangeRequest{Change: sp, PreviewToken: p.PreviewToken}))
+	r, err := e.svc.OpenAgentChange(context.Background(), &harnessv1.OpenAgentChangeRequest{Change: sp, PreviewToken: p.PreviewToken})
 	if err != nil {
 		return nil, err
 	}
-	return r.Msg.Change, nil
+	return r.Change, nil
 }
 
 var (

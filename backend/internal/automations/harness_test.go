@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
@@ -320,7 +319,7 @@ func uuidOf(t *testing.T, s string) uuid.UUID {
 	return id
 }
 
-func connectReq[T any](m *T) *connect.Request[T] { return connect.NewRequest(m) }
+func connectReq[T any](m *T) *T { return m }
 
 func withUserServers(e catalog.Entry, servers ...string) catalog.Entry {
 	e.UserMCPServers = servers

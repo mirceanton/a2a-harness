@@ -4,12 +4,11 @@ package attachments
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/mirceanton/a2a-harness/backend/internal/a2a"
@@ -54,25 +53,25 @@ var errUnavailable = errors.New("attachments are unavailable")
 // Resolve validates ownership and resolves every requested file before the turn is saved.
 func (s *Service) Resolve(ctx context.Context, owner, thread uuid.UUID, ids []uuid.UUID) ([]db.Attachment, []a2a.FileRef, error) {
 	if s.cfg.Store == nil {
-		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errUnavailable)
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errUnavailable.Error()).WithCause(errUnavailable)
 	}
 	byID, err := s.lookup(ctx, owner, thread, ids)
 	if err != nil {
-		return nil, nil, connect.NewError(connect.CodeInternal, errors.New("could not look up attachments"))
+		return nil, nil, connect.NewError(connect.CodeInternal, "could not look up attachments")
 	}
 	attachments := make([]db.Attachment, 0, len(ids))
 	files := make([]a2a.FileRef, 0, len(ids))
 	for _, id := range ids {
 		att, ok := byID[id]
 		if !ok {
-			return nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("one or more attachments do not belong to this chat"))
+			return nil, nil, connect.NewError(connect.CodeInvalidArgument, "one or more attachments do not belong to this chat")
 		}
 		file, err := s.deliver(ctx, att)
 		if errors.Is(err, ErrObjectMissing) {
-			return nil, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("attachment %q has expired", att.Name))
+			return nil, nil, connect.Errorf(connect.CodeInvalidArgument, "attachment %q has expired", att.Name)
 		}
 		if err != nil {
-			return nil, nil, connect.NewError(connect.CodeUnavailable, errors.New("could not read attachments from storage"))
+			return nil, nil, connect.NewError(connect.CodeUnavailable, "could not read attachments from storage")
 		}
 		attachments, files = append(attachments, att), append(files, file)
 	}

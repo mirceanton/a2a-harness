@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/usage"
@@ -35,14 +35,13 @@ func (u usageOwnerCheck) Activity(_ context.Context, owner uuid.UUID, _ int) ([]
 func TestProfileUsageUsesSessionOwner(t *testing.T) {
 	owner := uuid.New()
 	h := profileHandler{usageReport: usage.New(usageOwnerCheck{t: t, owner: owner})}
-	req := connect.NewRequest(&harnessv1.GetUsageRequest{})
-	req.Header().Set("X-Harness-User", uuid.NewString())
+	req := &harnessv1.GetUsageRequest{}
 	if _, err := h.GetUsage(t.Context(), req); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous request got %v", err)
 	}
 	ctx := context.WithValue(t.Context(), identityKey{}, identity{user: User{ID: owner.String(), Subject: "keycloak-subject"}})
 	res, err := h.GetUsage(ctx, req)
-	if err != nil || res.Msg.Totals.Requests != 0 {
+	if err != nil || res.Totals.Requests != 0 {
 		t.Fatalf("authenticated empty report: %v, %v", res, err)
 	}
 }

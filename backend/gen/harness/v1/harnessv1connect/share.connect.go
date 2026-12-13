@@ -5,191 +5,201 @@
 package harnessv1connect
 
 import (
-	connect "connectrpc.com/connect"
+	connect "connectrpc.com/connect/v2"
 	context "context"
-	errors "errors"
 	v1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
-	http "net/http"
-	strings "strings"
+	sync "sync"
 )
-
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
 
 const (
 	// ShareServiceName is the fully-qualified name of the ShareService service.
 	ShareServiceName = "harness.v1.ShareService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ShareServiceCreateShareProcedure is the fully-qualified name of the ShareService's CreateShare
-	// RPC.
+	// ShareServiceCreateShareProcedure is the procedure name of the ShareService's CreateShare RPC.
 	ShareServiceCreateShareProcedure = "/harness.v1.ShareService/CreateShare"
-	// ShareServiceListSharesProcedure is the fully-qualified name of the ShareService's ListShares RPC.
+	// ShareServiceListSharesProcedure is the procedure name of the ShareService's ListShares RPC.
 	ShareServiceListSharesProcedure = "/harness.v1.ShareService/ListShares"
-	// ShareServiceRevokeShareProcedure is the fully-qualified name of the ShareService's RevokeShare
-	// RPC.
+	// ShareServiceRevokeShareProcedure is the procedure name of the ShareService's RevokeShare RPC.
 	ShareServiceRevokeShareProcedure = "/harness.v1.ShareService/RevokeShare"
-	// ShareServiceGetSharedViewProcedure is the fully-qualified name of the ShareService's
-	// GetSharedView RPC.
+	// ShareServiceGetSharedViewProcedure is the procedure name of the ShareService's GetSharedView RPC.
 	ShareServiceGetSharedViewProcedure = "/harness.v1.ShareService/GetSharedView"
+)
+
+var (
+	shareServiceCreateShareSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_share_proto.Services().ByName("ShareService").Methods().ByName("CreateShare"),
+			Procedure:  ShareServiceCreateShareProcedure,
+		}
+	})
+	shareServiceListSharesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_share_proto.Services().ByName("ShareService").Methods().ByName("ListShares"),
+			Procedure:  ShareServiceListSharesProcedure,
+		}
+	})
+	shareServiceRevokeShareSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_share_proto.Services().ByName("ShareService").Methods().ByName("RevokeShare"),
+			Procedure:  ShareServiceRevokeShareProcedure,
+		}
+	})
+	shareServiceGetSharedViewSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_share_proto.Services().ByName("ShareService").Methods().ByName("GetSharedView"),
+			Procedure:  ShareServiceGetSharedViewProcedure,
+		}
+	})
 )
 
 // ShareServiceClient is a client for the harness.v1.ShareService service.
 type ShareServiceClient interface {
-	CreateShare(context.Context, *connect.Request[v1.CreateShareRequest]) (*connect.Response[v1.CreateShareResponse], error)
-	ListShares(context.Context, *connect.Request[v1.ListSharesRequest]) (*connect.Response[v1.ListSharesResponse], error)
-	RevokeShare(context.Context, *connect.Request[v1.RevokeShareRequest]) (*connect.Response[v1.RevokeShareResponse], error)
-	GetSharedView(context.Context, *connect.Request[v1.GetSharedViewRequest]) (*connect.Response[v1.GetSharedViewResponse], error)
+	CreateShare(context.Context, *v1.CreateShareRequest) (*v1.CreateShareResponse, error)
+	ListShares(context.Context, *v1.ListSharesRequest) (*v1.ListSharesResponse, error)
+	RevokeShare(context.Context, *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error)
+	GetSharedView(context.Context, *v1.GetSharedViewRequest) (*v1.GetSharedViewResponse, error)
 }
 
-// NewShareServiceClient constructs a client for the harness.v1.ShareService service. By default, it
-// uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses, and sends
-// uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewShareServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ShareServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	shareServiceMethods := v1.File_harness_v1_share_proto.Services().ByName("ShareService").Methods()
-	return &shareServiceClient{
-		createShare: connect.NewClient[v1.CreateShareRequest, v1.CreateShareResponse](
-			httpClient,
-			baseURL+ShareServiceCreateShareProcedure,
-			connect.WithSchema(shareServiceMethods.ByName("CreateShare")),
-			connect.WithClientOptions(opts...),
-		),
-		listShares: connect.NewClient[v1.ListSharesRequest, v1.ListSharesResponse](
-			httpClient,
-			baseURL+ShareServiceListSharesProcedure,
-			connect.WithSchema(shareServiceMethods.ByName("ListShares")),
-			connect.WithClientOptions(opts...),
-		),
-		revokeShare: connect.NewClient[v1.RevokeShareRequest, v1.RevokeShareResponse](
-			httpClient,
-			baseURL+ShareServiceRevokeShareProcedure,
-			connect.WithSchema(shareServiceMethods.ByName("RevokeShare")),
-			connect.WithClientOptions(opts...),
-		),
-		getSharedView: connect.NewClient[v1.GetSharedViewRequest, v1.GetSharedViewResponse](
-			httpClient,
-			baseURL+ShareServiceGetSharedViewProcedure,
-			connect.WithSchema(shareServiceMethods.ByName("GetSharedView")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// shareServiceClient implements ShareServiceClient.
-type shareServiceClient struct {
-	createShare   *connect.Client[v1.CreateShareRequest, v1.CreateShareResponse]
-	listShares    *connect.Client[v1.ListSharesRequest, v1.ListSharesResponse]
-	revokeShare   *connect.Client[v1.RevokeShareRequest, v1.RevokeShareResponse]
-	getSharedView *connect.Client[v1.GetSharedViewRequest, v1.GetSharedViewResponse]
-}
-
-// CreateShare calls harness.v1.ShareService.CreateShare.
-func (c *shareServiceClient) CreateShare(ctx context.Context, req *connect.Request[v1.CreateShareRequest]) (*connect.Response[v1.CreateShareResponse], error) {
-	return c.createShare.CallUnary(ctx, req)
-}
-
-// ListShares calls harness.v1.ShareService.ListShares.
-func (c *shareServiceClient) ListShares(ctx context.Context, req *connect.Request[v1.ListSharesRequest]) (*connect.Response[v1.ListSharesResponse], error) {
-	return c.listShares.CallUnary(ctx, req)
-}
-
-// RevokeShare calls harness.v1.ShareService.RevokeShare.
-func (c *shareServiceClient) RevokeShare(ctx context.Context, req *connect.Request[v1.RevokeShareRequest]) (*connect.Response[v1.RevokeShareResponse], error) {
-	return c.revokeShare.CallUnary(ctx, req)
-}
-
-// GetSharedView calls harness.v1.ShareService.GetSharedView.
-func (c *shareServiceClient) GetSharedView(ctx context.Context, req *connect.Request[v1.GetSharedViewRequest]) (*connect.Response[v1.GetSharedViewResponse], error) {
-	return c.getSharedView.CallUnary(ctx, req)
+// NewShareServiceClient constructs a client for the harness.v1.ShareService service. Multiple
+// service clients may share a single connect.Client.
+func NewShareServiceClient(client *connect.Client) ShareServiceClient {
+	return &shareServiceClient{client: client}
 }
 
 // ShareServiceHandler is an implementation of the harness.v1.ShareService service.
 type ShareServiceHandler interface {
-	CreateShare(context.Context, *connect.Request[v1.CreateShareRequest]) (*connect.Response[v1.CreateShareResponse], error)
-	ListShares(context.Context, *connect.Request[v1.ListSharesRequest]) (*connect.Response[v1.ListSharesResponse], error)
-	RevokeShare(context.Context, *connect.Request[v1.RevokeShareRequest]) (*connect.Response[v1.RevokeShareResponse], error)
-	GetSharedView(context.Context, *connect.Request[v1.GetSharedViewRequest]) (*connect.Response[v1.GetSharedViewResponse], error)
+	CreateShare(context.Context, *v1.CreateShareRequest) (*v1.CreateShareResponse, error)
+	ListShares(context.Context, *v1.ListSharesRequest) (*v1.ListSharesResponse, error)
+	RevokeShare(context.Context, *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error)
+	GetSharedView(context.Context, *v1.GetSharedViewRequest) (*v1.GetSharedViewResponse, error)
 }
 
-// NewShareServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewShareServiceHandler(svc ShareServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	shareServiceMethods := v1.File_harness_v1_share_proto.Services().ByName("ShareService").Methods()
-	shareServiceCreateShareHandler := connect.NewUnaryHandler(
-		ShareServiceCreateShareProcedure,
-		svc.CreateShare,
-		connect.WithSchema(shareServiceMethods.ByName("CreateShare")),
-		connect.WithHandlerOptions(opts...),
+// RegisterShareServiceHandler registers svc as the harness.v1.ShareService implementation on
+// server.
+func RegisterShareServiceHandler(server *connect.Server, svc ShareServiceHandler) {
+	adapter := shareServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: shareServiceCreateShareSpec(), Handler: adapter.createShare},
+		connect.Method{Spec: shareServiceListSharesSpec(), Handler: adapter.listShares},
+		connect.Method{Spec: shareServiceRevokeShareSpec(), Handler: adapter.revokeShare},
+		connect.Method{Spec: shareServiceGetSharedViewSpec(), Handler: adapter.getSharedView},
 	)
-	shareServiceListSharesHandler := connect.NewUnaryHandler(
-		ShareServiceListSharesProcedure,
-		svc.ListShares,
-		connect.WithSchema(shareServiceMethods.ByName("ListShares")),
-		connect.WithHandlerOptions(opts...),
-	)
-	shareServiceRevokeShareHandler := connect.NewUnaryHandler(
-		ShareServiceRevokeShareProcedure,
-		svc.RevokeShare,
-		connect.WithSchema(shareServiceMethods.ByName("RevokeShare")),
-		connect.WithHandlerOptions(opts...),
-	)
-	shareServiceGetSharedViewHandler := connect.NewUnaryHandler(
-		ShareServiceGetSharedViewProcedure,
-		svc.GetSharedView,
-		connect.WithSchema(shareServiceMethods.ByName("GetSharedView")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/harness.v1.ShareService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case ShareServiceCreateShareProcedure:
-			shareServiceCreateShareHandler.ServeHTTP(w, r)
-		case ShareServiceListSharesProcedure:
-			shareServiceListSharesHandler.ServeHTTP(w, r)
-		case ShareServiceRevokeShareProcedure:
-			shareServiceRevokeShareHandler.ServeHTTP(w, r)
-		case ShareServiceGetSharedViewProcedure:
-			shareServiceGetSharedViewHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedShareServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedShareServiceHandler struct{}
 
-func (UnimplementedShareServiceHandler) CreateShare(context.Context, *connect.Request[v1.CreateShareRequest]) (*connect.Response[v1.CreateShareResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ShareService.CreateShare is not implemented"))
+func (UnimplementedShareServiceHandler) CreateShare(context.Context, *v1.CreateShareRequest) (*v1.CreateShareResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ShareService.CreateShare is not implemented")
 }
 
-func (UnimplementedShareServiceHandler) ListShares(context.Context, *connect.Request[v1.ListSharesRequest]) (*connect.Response[v1.ListSharesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ShareService.ListShares is not implemented"))
+func (UnimplementedShareServiceHandler) ListShares(context.Context, *v1.ListSharesRequest) (*v1.ListSharesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ShareService.ListShares is not implemented")
 }
 
-func (UnimplementedShareServiceHandler) RevokeShare(context.Context, *connect.Request[v1.RevokeShareRequest]) (*connect.Response[v1.RevokeShareResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ShareService.RevokeShare is not implemented"))
+func (UnimplementedShareServiceHandler) RevokeShare(context.Context, *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ShareService.RevokeShare is not implemented")
 }
 
-func (UnimplementedShareServiceHandler) GetSharedView(context.Context, *connect.Request[v1.GetSharedViewRequest]) (*connect.Response[v1.GetSharedViewResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ShareService.GetSharedView is not implemented"))
+func (UnimplementedShareServiceHandler) GetSharedView(context.Context, *v1.GetSharedViewRequest) (*v1.GetSharedViewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ShareService.GetSharedView is not implemented")
+}
+
+type shareServiceClient struct {
+	client *connect.Client
+}
+
+func (c *shareServiceClient) CreateShare(ctx context.Context, req *v1.CreateShareRequest) (*v1.CreateShareResponse, error) {
+	var res v1.CreateShareResponse
+	if err := c.client.CallUnary(ctx, shareServiceCreateShareSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shareServiceClient) ListShares(ctx context.Context, req *v1.ListSharesRequest) (*v1.ListSharesResponse, error) {
+	var res v1.ListSharesResponse
+	if err := c.client.CallUnary(ctx, shareServiceListSharesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shareServiceClient) RevokeShare(ctx context.Context, req *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error) {
+	var res v1.RevokeShareResponse
+	if err := c.client.CallUnary(ctx, shareServiceRevokeShareSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shareServiceClient) GetSharedView(ctx context.Context, req *v1.GetSharedViewRequest) (*v1.GetSharedViewResponse, error) {
+	var res v1.GetSharedViewResponse
+	if err := c.client.CallUnary(ctx, shareServiceGetSharedViewSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type shareServiceHandler struct{ svc ShareServiceHandler }
+
+func (h shareServiceHandler) createShare(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateShareRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateShare(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shareServiceHandler) listShares(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSharesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListShares(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shareServiceHandler) revokeShare(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RevokeShareRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RevokeShare(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shareServiceHandler) getSharedView(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSharedViewRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSharedView(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
