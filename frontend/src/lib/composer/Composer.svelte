@@ -106,14 +106,15 @@
   };
   let dictateReason = $derived(
     !voiceCaps.transcription
-      ? "Dictation is not configured"
+      ? voiceCaps.transcriptionReason || "Dictation is not configured"
       : !micSupported
         ? RECORDING_UNSUPPORTED
         : "",
   );
   let voiceReason = $derived(
     !voiceCaps.transcription
-      ? "Voice mode requires a configured transcription service"
+      ? voiceCaps.transcriptionReason ||
+          "Voice mode requires a configured transcription service"
       : !micSupported
         ? RECORDING_UNSUPPORTED
         : !target

@@ -8,6 +8,9 @@ export interface VoiceCapabilities {
   defaultVoice: string;
   maxUploadBytes: number;
   maxRecordSeconds: number;
+  /** Why a feature is off (e.g. the speech server is unreachable); empty when it is on. */
+  transcriptionReason?: string;
+  speechReason?: string;
 }
 
 export const NO_VOICE: VoiceCapabilities = {

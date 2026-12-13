@@ -13,7 +13,7 @@ import (
 type Module struct {
 	models    func(context.Context) []*harnessv1.Model
 	connected func(context.Context, uuid.UUID) ([]string, error)
-	voice     func() voice.Capabilities
+	voice     func(context.Context) voice.Capabilities
 	service   *Service
 }
 
@@ -31,7 +31,7 @@ func WithConnected(f func(context.Context, uuid.UUID) ([]string, error)) Option 
 }
 
 // WithVoice supplies the deployment's speech options.
-func WithVoice(f func() voice.Capabilities) Option {
+func WithVoice(f func(context.Context) voice.Capabilities) Option {
 	return func(m *Module) { m.voice = f }
 }
 
@@ -40,7 +40,7 @@ func NewModule(opts ...Option) *Module {
 	m := &Module{
 		models:    func(context.Context) []*harnessv1.Model { return nil },
 		connected: func(context.Context, uuid.UUID) ([]string, error) { return nil, nil },
-		voice:     func() voice.Capabilities { return voice.Capabilities{} },
+		voice:     func(context.Context) voice.Capabilities { return voice.Capabilities{} },
 	}
 	for _, o := range opts {
 		o(m)

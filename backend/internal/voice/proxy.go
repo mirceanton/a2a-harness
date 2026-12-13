@@ -20,31 +20,33 @@ import (
 )
 
 type proxy struct {
-	cfg    Config
-	token  func(context.Context) (string, error)
-	client *http.Client
+	cfg      Config
+	token    func(context.Context) (string, error)
+	client   *http.Client
+	resolver *resolver
 }
 
 func newProxy(cfg Config, token func(context.Context) (string, error)) *proxy {
 	return &proxy{
-		cfg: cfg, token: token,
+		cfg: cfg, token: token, resolver: newResolver(cfg, token),
 		client: &http.Client{Timeout: 5 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
 	}
 }
 
-func (p *proxy) capabilities(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, p.cfg.Capabilities)
+func (p *proxy) capabilities(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, p.resolver.resolve(r.Context()).Capabilities)
 }
 
 func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
-	if !p.cfg.Transcription {
-		failure(w, http.StatusServiceUnavailable, "unavailable", "Dictation is not configured.")
+	caps := p.resolver.resolve(r.Context())
+	if !caps.Transcription {
+		failure(w, http.StatusServiceUnavailable, "unavailable", caps.TranscriptionReason)
 		return
 	}
 	language := r.URL.Query().Get("language")
-	if language != "" && !slices.Contains(p.cfg.Languages, language) {
+	if language != "" && !slices.Contains(caps.Languages, language) {
 		failure(w, http.StatusBadRequest, "language", "That dictation language is not available.")
 		return
 	}
@@ -52,7 +54,7 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		failure(w, http.StatusUnsupportedMediaType, "format", "Upload mono PCM WAV audio.")
 		return
 	}
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(p.cfg.MaxUploadBytes)))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(caps.MaxUploadBytes)))
 	if err != nil {
 		badBody(w, err)
 		return
@@ -62,14 +64,14 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		failure(w, http.StatusBadRequest, "format", "Invalid mono PCM WAV recording.")
 		return
 	}
-	if len(raw)-44 > rate*2*p.cfg.MaxRecordSeconds {
+	if len(raw)-44 > rate*2*caps.MaxRecordSeconds {
 		failure(w, http.StatusRequestEntityTooLarge, "duration", "The recording exceeds the duration limit.")
 		return
 	}
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	// All writes go to a bytes.Buffer; fixed headers and fields cannot fail.
-	_ = form.WriteField("model", p.cfg.STTModel)
+	_ = form.WriteField("model", caps.sttModel)
 	if language != "" {
 		_ = form.WriteField("language", language)
 	}
@@ -114,8 +116,9 @@ type speechRequest struct {
 }
 
 func (p *proxy) speak(w http.ResponseWriter, r *http.Request) {
-	if !p.cfg.Speech {
-		failure(w, http.StatusServiceUnavailable, "unavailable", "Read aloud is not configured.")
+	caps := p.resolver.resolve(r.Context())
+	if !caps.Speech {
+		failure(w, http.StatusServiceUnavailable, "unavailable", caps.SpeechReason)
 		return
 	}
 	if !hasType(r, "application/json") {
@@ -132,9 +135,9 @@ func (p *proxy) speak(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.Voice == "" {
-		input.Voice = p.cfg.DefaultVoice
+		input.Voice = caps.DefaultVoice
 	}
-	if !slices.Contains(p.cfg.Voices, input.Voice) {
+	if !slices.Contains(caps.Voices, input.Voice) {
 		failure(w, http.StatusBadRequest, "voice", "That voice is not available.")
 		return
 	}
@@ -142,7 +145,7 @@ func (p *proxy) speak(w http.ResponseWriter, r *http.Request) {
 		speechRequest
 		Model          string `json:"model"`
 		ResponseFormat string `json:"response_format"`
-	}{input, p.cfg.TTSModel, "mp3"})
+	}{input, caps.ttsModel, "mp3"})
 	resp := p.upstream(w, r, "/audio/speech", "application/json", bytes.NewReader(body))
 	if resp == nil {
 		return
