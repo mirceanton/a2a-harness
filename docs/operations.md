@@ -57,13 +57,13 @@ One origin serves everything: `/api/*` goes to the api, everything else to the f
 Follow these in order; each step names the section that does it. The numbering is also the checklist for a fresh environment.
 
 1. **Cluster prerequisites** (you probably have them): Kubernetes with a Gateway API ingress and TLS; Keycloak reachable over https; Postgres (or the CloudNativePG operator); a way to create Secrets.
-2. **Keycloak** ([section 5](#5-keycloak)): realm, the `harness` login client, the `agentgateway` client and `agentgateway-audience` scope, roles and groups, the `basic` scope on every client.
-3. **AgentGateway** ([section 6](#6-agentgateway)): Gateway with `llm`, `mcp` and `a2a` listeners, the JWT policy, the A2A route to Kagent, at least one model, tracing.
-4. **Kagent** ([section 7](#7-kagent-agents-and-teams)) with at least one agent; the NetworkPolicy that lets the gateway reach the controller.
+2. **Keycloak** ([section 5](#5-keycloak)): realm, the `harness` login client, the `agentgateway` client and `agentgateway-audience` scope, roles and groups, the `basic` scope on every client. Create a test user and assign them to a group that can use the first model and the generic agent.
+3. **AgentGateway** ([section 6](#6-agentgateway)): Gateway with `llm`, `mcp` and `a2a` listeners, the JWT policy, the A2A route to Kagent and at least one model.
+4. **Kagent** ([section 7](#7-kagent-agents-and-teams)): controller and Substrate runtime, plus the NetworkPolicy that lets the gateway reach the controller.
 5. **Database** (CloudNativePG `Cluster`, or any Postgres): get a DSN.
 6. **Secrets** ([section 4.2](#42-secrets-to-create-first)): session key, credentials key, hook secret, OIDC client secret, optional S3 / GitHub App / notification credentials.
 7. **The harness** ([section 4](#4-example-app-template-values)): api, worker, frontend, route, RBAC, branding ConfigMap.
-8. **Generic chat agent** ([section 8](#8-the-generic-chat-agent)) for model chats, plus the Keycloak roles for models and MCP servers.
+8. **Generic chat agent** ([section 8](#8-the-generic-chat-agent)) for a first model chat. Add a catalog agent ([section 7](#7-kagent-agents-and-teams)) to try agent chat and approvals.
 9. **Optional**: connected apps and user-mode MCP servers ([section 9](#9-mcp-servers-and-credential-modes)), ClickHouse usage and budgets ([sections 6.6, 6.7](#66-per-user-token-budgets), [10](#10-usage-clickhouse)), notifications ([section 12](#12-notifications)).
 10. **Verify** ([section 15.1](#151-first-run-checks)).
 
@@ -83,17 +83,18 @@ Built by [`.github/workflows/images.yml`](../.github/workflows/images.yml) for `
 
 **Tags**: `sha-<commit>`, the branch name (`main`), and on `v*` tags `X.Y.Z`, `X.Y` and `X`. Use a version or `sha-` tag in production, pinned by digest (`tag: 0.7.0@sha256:…`). **api and worker must run the same tag** (they share the database schema). A Kagent `Harness` requires the generic agent's image to be pinned by digest.
 
-**Backend subcommands**: `harness api`, `harness worker`, and `harness migrate up|down|status` (goose, a one-off if you want to migrate separately). Every mode accepts `--config FILE` as an alternative to `HARNESS_CONFIG`.
+**Backend subcommands**: `harness api`, `harness worker`, and `harness migrate [--config FILE] up|down|status` (goose, a one-off if you want to migrate separately). Every mode accepts `--config FILE` as an alternative to `HARNESS_CONFIG`; place the flag immediately after the subcommand.
 
-**Filesystem**: both Go modes run with `readOnlyRootFilesystem: true`. The api needs a writable `/tmp` (an `emptyDir`) for multipart uploads over 1 MiB. nginx needs writable `/var/cache/nginx` and `/tmp` (`emptyDir`s). Nothing else is written.
+**Filesystem**: the example sets `readOnlyRootFilesystem: true` for both Go modes and nginx. The api needs a writable `/tmp` (an `emptyDir`) for multipart uploads over 1 MiB. nginx needs writable `/var/cache/nginx` and `/tmp` (`emptyDir`s). Kagent materializes the generic agent's runtime config in `/config` and stores its session database in `/data`; both must be writable by UID 65532.
 
 **Probes**
 
 | Workload | Liveness / startup | Readiness |
 | --- | --- | --- |
-| frontend | `GET /healthz` :8080 | same |
+| frontend | `GET /healthz` :8080 (liveness) | same |
 | api | `GET /healthz` :8080 | `GET /readyz` :8080 (database ping and registered checks) |
 | worker | `GET /healthz` :8081 | `GET /readyz` :8081 (River client started) |
+| generic-agent | Managed by Kagent / Substrate | `GET /readyz` :8081 (BYO runtime) |
 
 The api's startup probe should allow about 150 s: it discovers OIDC and runs goose migrations before listening.
 
@@ -103,9 +104,9 @@ The api's startup probe should allow about 150 s: it discovers OIDC and runs goo
 
 ## 3. Configuration reference
 
-Everything is environment variables, except the optional YAML file `HARNESS_CONFIG` and the mounted files listed in [3.12](#312-mounted-files). The frontend reads **no** configuration: it is the same image everywhere and takes its name, icon and styles from `/api/config` at runtime.
+Everything is environment variables, except the optional YAML file selected by `HARNESS_CONFIG` and the mounted files listed in [3.12](#312-mounted-files). The frontend reads **no harness environment variables**: it is the same image everywhere and takes its name, icon and styles from `/api/config` at runtime.
 
-**`_FILE` variants.** Settings read through the shared loader accept `<NAME>_FILE`, a path to a file whose contents are the value (trailing newlines removed; the `_FILE` value wins over the direct one). That covers every `HARNESS_*` variable below **except** these four, which are read directly: `HARNESS_CONFIG`, `HARNESS_AUTO_MIGRATE`, `HARNESS_BRANDING_DIR` and the standard `OTEL_*` variables. Use `_FILE` for anything secret that you mount as a Secret volume.
+**`_FILE` variants.** Settings read through the shared loader accept `<NAME>_FILE`, a path to a file whose contents are the value (trailing CR/LF removed; the `_FILE` value wins over the direct one). That covers every `HARNESS_*` variable below except `HARNESS_CONFIG`, `HARNESS_AUTO_MIGRATE` and `HARNESS_BRANDING_DIR`. The standard `OTEL_*` and the Python agent's `GENERIC_AGENT_*` variables do not support `_FILE`. Use `_FILE` for backend secrets you mount as Secret volumes.
 
 In the tables, **where** is `api`, `worker` or both; **req.** is "yes" when startup fails without it.
 
@@ -114,27 +115,27 @@ In the tables, **where** is `api`, `worker` or both; **req.** is "yes" when star
 | Variable | Where | Req. | Default | Purpose |
 | --- | --- | --- | --- | --- |
 | `HARNESS_DATABASE_URL` | both | yes | | Postgres DSN (`postgres://user:pass@host:5432/db?sslmode=…`). With CNPG, the `uri` key of the `<cluster>-app` Secret. |
-| `HARNESS_ENVIRONMENT` | both | no | `production` | `production` or `development`. Production **requires** `HARNESS_GATEWAY_A2A_URL` and a working Kubernetes client; development degrades with warnings and logs as text. |
+| `HARNESS_ENVIRONMENT` | both | no | `production` | `production` or `development`. Production **requires** `HARNESS_GATEWAY_A2A_URL` for both modes and a Kubernetes client for the api. The worker starts without a client, but cannot resolve automation targets. Development degrades with warnings and logs as text. |
 | `HARNESS_API_ADDRESS` | api | no | `:8080` | Listen address. |
 | `HARNESS_WORKER_ADDRESS` | worker | no | `:8081` | Listen address (health and readiness only). |
 | `HARNESS_AUTO_MIGRATE` | both | no | api on, worker off | Run goose at start. |
-| `HARNESS_CONFIG` | api | no | unset | Path to a YAML file; see [3.11](#311-the-yaml-config-file). Environment overrides the file. |
+| `HARNESS_CONFIG` | both, `migrate` | no | unset | Path to a YAML file; see [3.11](#311-the-yaml-config-file). `--config FILE` takes precedence; environment settings override the YAML values. |
 
 ### 3.2 Auth and sessions
 
 | Variable | Where | Req. | Default | Purpose |
 | --- | --- | --- | --- | --- |
-| `HARNESS_OIDC_ISSUER` | api; worker optional | api: yes | | Realm URL, `https://auth.example.com/realms/<realm>`. Discovery runs at start. On the worker, setting it turns on the refresh-capable user tokens that background work (automations, approval resume) needs, and then **all four** OIDC settings are required there. A worker without it runs only cleanup and fails automation runs for lack of a token. |
-| `HARNESS_OIDC_CLIENT_ID` | api, worker | api: yes | | `harness`. |
-| `HARNESS_OIDC_CLIENT_SECRET` | api, worker | api: yes | | The confidential client's secret. |
-| `HARNESS_OIDC_REDIRECT_URL` | api, worker | api: yes | | `https://harness.example.com/api/auth/callback`. Must equal a redirect URI of the Keycloak client. Its scheme and host also set the accepted CSRF `Origin`, the post-logout origin and the default of `HARNESS_PUBLIC_URL`. |
-| `HARNESS_SESSION_KEY` | both | yes | | Base64 (standard, strict) of **exactly 32 bytes**: `openssl rand -base64 32`. AES-256-GCM key for the session cookie, the stored user tokens and webhook secrets, and it signs agent-change previews. api and worker must have the same value. |
+| `HARNESS_OIDC_ISSUER` | api; worker optional | api: yes | | Realm URL, `https://auth.example.com/realms/<realm>`. Discovery runs at start. On the worker, setting it turns on the refresh-capable user tokens that background work (automations, approval resume) needs, and then **all four** OIDC settings are required there. Without it, jobs that need a user token cannot run successfully. |
+| `HARNESS_OIDC_CLIENT_ID` | api, worker | api: yes; worker: with issuer | | `harness`. |
+| `HARNESS_OIDC_CLIENT_SECRET` | api, worker | api: yes; worker: with issuer | | The confidential client's secret. |
+| `HARNESS_OIDC_REDIRECT_URL` | both | api: yes; worker: with issuer | | `https://harness.example.com/api/auth/callback`. Must equal a redirect URI of the Keycloak client. Its scheme and host also set the accepted CSRF `Origin`, the post-logout origin and the default of `HARNESS_PUBLIC_URL`. |
+| `HARNESS_SESSION_KEY` | both | yes | | Base64 (standard, strict) of **exactly 32 bytes**: `openssl rand -base64 32`. Encrypts the transient login cookie, stored user tokens and webhook secrets with AES-256-GCM, and signs agent-change previews. The authenticated session cookie holds a random ID. api and worker must have the same key. |
 | `HARNESS_SESSION_KEYS_OLD` | both | no | | Space-separated `id:base64` retired keys. See the caveat in [15.4](#154-key-rotation). |
 | `HARNESS_OIDC_SCOPES` | api, worker | no | `openid profile email` | Space-separated scopes **added** to the base three. |
 | `HARNESS_SESSION_IDLE_TIMEOUT` | api, worker | no | `168h` | Session idle expiry (Go duration). |
 | `HARNESS_SESSION_MAX_AGE` | api, worker | no | `720h` | Absolute session expiry. |
 | `HARNESS_TOKEN_MIN_REMAINING` | api, worker | no | `10m` | A user access token with less validity left is refreshed before it is used for a call. Keep it above `HARNESS_A2A_MAX_RUN_DURATION`. |
-| `HARNESS_ADMIN_ROLE` | api | no | `harness-admin` | Realm role (or client role on the login client) whose holders are administrators. Seen at each login. |
+| `HARNESS_ADMIN_ROLE` | api; read with OIDC on worker | no | `harness-admin` | Realm role (or client role on the login client) whose holders are administrators. The API reads roles from the session's access token and persists admin status at login. |
 | `HARNESS_OIDC_REALM` | api | no | unset | Display-only realm label in `/api/config`. |
 | `HARNESS_PUBLIC_URL` | api, worker | no | origin of `HARNESS_OIDC_REDIRECT_URL` | Public origin used in webhook URLs, notification links, the OAuth redirect of connected apps and the credential hook's `connect_url`. Must start with `http`. |
 
@@ -156,7 +157,7 @@ Keycloak's own SSO session lifetime limits these: the harness refreshes tokens w
 | Variable | Where | Req. | Default | Purpose |
 | --- | --- | --- | --- | --- |
 | `HARNESS_AGENT_NAMESPACES` | both | no | `ai-agents` | Comma-separated namespaces scanned for Kagent `Agent`s. |
-| `HARNESS_A2A_CARD_TTL` | api | no | `60s` | Agent-card cache (cards are fetched through the gateway as the user). |
+| `HARNESS_A2A_CARD_TTL` | both | no | `60s` | Agent-card cache (cards are fetched through the gateway as the user). |
 | `HARNESS_ICON_CACHE_TTL` | api | no | `1h` | Fetched icon cache. Failures are retried ten times sooner. |
 | `HARNESS_KUBECONFIG` | both | no | unset | Kubeconfig path for development; leave unset in a cluster, the pod's service account is used. |
 
@@ -174,10 +175,10 @@ Catalog conventions read off the Agent objects: annotation `harness.mirceanton.c
 
 | Variable | Where | Req. | Default | Purpose |
 | --- | --- | --- | --- | --- |
-| `HARNESS_GENERIC_AGENT` | api | no | `ai-agents/generic-agent` | `namespace/name` of the generic chat agent. |
-| `HARNESS_GENERIC_MODELS` | api | no | empty = **model chats off** | Models offered: comma-separated ids, or a JSON array `[{"id":"…","name":"…","description":"…"}]`. |
-| `HARNESS_GENERIC_MCP_SERVERS` | api | no | empty = no MCP servers | MCP servers offered: same format plus `"credentialMode":"agent"` or `"user"` per entry. |
-| `HARNESS_GENERIC_SYSTEM_PROMPT` | api | no | the agent's own default | System prompt sent with every turn. |
+| `HARNESS_GENERIC_AGENT` | both | no | `ai-agents/generic-agent` | `namespace/name` of the generic chat agent. Set the same value on the worker, which checks that automations do not target it. |
+| `HARNESS_GENERIC_MODELS` | both (used by api) | no | empty = **model chats off** | Models offered: comma-separated ids, or a JSON array `[{"id":"…","name":"…","description":"…"}]`. |
+| `HARNESS_GENERIC_MCP_SERVERS` | both (used by api) | no | empty = no MCP servers | MCP servers offered: same format plus `"credentialMode":"agent"` or `"user"` per entry. |
+| `HARNESS_GENERIC_SYSTEM_PROMPT` | both (used by api) | no | the agent's own default | System prompt sent with every turn. |
 
 **One allowlist, two places.** What you list here is what users see and what the backend accepts. The agent keeps its own copy (`GENERIC_AGENT_ALLOWED_MODELS`, `GENERIC_AGENT_ALLOWED_MCP_SERVERS`, [section 8](#8-the-generic-chat-agent)); every entry here must also be there or the turn fails with `model_not_allowed` / `mcp_server_not_allowed`. Change both in the same commit. A listed model or server still needs the user's Keycloak role (`model.<name>` on the `agentgateway` client, `mcp.<server>` realm role) or the turn fails with `upstream_forbidden`.
 
@@ -187,12 +188,12 @@ Off unless both `HARNESS_S3_ENDPOINT` and `HARNESS_S3_BUCKET` are set; then the 
 
 | Variable | Req. | Default | Purpose |
 | --- | --- | --- | --- |
-| `HARNESS_S3_ENDPOINT` | enables | | HTTP(S) **origin** only, no path (`https://s3.eu-central-003.backblazeb2.com`). |
+| `HARNESS_S3_ENDPOINT` | enables | | HTTP(S) **origin** only, no path (`https://s3.example.com`). |
 | `HARNESS_S3_BUCKET` | enables | | Bucket name. |
 | `HARNESS_S3_REGION` | yes, once enabled | | Region for SigV4. |
 | `HARNESS_S3_ACCESS_KEY` | yes, once enabled | | |
 | `HARNESS_S3_SECRET_KEY` | yes, once enabled | | |
-| `HARNESS_S3_PATH_STYLE` | no | `true` | Bucket in the path. `false` uses a bucket hostname. |
+| `HARNESS_S3_PATH_STYLE` | no | `true` | Bucket in the path. `false` uses a bucket hostname; use that hostname in the agent's attachment origins and egress policy. |
 | `HARNESS_S3_INLINE_LIMIT_BYTES` | no | `1048576` (1 MiB) | Files up to this size go to agents as inline bytes, larger ones as a presigned URL. |
 | `HARNESS_S3_UPLOAD_LIMIT_BYTES` | no | `33554432` (32 MiB) | Per-file upload limit (max 5 GB). Keep the generic agent's `GENERIC_AGENT_ATTACHMENT_MAX_BYTES` at least this large. |
 | `HARNESS_S3_PRESIGN_TTL` | no | `15m` | Lifetime of presigned URLs (1 s to 168 h). Unrelated to object retention. |
@@ -220,9 +221,9 @@ Off unless `HARNESS_GITOPS_REPO` is set; then the New agent / New team forms ope
 | `HARNESS_CREDENTIALS_KEY_OLD` | both | no | | Space-separated older keys, decrypt-only during a rotation. |
 | `HARNESS_CONNECTED_APPS` / `HARNESS_CONNECTED_APPS_FILE` | both | for any app to show | empty list | The apps catalog YAML ([9.4](#94-the-connected-apps-catalog)), inline or from a mounted file. Unknown keys are startup errors. |
 | `HARNESS_CONNECTED_APP_<ID>_CLIENT_ID`, `…_CLIENT_SECRET` | both | per OAuth app | | `<ID>` is the catalog id upper-cased with `-` as `_`. An OAuth app without a client still lists, and Connect says "not configured". |
-| `HARNESS_EXTAUTH_SECRET` | api | for user-mode MCP | | Shared secret the gateway sends in `x-secret` to the credential hook. At least 32 random bytes (`openssl rand -hex 32`). Without it the hook is off and user-mode servers fail closed. |
+| `HARNESS_EXTAUTH_SECRET` | api | for user-mode MCP with the credential hook | | Shared secret the gateway sends in `x-secret`. Generate it with `openssl rand -hex 32`. The hook starts only when both the store key and this secret are set; without the hook these servers fail closed. |
 | `HARNESS_EXTAUTH_ADDRESS` | api | no | `:8082` | The hook's own listener. It is separate from the public `:8080` so the public route can never reach it. The process exits if the port is taken. |
-| `HARNESS_EXTAUTH_CACHE_TTL` | api | no | `30s` (also the maximum) | How long the gateway may cache a grant. |
+| `HARNESS_EXTAUTH_CACHE_TTL` | api | no | `30s` | How long the gateway may cache a grant. Larger values are capped at `30s`. |
 
 Without `HARNESS_CREDENTIALS_KEY` the app still starts; every connected-apps call answers "the credential store is not configured".
 
@@ -242,7 +243,7 @@ Details in [section 12](#12-notifications). Set them on **both** api and worker:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `HARNESS_NTFY_URL` | unset = ntfy off | ntfy base URL. |
+| `HARNESS_NTFY_URL` | unset | ntfy base URL. An empty URL does not prevent startup; an attempted publish fails until a valid URL is configured. |
 | `HARNESS_NTFY_TOPIC` | | Default topic when a user has not chosen one. |
 | `HARNESS_NTFY_TOKEN` | | Bearer token for the ntfy server. |
 | `HARNESS_NTFY_USERNAME`, `HARNESS_NTFY_PASSWORD` | | Basic auth, used when no token is set. |
@@ -259,7 +260,7 @@ Details in [section 12](#12-notifications). Set them on **both** api and worker:
 
 ### 3.11 The YAML config file
 
-`HARNESS_CONFIG` (api) points to a YAML file. Everything in it can also be set by environment variable except the price table.
+`HARNESS_CONFIG` points to a YAML file read by both modes and `migrate`. The api alone uses the price table. Everything in the file can also be set by environment variable except the price table.
 
 ```yaml
 # database_url, api_address, worker_address, environment, auto_migrate are accepted too;
@@ -279,9 +280,11 @@ Prices are applied at query time to the reporting window, so changing a rate re-
 | `/config/harness/harness.yaml` (`HARNESS_CONFIG`) | api | ConfigMap | Model price table | no |
 | `/config/connected-apps/connected-apps.yaml` (`HARNESS_CONNECTED_APPS_FILE`) | api **and** worker | ConfigMap | Connected-apps catalog | for connected apps |
 | `/config/github-app/private-key` (`HARNESS_GITHUB_APP_PRIVATE_KEY_FILE`) | api and worker | Secret | GitHub App PEM | with `HARNESS_GITOPS_REPO` |
-| `/config/pushover/{token,user-key}` (`…_FILE`) | api and worker | Secret | Pushover credentials | no |
-| `/config/vapid/{public-key,private-key}` (`…_FILE`) | api and worker | Secret | Web Push VAPID pair (12.4) | for Web Push |
-| SMTP password file (`HARNESS_SMTP_PASSWORD_FILE`) | api and worker | Secret | SMTP credentials | with SMTP auth |
+| `/config/pushover/{token,user-key}` (`HARNESS_PUSHOVER_TOKEN_FILE`, `HARNESS_PUSHOVER_USER_KEY_FILE`) | api and worker | Secret | Pushover credentials | no |
+| `/config/vapid/{public-key,private-key}` (`HARNESS_VAPID_PUBLIC_KEY_FILE`, `HARNESS_VAPID_PRIVATE_KEY_FILE`) | api and worker | Secret | Web Push VAPID pair ([12.4](#124-web-push)) | if using these `_FILE` variables |
+| SMTP password file (`HARNESS_SMTP_PASSWORD_FILE`) | api and worker | Secret | SMTP password | if using `HARNESS_SMTP_PASSWORD_FILE` |
+| kubeconfig (`HARNESS_KUBECONFIG`) | api and worker, typically outside the cluster | local file or Secret | Kubernetes client configuration | no |
+| `/config/config.json`, `/config/agent-card.json`, `/data` | generic-agent | Kagent / Substrate runtime | Materialized runtime config, A2A card and durable session database (`--config-dir` changes `/config`) | managed by runtime |
 | `/tmp` | api | `emptyDir` | Multipart upload spooling | with S3 |
 | `/var/cache/nginx`, `/tmp` | frontend | `emptyDir` | nginx | yes |
 
@@ -289,18 +292,22 @@ The distroless backend image has no shell; to inspect a pod use `kubectl debug` 
 
 ### 3.13 Telemetry (standard OpenTelemetry variables)
 
-No `HARNESS_` prefix and no `_FILE` variant. Tracing is **off** when neither endpoint variable is set.
+Read by the api and worker via the Go SDK. No `HARNESS_` prefix and no `_FILE` variant. The trace exporter is **off** when neither endpoint variable is set.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset = off | OTLP/HTTP collector, e.g. `http://telemetry-collector.monitoring-system.svc:4318`. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | OTLP/HTTP collector base URL, e.g. `http://telemetry-collector.monitoring.svc:4318`; the exporter appends `/v1/traces`. |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | Traces-only override; either enables the exporter. |
 | `OTEL_SERVICE_NAME` | `unknown_service:harness` | **Set exactly `harness-api` on the api and `harness-worker` on the worker.** The usage views filter on these names ([section 10](#10-usage-clickhouse)). |
-| other `OTEL_EXPORTER_OTLP_*` | SDK defaults | Headers, timeout, compression. |
+| `OTEL_RESOURCE_ATTRIBUTES` | unset | Comma-separated `key=value` resource attributes. `OTEL_SERVICE_NAME` overrides `service.name` here. |
+| other `OTEL_EXPORTER_OTLP_*` (`_TRACES_*` overrides) | SDK defaults | HTTP exporter headers, timeout, compression and TLS certificate settings. |
+| `OTEL_BSP_SCHEDULE_DELAY`, `OTEL_BSP_EXPORT_TIMEOUT`, `OTEL_BSP_MAX_QUEUE_SIZE`, `OTEL_BSP_MAX_EXPORT_BATCH_SIZE` | `5000` ms, `30000` ms, `2048`, `512` | Trace batch processor settings. |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | `parentbased_always_on`, unset | SDK overrides. Leave unset for usage attribution ([6.7](#67-tracing-to-clickhouse)). |
+| `OTEL_ATTRIBUTE_*_LIMIT`, `OTEL_SPAN_*_LIMIT`, `OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT`, `OTEL_LINK_ATTRIBUTE_COUNT_LIMIT` | SDK defaults | SDK caps for attributes, events and links. Keep the defaults for usage attribution. |
 
 ### 3.14 The generic agent's variables
 
-Read by the Python agent, not the backend. Set in the Kagent `Harness`, whose env takes **literal values only** (no `secretKeyRef`), which is why the agent holds no secret ([section 8](#8-the-generic-chat-agent)).
+Read by the Python agent, not the backend. Set in the Kagent `Harness`, whose env takes **literal values only** (no `secretKeyRef`); use the `egress` client-auth mode there so the agent holds no secret ([section 8](#8-the-generic-chat-agent)). These variables do not have `_FILE` variants.
 
 | Variable | Req. | Default | Purpose |
 | --- | --- | --- | --- |
@@ -318,17 +325,20 @@ Read by the Python agent, not the backend. Set in the Kagent `Harness`, whose en
 | `GENERIC_AGENT_ATTACHMENT_MAX_BYTES` | no | `33554432` | Largest attachment passed on. |
 | `GENERIC_AGENT_ATTACHMENT_TEXT_CHARS` | no | `100000` | Characters taken from one text or PDF attachment. |
 | `GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS` | no | `15` | Download timeout. |
-| `GENERIC_AGENT_ATTACHMENT_ORIGINS` | no | `https://s3.eu-central-003.backblazeb2.com` | Comma-separated origins URL parts may be fetched from. **Set it to your S3 origin**; empty allows any http(s) origin (local runs only). |
+| `GENERIC_AGENT_ATTACHMENT_ORIGINS` | no | built-in Backblaze B2 endpoint (see [`settings.py`](../agents/generic/src/harness_generic_agent/settings.py)) | Comma-separated origins URL parts may be fetched from. **Set it to your S3 origin** (the bucket hostname in virtual-hosted mode); empty allows any http(s) origin (local runs only). |
 
 ---
 
 ## 4. Example `app-template` values
 
-A complete, generic values file for the [bjw-s `app-template`](https://github.com/bjw-s-labs/helm-charts/tree/main/charts/other/app-template) chart (5.4.0): three controllers, one service account, one HTTPRoute, the credential hook Service, branding and config mounts. Edit the placeholders (`harness.example.com`, `auth.example.com`, the gateway names, the Secret names) and install:
+A values file for the [bjw-s `app-template`](https://github.com/bjw-s-labs/helm-charts/tree/main/charts/other/app-template) chart (5.4.0): three controllers, one service account, one HTTPRoute, the credential hook Service, branding and config mounts. For a first install with login and model chat, keep Postgres, OIDC, the session key, A2A, and `HARNESS_GENERIC_AGENT` and `HARNESS_GENERIC_MODELS`. Remove the optional env blocks for connected apps and their hook, S3, GitHub App, ClickHouse and tracing; remove the corresponding worker variables, `service.credentials`, and the `config`, `connected-apps` and `github-app` entries under `persistence`. Omit `HARNESS_GENERIC_MCP_SERVERS` until you add an MCP server. Keep the branding mount with the ConfigMap in [section 11](#11-branding), or remove the mount and env var to use the defaults.
+
+Edit the hostnames, Keycloak realm, ingress parent and Secret names. Replace `main` with matching image tags from a build containing the features you plan to use; older published versions may predate them. Prepare the namespace, Secrets and supporting objects ([4.2](#42-secrets-to-create-first), [4.3](#43-supporting-objects)):
 
 ```sh
+kubectl create namespace harness   # skip if it already exists
 helm install harness oci://ghcr.io/bjw-s-labs/helm/app-template --version 5.4.0 \
-  --namespace harness --create-namespace -f values.yaml
+  --namespace harness -f values.yaml
 ```
 
 With Flux, the same `values:` go into a `HelmRelease` that points at an `OCIRepository` for the chart. The deployment this was written against does exactly that: [`examples/deploy/`](../examples/deploy/) holds its manifests (HelmRelease, ExternalSecret, NetworkPolicy, Keycloak objects, CNPG patch), and [`docs/deploy/`](deploy/) the checkpoint-by-checkpoint notes it grew out of. They are one example, not a requirement.
@@ -368,7 +378,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/mirceanton/a2a-harness/frontend
-          tag: 0.7.0                           # pin a version (and ideally @sha256:digest)
+          tag: main                            # replace with a version or sha- tag and pin its digest
         probes:
           liveness: &frontend-probe
             enabled: true
@@ -394,7 +404,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/mirceanton/a2a-harness/backend
-          tag: &backend-tag 0.7.0              # api and worker MUST be the same tag
+          tag: &backend-tag main               # replace with a version or sha- tag and pin its digest
         args: ["api"]
         env:
           HARNESS_ENVIRONMENT: production
@@ -499,6 +509,7 @@ controllers:
           HARNESS_OIDC_REDIRECT_URL: https://harness.example.com/api/auth/callback
           HARNESS_SESSION_KEY:
             valueFrom: { secretKeyRef: { name: harness-session, key: SESSION_KEY } }
+          HARNESS_GENERIC_AGENT: ai-agents/generic-agent   # match the api setting
           HARNESS_CREDENTIALS_KEY:
             valueFrom: { secretKeyRef: { name: harness-credentials-key, key: CREDENTIALS_KEY } }
           HARNESS_CONNECTED_APPS_FILE: /config/connected-apps/connected-apps.yaml
@@ -563,7 +574,7 @@ route:
   harness:
     hostnames: ["harness.example.com"]
     parentRefs:
-      - { name: your-gateway, namespace: your-gateway-namespace }   # a Gateway with an https listener
+      - { name: your-gateway, namespace: your-gateway-namespace, sectionName: https }
     rules:
       - matches: [{ path: { type: PathPrefix, value: /api } }]
         backendRefs: [{ identifier: api, port: http }]
@@ -605,12 +616,12 @@ persistence:
 
 ### 4.2 Secrets to create first
 
-Create these in the release namespace **before** installing. Each command generates a value without printing it. In a GitOps setup, create the same Secrets with your secret tooling (SOPS, External Secrets, Sealed Secrets); only the names and keys matter.
+Create the Secrets referenced by your values in the release namespace **before** installing. Run the `kubectl create secret` commands below with `-n harness` (or your release namespace). In a GitOps setup, create the same Secrets with your secret tooling (SOPS, External Secrets, Sealed Secrets); only the names and keys matter.
 
 | Secret | Keys | How | Lose it and… |
 | --- | --- | --- | --- |
 | `harness-postgres-app` | `uri` | Created by CloudNativePG (`<cluster>-app`), or `kubectl create secret generic harness-postgres-app --from-literal=uri='postgres://…'` | the app cannot start |
-| `harness-oidc` | `client-secret` | Copy from the Keycloak `harness` client's Credentials tab | regenerate it in Keycloak |
+| `harness-oidc` | `client-secret` | Copy from the Keycloak `harness` client's Credentials tab: `kubectl create secret generic harness-oidc --from-literal=client-secret="$OIDC_CLIENT_SECRET"` | regenerate it in Keycloak |
 | `harness-session` | `SESSION_KEY` | `kubectl create secret generic harness-session --from-literal=SESSION_KEY="$(openssl rand -base64 32)"` | everyone is signed out; stored webhook secrets become unreadable (rotate each) |
 | `harness-credentials-key` | `CREDENTIALS_KEY` | `kubectl create secret generic harness-credentials-key --from-literal=CREDENTIALS_KEY="$(openssl rand -base64 32)"` | **every stored connected-app token is lost** (users reconnect). Keep an offline copy. |
 | `harness-extauth` | `HARNESS_EXTAUTH_SECRET` | `kubectl create secret generic harness-extauth --from-literal=HARNESS_EXTAUTH_SECRET="$(openssl rand -hex 32)"` | rotate it in the harness **and** in the gateway policies together |
@@ -639,7 +650,9 @@ spec:
 
 CNPG then creates the Secret `harness-postgres-app` with key `uri` (the DSN) that the values file reads. Add the backup configuration of [14.3](#143-postgres) before you put real data in it.
 
-**ConfigMaps** `harness-branding` ([section 11](#11-branding)), `harness-config` (the price table, [3.11](#311-the-yaml-config-file)) and `harness-connected-apps` ([9.4](#94-the-connected-apps-catalog)). Empty or omitted ConfigMaps are fine if you remove their mounts and variables.
+**ConfigMaps** `harness-branding` ([section 11](#11-branding)), `harness-config` (the price table, [3.11](#311-the-yaml-config-file)) and `harness-connected-apps` ([9.4](#94-the-connected-apps-catalog)). For the latter two, save the YAML under the indicated filename and use `kubectl -n harness create configmap harness-config --from-file=harness.yaml` or `kubectl -n harness create configmap harness-connected-apps --from-file=connected-apps.yaml`. To omit a ConfigMap, remove its mounts and env references.
+
+**Ingress attachment.** Replace `your-gateway`, `your-gateway-namespace` and `https` with the edge Gateway name, namespace and TLS listener name. The listener must allow HTTPRoutes from the `harness` namespace (`allowedRoutes.namespaces`); its certificate and DNS must cover `harness.example.com`. Check that the generated `HTTPRoute` reports `Accepted=True` and `ResolvedRefs=True`.
 
 **NetworkPolicies** (if your namespace is default-deny):
 
@@ -663,26 +676,26 @@ The steps are given as console actions with the Keycloak setting names. The exam
 
 Use an existing realm or create one; users, groups and every object below live in it. The realm's name is part of the issuer URL (`https://auth.example.com/realms/<realm>`).
 
-- **Tokens.** User access tokens default to 5 minutes; keep that or longer. The harness refreshes them (`HARNESS_TOKEN_MIN_REMAINING`).
+- **Tokens.** Keycloak's usual 5-minute access token lifespan is shorter than an 8-minute turn and makes the harness refresh on every authenticated request. Set the `harness` client's Access Token Lifespan above `HARNESS_TOKEN_MIN_REMAINING` (for example 15 minutes with the default 10-minute threshold). Refresh happens before sending; it cannot extend a token already in an agent's turn.
 - **Sessions.** Set *SSO Session Idle* and *SSO Session Max* at least as long as `HARNESS_SESSION_IDLE_TIMEOUT` (7 days) and `HARNESS_SESSION_MAX_AGE` (30 days), see [3.2](#32-auth-and-sessions).
 - **Standard token exchange.** Needs a Keycloak version with Standard Token Exchange V2 (26.2 or later). It is enabled per client (5.3).
 
 ### 5.2 The `basic` scope, `agentgateway-audience` and the `agentgateway` client
 
 1. **`basic` client scope.** In Keycloak 26 the access token's `sub` claim is emitted by the `basic` scope (a `sub` mapper). **Every client that produces a user or agent token must have `basic` as a default scope**: `harness`, the agents' clients, the CLI client. Clients created by old imports or older operators may lack it. Without `sub` the per-user token budget silently stops applying (the policy skips a descriptor whose expression fails) and the credential hook cannot identify the user. Check with a decoded access token: `sub` must be present.
-2. **`agentgateway-audience` client scope**: protocol OpenID Connect, with one *Audience* mapper: *Included Client Audience* `agentgateway`, add to access token on, add to ID token off. Add the scope as a **default** scope to the `harness` client, to every agent's service-account client and to any CLI client. The gateway's JWT policy requires `aud: agentgateway` (6.2); without it every call is a 401.
+2. **`agentgateway-audience` client scope**: protocol OpenID Connect, with one *Audience* mapper: *Included Client Audience* `agentgateway`, add to access token on, add to ID token off. Create the target client described below before configuring this mapper. Add the scope as a **default** scope to `harness` and to agent clients, including the exchange client. For the optional CLI client use it as an **optional** scope and request it explicitly. The gateway's JWT policy requires `aud: agentgateway` (6.2); without it every call is a 401.
 3. **`agentgateway` client.** A bearer-only (or minimal) client that exists only to hold the **client roles** `model.<name>`. Create it with no flows enabled. Leave *Full scope allowed* on for the clients that call the gateway, so `resource_access.agentgateway.roles` appears in their tokens (the model policy in 6.4 reads exactly that claim).
 
 ### 5.3 Clients
 
 | Client | Type | Settings |
 | --- | --- | --- |
-| `harness` | Confidential, standard flow only | Valid redirect URI `https://harness.example.com/api/auth/callback`; web origin `https://harness.example.com`; direct access grants **off**; service accounts off. Default scopes: `basic`, `profile`, `email`, `roles`, `web-origins`, `acr`, `agentgateway-audience` (and `groups` if you map roles from groups through claims). Its secret is `HARNESS_OIDC_CLIENT_SECRET`. |
+| `harness` | Confidential, standard flow only | Valid redirect URI `https://harness.example.com/api/auth/callback`; valid post-logout redirect URI `https://harness.example.com/`; web origin `https://harness.example.com`; direct access grants **off**; service accounts off. Default scopes: `basic`, `profile`, `email`, `roles`, `web-origins`, `acr`, `agentgateway-audience`. Its secret is `HARNESS_OIDC_CLIENT_SECRET`. |
 | `harness` audience mappers | on the `harness` client | One *Audience* mapper per agent client that exchanges the user's token (today: `harness-generic-agent`), *Included Client Audience* = that client id. An agent can only exchange a token whose `aud` contains its own client id; otherwise model chats fail with `token_exchange_failed: Client is not within the token audience`. Users sign in again afterwards. [Example](../examples/agentgateway/keycloak/login-client-audience.yaml). |
 | `harness-generic-agent` | Confidential, service account on, standard flow off, direct grants off | Attribute `standard.token.exchange.enabled=true`; default scopes `basic`, `profile`, `roles`, `agentgateway-audience`; **Access Token Lifespan at least 20 minutes** (a turn may last 8 minutes and the agent reuses an exchanged token only with 10 minutes left); the mapper below. [Example](../examples/agentgateway/generic-agent/keycloak.yaml). |
 | `kagent-<name>` (one per Kagent agent) | Confidential, service account on, standard flow off, direct grants off | Default scopes `roles` and `agentgateway-audience` (add `basic`); **Access Token Lifespan 86400** (24 h); the agent's own role mappings (5.5). |
 | `kagent-<team>-team` (one per team) | as above | A team shares **one** MCP identity; see [7.5](#75-teams-and-the-one-credential-per-origin-constraint). |
-| a public CLI client (optional) | Public, device flow | For `curl` testing only, with `agentgateway-audience` as an optional scope. |
+| `agentgateway-cli` (optional) | Public, device flow | For `curl` testing only. Enable *OAuth 2.0 Device Authorization Grant*, with `basic` and `roles` as default scopes and `agentgateway-audience` as an optional scope. |
 
 **The `act` mapper** on every client that exchanges tokens (`harness-generic-agent`): a *Hardcoded claim* mapper, claim name `act.sub`, claim value the client id, JSON type String, add to access token on. Keycloak's exchange does not emit `act` itself, and the gateway's on-behalf-of rule (`azp == act.sub`) needs it. Result of an exchange: `sub` = the user, `azp` = the agent's client, `aud` = `agentgateway`, `act.sub` = the agent. Keycloak refuses to exchange a token that already has `act`, so an agent must always exchange the **original** user token.
 
@@ -727,6 +740,50 @@ One `Gateway` (`gatewayClassName: agentgateway`) with three HTTP listeners, each
 | `a2a` | 3001 | `a2a-gw.example.com` | Kagent agents and teams. |
 
 `HARNESS_GATEWAY_A2A_URL` is the `a2a` hostname; the generic agent's `GENERIC_AGENT_LLM_BASE_URL` and `GENERIC_AGENT_MCP_BASE_URL` are the `llm` and `mcp` hostnames. Streams must not be buffered or cut early between your ingress and the gateway either (no request timeout on these routes).
+
+Create the data-plane Gateway in the namespace that will hold the policies and routes:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: agentgateway, namespace: gateway-ns }
+spec:
+  gatewayClassName: agentgateway
+  listeners:
+    - name: llm
+      port: 4000
+      protocol: HTTP
+      allowedRoutes:
+        namespaces: { from: Same }
+        kinds: [{ group: agentgateway.dev, kind: AgentgatewayModel }]
+    - name: mcp
+      port: 3000
+      protocol: HTTP
+      allowedRoutes:
+        namespaces: { from: Same }
+        kinds: [{ group: gateway.networking.k8s.io, kind: HTTPRoute }]
+    - name: a2a
+      port: 3001
+      protocol: HTTP
+      allowedRoutes:
+        namespaces: { from: Same }
+        kinds: [{ group: gateway.networking.k8s.io, kind: HTTPRoute }]
+```
+
+In that same namespace, create an edge `HTTPRoute` per hostname. For example, for A2A:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: a2a-gw, namespace: gateway-ns }
+spec:
+  hostnames: [a2a-gw.example.com]
+  parentRefs: [{ name: your-gateway, namespace: your-gateway-namespace, sectionName: https }]
+  rules:
+    - backendRefs: [{ name: agentgateway, port: 3001 }]
+```
+
+Repeat with `llm-gw.example.com`:4000 and `mcp-gw.example.com`:3000. Use the actual Service name provisioned for the data plane. As in [4.3](#43-supporting-objects), the edge listener needs certificates and DNS for those hosts and must admit routes from `gateway-ns`. Keep the copied A2A and MCP routes and their backend objects in `gateway-ns`, replacing the examples' namespace references. To attach an MCP route from another namespace, explicitly allow that namespace on the `mcp` listener.
 
 ### 6.2 JWT authentication
 
@@ -774,7 +831,7 @@ One backend, one route and three policies serve every agent and team, so a new a
 
 ### 6.4 Models
 
-Each model is an `AgentgatewayModel` **in the Gateway's namespace**, with the provider key held in a Secret that never reaches clients, and a per-model authorization on the user's `model.<alias>` client role ([`models/example-model.yaml`](../examples/agentgateway/models/example-model.yaml)):
+Each model is an `AgentgatewayModel` **in the Gateway's namespace**, with the provider key held in a Secret that never reaches clients, and a per-model authorization on the user's `model.<alias>` client role ([`models/example-model.yaml`](../examples/agentgateway/models/example-model.yaml)). Create the Secret `example-token` with key `EXAMPLE_API_KEY` in `gateway-ns` and replace `baseURL` with your provider's OpenAI-compatible endpoint:
 
 ```yaml
 apiVersion: agentgateway.dev/v1alpha1
@@ -818,7 +875,7 @@ Budgets are enforced by AgentGateway, not by the app: a remote rate-limit servic
 
 **Prerequisites that make it per-user** (without them budgets key onto the wrong identity or none):
 
-1. Every model call must carry **the initiating user's token**. Generic-agent calls do (token exchange). Kagent agents must use `ModelConfig.tokenPassthrough: true`, so the caller's bearer is the model key and every call of a team or sub-agent counts against the user who started the chat ([7.3](#73-model-configs-and-token-passthrough)). Agents on their own service-account key are budgeted as the service account, **not** the user.
+1. Every model call to be counted against a user must carry **the initiating user's token**. Generic-agent calls do (token exchange). Kagent agents must use `ModelConfig.tokenPassthrough: true`, so the caller's bearer is the model key and every call of a team or sub-agent counts against the user who started the chat ([7.3](#73-model-configs-and-token-passthrough)). The example below exempts service-account traffic.
 2. The token must carry `sub` (the `basic` scope, 5.2). A token without `sub` makes the descriptor expression fail and the call goes **unbudgeted**, never onto a shared key.
 
 **The policy** on the `llm` listener. Two descriptors give a daily and a monthly window; the expression exempts service-account tokens (no `sid`, since a client-credentials token has no user session) so agent-owned traffic is neither checked nor charged:
@@ -853,7 +910,7 @@ spec:
           : null
 ```
 
-The harness shows "budget reached" only for a 429 whose **body** names `budget_reached`; any other non-empty 429 is "model busy". Headers never decide. Keep the descriptor entry names (`user`, `user.month`) and the `domain` identical in the limiter's configuration, which is a ConfigMap read by the Envoy `ratelimit` service:
+The harness and generic agent check a 429's **body first**: `budget_reached`, “token budget” or “budget reached” indicates a budget denial; other non-empty responses indicate throttling. For an empty body, a numeric `x-ratelimit-remaining` of zero or less is the fallback. The rewrite gives Kagent a recognizable error body even if it drops the response headers. Keep the descriptor entry names (`user`, `user.month`) and the `domain` identical in the limiter's configuration, which is a ConfigMap read by the Envoy `ratelimit` service:
 
 ```yaml
 # ConfigMap key config.yaml, mounted at /data/ratelimit/config/
@@ -893,6 +950,7 @@ kind: Dragonfly
 metadata: { name: ratelimit-dragonfly, namespace: gateway-ns }
 spec:
   replicas: 1
+  args: ["--proactor_threads=1"]
   resources:
     requests: { cpu: 10m, memory: 128Mi }
     limits: { memory: 256Mi }          # 256Mi is the FLOOR, see below
@@ -902,7 +960,7 @@ spec:
       resources: { requests: { storage: 128Mi } }
 ```
 
-**The 256Mi floor.** Dragonfly refuses to start below **256 MiB of memory per proactor thread** (`There are 1 threads, so 256.00MiB are required`) and derives `--maxmemory` from the container limit. For a store holding a few counters per user, 256Mi is therefore the smallest limit that works; a lower request or limit puts the pod in a crash loop. If your tooling also feeds the memory value to the snapshot volume request, pin the snapshot PVC at its own small size (128Mi is plenty), as above. A fixed-window counter store may lose its data without much harm (counters restart for the current window), but note the failure mode below.
+**The 256Mi floor.** Dragonfly refuses to start below **256 MiB of memory per proactor thread** (`There are 1 threads, so 256.00MiB are required`). If `--maxmemory` is derived from the container limit, a single thread needs at least a 256Mi limit; increase it for more threads or for operator versions that reserve some of the limit. The scheduler's memory request does not set this floor. If your tooling also feeds the memory value to the snapshot volume request, pin the snapshot PVC at its own size, as above. Losing the store resets the current counters.
 
 **Failure behaviour.** `failureMode: FailOpen`: a limiter or counter-store outage leaves chats working and usage still recorded to ClickHouse, with budgets unenforced until it recovers. Use `FailClosed` only if you accept that a limiter outage stops all model calls.
 
@@ -912,7 +970,7 @@ spec:
 
 AgentGateway, the harness api and worker, and (optionally) the agents export OpenTelemetry traces to a collector that writes `telemetry.otel_traces` in ClickHouse. The usage reports read it ([section 10](#10-usage-clickhouse)).
 
-Gateway side, a Gateway-wide policy:
+Gateway side, a Gateway-wide policy. If the collector Service is in another namespace, create a `ReferenceGrant` there allowing `AgentgatewayPolicy` from `gateway-ns` to reference the collector Service (adapt the grant in [9.3](#93-user-mode-with-the-users-own-upstream-key-the-credential-store)):
 
 ```yaml
 apiVersion: agentgateway.dev/v1alpha1
@@ -940,6 +998,9 @@ Collector side (OpenTelemetry Collector, contrib distribution): an OTLP/HTTP rec
 
 ```yaml
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
   transform/redact:
     error_mode: propagate
     trace_statements:
@@ -947,6 +1008,10 @@ processors:
         statements:
           - replace_pattern(span.attributes["http.path"], "[?].*$", "") where IsString(span.attributes["http.path"])
           - delete_matching_keys(span.attributes, "^gen_ai\\.(input\\.messages|output\\.messages|system_instructions|tool\\.call\\.arguments|tool\\.call\\.result)$")
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: "0.0.0.0:4318" }
 exporters:
   clickhouse:
     endpoint: tcp://clickhouse.monitoring.svc:9000
@@ -994,13 +1059,13 @@ An agent is a bundle of objects, one flat directory in the gitops repository ([7
 | credential-provider `Role` + `RoleBinding` | Lets the sandbox's credential provider read the agent's token Secret. |
 | Keycloak client, role mappings, token generator and `ExternalSecret` | The agent's identity ([5.5](#55-service-account-clients-for-agents-token-refresh-and-the-fresh-install-race)). |
 
-You do not write these by hand: the New agent form renders the full bundle from a template (about 15 objects) and opens a PR ([7.7](#77-agents-and-teams-from-git)), and `gitops/templates/` plus `go run ./gitops/cmd/render` show exactly what it produces.
+On a fresh environment the New agent form is usually off because of the compiled defaults in [7.7](#77-agents-and-teams-from-git). Adapt `gitops/templates/` or a rendered example: from the `gitops/` directory, run `go run ./cmd/render -kind agent -in examples/inputs/agent-media.json -out ./rendered-agent`. Change the generated namespaces, gateway URLs, worker and snapshot settings, and prompts to match your deployment. For an agent with no tools, remove the MCP objects, `tools` bindings and service-account token wiring; with model token passthrough it only needs the user's token and model role.
 
 ### 7.3 Model configs and token passthrough
 
 Set `ModelConfig.spec.tokenPassthrough: true` for agents and teams that users chat with. The caller's bearer token, forwarded by the controller to the runtime, is then the model API key: every model call (lead and members of a team) carries the **initiating user's** `sub`, so budgets and usage follow the user, and the agent holds no model credential. The token goes only to the gateway, so a ModelConfig with passthrough must point every `baseUrl` at a gateway host (the repository CI rejects anything else). The A2A backend policy must have `backend.auth.passthrough` (6.3) or the token never reaches Kagent. A model chat's `Authorization` is the user's login token; the Kagent UI has no user token and is not supported for chatting with agents.
 
-An agent that must run unattended or with its own identity (no user) keeps an `apiKeySecret` with its service-account token instead; its model calls are then budgeted and attributed as the service account.
+An agent that must run unattended or with its own identity (no user) keeps an `apiKeySecret` with its service-account token instead. A limiter without the `sid` exemption in [6.6](#66-per-user-token-budgets) would key those calls by the service account. Usage attribution is separate: it uses the trace from the harness to identify the chat owner.
 
 ### 7.4 Teams
 
@@ -1044,7 +1109,7 @@ Agent definitions change **only** through Git. The harness never writes to the c
 
   Details and the CI checker are in [`gitops/README.md`](../gitops/README.md). Identity and token objects are `prune: disabled`, so deleting an agent's directory leaves its Keycloak client and token objects behind; remove those explicitly for a full cleanup.
 - **What the generated bundles require in the cluster.** Each bundle uses: the Kagent CRDs (`api.kagent.dev/v1alpha3`); the **Substrate** sandbox runtime (`ate.dev/v1` `WorkerPool` with a `gvisor-default` sandbox class and its credential provider, whose service account lives in `substrate-system`); **External Secrets** with the `Password` and `Webhook` generators (client secret and token refresh, 5.5); and the **hostzero Keycloak operator** (`KeycloakClient`, `KeycloakRoleMapping`, `KeycloakProtocolMapper`, bound to a `ClusterKeycloakRealm`). If you use a different mechanism for any of these, hand-write the agents (7.2) and leave `HARNESS_GITOPS_REPO` unset: the forms then stay off and listing keeps working.
-- **The template values are compiled into the backend. They are not configurable by environment variable.** `render.DefaultConfig()` (`gitops/render/input.go`) is what the api uses when it renders a bundle, and it carries the reference deployment's values: namespace `ai-agents`, a Keycloak `ClusterKeycloakRealm` named `homelab-utils`, the realm's token endpoint, the `llm-gw` model endpoint (`…/v1`) and `mcp-gw` MCP prefix (`…/mcp`) of that deployment's own hostnames, worker image `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1`, snapshot location `s3://kagent-snapshots/kagent/`, default model `deepseek-v4.1-flash`, and the annotation domain `harness.mirceanton.com`. **A deployment whose names differ from these cannot use the New agent / New team forms as shipped ([#84](https://github.com/mirceanton/a2a-harness/issues/84)):** the previews and PRs would point at hosts and objects that do not exist in your cluster. Until those values become settings, build the backend image from a fork with `DefaultConfig()` edited (the images workflow builds it unchanged), or write agent bundles by hand and use `go run ./gitops/cmd/render` only as a reference for the shape. The agent catalog, chats, approvals and everything else are unaffected.
+- **The template values are compiled into the backend. They are not configurable by environment variable.** The renderer uses [`render.DefaultConfig()`](../gitops/render/input.go), which contains the reference deployment's namespaces, Keycloak realm and token endpoint, model and MCP gateway URLs, worker image, snapshot location and default model. **A deployment whose settings differ cannot use the New agent / New team forms as shipped ([#84](https://github.com/mirceanton/a2a-harness/issues/84)):** the previews and PRs would point at hosts and objects that do not exist in your cluster. Until those values become settings, build the backend image from a fork with `DefaultConfig()` edited, or adapt the rendered bundle by hand as in [7.2](#72-an-agent-in-short). The agent catalog, chats and approvals work independently of the forms.
 - **CI.** Run the reusable workflow `.github/workflows/gitops-validate.yml@main` of this repository on every PR: it validates against the Kagent CRD schemas and checks that members exist and are not teams, that MCP servers and credential references exist, and that a passthrough `ModelConfig` points only at gateway hosts.
 - **GitHub App.** Create a GitHub App with *Repository permissions*: Contents read/write, Pull requests read/write, Metadata read. Install it on the gitops repository. Set `HARNESS_GITOPS_REPO`, `HARNESS_GITHUB_APP_ID`, optionally `HARNESS_GITHUB_APP_INSTALLATION_ID`, and mount the PEM (3.7). The app can write only `agents/<name>/`, `teams/<name>/` and the two aggregator files; the backend enforces that before the first API request, because GitHub Apps cannot be limited by path. Add a repository CI check as defence in depth and keep branch protection on the base branch so nothing merges unreviewed.
 - **Who may do what.** Any signed-in user can create. Edit and delete are for admins and only for agents the app created (label `app.kubernetes.io/part-of: harness`); hand-written agents stay Git-only.
@@ -1062,25 +1127,25 @@ Model chats run on one Kagent BYO agent (Google ADK, Python) that builds the mod
 **What to create** (all in the agents namespace unless noted):
 
 1. **Keycloak** ([5.3](#53-clients)): client `harness-generic-agent` with exchange enabled, the `act` mapper, a generated secret; the audience mapper on the `harness` login client; realm role `agent.<ns>.generic-agent` mapped to the groups that may use model chats. Apply this first and wait until the client is ready.
-2. **Secret** with `client-id`, `client-secret` and `basic` (= base64 of `client_id:client_secret`), generated once and never rotated by accident.
-3. **`EgressPolicy`** for the sandbox ([`egress-policy.yaml`](../examples/agentgateway/generic-agent/egress-policy.yaml)): allow the Keycloak origin (injecting the `basic` credential on token requests), the `llm-gw` and `mcp-gw` origins, **and your S3 origin with no credential** (the presigned URL is signed). Without the S3 origin, attachments over 1 MiB are reported to the model and the user as "could not be passed to the model: downloading it failed".
-4. **`WorkerPool`, `Harness` and `Agent`** named `generic-agent`, with the image pinned **by digest**, the `GENERIC_AGENT_*` environment of [3.14](#314-the-generic-agents-variables) and the hide-from-catalog label and annotation `harness.mirceanton.com/hidden-from-catalog: "true"`. Check `kubectl get agent generic-agent -n <ns>` is Ready and its `EgressPoliciesApplied` condition is True.
+2. **Secret** `harness-generic-agent-oidc` with `client-id`, `client-secret` from Keycloak and `basic` (= `printf '%s:%s' harness-generic-agent "$CLIENT_SECRET" | openssl base64 -A`). With a manually created Keycloak client and Secret, skip `keycloak.yaml` in the reference kustomization; it is for the hostzero and External Secrets operators.
+3. **`EgressPolicy` and credential-provider RBAC** for the sandbox ([`egress-policy.yaml`](../examples/agentgateway/generic-agent/egress-policy.yaml)): allow the Keycloak origin (injecting the `basic` credential on token requests), the `llm-gw` and `mcp-gw` origins, **and your S3 origin with no credential** if using attachments. Update the RoleBinding subject to the Substrate credential provider's service account and namespace, so it can read the Secret. Without the S3 origin, fetching presigned attachments fails.
+4. **Worker `ServiceAccount`, `WorkerPool`, `Harness` and `Agent`** from [`kagent.yaml`](../examples/agentgateway/generic-agent/kagent.yaml). The WorkerPool and Harness in the reference are named `harness-generic-agent`; the Agent is `generic-agent` and its `harnessRef` points to the Harness. Replace the image digest (find it with `docker buildx imagetools inspect ghcr.io/mirceanton/a2a-harness/generic-agent:<tag>`; use the top-level digest), worker image and sandbox class as needed, and set `snapshotPolicy.location` to the snapshot storage configured for your Substrate install. Set the env of [3.14](#314-the-generic-agents-variables), for example `GENERIC_AGENT_ALLOWED_MODELS=example-model` for the first model. `GENERIC_AGENT_MCP_BASE_URL` is still required with no MCP servers. Keep the hide-from-catalog label and annotation. Check `kubectl get agent generic-agent -n ai-agents -o yaml` for `Ready=True` and `EgressPoliciesApplied=True`.
 5. **Roles for what the agent calls.** The exchanged token carries the user's roles, so the gateway's normal checks apply: `model.<alias>` for each model in `HARNESS_GENERIC_MODELS`, `mcp.<server>` / `tool.<server>.<tool>` for each MCP server. Map them to the right groups.
-6. **Gateway policy.** The generic agent never calls `a2a-gw`, so the A2A policy needs no entry for it. Do **not** require `azp == "harness"` on model or MCP routes: every model-chat call has `azp` = `act.sub` = `harness-generic-agent`. User-mode MCP servers' on-behalf-of rule must list `harness-generic-agent`.
+6. **Gateway policy.** The generic agent needs no additional A2A route; the existing route handles `agent.<ns>.generic-agent` when the harness calls it. Do **not** require `azp == "harness"` on model or MCP routes: calls from the generic agent have `azp` = `act.sub` = `harness-generic-agent`. If you enable the optional on-behalf-of policy for a server the generic agent calls, include `harness-generic-agent`.
 7. **The same allowlists in the backend and the agent** (3.5).
 
-**Token life.** The user token lives as long as the `harness` client's access token lifespan (5 minutes by default); a turn is capped at 8 minutes and the harness refreshes any token with less than 10 minutes left before a send. Give the `harness-generic-agent` client a lifespan of at least 20 minutes so a cached exchange stays usable. A token that still expires mid-turn is shown as "session expired, send again".
+**Token life.** Set the `harness` client's lifespan as in [5.1](#51-realm-settings) and the `harness-generic-agent` client's lifespan as in [5.3](#53-clients). A token that expires mid-turn is shown as "session expired, send again".
 
 ---
 
 ## 9. MCP servers and credential modes
 
-Every MCP server declares in Git which identity it runs as. The backend reads that declaration from the gateway's policies (the Access module): a backend whose policy has `extAuth` is `user` mode, one with `secretRef` is `agent` mode. You tell the harness the same thing in `HARNESS_GENERIC_MCP_SERVERS` (`credentialMode`) for the model-chat picker; the two must agree.
+Every MCP server declares in Git which identity it runs as. The backend infers connected-app `user` mode from `extAuth` and static `agent` mode from `secretRef`; a passthrough-only policy has no inferred credential mode. `HARNESS_GENERIC_MCP_SERVERS` also accepts `credentialMode` for the model-chat picker.
 
 | Mode | Who the server sees | Use for | Gateway policy has |
 | --- | --- | --- | --- |
 | **agent** (bot / service account) | The agent or a bot with one shared credential | Search APIs, clocks, read-only tools, anything with a team credential | `backend.auth.secretRef` |
-| **user, per-user passthrough** | The user, with the user's own **Keycloak** token | A server that trusts your Keycloak (verifies the JWT itself) | `backend.auth.passthrough: {}` |
+| **caller-token passthrough** | The user, with the user's own **Keycloak** token | A server that trusts your Keycloak (verifies the JWT itself) | `backend.auth.passthrough: {}` |
 | **user, per-user upstream key** | The user, with the user's **own key at the upstream app** | Apps with their own accounts: GitHub, Firefly III, Navidrome | `backend.extAuth.http` to the credential hook |
 
 All three also authorize on the user's roles: `mcp.<target>` (all tools) or `tool.<target>.<tool>` (one).
@@ -1094,9 +1159,9 @@ All three also authorize on the user's roles: `mcp.<target>` (all tools) or `too
 5. Offer it to model chats: add `{"id":"<target>","name":"…","credentialMode":"agent"}` to `HARNESS_GENERIC_MCP_SERVERS` and the target to `GENERIC_AGENT_ALLOWED_MCP_SERVERS`.
 6. Offer it to a Kagent agent: a `RemoteMCPServer` for `https://mcp-gw.example.com/mcp/<target>`. Mind the same-origin rule in [7.5](#75-teams-and-the-one-credential-per-origin-constraint).
 
-### 9.2 User mode with passthrough
+### 9.2 Caller-token passthrough
 
-The same as 9.1 but the policy has `backend.auth.passthrough: {}` instead of `secretRef`, so the server receives the caller's validated Keycloak token. Use it only for servers that verify that token themselves.
+Follow 9.1, skipping the Secret and replacing `secretRef` with `backend.auth.passthrough: {}`. The server receives the caller's validated Keycloak token; use this for servers that verify that token themselves. Omit `credentialMode` in the picker configuration and do not add a connected-app catalog entry. For a Kagent agent, use a passthrough `RemoteMCPServer` as in 9.3.
 
 ### 9.3 User mode with the user's own upstream key (the credential store)
 
@@ -1150,7 +1215,7 @@ apps:
       create a player and copy its API key.
     credentialType: TOKEN
     mcpServers: [subsonic-user]
-    test: { url: http://subsonic-mcp.media.svc:8080/whoami, accountField: username }
+    test: { url: http://subsonic-mcp.example-mcp.svc:8080/whoami, accountField: username }
   - id: github
     name: GitHub
     credentialType: OAUTH
@@ -1170,7 +1235,7 @@ apps:
 
 ### 9.5 Roles checklist when adding a server
 
-For `<target>`: backend, route and policy applied and `Accepted`/`Attached` (`kubectl get agentgatewaypolicy -A`); realm roles `mcp.<target>` (or `tool.<target>.<tool>`) created and mapped to groups; for agent clients that use it, role mappings on their service-account clients; for model chats, the entry in both allowlists; for user mode, the catalog entry. Check as a user: the server appears in the composer picker, a tool call succeeds, and an unconnected user gets the Connect prompt.
+For `<target>`: backend, route and policy applied and `Accepted`/`Attached` (`kubectl get agentgatewaypolicy -A`); realm roles `mcp.<target>` (or `tool.<target>.<tool>`) created and mapped to groups; for agent clients that use their own token, role mappings on their service-account clients; for model chats, the entry in both allowlists; for credential-hook servers, the catalog entry. Check as a user: the server appears in the composer picker and a tool call succeeds. With the credential hook, an unconnected user should get the Connect prompt.
 
 ---
 
@@ -1334,6 +1399,7 @@ See [6.8](#68-speech-routes-todot35). The operator-facing pieces to add when T35
 | Attachments | S3 bucket | Per your policy | Bytes live only in S3; metadata in Postgres. |
 | Usage | ClickHouse `harness_usage` | Optional | Derived from spans; see below. |
 | Agent definitions | Your gitops repository | It is Git | The source of truth. |
+| Agent runtime state | Kagent task store and Substrate snapshot storage | If you need to resume existing tasks | A Postgres backup of the harness does not include these; use the backup procedure for your Kagent and snapshot-store installations. |
 | Keys and secrets | Your secret store | **Yes, outside the cluster** | See 14.2. |
 
 ### 14.2 Keys: back up the ones you cannot regenerate
@@ -1350,8 +1416,8 @@ See [6.8](#68-speech-routes-todot35). The operator-facing pieces to add when T35
 Use continuous backup with point-in-time recovery. With CloudNativePG: an `ObjectStore` (barman cloud plugin or built-in barman) pointed at an S3 bucket, a `ScheduledBackup`, and WAL archiving through the `Cluster`'s plugin. In the example the database objects (`Cluster`, `Database`, `ObjectStore`, `ScheduledBackup` and the backup credentials) carry `kustomize.toolkit.fluxcd.io/prune: disabled`, so removing the app from Git never deletes the database. Do the same with your tooling.
 
 - **Restore** with CNPG's `bootstrap.recovery` into a new `Cluster`, repoint the `harness-postgres-app` Secret's `uri` (or the DSN) at it, then restart the api and worker. Migrations are idempotent. Test a restore into a scratch namespace before you rely on it.
-- A restored database with the **same** keys is fully functional. Sessions survive too, since they are rows and the cookie holds only an encrypted session id.
-- Retention of backups is the barman `retentionPolicy` of your `Cluster` (for example `30d`); keep it longer than you can afford to lose.
+- Sessions can survive a restore if the rows exist at the restored point, the cookie was retained, the restored tokens are still usable at Keycloak, and the same session key decrypts them.
+- Set a backup recovery window (for example `30d`) with `ObjectStore.spec.retentionPolicy` for the Barman Cloud plugin, or `Cluster.spec.backup.retentionPolicy` if using built-in Barman. Verify that both backups and the required WAL archives cover the window.
 
 ### 14.4 Retention in the app
 
@@ -1390,14 +1456,22 @@ Run these in order after the first deploy. Replace the host.
    curl -s -o /dev/null -w '%{http_code}\n' https://harness.example.com/api/auth/login   # 302 to Keycloak
    ```
 3. **Login.** Open the app, sign in, check the cookie `__Host-harness_session` (Secure, HttpOnly). A second user sees none of the first user's chats.
-4. **Gateway path with a token** (token from the device flow on a CLI client, or copy from an api request): the agent card returns 200 (`503` the NetworkPolicy, `401` the audience scope, `403` the agent role):
+4. **Optional gateway check.** With the CLI client from [5.3](#53-clients), obtain a token by device flow. Use a user with `agent.ai-agents.generic-agent` (or the role for the agent you are testing):
    ```sh
-   curl -s -H "Authorization: Bearer $TOKEN" https://a2a-gw.example.com/agents/ai-agents/<agent>/.well-known/agent-card.json | jq .name
+   KC=https://auth.example.com/realms/example/protocol/openid-connect
+   D=$(curl -fsS "$KC/auth/device" -d client_id=agentgateway-cli -d 'scope=openid agentgateway-audience')
+   printf '%s\n' "$D" | jq -r .verification_uri_complete   # open the URL and authorize before continuing
+   TOKEN=$(curl -fsS "$KC/token" -d client_id=agentgateway-cli \
+     -d grant_type=urn:ietf:params:oauth:grant-type:device_code \
+     --data-urlencode "device_code=$(printf '%s\n' "$D" | jq -r .device_code)" | jq -er .access_token)
+   curl -fsS -H "Authorization: Bearer $TOKEN" \
+     https://a2a-gw.example.com/agents/ai-agents/generic-agent/.well-known/agent-card.json | jq .name
    ```
+   Expect 200 (`503`: check the A2A NetworkPolicy; `401`: the audience scope; `403`: the agent role).
    More recipes (streaming turn, model, MCP, speech) are in the [AgentGateway README](../examples/agentgateway/README.md#try-each-route-type).
-5. **Agent chat.** Pick an agent, send "hello": the reply streams. Close the tab mid-run and reopen: the run finished.
-6. **Model chat.** Needs [section 8](#8-the-generic-chat-agent). Pick a model, chat. `token_exchange_failed` with "not within the token audience" means the audience mapper is missing.
-7. **Approval.** Ask an agent to do something behind `requireApproval`: the approval card appears and only the chat's owner can answer.
+5. **Model chat.** Needs [section 8](#8-the-generic-chat-agent). Pick a model, send "hello": the reply streams. A `token_exchange_failed` error with "not within the token audience" means the audience mapper is missing.
+6. **Agent chat** (if you deployed a catalog agent). Pick the agent, send "hello", close the tab mid-run and reopen to check that the run completed.
+7. **Approval** (if the agent has an approval-gated tool). Ask it to call that tool: the approval card appears and only the chat's owner can answer.
 8. **Optional features.** Connect an app and call a user-mode tool (the server lists under the picker; an unconnected user gets Connect). Attach a file. Test each notification channel. Open Profile → Usage after a few chats: numbers appear within about five minutes. Drive a test user past an overridden budget: "budget reached".
 
 ### 15.2 Decode a token when something is 401 or 403
@@ -1416,7 +1490,7 @@ You expect `aud` to contain `agentgateway`, `sub` present, the `agent.<ns>.<name
 
 ### 15.4 Key rotation
 
-- **`HARNESS_CREDENTIALS_KEY`**: set the new key, put the old one in `HARNESS_CREDENTIALS_KEY_OLD` (api and worker), roll out. Everything keeps working; the re-wrap job (every 6 h and at start) moves each record to the new key by re-wrapping only the data key and logs `credentials: records re-wrapped with the active key`. When `SELECT kek_id, count(*) FROM credentials GROUP BY 1` shows only the new key id, remove the old value.
+- **`HARNESS_CREDENTIALS_KEY`**: first deploy the new key on api and worker as a decrypt-only entry in `HARNESS_CREDENTIALS_KEY_OLD`. Once every replica can read both keys, deploy the new key as active and keep the previous active key in `HARNESS_CREDENTIALS_KEY_OLD`. The re-wrap job moves each record to the active key by re-wrapping only the data key. Once all replicas use the new active key and `SELECT kek_id, count(*) FROM credentials GROUP BY 1` shows only its key id, remove the old value.
 - **`HARNESS_SESSION_KEY`**: treat as **not rotatable in place**. The keyring labels everything it encrypts with the id `active`, so a retired key listed under another id in `HARNESS_SESSION_KEYS_OLD` does not decrypt data sealed under `active`. Changing the key signs every user out and makes stored webhook secrets unreadable; rotate each webhook secret afterwards. Test any rotation on a copy first. Tracked in [#85](https://github.com/mirceanton/a2a-harness/issues/85).
 - **`HARNESS_EXTAUTH_SECRET`**: change the Secret in the harness and in the gateway policies' `x-secret` in the same rollout; user-mode servers fail closed in between.
 - **OIDC client secret**: regenerate in Keycloak, update the Secret, roll api and worker.

@@ -258,9 +258,10 @@ Secrets summary:
 | `harness-oidc-secret` | Keycloak operator (auto) | `client-id`, `client-secret` |
 | `harness-secret` | ExternalSecret ← 1Password `Harness - Keys` | `SESSION_KEY` |
 
-Every `HARNESS_*` setting read through the shared loader also accepts a `_FILE` variant, except `HARNESS_CONFIG`, `HARNESS_AUTO_MIGRATE` and `HARNESS_BRANDING_DIR`, which are read directly (path to a file whose
-content is the value; trailing newlines trimmed; `_FILE` wins over the direct
-variable) — useful if you later move values into mounted secrets. The
+Settings read through the shared loader accept a `_FILE` variant: the path to
+a file whose content is the value. Trailing newlines are trimmed and `_FILE`
+wins over the direct value. `HARNESS_CONFIG`, `HARNESS_AUTO_MIGRATE` and
+`HARNESS_BRANDING_DIR` are read directly and have no `_FILE` variant. The
 reference manifests use `secretKeyRef` env instead, which is the home-ops
 norm.
 
