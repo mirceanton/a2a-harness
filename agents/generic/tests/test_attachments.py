@@ -267,6 +267,20 @@ async def test_pdf_without_text_is_unsupported(settings: Settings) -> None:
     assert "could not be read as a PDF" in (await normalize_message(broken, settings))[0].message
 
 
+async def test_encrypted_pdf_is_reported_as_password_protected(settings: Settings) -> None:
+    writer = PdfWriter()
+    writer.add_blank_page(200, 200)
+    writer.encrypt("secret", algorithm="RC4-128")  # no cryptography extra needed to write it
+    out = io.BytesIO()
+    writer.write(out)
+
+    msg = message(Part(raw=out.getvalue(), filename="locked.pdf", media_type="application/pdf"))
+    warnings = await normalize_message(msg, settings)
+
+    assert [w.code for w in warnings] == [ATTACHMENT_UNSUPPORTED]
+    assert "password-protected" in warnings[0].message
+
+
 async def test_unsupported_types_get_a_note_and_a_warning_each(settings: Settings) -> None:
     msg = message(
         Part(raw=b"PK\x03\x04", filename="a.zip", media_type="application/zip"),
