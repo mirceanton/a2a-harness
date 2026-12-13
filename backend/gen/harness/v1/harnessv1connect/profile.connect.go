@@ -45,6 +45,15 @@ const (
 	// ProfileServiceTestNotificationProcedure is the fully-qualified name of the ProfileService's
 	// TestNotification RPC.
 	ProfileServiceTestNotificationProcedure = "/harness.v1.ProfileService/TestNotification"
+	// ProfileServiceGetNotificationCapabilitiesProcedure is the fully-qualified name of the
+	// ProfileService's GetNotificationCapabilities RPC.
+	ProfileServiceGetNotificationCapabilitiesProcedure = "/harness.v1.ProfileService/GetNotificationCapabilities"
+	// ProfileServiceRegisterPushDeviceProcedure is the fully-qualified name of the ProfileService's
+	// RegisterPushDevice RPC.
+	ProfileServiceRegisterPushDeviceProcedure = "/harness.v1.ProfileService/RegisterPushDevice"
+	// ProfileServiceRemovePushDeviceProcedure is the fully-qualified name of the ProfileService's
+	// RemovePushDevice RPC.
+	ProfileServiceRemovePushDeviceProcedure = "/harness.v1.ProfileService/RemovePushDevice"
 	// ProfileServiceGetUsageProcedure is the fully-qualified name of the ProfileService's GetUsage RPC.
 	ProfileServiceGetUsageProcedure = "/harness.v1.ProfileService/GetUsage"
 	// ProfileServiceListAccessProcedure is the fully-qualified name of the ProfileService's ListAccess
@@ -58,6 +67,9 @@ type ProfileServiceClient interface {
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
 	TestNotification(context.Context, *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error)
+	GetNotificationCapabilities(context.Context, *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error)
+	RegisterPushDevice(context.Context, *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error)
+	RemovePushDevice(context.Context, *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error)
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	ListAccess(context.Context, *connect.Request[v1.ListAccessRequest]) (*connect.Response[v1.ListAccessResponse], error)
 }
@@ -97,6 +109,24 @@ func NewProfileServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(profileServiceMethods.ByName("TestNotification")),
 			connect.WithClientOptions(opts...),
 		),
+		getNotificationCapabilities: connect.NewClient[v1.GetNotificationCapabilitiesRequest, v1.GetNotificationCapabilitiesResponse](
+			httpClient,
+			baseURL+ProfileServiceGetNotificationCapabilitiesProcedure,
+			connect.WithSchema(profileServiceMethods.ByName("GetNotificationCapabilities")),
+			connect.WithClientOptions(opts...),
+		),
+		registerPushDevice: connect.NewClient[v1.RegisterPushDeviceRequest, v1.RegisterPushDeviceResponse](
+			httpClient,
+			baseURL+ProfileServiceRegisterPushDeviceProcedure,
+			connect.WithSchema(profileServiceMethods.ByName("RegisterPushDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		removePushDevice: connect.NewClient[v1.RemovePushDeviceRequest, v1.RemovePushDeviceResponse](
+			httpClient,
+			baseURL+ProfileServiceRemovePushDeviceProcedure,
+			connect.WithSchema(profileServiceMethods.ByName("RemovePushDevice")),
+			connect.WithClientOptions(opts...),
+		),
 		getUsage: connect.NewClient[v1.GetUsageRequest, v1.GetUsageResponse](
 			httpClient,
 			baseURL+ProfileServiceGetUsageProcedure,
@@ -114,12 +144,15 @@ func NewProfileServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // profileServiceClient implements ProfileServiceClient.
 type profileServiceClient struct {
-	getProfile       *connect.Client[v1.GetProfileRequest, v1.GetProfileResponse]
-	getSettings      *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
-	updateSettings   *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
-	testNotification *connect.Client[v1.TestNotificationRequest, v1.TestNotificationResponse]
-	getUsage         *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
-	listAccess       *connect.Client[v1.ListAccessRequest, v1.ListAccessResponse]
+	getProfile                  *connect.Client[v1.GetProfileRequest, v1.GetProfileResponse]
+	getSettings                 *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
+	updateSettings              *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
+	testNotification            *connect.Client[v1.TestNotificationRequest, v1.TestNotificationResponse]
+	getNotificationCapabilities *connect.Client[v1.GetNotificationCapabilitiesRequest, v1.GetNotificationCapabilitiesResponse]
+	registerPushDevice          *connect.Client[v1.RegisterPushDeviceRequest, v1.RegisterPushDeviceResponse]
+	removePushDevice            *connect.Client[v1.RemovePushDeviceRequest, v1.RemovePushDeviceResponse]
+	getUsage                    *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	listAccess                  *connect.Client[v1.ListAccessRequest, v1.ListAccessResponse]
 }
 
 // GetProfile calls harness.v1.ProfileService.GetProfile.
@@ -142,6 +175,21 @@ func (c *profileServiceClient) TestNotification(ctx context.Context, req *connec
 	return c.testNotification.CallUnary(ctx, req)
 }
 
+// GetNotificationCapabilities calls harness.v1.ProfileService.GetNotificationCapabilities.
+func (c *profileServiceClient) GetNotificationCapabilities(ctx context.Context, req *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error) {
+	return c.getNotificationCapabilities.CallUnary(ctx, req)
+}
+
+// RegisterPushDevice calls harness.v1.ProfileService.RegisterPushDevice.
+func (c *profileServiceClient) RegisterPushDevice(ctx context.Context, req *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error) {
+	return c.registerPushDevice.CallUnary(ctx, req)
+}
+
+// RemovePushDevice calls harness.v1.ProfileService.RemovePushDevice.
+func (c *profileServiceClient) RemovePushDevice(ctx context.Context, req *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error) {
+	return c.removePushDevice.CallUnary(ctx, req)
+}
+
 // GetUsage calls harness.v1.ProfileService.GetUsage.
 func (c *profileServiceClient) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return c.getUsage.CallUnary(ctx, req)
@@ -158,6 +206,9 @@ type ProfileServiceHandler interface {
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
 	TestNotification(context.Context, *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error)
+	GetNotificationCapabilities(context.Context, *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error)
+	RegisterPushDevice(context.Context, *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error)
+	RemovePushDevice(context.Context, *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error)
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	ListAccess(context.Context, *connect.Request[v1.ListAccessRequest]) (*connect.Response[v1.ListAccessResponse], error)
 }
@@ -193,6 +244,24 @@ func NewProfileServiceHandler(svc ProfileServiceHandler, opts ...connect.Handler
 		connect.WithSchema(profileServiceMethods.ByName("TestNotification")),
 		connect.WithHandlerOptions(opts...),
 	)
+	profileServiceGetNotificationCapabilitiesHandler := connect.NewUnaryHandler(
+		ProfileServiceGetNotificationCapabilitiesProcedure,
+		svc.GetNotificationCapabilities,
+		connect.WithSchema(profileServiceMethods.ByName("GetNotificationCapabilities")),
+		connect.WithHandlerOptions(opts...),
+	)
+	profileServiceRegisterPushDeviceHandler := connect.NewUnaryHandler(
+		ProfileServiceRegisterPushDeviceProcedure,
+		svc.RegisterPushDevice,
+		connect.WithSchema(profileServiceMethods.ByName("RegisterPushDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	profileServiceRemovePushDeviceHandler := connect.NewUnaryHandler(
+		ProfileServiceRemovePushDeviceProcedure,
+		svc.RemovePushDevice,
+		connect.WithSchema(profileServiceMethods.ByName("RemovePushDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
 	profileServiceGetUsageHandler := connect.NewUnaryHandler(
 		ProfileServiceGetUsageProcedure,
 		svc.GetUsage,
@@ -215,6 +284,12 @@ func NewProfileServiceHandler(svc ProfileServiceHandler, opts ...connect.Handler
 			profileServiceUpdateSettingsHandler.ServeHTTP(w, r)
 		case ProfileServiceTestNotificationProcedure:
 			profileServiceTestNotificationHandler.ServeHTTP(w, r)
+		case ProfileServiceGetNotificationCapabilitiesProcedure:
+			profileServiceGetNotificationCapabilitiesHandler.ServeHTTP(w, r)
+		case ProfileServiceRegisterPushDeviceProcedure:
+			profileServiceRegisterPushDeviceHandler.ServeHTTP(w, r)
+		case ProfileServiceRemovePushDeviceProcedure:
+			profileServiceRemovePushDeviceHandler.ServeHTTP(w, r)
 		case ProfileServiceGetUsageProcedure:
 			profileServiceGetUsageHandler.ServeHTTP(w, r)
 		case ProfileServiceListAccessProcedure:
@@ -242,6 +317,18 @@ func (UnimplementedProfileServiceHandler) UpdateSettings(context.Context, *conne
 
 func (UnimplementedProfileServiceHandler) TestNotification(context.Context, *connect.Request[v1.TestNotificationRequest]) (*connect.Response[v1.TestNotificationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.TestNotification is not implemented"))
+}
+
+func (UnimplementedProfileServiceHandler) GetNotificationCapabilities(context.Context, *connect.Request[v1.GetNotificationCapabilitiesRequest]) (*connect.Response[v1.GetNotificationCapabilitiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.GetNotificationCapabilities is not implemented"))
+}
+
+func (UnimplementedProfileServiceHandler) RegisterPushDevice(context.Context, *connect.Request[v1.RegisterPushDeviceRequest]) (*connect.Response[v1.RegisterPushDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.RegisterPushDevice is not implemented"))
+}
+
+func (UnimplementedProfileServiceHandler) RemovePushDevice(context.Context, *connect.Request[v1.RemovePushDeviceRequest]) (*connect.Response[v1.RemovePushDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ProfileService.RemovePushDevice is not implemented"))
 }
 
 func (UnimplementedProfileServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {

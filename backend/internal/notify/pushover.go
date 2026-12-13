@@ -71,7 +71,10 @@ func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	client := p.Client
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = &http.Client{
+			Timeout:       10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -79,8 +82,7 @@ func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var body struct {
-		Status int      `json:"status"`
-		Errors []string `json:"errors"`
+		Status int `json:"status"`
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	_ = json.Unmarshal(raw, &body)
@@ -88,9 +90,6 @@ func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 		return nil
 	}
 	err = fmt.Errorf("pushover returned HTTP %d", resp.StatusCode)
-	if len(body.Errors) > 0 {
-		err = fmt.Errorf("pushover returned HTTP %d: %s", resp.StatusCode, strings.Join(body.Errors, "; "))
-	}
 	// 5xx and 429 are retried; any other failure (including a 2xx without status 1) is a bad request.
 	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 		return err

@@ -127,10 +127,6 @@ func (s *Service) Update(ctx context.Context, userID uuid.UUID, in *harnessv1.Se
 	if err != nil {
 		return nil, err
 	}
-	channels, matrix, quiet, err := n.Encode()
-	if err != nil {
-		return nil, err
-	}
 	id := pgtype.UUID{Bytes: userID, Valid: true}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -160,6 +156,27 @@ func (s *Service) Update(ctx context.Context, userID uuid.UUID, in *harnessv1.Se
 		return nil, err
 	}
 	if err = q.SetUserPreferences(ctx, db.SetUserPreferencesParams{ID: id, Preferences: raw}); err != nil {
+		return nil, err
+	}
+	// SetUserPreferences locks the user row. Preserve a write-only key from the
+	// latest committed settings unless the caller supplied a replacement or cleared it.
+	push := n.Channels["pushover"]
+	if push.Destination == "" && !slices.ContainsFunc(in.Channels, func(c *harnessv1.ChannelSettings) bool {
+		return c.GetChannel() == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER && c.GetClearPushoverKey()
+	}) {
+		row, err := q.GetNotificationSettings(ctx, id)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		previous, err := notify.DecodeSettings(row.Channels, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		push.Destination = previous.Channels["pushover"].Destination
+		n.Channels["pushover"] = push
+	}
+	channels, matrix, quiet, err := n.Encode()
+	if err != nil {
 		return nil, err
 	}
 	if _, err = q.UpsertNotificationSettings(ctx, db.UpsertNotificationSettingsParams{UserID: id, Channels: channels, EventMatrix: matrix, QuietHours: quiet}); err != nil {
@@ -283,11 +300,11 @@ func validateNotifications(in *harnessv1.Settings) (notify.Settings, error) {
 
 func validateDestination(name string, c *harnessv1.ChannelSettings) error {
 	d := c.Destination
+	if c.ClearPushoverKey && (name != "pushover" || d != "") {
+		return invalid("clear Pushover key cannot be combined with a replacement")
+	}
 	switch {
 	case d == "":
-		if name == "email" && c.Enabled {
-			return invalid("email needs an address")
-		}
 	case name == "ntfy" && !topicShape.MatchString(d):
 		return invalid("ntfy topic may only contain letters, digits, - and _ (up to 64)")
 	case name == "pushover" && !pushoverKeyShape.MatchString(d):
@@ -314,8 +331,13 @@ func toProto(p prefs, n notify.Settings, connected []string) *harnessv1.Settings
 		if !stored {
 			c.Enabled = ch == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY
 		}
+		hasKey := name == "pushover" && c.Destination != ""
+		if name == "pushover" {
+			c.Destination = ""
+		}
 		out.Channels = append(out.Channels, &harnessv1.ChannelSettings{
 			Channel: ch, Enabled: c.Enabled, Destination: c.Destination, Connected: slices.Contains(connected, name),
+			HasPushoverKey: hasKey,
 		})
 	}
 	for _, event := range []harnessv1.NotificationEvent{

@@ -161,6 +161,15 @@ type NotificationSetting struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type PushDevice struct {
+	ID             pgtype.UUID `json:"id"`
+	UserID         pgtype.UUID `json:"user_id"`
+	Endpoint       string      `json:"endpoint"`
+	P256dh         string      `json:"p256dh"`
+	Auth           string      `json:"auth"`
+	VapidPublicKey string      `json:"vapid_public_key"`
+}
+
 type Run struct {
 	ID                 pgtype.UUID        `json:"id"`
 	AutomationID       pgtype.UUID        `json:"automation_id"`

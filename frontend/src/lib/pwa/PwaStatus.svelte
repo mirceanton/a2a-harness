@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { IOS_PUSH_HINT, isIOS, isStandalone } from "./install";
 
   const dismissKey = "harness:ios-install-dismissed";
   let online = $state(true);
@@ -8,16 +9,10 @@
 
   onMount(() => {
     const ua = navigator.userAgent;
-    const ios =
-      /iPad|iPhone|iPod/.test(ua) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const safari =
       /Version\/[\d.]+.*Safari\//.test(ua) &&
       !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      ("standalone" in navigator && navigator.standalone === true);
-    if (ios && safari && !standalone) {
+    if (isIOS() && safari && !isStandalone()) {
       try {
         showInstallHint = localStorage.getItem(dismissKey) !== "1";
       } catch {
@@ -84,8 +79,7 @@
     {#if showInstallHint}
       <div>
         <p>
-          To receive Web Push on iPhone or iPad, tap Share in Safari, then Add
-          to Home Screen. Open Harness from its Home Screen icon.
+          {IOS_PUSH_HINT}
         </p>
         <button type="button" onclick={dismiss}>Dismiss</button>
       </div>

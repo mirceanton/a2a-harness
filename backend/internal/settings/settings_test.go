@@ -122,7 +122,7 @@ func TestSaveAndLoadEverySetting(t *testing.T) {
 		for _, c := range got.Channels {
 			byChannel[c.Channel] = c
 		}
-		if c := byChannel[harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER]; !c.Enabled || c.Destination != "abcdefghijklmnopqrstuvwxyz0123" {
+		if c := byChannel[harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER]; !c.Enabled || c.Destination != "" || !c.HasPushoverKey {
 			t.Errorf("%s pushover: %v", name, c)
 		}
 		if c := byChannel[harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_EMAIL]; !c.Enabled || c.Destination != "me@example.com" || c.Connected {
@@ -200,17 +200,17 @@ func TestInvalidUpdatesAreRejectedAndNothingIsSaved(t *testing.T) {
 	}
 	ntfy := harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY
 	for name, mutate := range map[string]func(*harnessv1.Settings){
-		"theme":           func(s *harnessv1.Settings) { s.Theme = "neon" },
-		"density":         func(s *harnessv1.Settings) { s.Density = "tiny" },
-		"accent":          func(s *harnessv1.Settings) { s.AccentColor = "teal" },
-		"model":           func(s *harnessv1.Settings) { s.DefaultModelId = "not-allowed" },
-		"language":        func(s *harnessv1.Settings) { s.DictationLanguage = "xx" },
-		"language region": func(s *harnessv1.Settings) { s.DictationLanguage = "en_US" },
-		"voice":           func(s *harnessv1.Settings) { s.Voice = "darth" },
-		"ntfy topic":      func(s *harnessv1.Settings) { s.Channels[0].Destination = "a b/c" },
-		"pushover key":    func(s *harnessv1.Settings) { s.Channels[1].Destination = "short" },
-		"email":           func(s *harnessv1.Settings) { s.Channels[2].Destination = "not-an-address" },
-		"email required":  func(s *harnessv1.Settings) { s.Channels[2].Destination = "" },
+		"theme":                 func(s *harnessv1.Settings) { s.Theme = "neon" },
+		"density":               func(s *harnessv1.Settings) { s.Density = "tiny" },
+		"accent":                func(s *harnessv1.Settings) { s.AccentColor = "teal" },
+		"model":                 func(s *harnessv1.Settings) { s.DefaultModelId = "not-allowed" },
+		"language":              func(s *harnessv1.Settings) { s.DictationLanguage = "xx" },
+		"language region":       func(s *harnessv1.Settings) { s.DictationLanguage = "en_US" },
+		"voice":                 func(s *harnessv1.Settings) { s.Voice = "darth" },
+		"ntfy topic":            func(s *harnessv1.Settings) { s.Channels[0].Destination = "a b/c" },
+		"pushover key":          func(s *harnessv1.Settings) { s.Channels[1].Destination = "short" },
+		"email":                 func(s *harnessv1.Settings) { s.Channels[2].Destination = "not-an-address" },
+		"clear key and replace": func(s *harnessv1.Settings) { s.Channels[1].ClearPushoverKey = true },
 		"duplicate chan": func(s *harnessv1.Settings) {
 			s.Channels = append(s.Channels, &harnessv1.ChannelSettings{Channel: ntfy})
 		},
@@ -249,6 +249,50 @@ func TestInvalidUpdatesAreRejectedAndNothingIsSaved(t *testing.T) {
 	if got.Theme != "light" || got.DefaultModelId != "claude-b" {
 		t.Fatalf("a rejected update changed the stored settings: %+v", got)
 	}
+}
+
+func TestPushoverKeyIsWriteOnlyAndExplicitlyClearable(t *testing.T) {
+	svc, id, q := newService(t)
+	ctx := t.Context()
+	in := full()
+	key := in.Channels[1].Destination
+	check := func(settings *harnessv1.Settings, wantStored string) {
+		t.Helper()
+		if c := settings.Channels[1]; c.Destination != "" || c.HasPushoverKey != (wantStored != "") {
+			t.Fatal("settings did not redact the key or report its presence")
+		}
+		row, err := q.GetNotificationSettings(ctx, pgtype.UUID{Bytes: id, Valid: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := notify.DecodeSettings(row.Channels, row.EventMatrix, row.QuietHours)
+		if err != nil || got.Channels["pushover"].Destination != wantStored {
+			t.Fatal("stored Pushover key is incorrect")
+		}
+	}
+	saved, err := svc.Update(ctx, id, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(saved, key)
+	saved, err = svc.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(saved, key)
+	saved.Theme = "dark"
+	saved.Channels[2].Destination = "" // clearing the email override falls back to sign-in email
+	saved, err = svc.Update(ctx, id, saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(saved, key)
+	saved.Channels[1].ClearPushoverKey = true
+	saved, err = svc.Update(ctx, id, saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(saved, "")
 }
 
 func TestDisabledQuietHoursAreNotValidatedAndNoModelMeansNone(t *testing.T) {

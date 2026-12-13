@@ -372,14 +372,19 @@ func (x *NotificationRoute) GetChannels() []NotificationChannel {
 
 // ChannelSettings describes a notification destination and its status.
 type ChannelSettings struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Channel     NotificationChannel    `protobuf:"varint,1,opt,name=channel,proto3,enum=harness.v1.NotificationChannel" json:"channel,omitempty"`
-	Enabled     bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Destination string                 `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Channel NotificationChannel    `protobuf:"varint,1,opt,name=channel,proto3,enum=harness.v1.NotificationChannel" json:"channel,omitempty"`
+	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// For Pushover this is write-only; an empty value keeps the stored key.
+	Destination string `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
 	// Output-only connectivity state.
-	Connected     bool `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Connected bool `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
+	// Output-only: the user has stored a Pushover key.
+	HasPushoverKey bool `protobuf:"varint,5,opt,name=has_pushover_key,json=hasPushoverKey,proto3" json:"has_pushover_key,omitempty"`
+	// Input-only: remove the stored Pushover key.
+	ClearPushoverKey bool `protobuf:"varint,6,opt,name=clear_pushover_key,json=clearPushoverKey,proto3" json:"clear_pushover_key,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ChannelSettings) Reset() {
@@ -436,6 +441,20 @@ func (x *ChannelSettings) GetDestination() string {
 func (x *ChannelSettings) GetConnected() bool {
 	if x != nil {
 		return x.Connected
+	}
+	return false
+}
+
+func (x *ChannelSettings) GetHasPushoverKey() bool {
+	if x != nil {
+		return x.HasPushoverKey
+	}
+	return false
+}
+
+func (x *ChannelSettings) GetClearPushoverKey() bool {
+	if x != nil {
+		return x.ClearPushoverKey
 	}
 	return false
 }
@@ -897,6 +916,296 @@ func (x *TestNotificationResponse) GetMessage() string {
 	return ""
 }
 
+type GetNotificationCapabilitiesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optionally check whether this browser endpoint belongs to the caller.
+	PushEndpoint  string `protobuf:"bytes,1,opt,name=push_endpoint,json=pushEndpoint,proto3" json:"push_endpoint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetNotificationCapabilitiesRequest) Reset() {
+	*x = GetNotificationCapabilitiesRequest{}
+	mi := &file_harness_v1_profile_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetNotificationCapabilitiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetNotificationCapabilitiesRequest) ProtoMessage() {}
+
+func (x *GetNotificationCapabilitiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_profile_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetNotificationCapabilitiesRequest.ProtoReflect.Descriptor instead.
+func (*GetNotificationCapabilitiesRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetNotificationCapabilitiesRequest) GetPushEndpoint() string {
+	if x != nil {
+		return x.PushEndpoint
+	}
+	return ""
+}
+
+type GetNotificationCapabilitiesResponse struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	AvailableChannels    []NotificationChannel  `protobuf:"varint,1,rep,packed,name=available_channels,json=availableChannels,proto3,enum=harness.v1.NotificationChannel" json:"available_channels,omitempty"`
+	VapidPublicKey       string                 `protobuf:"bytes,2,opt,name=vapid_public_key,json=vapidPublicKey,proto3" json:"vapid_public_key,omitempty"`
+	PushDeviceRegistered bool                   `protobuf:"varint,3,opt,name=push_device_registered,json=pushDeviceRegistered,proto3" json:"push_device_registered,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *GetNotificationCapabilitiesResponse) Reset() {
+	*x = GetNotificationCapabilitiesResponse{}
+	mi := &file_harness_v1_profile_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetNotificationCapabilitiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetNotificationCapabilitiesResponse) ProtoMessage() {}
+
+func (x *GetNotificationCapabilitiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_profile_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetNotificationCapabilitiesResponse.ProtoReflect.Descriptor instead.
+func (*GetNotificationCapabilitiesResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetNotificationCapabilitiesResponse) GetAvailableChannels() []NotificationChannel {
+	if x != nil {
+		return x.AvailableChannels
+	}
+	return nil
+}
+
+func (x *GetNotificationCapabilitiesResponse) GetVapidPublicKey() string {
+	if x != nil {
+		return x.VapidPublicKey
+	}
+	return ""
+}
+
+func (x *GetNotificationCapabilitiesResponse) GetPushDeviceRegistered() bool {
+	if x != nil {
+		return x.PushDeviceRegistered
+	}
+	return false
+}
+
+type RegisterPushDeviceRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Endpoint string                 `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	P256Dh   string                 `protobuf:"bytes,2,opt,name=p256dh,proto3" json:"p256dh,omitempty"`
+	Auth     string                 `protobuf:"bytes,3,opt,name=auth,proto3" json:"auth,omitempty"`
+	// Must match the server key, so queued notifications use the right key.
+	VapidPublicKey string `protobuf:"bytes,4,opt,name=vapid_public_key,json=vapidPublicKey,proto3" json:"vapid_public_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RegisterPushDeviceRequest) Reset() {
+	*x = RegisterPushDeviceRequest{}
+	mi := &file_harness_v1_profile_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterPushDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterPushDeviceRequest) ProtoMessage() {}
+
+func (x *RegisterPushDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_profile_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterPushDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RegisterPushDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RegisterPushDeviceRequest) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *RegisterPushDeviceRequest) GetP256Dh() string {
+	if x != nil {
+		return x.P256Dh
+	}
+	return ""
+}
+
+func (x *RegisterPushDeviceRequest) GetAuth() string {
+	if x != nil {
+		return x.Auth
+	}
+	return ""
+}
+
+func (x *RegisterPushDeviceRequest) GetVapidPublicKey() string {
+	if x != nil {
+		return x.VapidPublicKey
+	}
+	return ""
+}
+
+type RegisterPushDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterPushDeviceResponse) Reset() {
+	*x = RegisterPushDeviceResponse{}
+	mi := &file_harness_v1_profile_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterPushDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterPushDeviceResponse) ProtoMessage() {}
+
+func (x *RegisterPushDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_profile_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterPushDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RegisterPushDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{15}
+}
+
+type RemovePushDeviceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Endpoint      string                 `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemovePushDeviceRequest) Reset() {
+	*x = RemovePushDeviceRequest{}
+	mi := &file_harness_v1_profile_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemovePushDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemovePushDeviceRequest) ProtoMessage() {}
+
+func (x *RemovePushDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_profile_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemovePushDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RemovePushDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RemovePushDeviceRequest) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+type RemovePushDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemovePushDeviceResponse) Reset() {
+	*x = RemovePushDeviceResponse{}
+	mi := &file_harness_v1_profile_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemovePushDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemovePushDeviceResponse) ProtoMessage() {}
+
+func (x *RemovePushDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_profile_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemovePushDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RemovePushDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{17}
+}
+
 // UsageTotals contains output-only aggregate token, request, chat, and cost data.
 type UsageTotals struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
@@ -913,7 +1222,7 @@ type UsageTotals struct {
 
 func (x *UsageTotals) Reset() {
 	*x = UsageTotals{}
-	mi := &file_harness_v1_profile_proto_msgTypes[12]
+	mi := &file_harness_v1_profile_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -925,7 +1234,7 @@ func (x *UsageTotals) String() string {
 func (*UsageTotals) ProtoMessage() {}
 
 func (x *UsageTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[12]
+	mi := &file_harness_v1_profile_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -938,7 +1247,7 @@ func (x *UsageTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageTotals.ProtoReflect.Descriptor instead.
 func (*UsageTotals) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{12}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UsageTotals) GetInputTokens() int64 {
@@ -994,7 +1303,7 @@ type UsageDay struct {
 
 func (x *UsageDay) Reset() {
 	*x = UsageDay{}
-	mi := &file_harness_v1_profile_proto_msgTypes[13]
+	mi := &file_harness_v1_profile_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1006,7 +1315,7 @@ func (x *UsageDay) String() string {
 func (*UsageDay) ProtoMessage() {}
 
 func (x *UsageDay) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[13]
+	mi := &file_harness_v1_profile_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1019,7 +1328,7 @@ func (x *UsageDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageDay.ProtoReflect.Descriptor instead.
 func (*UsageDay) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{13}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UsageDay) GetDate() string {
@@ -1048,7 +1357,7 @@ type UsageBreakdown struct {
 
 func (x *UsageBreakdown) Reset() {
 	*x = UsageBreakdown{}
-	mi := &file_harness_v1_profile_proto_msgTypes[14]
+	mi := &file_harness_v1_profile_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1060,7 +1369,7 @@ func (x *UsageBreakdown) String() string {
 func (*UsageBreakdown) ProtoMessage() {}
 
 func (x *UsageBreakdown) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[14]
+	mi := &file_harness_v1_profile_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1073,7 +1382,7 @@ func (x *UsageBreakdown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageBreakdown.ProtoReflect.Descriptor instead.
 func (*UsageBreakdown) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{14}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UsageBreakdown) GetId() string {
@@ -1109,7 +1418,7 @@ type GetUsageRequest struct {
 
 func (x *GetUsageRequest) Reset() {
 	*x = GetUsageRequest{}
-	mi := &file_harness_v1_profile_proto_msgTypes[15]
+	mi := &file_harness_v1_profile_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1121,7 +1430,7 @@ func (x *GetUsageRequest) String() string {
 func (*GetUsageRequest) ProtoMessage() {}
 
 func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[15]
+	mi := &file_harness_v1_profile_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1134,7 +1443,7 @@ func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetUsageRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{15}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetUsageRequest) GetStartTime() *timestamppb.Timestamp {
@@ -1172,7 +1481,7 @@ type GetUsageResponse struct {
 
 func (x *GetUsageResponse) Reset() {
 	*x = GetUsageResponse{}
-	mi := &file_harness_v1_profile_proto_msgTypes[16]
+	mi := &file_harness_v1_profile_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1184,7 +1493,7 @@ func (x *GetUsageResponse) String() string {
 func (*GetUsageResponse) ProtoMessage() {}
 
 func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[16]
+	mi := &file_harness_v1_profile_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1197,7 +1506,7 @@ func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetUsageResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{16}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetUsageResponse) GetTotals() *UsageTotals {
@@ -1257,7 +1566,7 @@ type AccessEntry struct {
 
 func (x *AccessEntry) Reset() {
 	*x = AccessEntry{}
-	mi := &file_harness_v1_profile_proto_msgTypes[17]
+	mi := &file_harness_v1_profile_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1578,7 @@ func (x *AccessEntry) String() string {
 func (*AccessEntry) ProtoMessage() {}
 
 func (x *AccessEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[17]
+	mi := &file_harness_v1_profile_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1591,7 @@ func (x *AccessEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessEntry.ProtoReflect.Descriptor instead.
 func (*AccessEntry) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{17}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AccessEntry) GetKind() AccessKind {
@@ -1360,7 +1669,7 @@ type ListAccessRequest struct {
 
 func (x *ListAccessRequest) Reset() {
 	*x = ListAccessRequest{}
-	mi := &file_harness_v1_profile_proto_msgTypes[18]
+	mi := &file_harness_v1_profile_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1372,7 +1681,7 @@ func (x *ListAccessRequest) String() string {
 func (*ListAccessRequest) ProtoMessage() {}
 
 func (x *ListAccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[18]
+	mi := &file_harness_v1_profile_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1385,7 +1694,7 @@ func (x *ListAccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessRequest.ProtoReflect.Descriptor instead.
 func (*ListAccessRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{18}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListAccessRequest) GetKind() AccessKind {
@@ -1421,7 +1730,7 @@ type ListAccessResponse struct {
 
 func (x *ListAccessResponse) Reset() {
 	*x = ListAccessResponse{}
-	mi := &file_harness_v1_profile_proto_msgTypes[19]
+	mi := &file_harness_v1_profile_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1433,7 +1742,7 @@ func (x *ListAccessResponse) String() string {
 func (*ListAccessResponse) ProtoMessage() {}
 
 func (x *ListAccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_profile_proto_msgTypes[19]
+	mi := &file_harness_v1_profile_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1446,7 +1755,7 @@ func (x *ListAccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessResponse.ProtoReflect.Descriptor instead.
 func (*ListAccessResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_profile_proto_rawDescGZIP(), []int{19}
+	return file_harness_v1_profile_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListAccessResponse) GetEntries() []*AccessEntry {
@@ -1487,12 +1796,14 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\bis_admin\x18\a \x01(\bR\aisAdmin\"\x85\x01\n" +
 	"\x11NotificationRoute\x123\n" +
 	"\x05event\x18\x01 \x01(\x0e2\x1d.harness.v1.NotificationEventR\x05event\x12;\n" +
-	"\bchannels\x18\x02 \x03(\x0e2\x1f.harness.v1.NotificationChannelR\bchannels\"\xa6\x01\n" +
+	"\bchannels\x18\x02 \x03(\x0e2\x1f.harness.v1.NotificationChannelR\bchannels\"\xfe\x01\n" +
 	"\x0fChannelSettings\x129\n" +
 	"\achannel\x18\x01 \x01(\x0e2\x1f.harness.v1.NotificationChannelR\achannel\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12 \n" +
 	"\vdestination\x18\x03 \x01(\tR\vdestination\x12\x1c\n" +
-	"\tconnected\x18\x04 \x01(\bR\tconnected\"k\n" +
+	"\tconnected\x18\x04 \x01(\bR\tconnected\x12(\n" +
+	"\x10has_pushover_key\x18\x05 \x01(\bR\x0ehasPushoverKey\x12,\n" +
+	"\x12clear_pushover_key\x18\x06 \x01(\bR\x10clearPushoverKey\"k\n" +
 	"\n" +
 	"QuietHours\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x14\n" +
@@ -1524,7 +1835,22 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\achannel\x18\x01 \x01(\x0e2\x1f.harness.v1.NotificationChannelR\achannel\"H\n" +
 	"\x18TestNotificationResponse\x12\x12\n" +
 	"\x04sent\x18\x01 \x01(\bR\x04sent\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\xba\x01\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"I\n" +
+	"\"GetNotificationCapabilitiesRequest\x12#\n" +
+	"\rpush_endpoint\x18\x01 \x01(\tR\fpushEndpoint\"\xd5\x01\n" +
+	"#GetNotificationCapabilitiesResponse\x12N\n" +
+	"\x12available_channels\x18\x01 \x03(\x0e2\x1f.harness.v1.NotificationChannelR\x11availableChannels\x12(\n" +
+	"\x10vapid_public_key\x18\x02 \x01(\tR\x0evapidPublicKey\x124\n" +
+	"\x16push_device_registered\x18\x03 \x01(\bR\x14pushDeviceRegistered\"\x8d\x01\n" +
+	"\x19RegisterPushDeviceRequest\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
+	"\x06p256dh\x18\x02 \x01(\tR\x06p256dh\x12\x12\n" +
+	"\x04auth\x18\x03 \x01(\tR\x04auth\x12(\n" +
+	"\x10vapid_public_key\x18\x04 \x01(\tR\x0evapidPublicKey\"\x1c\n" +
+	"\x1aRegisterPushDeviceResponse\"5\n" +
+	"\x17RemovePushDeviceRequest\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\"\x1a\n" +
+	"\x18RemovePushDeviceResponse\"\xba\x01\n" +
 	"\vUsageTotals\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x03R\foutputTokens\x12\x12\n" +
@@ -1589,13 +1915,16 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\x17ACCESS_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ACCESS_KIND_MODEL\x10\x01\x12\x1a\n" +
 	"\x16ACCESS_KIND_MCP_SERVER\x10\x02\x12\x15\n" +
-	"\x11ACCESS_KIND_AGENT\x10\x032\xf9\x03\n" +
+	"\x11ACCESS_KIND_AGENT\x10\x032\xbd\x06\n" +
 	"\x0eProfileService\x12K\n" +
 	"\n" +
 	"GetProfile\x12\x1d.harness.v1.GetProfileRequest\x1a\x1e.harness.v1.GetProfileResponse\x12N\n" +
 	"\vGetSettings\x12\x1e.harness.v1.GetSettingsRequest\x1a\x1f.harness.v1.GetSettingsResponse\x12W\n" +
 	"\x0eUpdateSettings\x12!.harness.v1.UpdateSettingsRequest\x1a\".harness.v1.UpdateSettingsResponse\x12]\n" +
-	"\x10TestNotification\x12#.harness.v1.TestNotificationRequest\x1a$.harness.v1.TestNotificationResponse\x12E\n" +
+	"\x10TestNotification\x12#.harness.v1.TestNotificationRequest\x1a$.harness.v1.TestNotificationResponse\x12~\n" +
+	"\x1bGetNotificationCapabilities\x12..harness.v1.GetNotificationCapabilitiesRequest\x1a/.harness.v1.GetNotificationCapabilitiesResponse\x12c\n" +
+	"\x12RegisterPushDevice\x12%.harness.v1.RegisterPushDeviceRequest\x1a&.harness.v1.RegisterPushDeviceResponse\x12]\n" +
+	"\x10RemovePushDevice\x12#.harness.v1.RemovePushDeviceRequest\x1a$.harness.v1.RemovePushDeviceResponse\x12E\n" +
 	"\bGetUsage\x12\x1b.harness.v1.GetUsageRequest\x1a\x1c.harness.v1.GetUsageResponse\x12K\n" +
 	"\n" +
 	"ListAccess\x12\x1d.harness.v1.ListAccessRequest\x1a\x1e.harness.v1.ListAccessResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
@@ -1613,35 +1942,41 @@ func file_harness_v1_profile_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_v1_profile_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_harness_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_harness_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_harness_v1_profile_proto_goTypes = []any{
-	(NotificationChannel)(0),         // 0: harness.v1.NotificationChannel
-	(NotificationEvent)(0),           // 1: harness.v1.NotificationEvent
-	(AccessKind)(0),                  // 2: harness.v1.AccessKind
-	(*GetProfileRequest)(nil),        // 3: harness.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),       // 4: harness.v1.GetProfileResponse
-	(*NotificationRoute)(nil),        // 5: harness.v1.NotificationRoute
-	(*ChannelSettings)(nil),          // 6: harness.v1.ChannelSettings
-	(*QuietHours)(nil),               // 7: harness.v1.QuietHours
-	(*Settings)(nil),                 // 8: harness.v1.Settings
-	(*GetSettingsRequest)(nil),       // 9: harness.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),      // 10: harness.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),    // 11: harness.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),   // 12: harness.v1.UpdateSettingsResponse
-	(*TestNotificationRequest)(nil),  // 13: harness.v1.TestNotificationRequest
-	(*TestNotificationResponse)(nil), // 14: harness.v1.TestNotificationResponse
-	(*UsageTotals)(nil),              // 15: harness.v1.UsageTotals
-	(*UsageDay)(nil),                 // 16: harness.v1.UsageDay
-	(*UsageBreakdown)(nil),           // 17: harness.v1.UsageBreakdown
-	(*GetUsageRequest)(nil),          // 18: harness.v1.GetUsageRequest
-	(*GetUsageResponse)(nil),         // 19: harness.v1.GetUsageResponse
-	(*AccessEntry)(nil),              // 20: harness.v1.AccessEntry
-	(*ListAccessRequest)(nil),        // 21: harness.v1.ListAccessRequest
-	(*ListAccessResponse)(nil),       // 22: harness.v1.ListAccessResponse
-	(*timestamppb.Timestamp)(nil),    // 23: google.protobuf.Timestamp
-	(*Model)(nil),                    // 24: harness.v1.Model
-	(*McpServer)(nil),                // 25: harness.v1.McpServer
-	(*Agent)(nil),                    // 26: harness.v1.Agent
+	(NotificationChannel)(0),                    // 0: harness.v1.NotificationChannel
+	(NotificationEvent)(0),                      // 1: harness.v1.NotificationEvent
+	(AccessKind)(0),                             // 2: harness.v1.AccessKind
+	(*GetProfileRequest)(nil),                   // 3: harness.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),                  // 4: harness.v1.GetProfileResponse
+	(*NotificationRoute)(nil),                   // 5: harness.v1.NotificationRoute
+	(*ChannelSettings)(nil),                     // 6: harness.v1.ChannelSettings
+	(*QuietHours)(nil),                          // 7: harness.v1.QuietHours
+	(*Settings)(nil),                            // 8: harness.v1.Settings
+	(*GetSettingsRequest)(nil),                  // 9: harness.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),                 // 10: harness.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),               // 11: harness.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),              // 12: harness.v1.UpdateSettingsResponse
+	(*TestNotificationRequest)(nil),             // 13: harness.v1.TestNotificationRequest
+	(*TestNotificationResponse)(nil),            // 14: harness.v1.TestNotificationResponse
+	(*GetNotificationCapabilitiesRequest)(nil),  // 15: harness.v1.GetNotificationCapabilitiesRequest
+	(*GetNotificationCapabilitiesResponse)(nil), // 16: harness.v1.GetNotificationCapabilitiesResponse
+	(*RegisterPushDeviceRequest)(nil),           // 17: harness.v1.RegisterPushDeviceRequest
+	(*RegisterPushDeviceResponse)(nil),          // 18: harness.v1.RegisterPushDeviceResponse
+	(*RemovePushDeviceRequest)(nil),             // 19: harness.v1.RemovePushDeviceRequest
+	(*RemovePushDeviceResponse)(nil),            // 20: harness.v1.RemovePushDeviceResponse
+	(*UsageTotals)(nil),                         // 21: harness.v1.UsageTotals
+	(*UsageDay)(nil),                            // 22: harness.v1.UsageDay
+	(*UsageBreakdown)(nil),                      // 23: harness.v1.UsageBreakdown
+	(*GetUsageRequest)(nil),                     // 24: harness.v1.GetUsageRequest
+	(*GetUsageResponse)(nil),                    // 25: harness.v1.GetUsageResponse
+	(*AccessEntry)(nil),                         // 26: harness.v1.AccessEntry
+	(*ListAccessRequest)(nil),                   // 27: harness.v1.ListAccessRequest
+	(*ListAccessResponse)(nil),                  // 28: harness.v1.ListAccessResponse
+	(*timestamppb.Timestamp)(nil),               // 29: google.protobuf.Timestamp
+	(*Model)(nil),                               // 30: harness.v1.Model
+	(*McpServer)(nil),                           // 31: harness.v1.McpServer
+	(*Agent)(nil),                               // 32: harness.v1.Agent
 }
 var file_harness_v1_profile_proto_depIdxs = []int32{
 	1,  // 0: harness.v1.NotificationRoute.event:type_name -> harness.v1.NotificationEvent
@@ -1654,38 +1989,45 @@ var file_harness_v1_profile_proto_depIdxs = []int32{
 	8,  // 7: harness.v1.UpdateSettingsRequest.settings:type_name -> harness.v1.Settings
 	8,  // 8: harness.v1.UpdateSettingsResponse.settings:type_name -> harness.v1.Settings
 	0,  // 9: harness.v1.TestNotificationRequest.channel:type_name -> harness.v1.NotificationChannel
-	15, // 10: harness.v1.UsageDay.totals:type_name -> harness.v1.UsageTotals
-	15, // 11: harness.v1.UsageBreakdown.totals:type_name -> harness.v1.UsageTotals
-	23, // 12: harness.v1.GetUsageRequest.start_time:type_name -> google.protobuf.Timestamp
-	23, // 13: harness.v1.GetUsageRequest.end_time:type_name -> google.protobuf.Timestamp
-	15, // 14: harness.v1.GetUsageResponse.totals:type_name -> harness.v1.UsageTotals
-	16, // 15: harness.v1.GetUsageResponse.activity:type_name -> harness.v1.UsageDay
-	17, // 16: harness.v1.GetUsageResponse.by_model:type_name -> harness.v1.UsageBreakdown
-	17, // 17: harness.v1.GetUsageResponse.by_agent:type_name -> harness.v1.UsageBreakdown
-	17, // 18: harness.v1.GetUsageResponse.most_used_agent:type_name -> harness.v1.UsageBreakdown
-	2,  // 19: harness.v1.AccessEntry.kind:type_name -> harness.v1.AccessKind
-	24, // 20: harness.v1.AccessEntry.model:type_name -> harness.v1.Model
-	25, // 21: harness.v1.AccessEntry.mcp_server:type_name -> harness.v1.McpServer
-	26, // 22: harness.v1.AccessEntry.agent:type_name -> harness.v1.Agent
-	2,  // 23: harness.v1.ListAccessRequest.kind:type_name -> harness.v1.AccessKind
-	20, // 24: harness.v1.ListAccessResponse.entries:type_name -> harness.v1.AccessEntry
-	3,  // 25: harness.v1.ProfileService.GetProfile:input_type -> harness.v1.GetProfileRequest
-	9,  // 26: harness.v1.ProfileService.GetSettings:input_type -> harness.v1.GetSettingsRequest
-	11, // 27: harness.v1.ProfileService.UpdateSettings:input_type -> harness.v1.UpdateSettingsRequest
-	13, // 28: harness.v1.ProfileService.TestNotification:input_type -> harness.v1.TestNotificationRequest
-	18, // 29: harness.v1.ProfileService.GetUsage:input_type -> harness.v1.GetUsageRequest
-	21, // 30: harness.v1.ProfileService.ListAccess:input_type -> harness.v1.ListAccessRequest
-	4,  // 31: harness.v1.ProfileService.GetProfile:output_type -> harness.v1.GetProfileResponse
-	10, // 32: harness.v1.ProfileService.GetSettings:output_type -> harness.v1.GetSettingsResponse
-	12, // 33: harness.v1.ProfileService.UpdateSettings:output_type -> harness.v1.UpdateSettingsResponse
-	14, // 34: harness.v1.ProfileService.TestNotification:output_type -> harness.v1.TestNotificationResponse
-	19, // 35: harness.v1.ProfileService.GetUsage:output_type -> harness.v1.GetUsageResponse
-	22, // 36: harness.v1.ProfileService.ListAccess:output_type -> harness.v1.ListAccessResponse
-	31, // [31:37] is the sub-list for method output_type
-	25, // [25:31] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	0,  // 10: harness.v1.GetNotificationCapabilitiesResponse.available_channels:type_name -> harness.v1.NotificationChannel
+	21, // 11: harness.v1.UsageDay.totals:type_name -> harness.v1.UsageTotals
+	21, // 12: harness.v1.UsageBreakdown.totals:type_name -> harness.v1.UsageTotals
+	29, // 13: harness.v1.GetUsageRequest.start_time:type_name -> google.protobuf.Timestamp
+	29, // 14: harness.v1.GetUsageRequest.end_time:type_name -> google.protobuf.Timestamp
+	21, // 15: harness.v1.GetUsageResponse.totals:type_name -> harness.v1.UsageTotals
+	22, // 16: harness.v1.GetUsageResponse.activity:type_name -> harness.v1.UsageDay
+	23, // 17: harness.v1.GetUsageResponse.by_model:type_name -> harness.v1.UsageBreakdown
+	23, // 18: harness.v1.GetUsageResponse.by_agent:type_name -> harness.v1.UsageBreakdown
+	23, // 19: harness.v1.GetUsageResponse.most_used_agent:type_name -> harness.v1.UsageBreakdown
+	2,  // 20: harness.v1.AccessEntry.kind:type_name -> harness.v1.AccessKind
+	30, // 21: harness.v1.AccessEntry.model:type_name -> harness.v1.Model
+	31, // 22: harness.v1.AccessEntry.mcp_server:type_name -> harness.v1.McpServer
+	32, // 23: harness.v1.AccessEntry.agent:type_name -> harness.v1.Agent
+	2,  // 24: harness.v1.ListAccessRequest.kind:type_name -> harness.v1.AccessKind
+	26, // 25: harness.v1.ListAccessResponse.entries:type_name -> harness.v1.AccessEntry
+	3,  // 26: harness.v1.ProfileService.GetProfile:input_type -> harness.v1.GetProfileRequest
+	9,  // 27: harness.v1.ProfileService.GetSettings:input_type -> harness.v1.GetSettingsRequest
+	11, // 28: harness.v1.ProfileService.UpdateSettings:input_type -> harness.v1.UpdateSettingsRequest
+	13, // 29: harness.v1.ProfileService.TestNotification:input_type -> harness.v1.TestNotificationRequest
+	15, // 30: harness.v1.ProfileService.GetNotificationCapabilities:input_type -> harness.v1.GetNotificationCapabilitiesRequest
+	17, // 31: harness.v1.ProfileService.RegisterPushDevice:input_type -> harness.v1.RegisterPushDeviceRequest
+	19, // 32: harness.v1.ProfileService.RemovePushDevice:input_type -> harness.v1.RemovePushDeviceRequest
+	24, // 33: harness.v1.ProfileService.GetUsage:input_type -> harness.v1.GetUsageRequest
+	27, // 34: harness.v1.ProfileService.ListAccess:input_type -> harness.v1.ListAccessRequest
+	4,  // 35: harness.v1.ProfileService.GetProfile:output_type -> harness.v1.GetProfileResponse
+	10, // 36: harness.v1.ProfileService.GetSettings:output_type -> harness.v1.GetSettingsResponse
+	12, // 37: harness.v1.ProfileService.UpdateSettings:output_type -> harness.v1.UpdateSettingsResponse
+	14, // 38: harness.v1.ProfileService.TestNotification:output_type -> harness.v1.TestNotificationResponse
+	16, // 39: harness.v1.ProfileService.GetNotificationCapabilities:output_type -> harness.v1.GetNotificationCapabilitiesResponse
+	18, // 40: harness.v1.ProfileService.RegisterPushDevice:output_type -> harness.v1.RegisterPushDeviceResponse
+	20, // 41: harness.v1.ProfileService.RemovePushDevice:output_type -> harness.v1.RemovePushDeviceResponse
+	25, // 42: harness.v1.ProfileService.GetUsage:output_type -> harness.v1.GetUsageResponse
+	28, // 43: harness.v1.ProfileService.ListAccess:output_type -> harness.v1.ListAccessResponse
+	35, // [35:44] is the sub-list for method output_type
+	26, // [26:35] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_profile_proto_init() }
@@ -1700,7 +2042,7 @@ func file_harness_v1_profile_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_profile_proto_rawDesc), len(file_harness_v1_profile_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   20,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -3,12 +3,13 @@ package notify
 import (
 	"context"
 	"errors"
-	"github.com/mirceanton/a2a-harness/backend/internal/app"
-	"github.com/mirceanton/a2a-harness/backend/internal/config"
-	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/mirceanton/a2a-harness/backend/internal/app"
+	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/worker"
 )
 
 type Module struct{ Service *Service }
@@ -73,11 +74,24 @@ func (m *Module) Register(_ context.Context, d app.Deps, _ *app.Registry) error 
 	s.jobs = d.Jobs
 	s.defaultTopic = topic
 	s.publicURL = strings.TrimRight(origin, "/")
-	s.channels = map[string]Channel{"ntfy": &Ntfy{Server: server, Token: token, Username: username, Password: password}}
+	s.channels = make(map[string]Channel)
+	if server != "" {
+		s.channels["ntfy"] = &Ntfy{Server: server, Token: token, Username: username, Password: password}
+	}
 	if pushoverToken != "" {
 		s.channels["pushover"] = &Pushover{Token: pushoverToken}
 		s.defaultPushoverKey = pushoverKey
 		s.pushoverForAll = forAll
+	}
+	email, err := smtpConfig(get)
+	if err != nil {
+		return err
+	}
+	if email != nil {
+		s.channels["email"] = email
+	}
+	if s.push, err = pushConfig(get); err != nil {
+		return err
 	}
 	worker.RegisterWorker(d.Jobs, &deliveryWorker{service: s})
 	return nil

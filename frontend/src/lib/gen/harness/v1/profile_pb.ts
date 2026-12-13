@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/profile.proto.
  */
 export const file_harness_v1_profile: GenFile = /*@__PURE__*/
-  fileDesc("ChhoYXJuZXNzL3YxL3Byb2ZpbGUucHJvdG8SCmhhcm5lc3MudjEiEwoRR2V0UHJvZmlsZVJlcXVlc3QijQEKEkdldFByb2ZpbGVSZXNwb25zZRIUCgxkaXNwbGF5X25hbWUYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSDQoFcmVhbG0YBCABKAkSDQoFcm9sZXMYBSADKAkSEAoIaW5pdGlhbHMYBiABKAkSEAoIaXNfYWRtaW4YByABKAgidAoRTm90aWZpY2F0aW9uUm91dGUSLAoFZXZlbnQYASABKA4yHS5oYXJuZXNzLnYxLk5vdGlmaWNhdGlvbkV2ZW50EjEKCGNoYW5uZWxzGAIgAygOMh8uaGFybmVzcy52MS5Ob3RpZmljYXRpb25DaGFubmVsInwKD0NoYW5uZWxTZXR0aW5ncxIwCgdjaGFubmVsGAEgASgOMh8uaGFybmVzcy52MS5Ob3RpZmljYXRpb25DaGFubmVsEg8KB2VuYWJsZWQYAiABKAgSEwoLZGVzdGluYXRpb24YAyABKAkSEQoJY29ubmVjdGVkGAQgASgIIkwKClF1aWV0SG91cnMSDwoHZW5hYmxlZBgBIAEoCBINCgVzdGFydBgCIAEoCRILCgNlbmQYAyABKAkSEQoJdGltZV96b25lGAQgASgJIrECCghTZXR0aW5ncxINCgV0aGVtZRgBIAEoCRIUCgxhY2NlbnRfY29sb3IYAiABKAkSDwoHZGVuc2l0eRgDIAEoCRIYChBkZWZhdWx0X21vZGVsX2lkGAQgASgJEhoKEmRpY3RhdGlvbl9sYW5ndWFnZRgFIAEoCRINCgV2b2ljZRgGIAEoCRISCgpyZWFkX2Fsb3VkGAcgASgIEi0KCGNoYW5uZWxzGAggAygLMhsuaGFybmVzcy52MS5DaGFubmVsU2V0dGluZ3MSOgoTbm90aWZpY2F0aW9uX3JvdXRlcxgJIAMoCzIdLmhhcm5lc3MudjEuTm90aWZpY2F0aW9uUm91dGUSKwoLcXVpZXRfaG91cnMYCiABKAsyFi5oYXJuZXNzLnYxLlF1aWV0SG91cnMiFAoSR2V0U2V0dGluZ3NSZXF1ZXN0Ij0KE0dldFNldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5oYXJuZXNzLnYxLlNldHRpbmdzIj8KFVVwZGF0ZVNldHRpbmdzUmVxdWVzdBImCghzZXR0aW5ncxgBIAEoCzIULmhhcm5lc3MudjEuU2V0dGluZ3MiQAoWVXBkYXRlU2V0dGluZ3NSZXNwb25zZRImCghzZXR0aW5ncxgBIAEoCzIULmhhcm5lc3MudjEuU2V0dGluZ3MiSwoXVGVzdE5vdGlmaWNhdGlvblJlcXVlc3QSMAoHY2hhbm5lbBgBIAEoDjIfLmhhcm5lc3MudjEuTm90aWZpY2F0aW9uQ2hhbm5lbCI5ChhUZXN0Tm90aWZpY2F0aW9uUmVzcG9uc2USDAoEc2VudBgBIAEoCBIPCgdtZXNzYWdlGAIgASgJIn0KC1VzYWdlVG90YWxzEhQKDGlucHV0X3Rva2VucxgBIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAIgASgDEgwKBGNvc3QYAyABKAESEAoIcmVxdWVzdHMYBCABKAMSDQoFY2hhdHMYBSABKAMSEgoKYWdlbnRfcnVucxgGIAEoAyJBCghVc2FnZURheRIMCgRkYXRlGAEgASgJEicKBnRvdGFscxgCIAEoCzIXLmhhcm5lc3MudjEuVXNhZ2VUb3RhbHMiWwoOVXNhZ2VCcmVha2Rvd24SCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEicKBnRvdGFscxgDIAEoCzIXLmhhcm5lc3MudjEuVXNhZ2VUb3RhbHMihgEKD0dldFVzYWdlUmVxdWVzdBIuCgpzdGFydF90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNYWN0aXZpdHlfeWVhchgDIAEoBSL0AQoQR2V0VXNhZ2VSZXNwb25zZRInCgZ0b3RhbHMYASABKAsyFy5oYXJuZXNzLnYxLlVzYWdlVG90YWxzEiYKCGFjdGl2aXR5GAIgAygLMhQuaGFybmVzcy52MS5Vc2FnZURheRIsCghieV9tb2RlbBgDIAMoCzIaLmhhcm5lc3MudjEuVXNhZ2VCcmVha2Rvd24SLAoIYnlfYWdlbnQYBCADKAsyGi5oYXJuZXNzLnYxLlVzYWdlQnJlYWtkb3duEjMKD21vc3RfdXNlZF9hZ2VudBgFIAEoCzIaLmhhcm5lc3MudjEuVXNhZ2VCcmVha2Rvd24ikwIKC0FjY2Vzc0VudHJ5EiQKBGtpbmQYASABKA4yFi5oYXJuZXNzLnYxLkFjY2Vzc0tpbmQSCgoCaWQYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEhYKDmdyYW50aW5nX3JvbGVzGAQgAygJEiAKBW1vZGVsGAUgASgLMhEuaGFybmVzcy52MS5Nb2RlbBIpCgptY3Bfc2VydmVyGAYgASgLMhUuaGFybmVzcy52MS5NY3BTZXJ2ZXISIAoFYWdlbnQYByABKAsyES5oYXJuZXNzLnYxLkFnZW50EhYKDnVua25vd25fcmVhc29uGAggASgJEh0KFXVuYXZhaWxhYmxlX21vZGVsX2lkcxgJIAMoCSJgChFMaXN0QWNjZXNzUmVxdWVzdBIkCgRraW5kGAEgASgOMhYuaGFybmVzcy52MS5BY2Nlc3NLaW5kEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJImYKEkxpc3RBY2Nlc3NSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcuaGFybmVzcy52MS5BY2Nlc3NFbnRyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSDQoFcm9sZXMYAyADKAkqwAEKE05vdGlmaWNhdGlvbkNoYW5uZWwSJAogTk9USUZJQ0FUSU9OX0NIQU5ORUxfVU5TUEVDSUZJRUQQABIdChlOT1RJRklDQVRJT05fQ0hBTk5FTF9OVEZZEAESIQodTk9USUZJQ0FUSU9OX0NIQU5ORUxfUFVTSE9WRVIQAhIeChpOT1RJRklDQVRJT05fQ0hBTk5FTF9FTUFJTBADEiEKHU5PVElGSUNBVElPTl9DSEFOTkVMX1dFQl9QVVNIEAQq7gEKEU5vdGlmaWNhdGlvbkV2ZW50EiIKHk5PVElGSUNBVElPTl9FVkVOVF9VTlNQRUNJRklFRBAAEiYKIk5PVElGSUNBVElPTl9FVkVOVF9BUFBST1ZBTF9ORUVERUQQARIhCh1OT1RJRklDQVRJT05fRVZFTlRfUlVOX0ZBSUxFRBACEiMKH05PVElGSUNBVElPTl9FVkVOVF9SVU5fRklOSVNIRUQQAxIgChxOT1RJRklDQVRJT05fRVZFTlRfUFJfTUVSR0VEEAQSIwofTk9USUZJQ0FUSU9OX0VWRU5UX1dFRUtMWV9VU0FHRRAFKnMKCkFjY2Vzc0tpbmQSGwoXQUNDRVNTX0tJTkRfVU5TUEVDSUZJRUQQABIVChFBQ0NFU1NfS0lORF9NT0RFTBABEhoKFkFDQ0VTU19LSU5EX01DUF9TRVJWRVIQAhIVChFBQ0NFU1NfS0lORF9BR0VOVBADMvkDCg5Qcm9maWxlU2VydmljZRJLCgpHZXRQcm9maWxlEh0uaGFybmVzcy52MS5HZXRQcm9maWxlUmVxdWVzdBoeLmhhcm5lc3MudjEuR2V0UHJvZmlsZVJlc3BvbnNlEk4KC0dldFNldHRpbmdzEh4uaGFybmVzcy52MS5HZXRTZXR0aW5nc1JlcXVlc3QaHy5oYXJuZXNzLnYxLkdldFNldHRpbmdzUmVzcG9uc2USVwoOVXBkYXRlU2V0dGluZ3MSIS5oYXJuZXNzLnYxLlVwZGF0ZVNldHRpbmdzUmVxdWVzdBoiLmhhcm5lc3MudjEuVXBkYXRlU2V0dGluZ3NSZXNwb25zZRJdChBUZXN0Tm90aWZpY2F0aW9uEiMuaGFybmVzcy52MS5UZXN0Tm90aWZpY2F0aW9uUmVxdWVzdBokLmhhcm5lc3MudjEuVGVzdE5vdGlmaWNhdGlvblJlc3BvbnNlEkUKCEdldFVzYWdlEhsuaGFybmVzcy52MS5HZXRVc2FnZVJlcXVlc3QaHC5oYXJuZXNzLnYxLkdldFVzYWdlUmVzcG9uc2USSwoKTGlzdEFjY2VzcxIdLmhhcm5lc3MudjEuTGlzdEFjY2Vzc1JlcXVlc3QaHi5oYXJuZXNzLnYxLkxpc3RBY2Nlc3NSZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_harness_v1_agent]);
+  fileDesc("ChhoYXJuZXNzL3YxL3Byb2ZpbGUucHJvdG8SCmhhcm5lc3MudjEiEwoRR2V0UHJvZmlsZVJlcXVlc3QijQEKEkdldFByb2ZpbGVSZXNwb25zZRIUCgxkaXNwbGF5X25hbWUYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSDQoFcmVhbG0YBCABKAkSDQoFcm9sZXMYBSADKAkSEAoIaW5pdGlhbHMYBiABKAkSEAoIaXNfYWRtaW4YByABKAgidAoRTm90aWZpY2F0aW9uUm91dGUSLAoFZXZlbnQYASABKA4yHS5oYXJuZXNzLnYxLk5vdGlmaWNhdGlvbkV2ZW50EjEKCGNoYW5uZWxzGAIgAygOMh8uaGFybmVzcy52MS5Ob3RpZmljYXRpb25DaGFubmVsIrIBCg9DaGFubmVsU2V0dGluZ3MSMAoHY2hhbm5lbBgBIAEoDjIfLmhhcm5lc3MudjEuTm90aWZpY2F0aW9uQ2hhbm5lbBIPCgdlbmFibGVkGAIgASgIEhMKC2Rlc3RpbmF0aW9uGAMgASgJEhEKCWNvbm5lY3RlZBgEIAEoCBIYChBoYXNfcHVzaG92ZXJfa2V5GAUgASgIEhoKEmNsZWFyX3B1c2hvdmVyX2tleRgGIAEoCCJMCgpRdWlldEhvdXJzEg8KB2VuYWJsZWQYASABKAgSDQoFc3RhcnQYAiABKAkSCwoDZW5kGAMgASgJEhEKCXRpbWVfem9uZRgEIAEoCSKxAgoIU2V0dGluZ3MSDQoFdGhlbWUYASABKAkSFAoMYWNjZW50X2NvbG9yGAIgASgJEg8KB2RlbnNpdHkYAyABKAkSGAoQZGVmYXVsdF9tb2RlbF9pZBgEIAEoCRIaChJkaWN0YXRpb25fbGFuZ3VhZ2UYBSABKAkSDQoFdm9pY2UYBiABKAkSEgoKcmVhZF9hbG91ZBgHIAEoCBItCghjaGFubmVscxgIIAMoCzIbLmhhcm5lc3MudjEuQ2hhbm5lbFNldHRpbmdzEjoKE25vdGlmaWNhdGlvbl9yb3V0ZXMYCSADKAsyHS5oYXJuZXNzLnYxLk5vdGlmaWNhdGlvblJvdXRlEisKC3F1aWV0X2hvdXJzGAogASgLMhYuaGFybmVzcy52MS5RdWlldEhvdXJzIhQKEkdldFNldHRpbmdzUmVxdWVzdCI9ChNHZXRTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQuaGFybmVzcy52MS5TZXR0aW5ncyI/ChVVcGRhdGVTZXR0aW5nc1JlcXVlc3QSJgoIc2V0dGluZ3MYASABKAsyFC5oYXJuZXNzLnYxLlNldHRpbmdzIkAKFlVwZGF0ZVNldHRpbmdzUmVzcG9uc2USJgoIc2V0dGluZ3MYASABKAsyFC5oYXJuZXNzLnYxLlNldHRpbmdzIksKF1Rlc3ROb3RpZmljYXRpb25SZXF1ZXN0EjAKB2NoYW5uZWwYASABKA4yHy5oYXJuZXNzLnYxLk5vdGlmaWNhdGlvbkNoYW5uZWwiOQoYVGVzdE5vdGlmaWNhdGlvblJlc3BvbnNlEgwKBHNlbnQYASABKAgSDwoHbWVzc2FnZRgCIAEoCSI7CiJHZXROb3RpZmljYXRpb25DYXBhYmlsaXRpZXNSZXF1ZXN0EhUKDXB1c2hfZW5kcG9pbnQYASABKAkinAEKI0dldE5vdGlmaWNhdGlvbkNhcGFiaWxpdGllc1Jlc3BvbnNlEjsKEmF2YWlsYWJsZV9jaGFubmVscxgBIAMoDjIfLmhhcm5lc3MudjEuTm90aWZpY2F0aW9uQ2hhbm5lbBIYChB2YXBpZF9wdWJsaWNfa2V5GAIgASgJEh4KFnB1c2hfZGV2aWNlX3JlZ2lzdGVyZWQYAyABKAgiZQoZUmVnaXN0ZXJQdXNoRGV2aWNlUmVxdWVzdBIQCghlbmRwb2ludBgBIAEoCRIOCgZwMjU2ZGgYAiABKAkSDAoEYXV0aBgDIAEoCRIYChB2YXBpZF9wdWJsaWNfa2V5GAQgASgJIhwKGlJlZ2lzdGVyUHVzaERldmljZVJlc3BvbnNlIisKF1JlbW92ZVB1c2hEZXZpY2VSZXF1ZXN0EhAKCGVuZHBvaW50GAEgASgJIhoKGFJlbW92ZVB1c2hEZXZpY2VSZXNwb25zZSJ9CgtVc2FnZVRvdGFscxIUCgxpbnB1dF90b2tlbnMYASABKAMSFQoNb3V0cHV0X3Rva2VucxgCIAEoAxIMCgRjb3N0GAMgASgBEhAKCHJlcXVlc3RzGAQgASgDEg0KBWNoYXRzGAUgASgDEhIKCmFnZW50X3J1bnMYBiABKAMiQQoIVXNhZ2VEYXkSDAoEZGF0ZRgBIAEoCRInCgZ0b3RhbHMYAiABKAsyFy5oYXJuZXNzLnYxLlVzYWdlVG90YWxzIlsKDlVzYWdlQnJlYWtkb3duEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRInCgZ0b3RhbHMYAyABKAsyFy5oYXJuZXNzLnYxLlVzYWdlVG90YWxzIoYBCg9HZXRVc2FnZVJlcXVlc3QSLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWFjdGl2aXR5X3llYXIYAyABKAUi9AEKEEdldFVzYWdlUmVzcG9uc2USJwoGdG90YWxzGAEgASgLMhcuaGFybmVzcy52MS5Vc2FnZVRvdGFscxImCghhY3Rpdml0eRgCIAMoCzIULmhhcm5lc3MudjEuVXNhZ2VEYXkSLAoIYnlfbW9kZWwYAyADKAsyGi5oYXJuZXNzLnYxLlVzYWdlQnJlYWtkb3duEiwKCGJ5X2FnZW50GAQgAygLMhouaGFybmVzcy52MS5Vc2FnZUJyZWFrZG93bhIzCg9tb3N0X3VzZWRfYWdlbnQYBSABKAsyGi5oYXJuZXNzLnYxLlVzYWdlQnJlYWtkb3duIpMCCgtBY2Nlc3NFbnRyeRIkCgRraW5kGAEgASgOMhYuaGFybmVzcy52MS5BY2Nlc3NLaW5kEgoKAmlkGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIWCg5ncmFudGluZ19yb2xlcxgEIAMoCRIgCgVtb2RlbBgFIAEoCzIRLmhhcm5lc3MudjEuTW9kZWwSKQoKbWNwX3NlcnZlchgGIAEoCzIVLmhhcm5lc3MudjEuTWNwU2VydmVyEiAKBWFnZW50GAcgASgLMhEuaGFybmVzcy52MS5BZ2VudBIWCg51bmtub3duX3JlYXNvbhgIIAEoCRIdChV1bmF2YWlsYWJsZV9tb2RlbF9pZHMYCSADKAkiYAoRTGlzdEFjY2Vzc1JlcXVlc3QSJAoEa2luZBgBIAEoDjIWLmhhcm5lc3MudjEuQWNjZXNzS2luZBIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJmChJMaXN0QWNjZXNzUmVzcG9uc2USKAoHZW50cmllcxgBIAMoCzIXLmhhcm5lc3MudjEuQWNjZXNzRW50cnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEg0KBXJvbGVzGAMgAygJKsABChNOb3RpZmljYXRpb25DaGFubmVsEiQKIE5PVElGSUNBVElPTl9DSEFOTkVMX1VOU1BFQ0lGSUVEEAASHQoZTk9USUZJQ0FUSU9OX0NIQU5ORUxfTlRGWRABEiEKHU5PVElGSUNBVElPTl9DSEFOTkVMX1BVU0hPVkVSEAISHgoaTk9USUZJQ0FUSU9OX0NIQU5ORUxfRU1BSUwQAxIhCh1OT1RJRklDQVRJT05fQ0hBTk5FTF9XRUJfUFVTSBAEKu4BChFOb3RpZmljYXRpb25FdmVudBIiCh5OT1RJRklDQVRJT05fRVZFTlRfVU5TUEVDSUZJRUQQABImCiJOT1RJRklDQVRJT05fRVZFTlRfQVBQUk9WQUxfTkVFREVEEAESIQodTk9USUZJQ0FUSU9OX0VWRU5UX1JVTl9GQUlMRUQQAhIjCh9OT1RJRklDQVRJT05fRVZFTlRfUlVOX0ZJTklTSEVEEAMSIAocTk9USUZJQ0FUSU9OX0VWRU5UX1BSX01FUkdFRBAEEiMKH05PVElGSUNBVElPTl9FVkVOVF9XRUVLTFlfVVNBR0UQBSpzCgpBY2Nlc3NLaW5kEhsKF0FDQ0VTU19LSU5EX1VOU1BFQ0lGSUVEEAASFQoRQUNDRVNTX0tJTkRfTU9ERUwQARIaChZBQ0NFU1NfS0lORF9NQ1BfU0VSVkVSEAISFQoRQUNDRVNTX0tJTkRfQUdFTlQQAzK9BgoOUHJvZmlsZVNlcnZpY2USSwoKR2V0UHJvZmlsZRIdLmhhcm5lc3MudjEuR2V0UHJvZmlsZVJlcXVlc3QaHi5oYXJuZXNzLnYxLkdldFByb2ZpbGVSZXNwb25zZRJOCgtHZXRTZXR0aW5ncxIeLmhhcm5lc3MudjEuR2V0U2V0dGluZ3NSZXF1ZXN0Gh8uaGFybmVzcy52MS5HZXRTZXR0aW5nc1Jlc3BvbnNlElcKDlVwZGF0ZVNldHRpbmdzEiEuaGFybmVzcy52MS5VcGRhdGVTZXR0aW5nc1JlcXVlc3QaIi5oYXJuZXNzLnYxLlVwZGF0ZVNldHRpbmdzUmVzcG9uc2USXQoQVGVzdE5vdGlmaWNhdGlvbhIjLmhhcm5lc3MudjEuVGVzdE5vdGlmaWNhdGlvblJlcXVlc3QaJC5oYXJuZXNzLnYxLlRlc3ROb3RpZmljYXRpb25SZXNwb25zZRJ+ChtHZXROb3RpZmljYXRpb25DYXBhYmlsaXRpZXMSLi5oYXJuZXNzLnYxLkdldE5vdGlmaWNhdGlvbkNhcGFiaWxpdGllc1JlcXVlc3QaLy5oYXJuZXNzLnYxLkdldE5vdGlmaWNhdGlvbkNhcGFiaWxpdGllc1Jlc3BvbnNlEmMKElJlZ2lzdGVyUHVzaERldmljZRIlLmhhcm5lc3MudjEuUmVnaXN0ZXJQdXNoRGV2aWNlUmVxdWVzdBomLmhhcm5lc3MudjEuUmVnaXN0ZXJQdXNoRGV2aWNlUmVzcG9uc2USXQoQUmVtb3ZlUHVzaERldmljZRIjLmhhcm5lc3MudjEuUmVtb3ZlUHVzaERldmljZVJlcXVlc3QaJC5oYXJuZXNzLnYxLlJlbW92ZVB1c2hEZXZpY2VSZXNwb25zZRJFCghHZXRVc2FnZRIbLmhhcm5lc3MudjEuR2V0VXNhZ2VSZXF1ZXN0GhwuaGFybmVzcy52MS5HZXRVc2FnZVJlc3BvbnNlEksKCkxpc3RBY2Nlc3MSHS5oYXJuZXNzLnYxLkxpc3RBY2Nlc3NSZXF1ZXN0Gh4uaGFybmVzcy52MS5MaXN0QWNjZXNzUmVzcG9uc2VCRFpCZ2l0aHViLmNvbS9taXJjZWFudG9uL2EyYS1oYXJuZXNzL2JhY2tlbmQvZ2VuL2hhcm5lc3MvdjE7aGFybmVzc3YxYgZwcm90bzM", [file_google_protobuf_timestamp, file_harness_v1_agent]);
 
 /**
  * GetProfileRequest requests the signed-in user's identity.
@@ -121,6 +121,8 @@ export type ChannelSettings = Message<"harness.v1.ChannelSettings"> & {
   enabled: boolean;
 
   /**
+   * For Pushover this is write-only; an empty value keeps the stored key.
+   *
    * @generated from field: string destination = 3;
    */
   destination: string;
@@ -131,6 +133,20 @@ export type ChannelSettings = Message<"harness.v1.ChannelSettings"> & {
    * @generated from field: bool connected = 4;
    */
   connected: boolean;
+
+  /**
+   * Output-only: the user has stored a Pushover key.
+   *
+   * @generated from field: bool has_pushover_key = 5;
+   */
+  hasPushoverKey: boolean;
+
+  /**
+   * Input-only: remove the stored Pushover key.
+   *
+   * @generated from field: bool clear_pushover_key = 6;
+   */
+  clearPushoverKey: boolean;
 };
 
 /**
@@ -356,6 +372,129 @@ export const TestNotificationResponseSchema: GenMessage<TestNotificationResponse
   messageDesc(file_harness_v1_profile, 11);
 
 /**
+ * @generated from message harness.v1.GetNotificationCapabilitiesRequest
+ */
+export type GetNotificationCapabilitiesRequest = Message<"harness.v1.GetNotificationCapabilitiesRequest"> & {
+  /**
+   * Optionally check whether this browser endpoint belongs to the caller.
+   *
+   * @generated from field: string push_endpoint = 1;
+   */
+  pushEndpoint: string;
+};
+
+/**
+ * Describes the message harness.v1.GetNotificationCapabilitiesRequest.
+ * Use `create(GetNotificationCapabilitiesRequestSchema)` to create a new message.
+ */
+export const GetNotificationCapabilitiesRequestSchema: GenMessage<GetNotificationCapabilitiesRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_profile, 12);
+
+/**
+ * @generated from message harness.v1.GetNotificationCapabilitiesResponse
+ */
+export type GetNotificationCapabilitiesResponse = Message<"harness.v1.GetNotificationCapabilitiesResponse"> & {
+  /**
+   * @generated from field: repeated harness.v1.NotificationChannel available_channels = 1;
+   */
+  availableChannels: NotificationChannel[];
+
+  /**
+   * @generated from field: string vapid_public_key = 2;
+   */
+  vapidPublicKey: string;
+
+  /**
+   * @generated from field: bool push_device_registered = 3;
+   */
+  pushDeviceRegistered: boolean;
+};
+
+/**
+ * Describes the message harness.v1.GetNotificationCapabilitiesResponse.
+ * Use `create(GetNotificationCapabilitiesResponseSchema)` to create a new message.
+ */
+export const GetNotificationCapabilitiesResponseSchema: GenMessage<GetNotificationCapabilitiesResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_profile, 13);
+
+/**
+ * @generated from message harness.v1.RegisterPushDeviceRequest
+ */
+export type RegisterPushDeviceRequest = Message<"harness.v1.RegisterPushDeviceRequest"> & {
+  /**
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+
+  /**
+   * @generated from field: string p256dh = 2;
+   */
+  p256dh: string;
+
+  /**
+   * @generated from field: string auth = 3;
+   */
+  auth: string;
+
+  /**
+   * Must match the server key, so queued notifications use the right key.
+   *
+   * @generated from field: string vapid_public_key = 4;
+   */
+  vapidPublicKey: string;
+};
+
+/**
+ * Describes the message harness.v1.RegisterPushDeviceRequest.
+ * Use `create(RegisterPushDeviceRequestSchema)` to create a new message.
+ */
+export const RegisterPushDeviceRequestSchema: GenMessage<RegisterPushDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_profile, 14);
+
+/**
+ * @generated from message harness.v1.RegisterPushDeviceResponse
+ */
+export type RegisterPushDeviceResponse = Message<"harness.v1.RegisterPushDeviceResponse"> & {
+};
+
+/**
+ * Describes the message harness.v1.RegisterPushDeviceResponse.
+ * Use `create(RegisterPushDeviceResponseSchema)` to create a new message.
+ */
+export const RegisterPushDeviceResponseSchema: GenMessage<RegisterPushDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_profile, 15);
+
+/**
+ * @generated from message harness.v1.RemovePushDeviceRequest
+ */
+export type RemovePushDeviceRequest = Message<"harness.v1.RemovePushDeviceRequest"> & {
+  /**
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+};
+
+/**
+ * Describes the message harness.v1.RemovePushDeviceRequest.
+ * Use `create(RemovePushDeviceRequestSchema)` to create a new message.
+ */
+export const RemovePushDeviceRequestSchema: GenMessage<RemovePushDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_profile, 16);
+
+/**
+ * @generated from message harness.v1.RemovePushDeviceResponse
+ */
+export type RemovePushDeviceResponse = Message<"harness.v1.RemovePushDeviceResponse"> & {
+};
+
+/**
+ * Describes the message harness.v1.RemovePushDeviceResponse.
+ * Use `create(RemovePushDeviceResponseSchema)` to create a new message.
+ */
+export const RemovePushDeviceResponseSchema: GenMessage<RemovePushDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_profile, 17);
+
+/**
  * UsageTotals contains output-only aggregate token, request, chat, and cost data.
  *
  * @generated from message harness.v1.UsageTotals
@@ -399,7 +538,7 @@ export type UsageTotals = Message<"harness.v1.UsageTotals"> & {
  * Use `create(UsageTotalsSchema)` to create a new message.
  */
 export const UsageTotalsSchema: GenMessage<UsageTotals> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 12);
+  messageDesc(file_harness_v1_profile, 18);
 
 /**
  * UsageDay aggregates usage for an ISO calendar date.
@@ -423,7 +562,7 @@ export type UsageDay = Message<"harness.v1.UsageDay"> & {
  * Use `create(UsageDaySchema)` to create a new message.
  */
 export const UsageDaySchema: GenMessage<UsageDay> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 13);
+  messageDesc(file_harness_v1_profile, 19);
 
 /**
  * UsageBreakdown aggregates usage for a model or agent.
@@ -452,7 +591,7 @@ export type UsageBreakdown = Message<"harness.v1.UsageBreakdown"> & {
  * Use `create(UsageBreakdownSchema)` to create a new message.
  */
 export const UsageBreakdownSchema: GenMessage<UsageBreakdown> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 14);
+  messageDesc(file_harness_v1_profile, 20);
 
 /**
  * GetUsageRequest selects a reporting interval and activity grid year.
@@ -481,7 +620,7 @@ export type GetUsageRequest = Message<"harness.v1.GetUsageRequest"> & {
  * Use `create(GetUsageRequestSchema)` to create a new message.
  */
 export const GetUsageRequestSchema: GenMessage<GetUsageRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 15);
+  messageDesc(file_harness_v1_profile, 21);
 
 /**
  * GetUsageResponse returns aggregates for the signed-in user.
@@ -520,7 +659,7 @@ export type GetUsageResponse = Message<"harness.v1.GetUsageResponse"> & {
  * Use `create(GetUsageResponseSchema)` to create a new message.
  */
 export const GetUsageResponseSchema: GenMessage<GetUsageResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 16);
+  messageDesc(file_harness_v1_profile, 22);
 
 /**
  * AccessEntry describes one output-only policy-derived grant.
@@ -585,7 +724,7 @@ export type AccessEntry = Message<"harness.v1.AccessEntry"> & {
  * Use `create(AccessEntrySchema)` to create a new message.
  */
 export const AccessEntrySchema: GenMessage<AccessEntry> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 17);
+  messageDesc(file_harness_v1_profile, 23);
 
 /**
  * ListAccessRequest selects a page and optional resource kind.
@@ -614,7 +753,7 @@ export type ListAccessRequest = Message<"harness.v1.ListAccessRequest"> & {
  * Use `create(ListAccessRequestSchema)` to create a new message.
  */
 export const ListAccessRequestSchema: GenMessage<ListAccessRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 18);
+  messageDesc(file_harness_v1_profile, 24);
 
 /**
  * ListAccessResponse returns grants and the caller's roles.
@@ -643,7 +782,7 @@ export type ListAccessResponse = Message<"harness.v1.ListAccessResponse"> & {
  * Use `create(ListAccessResponseSchema)` to create a new message.
  */
 export const ListAccessResponseSchema: GenMessage<ListAccessResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_profile, 19);
+  messageDesc(file_harness_v1_profile, 25);
 
 /**
  * @generated from enum harness.v1.NotificationChannel
@@ -788,6 +927,30 @@ export const ProfileService: GenService<{
     methodKind: "unary";
     input: typeof TestNotificationRequestSchema;
     output: typeof TestNotificationResponseSchema;
+  },
+  /**
+   * @generated from rpc harness.v1.ProfileService.GetNotificationCapabilities
+   */
+  getNotificationCapabilities: {
+    methodKind: "unary";
+    input: typeof GetNotificationCapabilitiesRequestSchema;
+    output: typeof GetNotificationCapabilitiesResponseSchema;
+  },
+  /**
+   * @generated from rpc harness.v1.ProfileService.RegisterPushDevice
+   */
+  registerPushDevice: {
+    methodKind: "unary";
+    input: typeof RegisterPushDeviceRequestSchema;
+    output: typeof RegisterPushDeviceResponseSchema;
+  },
+  /**
+   * @generated from rpc harness.v1.ProfileService.RemovePushDevice
+   */
+  removePushDevice: {
+    methodKind: "unary";
+    input: typeof RemovePushDeviceRequestSchema;
+    output: typeof RemovePushDeviceResponseSchema;
   },
   /**
    * @generated from rpc harness.v1.ProfileService.GetUsage
