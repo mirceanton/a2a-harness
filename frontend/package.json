@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "2.11.0",
-    "@eslint/js": "^9.39.0",
+    "@eslint/js": "^10.0.0",
     "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.50.0",
@@ -27,7 +27,7 @@
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "^26.0.0",
     "@vite-pwa/sveltekit": "^2.0.6",
-    "eslint": "^9.39.0",
+    "eslint": "^10.0.0",
     "eslint-plugin-svelte": "^3.14.0",
     "globals": "^17.0.0",
     "jsdom": "^31.2.0",
