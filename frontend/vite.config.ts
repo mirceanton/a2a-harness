@@ -1,8 +1,9 @@
 import { svelteTesting } from "@testing-library/svelte/vite";
 import { withPwa } from "@vite-pwa/sveltekit";
+import adapter from "@sveltejs/adapter-static";
+import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
-import svelteConfig from "./svelte.config.js";
 
 // BACKEND_URL points the dev/preview proxy at the Go backend.
 export default defineConfig(({ mode }) => {
@@ -11,7 +12,12 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       withPwa(
-        { preprocess: svelteConfig.preprocess, ...svelteConfig.kit },
+        {
+          preprocess: vitePreprocess(),
+          adapter: adapter({ fallback: "index.html" }),
+          // The worker can serve the root shell for a nested notification URL.
+          paths: { relative: false },
+        },
         {
           manifest: false, // Runtime branding is served by the backend.
           injectRegister: false,

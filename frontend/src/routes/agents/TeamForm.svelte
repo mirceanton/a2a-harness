@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
-  import AgentAvatar from "$lib/chat/AgentAvatar.svelte";
-  import { agentColors, agentInitials } from "$lib/composer/avatar";
+  import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
+  import { agentColors, agentInitials } from "#lib/composer/avatar.ts";
   import {
     AgentChangeSpecSchema,
     AgentDefinitionSchema,
@@ -14,8 +14,8 @@
     type Model,
     type PreviewFile,
     type ValidationMessage,
-  } from "$lib/gen/harness/v1/agent_pb";
-  import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+  } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import {
     agentError,
     agentsApi,

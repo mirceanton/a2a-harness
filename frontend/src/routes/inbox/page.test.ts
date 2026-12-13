@@ -2,9 +2,12 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, expect, it, vi } from "vitest";
-import { approvals } from "$lib/approvals/client";
-import { clients } from "$lib/api/clients";
-import { ApprovalSchema, ApprovalState } from "$lib/gen/harness/v1/common_pb";
+import { approvals } from "#lib/approvals/client.ts";
+import { clients } from "#lib/api/clients.ts";
+import {
+  ApprovalSchema,
+  ApprovalState,
+} from "#lib/gen/harness/v1/common_pb.ts";
 import Page from "./+page.svelte";
 
 afterEach(() => vi.restoreAllMocks());
@@ -37,7 +40,7 @@ it("shows pending approvals before runs and tolerates unimplemented runs", async
 it("lets an admin find another owner's approval and offers only cancel", async () => {
   const { fireEvent, within } = await import("@testing-library/svelte");
   const { GetProfileResponseSchema } =
-    await import("$lib/gen/harness/v1/profile_pb");
+    await import("#lib/gen/harness/v1/profile_pb.ts");
   vi.spyOn(clients.profile, "getProfile").mockResolvedValue(
     create(GetProfileResponseSchema, { isAdmin: true }),
   );

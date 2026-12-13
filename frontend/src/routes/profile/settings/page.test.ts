@@ -1,9 +1,9 @@
 import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clients } from "$lib/api/clients";
-import * as voice from "$lib/voice/api";
-import { ListModelsResponseSchema } from "$lib/gen/harness/v1/agent_pb";
+import { clients } from "#lib/api/clients.ts";
+import * as voice from "#lib/voice/api.ts";
+import { ListModelsResponseSchema } from "#lib/gen/harness/v1/agent_pb.ts";
 import {
   ChannelSettingsSchema,
   GetNotificationCapabilitiesResponseSchema,
@@ -15,7 +15,7 @@ import {
   SettingsSchema,
   TestNotificationResponseSchema,
   UpdateSettingsResponseSchema,
-} from "$lib/gen/harness/v1/profile_pb";
+} from "#lib/gen/harness/v1/profile_pb.ts";
 import SettingsPage from "./+page.svelte";
 
 const mockModels = create(ListModelsResponseSchema, {

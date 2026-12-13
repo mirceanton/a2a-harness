@@ -1,23 +1,23 @@
 import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { goto } from "$app/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { replaceState } from "$app/navigation";
-import { connectedApps } from "$lib/connected-apps/client";
-import * as connectUrl from "$lib/chat/connect-url";
+import { connectedApps } from "#lib/connected-apps/client.ts";
+import * as connectUrl from "#lib/chat/connect-url.ts";
 import {
   ConnectedAppSchema,
   ConnectedAppStatus,
   CredentialType,
   RemoveConnectedAppResponseSchema,
   StartOAuthResponseSchema,
-} from "$lib/gen/harness/v1/connected_app_pb";
+} from "#lib/gen/harness/v1/connected_app_pb.ts";
 import AppsPage from "./+page.svelte";
 
 const nav = vi.hoisted(() => ({
   url: new URL("http://localhost/profile/apps"),
 }));
 vi.mock("$app/state", () => ({ page: nav }));
-vi.mock("$app/navigation", () => ({ replaceState: vi.fn() }));
+vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const rows = [
   create(ConnectedAppSchema, {
@@ -89,7 +89,10 @@ describe("Connected apps tab", () => {
         "GitHub connected.",
       ),
     );
-    expect(replaceState).toHaveBeenCalledWith("/profile/apps", {});
+    expect(goto).toHaveBeenCalledWith("/profile/apps", {
+      shallow: true,
+      replace: true,
+    });
     expect(connectedApps.list).toHaveBeenCalled();
     await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("status")).toBeNull();
@@ -108,7 +111,10 @@ describe("Connected apps tab", () => {
       nav.url = new URL(`http://localhost/profile/apps?error=${code}`);
       const { unmount } = render(AppsPage);
       expect((await screen.findByRole("alert")).textContent).toContain(message);
-      expect(replaceState).toHaveBeenCalledWith("/profile/apps", {});
+      expect(goto).toHaveBeenCalledWith("/profile/apps", {
+        shallow: true,
+        replace: true,
+      });
       unmount();
     }
   });
@@ -164,7 +170,10 @@ describe("Connected apps tab", () => {
     expect(
       await screen.findByLabelText("Long-lived access token"),
     ).toBeTruthy();
-    expect(replaceState).toHaveBeenCalledWith("/profile/apps", {});
+    expect(goto).toHaveBeenCalledWith("/profile/apps", {
+      shallow: true,
+      replace: true,
+    });
   });
 
   it("#<app> from a chat prompt opens the same form", async () => {

@@ -1,18 +1,18 @@
 <script lang="ts">
   import { Code, ConnectError } from "@connectrpc/connect";
-  import { clients } from "$lib/api/clients";
-  import { isUnauthenticated } from "$lib/auth/guard";
-  import Markdown from "$lib/chat/Markdown.svelte";
-  import ToolCallRow from "$lib/chat/ToolCallRow.svelte";
-  import { partsText, type ToolItem } from "$lib/chat/store.svelte";
+  import { clients } from "#lib/api/clients.ts";
+  import { isUnauthenticated } from "#lib/auth/guard.ts";
+  import Markdown from "#lib/chat/Markdown.svelte";
+  import ToolCallRow from "#lib/chat/ToolCallRow.svelte";
+  import { partsText, type ToolItem } from "#lib/chat/store.svelte.ts";
   import {
     ApprovalState,
     MessageAuthor,
     type Approval,
     type Message,
     type Part,
-  } from "$lib/gen/harness/v1/common_pb";
-  import type { GetSharedViewResponse } from "$lib/gen/harness/v1/share_pb";
+  } from "#lib/gen/harness/v1/common_pb.ts";
+  import type { GetSharedViewResponse } from "#lib/gen/harness/v1/share_pb.ts";
 
   let {
     shareId,

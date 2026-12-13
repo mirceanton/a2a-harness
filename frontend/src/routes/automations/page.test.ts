@@ -8,10 +8,10 @@ import {
 import { createClient } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
 import Page from "./+page.svelte";
-import { clients } from "$lib/api/clients";
-import { createMockTransport } from "$lib/mock/handlers";
-import { AgentService } from "$lib/gen/harness/v1/agent_pb";
-import { AutomationService } from "$lib/gen/harness/v1/automation_pb";
+import { clients } from "#lib/api/clients.ts";
+import { createMockTransport } from "#lib/mock/handlers.ts";
+import { AgentService } from "#lib/gen/harness/v1/agent_pb.ts";
+import { AutomationService } from "#lib/gen/harness/v1/automation_pb.ts";
 const transport = createMockTransport();
 vi.spyOn(clients, "agent", "get").mockReturnValue(
   createClient(AgentService, transport),

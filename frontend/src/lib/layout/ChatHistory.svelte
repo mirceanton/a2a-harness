@@ -1,8 +1,3 @@
-<!--
-  Grouped chat history (Today / Yesterday / This week / Earlier) with the
-  All / model / agent filter. One shared list (lib/chat/history) serves the
-  docked sidebar and the drawer.
--->
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
@@ -18,6 +13,7 @@
       ? decodeURIComponent(page.url.pathname.slice("/chat/".length))
       : "",
   );
+
   const value = $derived(
     history.filter.kind === "agent"
       ? `agent:${history.filter.name}`
@@ -33,7 +29,9 @@
     io.observe(sentinel);
     return () => io.disconnect();
   });
-  afterNavigate(() => {
+
+  afterNavigate(({ shallow, type }) => {
+    if (shallow && type === "goto") return;
     if (history.loaded) void history.refresh();
   });
 
@@ -48,6 +46,12 @@
     void history.setFilter(f);
   }
 </script>
+
+<!--
+  Grouped chat history (Today / Yesterday / This week / Earlier) with the
+  All / model / agent filter. One shared list (lib/chat/history) serves the
+  docked sidebar and the drawer.
+-->
 
 <section class="history" aria-label="Chats">
   <div class="head">

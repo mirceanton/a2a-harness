@@ -6,12 +6,15 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { connectedApps, connectedAppError } from "$lib/connected-apps/client";
+  import {
+    connectedApps,
+    connectedAppError,
+  } from "#lib/connected-apps/client.ts";
   import {
     ConnectedAppStatus,
     CredentialType,
     type ConnectedApp,
-  } from "$lib/gen/harness/v1/connected_app_pb";
+  } from "#lib/gen/harness/v1/connected_app_pb.ts";
   import { redirect, safeConnectHref } from "./connect-url";
 
   interface Props {

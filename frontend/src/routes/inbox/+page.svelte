@@ -1,16 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Code, ConnectError } from "@connectrpc/connect";
-  import { clients } from "$lib/api/clients";
-  import { approvals } from "$lib/approvals/client";
-  import ApprovalCard from "$lib/chat/ApprovalCard.svelte";
-  import { inboxCount } from "$lib/layout/inbox-count.svelte";
+  import { clients } from "#lib/api/clients.ts";
+  import { approvals } from "#lib/approvals/client.ts";
+  import ApprovalCard from "#lib/chat/ApprovalCard.svelte";
+  import { inboxCount } from "#lib/layout/inbox-count.svelte.ts";
   import {
     ApprovalState,
     TaskState,
     type Approval,
     type Run,
-  } from "$lib/gen/harness/v1/common_pb";
+  } from "#lib/gen/harness/v1/common_pb.ts";
   let items = $state<Approval[]>([]),
     runs = $state<Run[]>([]),
     filter = $state("All"),

@@ -2,9 +2,9 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as appsClient from "$lib/connected-apps/client";
-import { connectedApps } from "$lib/connected-apps/client";
-import * as connectUrl from "$lib/chat/connect-url";
+import * as appsClient from "#lib/connected-apps/client.ts";
+import { connectedApps } from "#lib/connected-apps/client.ts";
+import * as connectUrl from "#lib/chat/connect-url.ts";
 import {
   AddTokenResponseSchema,
   ConnectedAppSchema,
@@ -15,7 +15,7 @@ import {
   StartOAuthResponseSchema,
   TestConnectedAppResponseSchema,
   type ConnectedApp,
-} from "$lib/gen/harness/v1/connected_app_pb";
+} from "#lib/gen/harness/v1/connected_app_pb.ts";
 import AppCard from "./AppCard.svelte";
 
 const app = (init: MessageInitShape<typeof ConnectedAppSchema> = {}) =>

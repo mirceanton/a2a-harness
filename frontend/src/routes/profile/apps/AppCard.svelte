@@ -9,15 +9,15 @@
     connectedApps,
     connectedAppError,
     supportsTokenNote,
-  } from "$lib/connected-apps/client";
-  import { redirect } from "$lib/chat/connect-url";
-  import { agentColors } from "$lib/composer/avatar";
+  } from "#lib/connected-apps/client.ts";
+  import { redirect } from "#lib/chat/connect-url.ts";
+  import { agentColors } from "#lib/composer/avatar.ts";
   import { dayAt, relative, shortDate } from "./format";
   import {
     ConnectedAppStatus,
     CredentialType,
     type ConnectedApp,
-  } from "$lib/gen/harness/v1/connected_app_pb";
+  } from "#lib/gen/harness/v1/connected_app_pb.ts";
 
   interface Props {
     app: ConnectedApp;

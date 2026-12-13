@@ -1,4 +1,4 @@
-import { clients } from "$lib/api/clients";
+import { clients } from "#lib/api/clients.ts";
 
 export interface VoiceCapabilities {
   transcription: boolean;

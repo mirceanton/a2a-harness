@@ -1,30 +1,34 @@
 <script lang="ts">
   import { create } from "@bufbuild/protobuf";
-  import type { Target } from "$lib/gen/harness/v1/common_pb";
+  import type { Target } from "#lib/gen/harness/v1/common_pb.ts";
   import {
     ModelTargetSchema,
     AgentTargetSchema,
     TargetSchema,
-  } from "$lib/gen/harness/v1/common_pb";
-  import type { Model, Agent, McpServer } from "$lib/gen/harness/v1/agent_pb";
-  import { clients } from "$lib/api/clients";
+  } from "#lib/gen/harness/v1/common_pb.ts";
+  import type {
+    Model,
+    Agent,
+    McpServer,
+  } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { clients } from "#lib/api/clients.ts";
   import { onMount, tick } from "svelte";
   import { svgPath } from "./icons";
   import { agentInitials, agentAvatarStyle } from "./avatar";
   import PickerAvatar from "./PickerAvatar.svelte";
-  import { NO_VOICE, type VoiceCapabilities } from "$lib/voice/api";
+  import { NO_VOICE, type VoiceCapabilities } from "#lib/voice/api.ts";
   import {
     captureFromGesture,
     recordingSupported,
     RECORDING_UNSUPPORTED,
     type Capture,
-  } from "$lib/voice/audio";
+  } from "#lib/voice/audio.ts";
   import {
     claimCapture,
     discardCapture,
     offerCapture,
-  } from "$lib/voice/handoff";
-  import { VoiceSession, type VoicePhase } from "$lib/voice/session";
+  } from "#lib/voice/handoff.ts";
+  import { VoiceSession, type VoicePhase } from "#lib/voice/session.ts";
 
   // ── Props ─────────────────────────────────────────────────────
   let {

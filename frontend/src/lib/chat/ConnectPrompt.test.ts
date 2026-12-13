@@ -1,14 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { connectedApps } from "$lib/connected-apps/client";
-import * as connectUrl from "$lib/chat/connect-url";
+import { connectedApps } from "#lib/connected-apps/client.ts";
+import * as connectUrl from "#lib/chat/connect-url.ts";
 import {
   ConnectedAppSchema,
   ConnectedAppStatus,
   CredentialType,
   StartOAuthResponseSchema,
-} from "$lib/gen/harness/v1/connected_app_pb";
+} from "#lib/gen/harness/v1/connected_app_pb.ts";
 import ConnectPrompt from "./ConnectPrompt.svelte";
 
 const app = (init = {}) =>

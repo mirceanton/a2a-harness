@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approvals } from "$lib/approvals/client";
+import { approvals } from "#lib/approvals/client.ts";
 import {
   ApprovalKind,
   ApprovalSchema,

@@ -5,8 +5,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getContext } from "svelte";
-  import { clients } from "$lib/api/clients";
-  import { AccessKind, type AccessEntry } from "$lib/gen/harness/v1/profile_pb";
+  import { clients } from "#lib/api/clients.ts";
+  import {
+    AccessKind,
+    type AccessEntry,
+  } from "#lib/gen/harness/v1/profile_pb.ts";
 
   const counts = getContext<
     { model: number; mcp: number; agent: number } | undefined

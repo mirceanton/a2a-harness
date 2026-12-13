@@ -9,14 +9,14 @@
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { create } from "@bufbuild/protobuf";
-  import { clients } from "$lib/api/clients";
+  import { clients } from "#lib/api/clients.ts";
   import {
     AgentChangeSpecSchema,
     AgentDefinitionSchema,
     ChangeOperation,
     type Agent,
-  } from "$lib/gen/harness/v1/agent_pb";
-  import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+  } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import AgentCard from "./AgentCard.svelte";
   import {
     agentError,

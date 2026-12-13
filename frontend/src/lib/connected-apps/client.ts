@@ -1,9 +1,9 @@
 import { ConnectError } from "@connectrpc/connect";
-import { clients } from "$lib/api/clients";
+import { clients } from "#lib/api/clients.ts";
 import {
   AddTokenRequestSchema,
   type ConnectedApp,
-} from "$lib/gen/harness/v1/connected_app_pb";
+} from "#lib/gen/harness/v1/connected_app_pb.ts";
 
 /**
  * Typed wrapper over ConnectedAppService (backend T24; lib/mock/connected-apps.ts

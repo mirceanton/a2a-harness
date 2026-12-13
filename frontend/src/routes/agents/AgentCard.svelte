@@ -1,8 +1,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import AgentAvatar from "$lib/chat/AgentAvatar.svelte";
-  import type { Agent } from "$lib/gen/harness/v1/agent_pb";
-  import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+  import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
+  import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import {
     canManage,
     changePending,

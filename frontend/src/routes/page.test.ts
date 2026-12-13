@@ -1,12 +1,12 @@
 import { createClient } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
-import { clients } from "$lib/api/clients";
-import { createMockTransport } from "$lib/mock/handlers";
-import { AgentService } from "$lib/gen/harness/v1/agent_pb";
-import { ChatService } from "$lib/gen/harness/v1/chat_pb";
-import { ProfileService } from "$lib/gen/harness/v1/profile_pb";
-import * as attachments from "$lib/chat/attachments";
+import { clients } from "#lib/api/clients.ts";
+import { createMockTransport } from "#lib/mock/handlers.ts";
+import { AgentService } from "#lib/gen/harness/v1/agent_pb.ts";
+import { ChatService } from "#lib/gen/harness/v1/chat_pb.ts";
+import { ProfileService } from "#lib/gen/harness/v1/profile_pb.ts";
+import * as attachments from "#lib/chat/attachments.ts";
 import Page from "./+page.svelte";
 
 vi.mock("$app/state", () => ({
