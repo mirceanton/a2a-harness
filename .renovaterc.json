@@ -1,4 +1,11 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "extends": ["github>mirceanton/renovate-config//default.json5"]
+    "extends": ["github>mirceanton/renovate-config//default.json5"],
+    "packageRules": [
+        {
+            "description": "TypeScript 7.0.x is not accepted by SvelteKit 3 (^6.0.0 || ^7.1.0) or typescript-eslint (<6.1.0); only allow 6.x until 7.1 is released.",
+            "matchPackageNames": ["typescript"],
+            "allowedVersions": "<7.0.0 || >=7.1.0"
+        }
+    ]
 }
