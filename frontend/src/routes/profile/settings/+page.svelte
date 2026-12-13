@@ -9,7 +9,6 @@
   (default alloy); dictation language from a base-code list; default model
   must be in the allowlist (get it from listModels); quiet hours are HH:MM
   with an IANA zone; UpdateSettings is full replace — always send every field.
-  Email/web push are stored but not delivered yet — show as "coming soon".
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -26,6 +25,7 @@
   } from "$lib/gen/harness/v1/profile_pb";
   import type { Model } from "$lib/gen/harness/v1/agent_pb";
   import { ConnectError, Code } from "@connectrpc/connect";
+  import { IOS_PUSH_HINT, isIOS, isStandalone } from "$lib/pwa/install";
 
   const VOICES = [
     "alloy",
@@ -152,12 +152,6 @@
     [NotificationEvent.PR_MERGED]: "Team or agent PR merged",
     [NotificationEvent.WEEKLY_USAGE]: "Weekly usage summary",
   };
-  // Channels that are stored but not delivered yet.
-  const COMING_SOON: Set<number> = new Set([
-    NotificationChannel.EMAIL,
-    NotificationChannel.WEB_PUSH,
-  ]);
-
   let s: Settings = $state(
     create(SettingsSchema, { theme: "dark", voice: "alloy" }),
   );
@@ -170,17 +164,29 @@
   let testResult: Record<number, string> = $state({});
   let testBusy: Record<number, boolean> = $state({});
   let models: Model[] = $state([]);
+  let availableChannels: NotificationChannel[] = $state([]);
+  let vapidPublicKey = $state("");
+  let pushRegistration: ServiceWorkerRegistration | undefined = $state();
+  let pushSubscription: PushSubscription | null = $state(null);
+  let pushRegistered = $state(false);
+  let pushSupported = $state(false);
+  let pushNeedsInstall = $state(false);
+  let pushBusy = $state(false);
+  let pushStatus = $state("");
 
   async function load() {
     error = "";
     loading = true;
     try {
-      const [res, modelList] = await Promise.all([
+      const [res, modelList, capabilities] = await Promise.all([
         clients.profile.getSettings({}),
         clients.agent.listModels({ pageSize: 50 }),
+        clients.profile.getNotificationCapabilities({}).catch(() => undefined),
       ]);
       if (res.settings) s = res.settings;
       models = modelList.models;
+      availableChannels = capabilities?.availableChannels ?? [];
+      vapidPublicKey = capabilities?.vapidPublicKey ?? "";
     } catch (e) {
       error = String(e);
     } finally {
@@ -267,7 +273,11 @@
 
   function upsertChannel(
     ch: NotificationChannel,
-    patch: { enabled?: boolean; destination?: string },
+    patch: {
+      enabled?: boolean;
+      destination?: string;
+      clearPushoverKey?: boolean;
+    },
   ) {
     const existing = findChannel(ch);
     const updated = existing
@@ -336,6 +346,83 @@
     }
   }
 
+  async function loadPushDevice() {
+    pushNeedsInstall = isIOS() && !isStandalone();
+    pushSupported =
+      !pushNeedsInstall &&
+      "Notification" in window &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window;
+    if (!pushSupported || !import.meta.env.PROD) return;
+    try {
+      pushRegistration = await navigator.serviceWorker.ready;
+      pushSubscription = await pushRegistration.pushManager.getSubscription();
+      if (pushSubscription) {
+        const status = await clients.profile.getNotificationCapabilities({
+          pushEndpoint: pushSubscription.endpoint,
+        });
+        pushRegistered = status.pushDeviceRegistered;
+      }
+    } catch {
+      pushStatus = "Could not check this device’s subscription.";
+    }
+  }
+
+  async function subscribePush() {
+    if (!pushRegistration || !vapidPublicKey) return;
+    pushBusy = true;
+    pushStatus = "";
+    try {
+      // Start the permission request directly from the user’s click.
+      if ((await Notification.requestPermission()) !== "granted") {
+        pushStatus = "Allow notifications in your browser to subscribe.";
+        return;
+      }
+      // Replace a stale subscription, including one left by a different account
+      // or bound to a previous VAPID key.
+      if (pushSubscription) await removePushSubscription();
+      pushSubscription = await pushRegistration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidPublicKey,
+      });
+      const { endpoint, keys } = pushSubscription.toJSON();
+      if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error();
+      await clients.profile.registerPushDevice({
+        endpoint,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
+        vapidPublicKey,
+      });
+      pushRegistered = true;
+    } catch {
+      pushStatus = "Could not subscribe this device. Try again.";
+    } finally {
+      pushBusy = false;
+    }
+  }
+
+  async function removePushSubscription() {
+    if (!pushSubscription) return;
+    await clients.profile.removePushDevice({
+      endpoint: pushSubscription.endpoint,
+    });
+    pushRegistered = false;
+    await pushSubscription.unsubscribe();
+    pushSubscription = null;
+  }
+
+  async function unsubscribePush() {
+    pushBusy = true;
+    pushStatus = "";
+    try {
+      await removePushSubscription();
+    } catch {
+      pushStatus = "Could not unsubscribe this device. Try again.";
+    } finally {
+      pushBusy = false;
+    }
+  }
+
   function routeChecked(
     event: NotificationEvent,
     channel: NotificationChannel,
@@ -346,6 +433,7 @@
 
   onMount(() => {
     void load();
+    void loadPushDevice();
   });
 </script>
 
@@ -482,7 +570,7 @@
       <div class="channel-grid">
         {#each CHANNELS as ch (ch)}
           {@const enabled = chEnabled(ch)}
-          {@const coming = COMING_SOON.has(ch)}
+          {@const available = availableChannels.includes(ch)}
           <div class="ch-card">
             <div class="ch-header">
               <span class="ch-name">{CHANNEL_LABELS[ch]}</span>
@@ -492,6 +580,7 @@
                   role="switch"
                   aria-label="Enable {CHANNEL_LABELS[ch]}"
                   checked={enabled}
+                  disabled={!available || saveBusy}
                   onchange={(e) =>
                     upsertChannel(ch, {
                       enabled: e.currentTarget.checked,
@@ -499,8 +588,14 @@
                 />
                 <span class="mini-knob" aria-hidden="true"></span>
               </label>
-              {#if coming}
-                <span class="ch-status ch-status-off">Coming soon</span>
+              {#if !available}
+                <span class="ch-status ch-status-off">Unavailable</span>
+              {:else if ch === NotificationChannel.WEB_PUSH}
+                <span class="ch-status ch-status-muted">
+                  {pushRegistered
+                    ? "This device subscribed"
+                    : "This device not subscribed"}
+                </span>
               {:else if chConnected(ch)}
                 <span class="ch-status ch-status-ok">● Connected</span>
               {:else if enabled && chDestination(ch)}
@@ -511,16 +606,50 @@
             </div>
 
             {#if ch === NotificationChannel.EMAIL}
-              <span class="ch-hint">Address</span>
+              <label for="ch-dest-{ch}" class="ch-hint"
+                >Email address override</label
+              >
               <input
+                id="ch-dest-{ch}"
                 class="inp"
+                type="email"
                 value={chDestination(ch)}
-                readonly
-                placeholder="From Keycloak"
+                disabled={!available}
+                placeholder="Use sign-in email"
+                onblur={(e) => {
+                  if (e.currentTarget.value !== chDestination(ch))
+                    upsertChannel(ch, { destination: e.currentTarget.value });
+                }}
               />
             {:else if ch === NotificationChannel.WEB_PUSH}
-              <span class="ch-hint">Status</span>
-              <input class="inp" value="Subscribed on your device" disabled />
+              {#if available && pushNeedsInstall}
+                <span class="hint">{IOS_PUSH_HINT}</span>
+              {:else if available && !pushSupported}
+                <span class="hint">This browser does not support Web Push.</span
+                >
+              {:else if pushSubscription}
+                <button
+                  type="button"
+                  class="test-btn"
+                  disabled={pushBusy}
+                  onclick={unsubscribePush}
+                >
+                  Unsubscribe this device
+                </button>
+              {/if}
+              {#if available && pushSupported && !pushRegistered}
+                <button
+                  type="button"
+                  class="test-btn"
+                  disabled={!pushRegistration || pushBusy}
+                  onclick={subscribePush}
+                >
+                  Subscribe this device
+                </button>
+              {/if}
+              {#if pushStatus}<span class="ch-result" role="status"
+                  >{pushStatus}</span
+                >{/if}
             {:else}
               <label for="ch-dest-{ch}" class="ch-hint"
                 >{ch === NotificationChannel.NTFY
@@ -535,19 +664,43 @@
               <input
                 id="ch-dest-{ch}"
                 class="inp {ch === NotificationChannel.NTFY ? '' : 'mono'}"
+                type={ch === NotificationChannel.PUSHOVER ? "password" : "text"}
+                autocomplete={ch === NotificationChannel.PUSHOVER
+                  ? "new-password"
+                  : "off"}
+                disabled={!available}
                 placeholder={ch === NotificationChannel.NTFY
                   ? "harness-alerts"
-                  : undefined}
+                  : findChannel(ch)?.hasPushoverKey
+                    ? "Key saved"
+                    : "Enter user key"}
                 value={chDestination(ch)}
-                onblur={(e) =>
-                  upsertChannel(ch, { destination: e.currentTarget.value })}
+                onblur={(e) => {
+                  const destination = e.currentTarget.value;
+                  if (destination !== chDestination(ch))
+                    upsertChannel(ch, { destination });
+                }}
               />
+              {#if ch === NotificationChannel.PUSHOVER && findChannel(ch)?.hasPushoverKey}
+                <button
+                  type="button"
+                  class="test-btn"
+                  disabled={!available || saveBusy}
+                  onclick={() =>
+                    upsertChannel(ch, {
+                      destination: "",
+                      clearPushoverKey: true,
+                    })}
+                >
+                  Remove saved key
+                </button>
+              {/if}
             {/if}
 
             <button
               type="button"
               class="test-btn"
-              disabled={testBusy[ch] || !enabled || coming}
+              disabled={testBusy[ch] || saveBusy || !enabled || !available}
               onclick={() => testChannel(ch)}
             >
               {testBusy[ch] ? "Sending…" : "Send test"}
@@ -559,9 +712,9 @@
         {/each}
       </div>
 
-      {#if CHANNELS.some((c) => chEnabled(c) && !COMING_SOON.has(c))}
+      {#if availableChannels.some((c) => chEnabled(c))}
         {@const matrixCols = CHANNELS.filter(
-          (c) => chEnabled(c) && !COMING_SOON.has(c),
+          (c) => chEnabled(c) && availableChannels.includes(c),
         )}
         {#if matrixCols.length}
           <div class="table-wrap">

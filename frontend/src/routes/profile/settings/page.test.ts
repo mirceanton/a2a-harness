@@ -5,6 +5,7 @@ import { clients } from "$lib/api/clients";
 import { ListModelsResponseSchema } from "$lib/gen/harness/v1/agent_pb";
 import {
   ChannelSettingsSchema,
+  GetNotificationCapabilitiesResponseSchema,
   GetSettingsResponseSchema,
   NotificationChannel,
   NotificationEvent,
@@ -52,7 +53,7 @@ const mockSettings = create(SettingsSchema, {
     create(ChannelSettingsSchema, {
       channel: NotificationChannel.PUSHOVER,
       enabled: true,
-      destination: "uAAAAAAAAAAAAAAA7k2",
+      hasPushoverKey: true,
       connected: true,
     }),
     create(ChannelSettingsSchema, {
@@ -108,10 +109,19 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function mockLoad() {
+function mockLoad(emailAvailable = false) {
   vi.spyOn(clients.agent, "listModels").mockResolvedValue(mockModels);
   vi.spyOn(clients.profile, "getSettings").mockResolvedValue(
     create(GetSettingsResponseSchema, { settings: mockSettings }),
+  );
+  vi.spyOn(clients.profile, "getNotificationCapabilities").mockResolvedValue(
+    create(GetNotificationCapabilitiesResponseSchema, {
+      availableChannels: [
+        NotificationChannel.NTFY,
+        NotificationChannel.PUSHOVER,
+        ...(emailAvailable ? [NotificationChannel.EMAIL] : []),
+      ],
+    }),
   );
 }
 
@@ -151,19 +161,22 @@ describe("Settings tab", () => {
     expect(screen.getByText("Web Push")).toBeTruthy();
   });
 
-  it("shows Coming soon on email and web push cards", async () => {
+  it("shows unavailable channels and hides the stored Pushover key", async () => {
     mockLoad();
     render(SettingsPage);
     await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
-    const comingSoon = screen.getAllByText("Coming soon");
-    expect(comingSoon.length).toBe(2);
+    expect(screen.getAllByText("Unavailable")).toHaveLength(2);
+    expect((screen.getByLabelText("User key") as HTMLInputElement).value).toBe(
+      "",
+    );
+    expect(screen.getByPlaceholderText("Key saved")).toBeTruthy();
   });
 
   it("shows the event×channel matrix for enabled channels", async () => {
     mockLoad();
     render(SettingsPage);
     await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
-    // Matrix columns for enabled + not coming-soon channels: ntfy and Pushover
+    // Matrix columns for enabled and configured channels.
     expect(screen.getByRole("columnheader", { name: "ntfy" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Pushover" })).toBeTruthy();
   });
@@ -238,7 +251,7 @@ describe("Settings tab", () => {
   });
 
   it("toggles a channel from disabled to enabled", async () => {
-    mockLoad();
+    mockLoad(true);
     const emailEnabled = create(SettingsSchema, {
       ...mockSettings,
       channels: mockSettings.channels.map((c) =>

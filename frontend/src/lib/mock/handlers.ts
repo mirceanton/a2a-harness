@@ -88,7 +88,7 @@ export function createMockTransport(): Transport {
             {
               channel: 2,
               enabled: true,
-              destination: "uAAAAAAAAAAAAAAA7k2",
+              hasPushoverKey: true,
               connected: true,
             },
             {
@@ -116,6 +116,7 @@ export function createMockTransport(): Transport {
       }),
       updateSettings: (req) => ({ settings: req.settings }),
       testNotification: () => ({ sent: true, message: "Delivered" }),
+      getNotificationCapabilities: () => ({ availableChannels: [1, 2, 3] }),
       getUsage: () => ({
         totals: {
           inputTokens: 3_200_000n,

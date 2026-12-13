@@ -88,8 +88,8 @@ func TestPushoverErrors(t *testing.T) {
 		permanent bool
 		contains  string
 	}{
-		{"invalid user", 400, `{"status":0,"errors":["user identifier is invalid"]}`, true, "user identifier is invalid"},
-		{"bad token", 400, `{"status":0,"errors":["application token is invalid"]}`, true, "application token is invalid"},
+		{"invalid user", 400, `{"status":0,"errors":["invalid user secret-user"]}`, true, "HTTP 400"},
+		{"bad token", 400, `{"status":0,"errors":["invalid token secret-token"]}`, true, "HTTP 400"},
 		{"2xx without status", 200, `{"status":0}`, true, "HTTP 200"},
 		{"2xx not json", 200, `ok`, true, "HTTP 200"},
 		{"rate limited", 429, `{"status":0,"errors":["monthly limit"]}`, false, "429"},

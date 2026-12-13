@@ -26,6 +26,7 @@ type Service struct {
 	// defaultPushoverKey is the owner's key; see Settings.pushoverKey for who may use it.
 	defaultPushoverKey string
 	pushoverForAll     bool
+	push               *WebPush
 }
 type JobArgs struct {
 	UserID  uuid.UUID `json:"user_id"`
@@ -70,18 +71,28 @@ func (s *Service) settings(ctx context.Context, id uuid.UUID) (Settings, error) 
 // recipient resolves the user's destination for every configured channel.
 func (s *Service) recipient(ctx context.Context, userID uuid.UUID, settings Settings) (Recipient, error) {
 	r := Recipient{Topic: settings.topic(s.defaultTopic)}
-	if _, ok := s.channels["pushover"]; ok {
-		user, err := s.queries.GetUser(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+	_, pushover := s.channels["pushover"]
+	email := s.channels["email"] != nil && settings.Channels["email"].Enabled
+	if pushover || email {
+		user, err := s.queries.GetUser(ctx, pgID(userID))
 		if err != nil {
 			return r, err
 		}
-		r.PushoverKey = settings.pushoverKey(s.defaultPushoverKey, user.IsAdmin, s.pushoverForAll)
+		if pushover {
+			r.PushoverKey = settings.pushoverKey(s.defaultPushoverKey, user.IsAdmin, s.pushoverForAll)
+		}
+		if email {
+			r.Email = settings.Channels["email"].Destination
+			if r.Email == "" {
+				r.Email = user.Email
+			}
+		}
 	}
 	return r, nil
 }
 
 // available lists the channels that can reach the recipient.
-func (s *Service) available(r Recipient) []string {
+func (s *Service) available(r Recipient, devices []db.PushDevice) []string {
 	var out []string
 	if _, ok := s.channels["ntfy"]; ok && r.Topic != "" {
 		out = append(out, "ntfy")
@@ -89,8 +100,38 @@ func (s *Service) available(r Recipient) []string {
 	if _, ok := s.channels["pushover"]; ok && r.PushoverKey != "" {
 		out = append(out, "pushover")
 	}
+	if s.channels["email"] != nil && mailbox(r.Email) {
+		out = append(out, "email")
+	}
+	if len(devices) != 0 {
+		out = append(out, "web_push")
+	}
 	return out
 }
+
+// ConfiguredChannels describes deployment capabilities independently of user destinations.
+func (s *Service) ConfiguredChannels() []string {
+	var out []string
+	for _, name := range []string{"ntfy", "pushover", "email"} {
+		if s.channels[name] != nil {
+			out = append(out, name)
+		}
+	}
+	if s.push != nil {
+		out = append(out, "web_push")
+	}
+	return out
+}
+
+func pgID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
+func (s *Service) pushDevices(ctx context.Context, userID uuid.UUID, settings Settings) ([]db.PushDevice, error) {
+	if s.push == nil || !settings.Channels["web_push"].Enabled {
+		return nil, nil
+	}
+	return s.queries.ListPushDevices(ctx, db.ListPushDevicesParams{UserID: pgID(userID), VapidPublicKey: s.push.publicKey})
+}
+
 func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string) error {
 	settings, err := s.settings(ctx, args.UserID)
 	if err != nil {
@@ -100,7 +141,12 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 	if err != nil {
 		return err
 	}
-	routes := settings.routes(args.Event, s.available(recipient))
+	devices, err := s.pushDevices(ctx, args.UserID, settings)
+	if err != nil {
+		return err
+	}
+	available := s.available(recipient, devices)
+	routes := settings.routes(args.Event, available)
 	if len(routes) == 0 {
 		return nil
 	}
@@ -118,15 +164,8 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 	// Try every channel so one failing channel does not block the others. A transient failure retries
 	// the job; only when all failures are permanent is the job cancelled.
 	var transient, permanent error
-	for _, name := range routes {
-		if slices.Contains(delivered, name) {
-			continue // sent on an earlier attempt; a retry must not send it again
-		}
-		c, ok := s.channels[name]
-		if !ok || (name == "pushover" && recipient.PushoverKey == "") {
-			continue
-		}
-		if err := c.Send(ctx, recipient, args.Message); err != nil {
+	record := func(name, deliveryID string, err error) {
+		if err != nil {
 			err = fmt.Errorf("%s delivery: %w", name, err)
 			var p *PermanentError
 			if errors.As(err, &p) {
@@ -135,10 +174,31 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 				transient = errors.Join(transient, err)
 			}
 		} else {
-			delivered = append(delivered, name)
+			delivered = append(delivered, deliveryID)
 			// Output is persisted when the attempt ends even if it fails, so the next attempt sees it.
 			// Outside a worker (direct calls in tests) there is no job to record on.
 			_ = river.RecordOutput(ctx, delivered)
+		}
+	}
+	for _, name := range routes {
+		if !slices.Contains(available, name) || slices.Contains(delivered, name) {
+			continue
+		}
+		if name != "web_push" {
+			record(name, name, s.channels[name].Send(ctx, recipient, args.Message))
+			continue
+		}
+		payload, err := s.pushPayload(ctx, args)
+		if err != nil {
+			record(name, name, err)
+			continue
+		}
+		for _, device := range devices {
+			deliveryID := name + ":" + uuid.UUID(device.ID.Bytes).String()
+			if !slices.Contains(delivered, deliveryID) {
+				_, err := s.sendPush(ctx, device, payload)
+				record(name, deliveryID, err)
+			}
 		}
 	}
 	if transient != nil {
@@ -148,6 +208,41 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 		return river.JobCancel(permanent)
 	}
 	return nil
+}
+
+func (s *Service) sendPush(ctx context.Context, device db.PushDevice, payload pushPayload) (bool, error) {
+	err := s.push.send(ctx, device, payload)
+	if errors.Is(err, errPushDeviceGone) {
+		return false, s.queries.PrunePushDevice(ctx, device.ID)
+	}
+	return err == nil, err
+}
+
+func (s *Service) pushPayload(ctx context.Context, args JobArgs) (pushPayload, error) {
+	titles := map[Event]string{
+		ApprovalNeededEvent: "Approval needed", RunFailedEvent: "Run failed", RunFinishedEvent: "Run finished",
+		PRMergedEvent: "Pull request merged", WeeklySummaryEvent: "Weekly usage summary",
+	}
+	p := pushPayload{Title: titles[args.Event], Path: "/inbox"}
+	if p.Title == "" {
+		p.Title = "Harness notification"
+	}
+	m := args.Message
+	if m.ChatID != nil && *m.ChatID != uuid.Nil {
+		p.Path = "/chat/" + m.ChatID.String()
+	}
+	if args.Event != ApprovalNeededEvent || m.ApprovalID == nil {
+		return p, nil
+	}
+	a, err := s.queries.GetApproval(ctx, pgID(*m.ApprovalID))
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return p, err
+	}
+	if err == nil && a.OwnerID == pgID(args.UserID) && a.Kind == "TOOL_APPROVAL" &&
+		a.State == "PENDING" && a.ExpiresAt.Time.After(time.Now()) {
+		p.ApprovalID = m.ApprovalID.String()
+	}
+	return p, nil
 }
 
 // Connected names the channels that can reach the user right now: deployed, enabled and with a destination.
@@ -163,7 +258,11 @@ func (s *Service) Connected(ctx context.Context, userID uuid.UUID) ([]string, er
 	if err != nil {
 		return nil, err
 	}
-	return s.available(recipient), nil
+	devices, err := s.pushDevices(ctx, userID, settings)
+	if err != nil {
+		return nil, err
+	}
+	return s.available(recipient, devices), nil
 }
 
 // Test sends directly, bypassing routing and quiet hours.
@@ -175,18 +274,34 @@ func (s *Service) Test(ctx context.Context, userID uuid.UUID, channel string) er
 	if err != nil {
 		return err
 	}
-	c, ok := s.channels[channel]
-	if !ok {
-		return errors.New("channel not available")
+	if channel == "web_push" && s.push != nil {
+		devices, err := s.pushDevices(ctx, userID, settings)
+		if err != nil {
+			return err
+		}
+		var failed error
+		sent := false
+		for _, device := range devices {
+			ok, err := s.sendPush(ctx, device, pushPayload{Title: "Test notification", Path: "/profile/settings"})
+			sent = sent || ok
+			failed = errors.Join(failed, err)
+		}
+		if sent {
+			return nil
+		}
+		if failed != nil {
+			return failed
+		}
+		return errors.New("no active push devices")
 	}
 	recipient, err := s.recipient(ctx, userID, settings)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(s.available(recipient), channel) {
+	if !slices.Contains(s.available(recipient, nil), channel) {
 		return errors.New("channel not configured")
 	}
-	return c.Send(ctx, recipient, Message{Title: "Test notification", Body: "Notifications are working.", ClickURL: s.publicURL})
+	return s.channels[channel].Send(ctx, recipient, Message{Title: "Test notification", Body: "Notifications are working.", ClickURL: s.publicURL})
 }
 func (s *Service) link(path string) string {
 	if s.publicURL == "" {
@@ -196,19 +311,19 @@ func (s *Service) link(path string) string {
 }
 func (s *Service) ApprovalNeeded(ctx context.Context, ownerID, approvalID, threadID uuid.UUID, title string) error {
 	link := s.link("/inbox?approval=" + url.QueryEscape(approvalID.String()))
-	msg := Message{Title: "Approval needed", Body: title, Priority: 4, ClickURL: link, Tags: []string{"warning"}}
+	msg := Message{Title: "Approval needed", Body: title, Priority: 4, ClickURL: link, Tags: []string{"warning"}, ChatID: &threadID, ApprovalID: &approvalID}
 	if link != "" {
 		msg.Actions = []Action{{Label: "Approve", URL: link}, {Label: "Reject", URL: link}}
 	}
 	return s.Notify(ctx, ownerID, ApprovalNeededEvent, msg)
 }
 func (s *Service) RunFailed(ctx context.Context, ownerID, threadID uuid.UUID, title, reason string) error {
-	return s.Notify(ctx, ownerID, RunFailedEvent, Message{Title: title, Body: reason, Priority: 4, ClickURL: s.chatLink(threadID), Tags: []string{"warning"}})
+	return s.Notify(ctx, ownerID, RunFailedEvent, Message{Title: title, Body: reason, Priority: 4, ClickURL: s.chatLink(threadID), Tags: []string{"warning"}, ChatID: &threadID})
 }
 
 // RunFinished tells the owner an automation run ended well.
 func (s *Service) RunFinished(ctx context.Context, ownerID, threadID uuid.UUID, title, body string) error {
-	return s.Notify(ctx, ownerID, RunFinishedEvent, Message{Title: title, Body: body, ClickURL: s.chatLink(threadID), Tags: []string{"white_check_mark"}})
+	return s.Notify(ctx, ownerID, RunFinishedEvent, Message{Title: title, Body: body, ClickURL: s.chatLink(threadID), Tags: []string{"white_check_mark"}, ChatID: &threadID})
 }
 
 // chatLink opens the chat, or the inbox for a run that never got one.

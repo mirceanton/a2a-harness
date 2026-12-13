@@ -1,7 +1,11 @@
 // Package notify routes and delivers user notifications.
 package notify
 
-import "context"
+import (
+	"context"
+
+	"github.com/google/uuid"
+)
 
 type Event string
 
@@ -14,7 +18,7 @@ const (
 )
 
 // Recipient holds per-channel destinations; a channel ignores the fields it does not use.
-type Recipient struct{ Topic, PushoverKey string }
+type Recipient struct{ Topic, PushoverKey, Email string }
 
 // PermanentError marks a delivery failure that retrying cannot fix (bad credentials, invalid request).
 type PermanentError struct{ Err error }
@@ -33,6 +37,9 @@ type Message struct {
 	ClickURL string   `json:"click_url,omitempty"`
 	Tags     []string `json:"tags,omitempty"`
 	Actions  []Action `json:"actions,omitempty"`
+	// Only used to construct the minimal Web Push payload.
+	ChatID     *uuid.UUID `json:"chat_id,omitempty"`
+	ApprovalID *uuid.UUID `json:"approval_id,omitempty"`
 }
 type Channel interface {
 	Name() string

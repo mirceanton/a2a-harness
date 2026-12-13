@@ -10,6 +10,9 @@ service ProfileService {
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
   rpc TestNotification(TestNotificationRequest) returns (TestNotificationResponse);
+  rpc GetNotificationCapabilities(GetNotificationCapabilitiesRequest) returns (GetNotificationCapabilitiesResponse);
+  rpc RegisterPushDevice(RegisterPushDeviceRequest) returns (RegisterPushDeviceResponse);
+  rpc RemovePushDevice(RemovePushDeviceRequest) returns (RemovePushDeviceResponse);
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
   rpc ListAccess(ListAccessRequest) returns (ListAccessResponse);
 }
@@ -53,9 +56,14 @@ message NotificationRoute {
 message ChannelSettings {
   NotificationChannel channel = 1;
   bool enabled = 2;
+  // For Pushover this is write-only; an empty value keeps the stored key.
   string destination = 3;
   // Output-only connectivity state.
   bool connected = 4;
+  // Output-only: the user has stored a Pushover key.
+  bool has_pushover_key = 5;
+  // Input-only: remove the stored Pushover key.
+  bool clear_pushover_key = 6;
 }
 
 // QuietHours defines a local daily interval; approvals and failures bypass it.
@@ -109,6 +117,33 @@ message TestNotificationResponse {
   bool sent = 1;
   string message = 2;
 }
+
+message GetNotificationCapabilitiesRequest {
+  // Optionally check whether this browser endpoint belongs to the caller.
+  string push_endpoint = 1;
+}
+
+message GetNotificationCapabilitiesResponse {
+  repeated NotificationChannel available_channels = 1;
+  string vapid_public_key = 2;
+  bool push_device_registered = 3;
+}
+
+message RegisterPushDeviceRequest {
+  string endpoint = 1;
+  string p256dh = 2;
+  string auth = 3;
+  // Must match the server key, so queued notifications use the right key.
+  string vapid_public_key = 4;
+}
+
+message RegisterPushDeviceResponse {}
+
+message RemovePushDeviceRequest {
+  string endpoint = 1;
+}
+
+message RemovePushDeviceResponse {}
 
 // UsageTotals contains output-only aggregate token, request, chat, and cost data.
 message UsageTotals {
