@@ -1,12 +1,25 @@
-<!-- Access sub-tabs: Models / MCP servers / Agents and teams. -->
+<!--- Access sub-tabs: Models / MCP servers / Agents and teams with count badges. -->
 <script lang="ts">
   import { page } from "$app/state";
+  import { setContext } from "svelte";
 
   let { children } = $props();
+
+  let counts = $state({ model: 0, mcp: 0, agent: 0 });
+  setContext("access-counts", counts);
+
   const tabs = [
-    { href: "/profile/access", label: "Models" },
-    { href: "/profile/access/mcp", label: "MCP servers" },
-    { href: "/profile/access/agents", label: "Agents and teams" },
+    { href: "/profile/access", label: "Models", key: "model" as const },
+    {
+      href: "/profile/access/mcp",
+      label: "MCP servers",
+      key: "mcp" as const,
+    },
+    {
+      href: "/profile/access/agents",
+      label: "Agents and teams",
+      key: "agent" as const,
+    },
   ];
 </script>
 
@@ -16,8 +29,12 @@
       href={tab.href}
       class:on={page.url.pathname === tab.href}
       aria-current={page.url.pathname === tab.href ? "page" : undefined}
-      >{tab.label}</a
     >
+      {tab.label}
+      {#if counts[tab.key] > 0}
+        <span class="badge">{counts[tab.key]}</span>
+      {/if}
+    </a>
   {/each}
 </nav>
 {@render children()}
@@ -35,20 +52,33 @@
     overflow-x: auto;
   }
   a {
-    padding: 8px 14px;
-    border-radius: var(--radius-sm);
+    padding: 6px 14px;
+    border-radius: var(--radius-xs);
+    font-size: var(--text-sm);
+    font-weight: 500;
     color: var(--color-text-nav);
     text-decoration: none;
-    font-size: var(--text-base);
-    font-weight: 500;
-    white-space: nowrap;
-    min-height: var(--tap-target);
-    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
+    gap: 5px;
   }
   a.on {
-    background: var(--color-surface-active);
+    background: var(--color-surface-strong);
     color: var(--color-text);
+  }
+  .badge {
+    background: var(--color-surface-active);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 9px;
+    padding: 1px 7px;
+    min-width: 18px;
+    text-align: center;
+    line-height: 16px;
+  }
+  a.on .badge {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 </style>

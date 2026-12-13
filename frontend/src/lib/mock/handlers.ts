@@ -63,8 +63,356 @@ export function createMockTransport(): Transport {
         email: "mircea@example.com",
         realm: "homelab",
         roles: ["user", "admin"],
+        initials: "MA",
         isAdmin: true,
       }),
+      getSettings: () => ({
+        settings: {
+          theme: "dark",
+          accentColor: "#5EEAD4",
+          density: "comfortable",
+          defaultModelId: "sonnet-5.5",
+          dictationLanguage: "en",
+          voice: "alloy",
+          readAloud: true,
+          channels: [
+            {
+              channel: 1,
+              enabled: true,
+              destination: "https://ntfy.lab/harness-mircea",
+              connected: true,
+            },
+            {
+              channel: 2,
+              enabled: true,
+              destination: "uAAAAAAAAAAAAAAA7k2",
+              connected: true,
+            },
+            {
+              channel: 3,
+              enabled: false,
+              destination: "mircea@example.com",
+              connected: false,
+            },
+            { channel: 4, enabled: false, destination: "", connected: false },
+          ],
+          notificationRoutes: [
+            { event: 1, channels: [1, 2] },
+            { event: 2, channels: [1, 3] },
+            { event: 3, channels: [] },
+            { event: 4, channels: [1, 3] },
+            { event: 5, channels: [3] },
+          ],
+          quietHours: {
+            enabled: true,
+            start: "23:00",
+            end: "07:00",
+            timeZone: "Europe/Bucharest",
+          },
+        },
+      }),
+      updateSettings: (req) => ({ settings: req.settings }),
+      testNotification: () => ({ sent: true, message: "Delivered" }),
+      getUsage: () => ({
+        totals: {
+          inputTokens: 3_200_000n,
+          outputTokens: 1_000_000n,
+          cost: 38.4,
+          requests: 312n,
+          chats: 126n,
+          agentRuns: 312n,
+        },
+        activity: Array.from({ length: 365 }, (_, i) => {
+          const d = new Date();
+          d.setDate(d.getDate() - (364 - i));
+          const dateStr = d.toISOString().slice(0, 10);
+          const tokens =
+            Math.random() < 0.4
+              ? 0n
+              : BigInt(Math.floor(Math.random() * 50_000));
+          return {
+            date: dateStr,
+            totals: {
+              inputTokens: tokens,
+              outputTokens: 0n,
+              cost: 0,
+              requests: 0n,
+              chats: 0n,
+              agentRuns: 0n,
+            },
+          };
+        }),
+        byModel: [
+          {
+            id: "sonnet-5.5",
+            displayName: "Sonnet 5.5",
+            totals: {
+              inputTokens: 1_800_000n,
+              outputTokens: 800_000n,
+              cost: 24.1,
+              requests: 0n,
+              chats: 0n,
+              agentRuns: 0n,
+            },
+          },
+          {
+            id: "opus-5.5",
+            displayName: "Opus 5.5",
+            totals: {
+              inputTokens: 600_000n,
+              outputTokens: 300_000n,
+              cost: 14.3,
+              requests: 0n,
+              chats: 0n,
+              agentRuns: 0n,
+            },
+          },
+          {
+            id: "qwen3-32b",
+            displayName: "Qwen3 32B",
+            totals: {
+              inputTokens: 500_000n,
+              outputTokens: 200_000n,
+              cost: 0,
+              requests: 0n,
+              chats: 0n,
+              agentRuns: 0n,
+            },
+          },
+        ],
+        byAgent: [
+          {
+            id: "rca-agent",
+            displayName: "rca-agent",
+            totals: {
+              inputTokens: 0n,
+              outputTokens: 0n,
+              cost: 0,
+              requests: 128n,
+              chats: 0n,
+              agentRuns: 128n,
+            },
+          },
+          {
+            id: "homelab-team",
+            displayName: "homelab-team",
+            totals: {
+              inputTokens: 0n,
+              outputTokens: 0n,
+              cost: 0,
+              requests: 74n,
+              chats: 0n,
+              agentRuns: 74n,
+            },
+          },
+          {
+            id: "truenas-agent",
+            displayName: "truenas-agent",
+            totals: {
+              inputTokens: 0n,
+              outputTokens: 0n,
+              cost: 0,
+              requests: 52n,
+              chats: 0n,
+              agentRuns: 52n,
+            },
+          },
+          {
+            id: "mikrotik-agent",
+            displayName: "mikrotik-agent",
+            totals: {
+              inputTokens: 0n,
+              outputTokens: 0n,
+              cost: 0,
+              requests: 35n,
+              chats: 0n,
+              agentRuns: 35n,
+            },
+          },
+          {
+            id: "gitops-fixer",
+            displayName: "gitops-fixer",
+            totals: {
+              inputTokens: 0n,
+              outputTokens: 0n,
+              cost: 0,
+              requests: 23n,
+              chats: 0n,
+              agentRuns: 23n,
+            },
+          },
+        ],
+        mostUsedAgent: {
+          id: "rca-agent",
+          displayName: "rca-agent",
+          totals: {
+            inputTokens: 0n,
+            outputTokens: 0n,
+            cost: 0,
+            requests: 128n,
+            chats: 0n,
+            agentRuns: 128n,
+          },
+        },
+      }),
+      listAccess: (req) => {
+        const allEntries = [
+          {
+            kind: 1,
+            id: "sonnet-5.5",
+            displayName: "Sonnet 5.5",
+            grantingRoles: ["homelab-ops"],
+            model: {
+              id: "sonnet-5.5",
+              displayName: "Sonnet 5.5",
+              route: "agentgateway / anthropic",
+            },
+          },
+          {
+            kind: 1,
+            id: "opus-5.5",
+            displayName: "Opus 5.5",
+            grantingRoles: ["harness-admin"],
+            model: {
+              id: "opus-5.5",
+              displayName: "Opus 5.5",
+              route: "agentgateway / anthropic",
+            },
+          },
+          {
+            kind: 1,
+            id: "qwen3-32b",
+            displayName: "Qwen3 32B",
+            grantingRoles: ["homelab-ops"],
+            model: {
+              id: "qwen3-32b",
+              displayName: "Qwen3 32B",
+              route: "agentgateway / vllm (local)",
+            },
+          },
+          {
+            kind: 2,
+            id: "kubernetes",
+            displayName: "kubernetes",
+            grantingRoles: ["homelab-ops"],
+            mcpServer: {
+              id: "kubernetes",
+              name: "kubernetes",
+              tools: [{ name: "get" }, { name: "list" }],
+            },
+          },
+          {
+            kind: 2,
+            id: "prometheus",
+            displayName: "prometheus",
+            grantingRoles: ["homelab-ops"],
+            mcpServer: {
+              id: "prometheus",
+              name: "prometheus",
+              tools: [{ name: "query" }],
+            },
+          },
+          {
+            kind: 2,
+            id: "mikrotik",
+            displayName: "mikrotik",
+            grantingRoles: ["homelab-ops"],
+            mcpServer: {
+              id: "mikrotik",
+              name: "mikrotik",
+              tools: [{ name: "get" }],
+            },
+          },
+          {
+            kind: 2,
+            id: "truenas",
+            displayName: "truenas",
+            grantingRoles: ["media"],
+            mcpServer: {
+              id: "truenas",
+              name: "truenas",
+              tools: [{ name: "list" }],
+            },
+          },
+          {
+            kind: 2,
+            id: "github",
+            displayName: "github",
+            grantingRoles: ["harness-admin"],
+            mcpServer: {
+              id: "github",
+              name: "github",
+              tools: [{ name: "pr" }],
+            },
+          },
+          {
+            kind: 3,
+            id: "homelab-team",
+            displayName: "homelab-team",
+            grantingRoles: ["homelab-ops"],
+            agent: {
+              name: "homelab-team",
+              kind: 1,
+              displayName: "homelab-team",
+            },
+          },
+          {
+            kind: 3,
+            id: "rca-agent",
+            displayName: "rca-agent",
+            grantingRoles: ["homelab-ops"],
+            agent: { name: "rca-agent", kind: 0, displayName: "rca-agent" },
+          },
+          {
+            kind: 3,
+            id: "gitops-fixer",
+            displayName: "gitops-fixer",
+            grantingRoles: ["harness-admin"],
+            agent: {
+              name: "gitops-fixer",
+              kind: 0,
+              displayName: "gitops-fixer",
+            },
+          },
+          {
+            kind: 3,
+            id: "mikrotik-agent",
+            displayName: "mikrotik-agent",
+            grantingRoles: ["homelab-ops"],
+            agent: {
+              name: "mikrotik-agent",
+              kind: 0,
+              displayName: "mikrotik-agent",
+            },
+          },
+          {
+            kind: 3,
+            id: "truenas-agent",
+            displayName: "truenas-agent",
+            grantingRoles: ["media"],
+            agent: {
+              name: "truenas-agent",
+              kind: 0,
+              displayName: "truenas-agent",
+            },
+          },
+          {
+            kind: 3,
+            id: "backup-team",
+            displayName: "backup-team",
+            grantingRoles: ["media"],
+            agent: { name: "backup-team", kind: 1, displayName: "backup-team" },
+          },
+        ];
+        const filtered =
+          req.kind === 0
+            ? allEntries
+            : allEntries.filter((e) => e.kind === req.kind);
+        return {
+          entries: filtered,
+          roles: ["harness-admin", "homelab-ops", "media"],
+        };
+      },
     });
     service(InboxService, {
       listApprovals: (req) => ({
