@@ -258,7 +258,7 @@ Secrets summary:
 | `harness-oidc-secret` | Keycloak operator (auto) | `client-id`, `client-secret` |
 | `harness-secret` | ExternalSecret ← 1Password `Harness - Keys` | `SESSION_KEY` |
 
-Every `HARNESS_*` setting also accepts a `_FILE` variant (path to a file whose
+Every `HARNESS_*` setting read through the shared loader also accepts a `_FILE` variant, except `HARNESS_CONFIG`, `HARNESS_AUTO_MIGRATE` and `HARNESS_BRANDING_DIR`, which are read directly (path to a file whose
 content is the value; trailing newlines trimmed; `_FILE` wins over the direct
 variable) — useful if you later move values into mounted secrets. The
 reference manifests use `secretKeyRef` env instead, which is the home-ops
@@ -267,7 +267,8 @@ norm.
 ## 5. Environment variable reference
 
 Everything the backend reads on `main`, grouped by module. All `HARNESS_*`
-variables support the `_FILE` variant (§4). "api"/"worker" = which mode reads
+variables support the `_FILE` variant (§4) except `HARNESS_CONFIG`,
+`HARNESS_AUTO_MIGRATE` and `HARNESS_BRANDING_DIR`. "api"/"worker" = which mode reads
 it; the frontend reads none of these.
 
 ### Core (`internal/config`)
