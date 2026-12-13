@@ -14,7 +14,7 @@ test.use({
   launchOptions: { args: fakeMedia },
 });
 
-function toneWav(rate = 8000, seconds = 1) {
+function toneWav(rate = 8000, seconds = 1, toneSeconds = 1) {
   const payload = rate * 2 * seconds;
   const wav = Buffer.alloc(44 + payload);
   wav.write("RIFF");
@@ -29,7 +29,8 @@ function toneWav(rate = 8000, seconds = 1) {
   wav.writeUInt16LE(16, 34);
   wav.write("data", 36);
   wav.writeUInt32LE(payload, 40);
-  for (let i = 0; i < rate; i++)
+  const toneFrames = Math.min(rate * toneSeconds, rate * seconds);
+  for (let i = 0; i < toneFrames; i++)
     wav.writeInt16LE(
       10000 * Math.sin((i * 2 * Math.PI * 440) / rate),
       44 + i * 2,
@@ -39,6 +40,15 @@ function toneWav(rate = 8000, seconds = 1) {
 
 async function stubVoice(page: Page) {
   await page.addInitScript(() => {
+    const gum = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    navigator.mediaDevices.getUserMedia = (constraints) => {
+      document.documentElement.dataset.gumAudio = JSON.stringify(
+        constraints?.audio ?? null,
+      );
+      return gum(constraints);
+    };
     const port = Object.getOwnPropertyDescriptor(
       AudioWorkletNode.prototype,
       "port",
@@ -84,9 +94,27 @@ async function stubVoice(page: Page) {
     expect(new URL(req.url()).searchParams.get("language")).toBe("en");
     expect(req.headers()["content-type"]).toBe("audio/wav");
     const audio = req.postDataBuffer()!;
+    // Decode the canonical WAV layout the backend validates, field by field.
     expect(audio.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(audio.readUInt32LE(4)).toBe(audio.length - 8);
+    expect(audio.toString("ascii", 8, 16)).toBe("WAVEfmt ");
+    expect(audio.readUInt32LE(16)).toBe(16);
+    expect(audio.readUInt16LE(20)).toBe(1); // PCM
+    expect(audio.readUInt16LE(22)).toBe(1); // mono
+    const rate = audio.readUInt32LE(24);
+    expect(rate).toBeGreaterThanOrEqual(8_000);
+    expect(rate).toBeLessThanOrEqual(96_000);
+    expect(audio.readUInt32LE(28)).toBe(rate * 2); // byte rate
+    expect(audio.readUInt16LE(32)).toBe(2); // block align
+    expect(audio.readUInt16LE(34)).toBe(16); // bits per sample
+    expect(audio.toString("ascii", 36, 40)).toBe("data");
     expect(audio.readUInt32LE(40)).toBe(audio.length - 44);
     expect(audio.length).toBeGreaterThan(44);
+    // The upload must carry real signal: a silent microphone never reaches STT.
+    let peak = 0;
+    for (let i = 44; i + 1 < audio.length; i += 2)
+      peak = Math.max(peak, Math.abs(audio.readInt16LE(i)));
+    expect(peak).toBeGreaterThan(100);
     await route.fulfill({ json: { text: "dictated words" } });
   });
   const speech: { input: string; voice: string }[] = [];
@@ -98,45 +126,109 @@ async function stubVoice(page: Page) {
 }
 
 test("fake microphone dictates at the caret and a tap plays the reply", async ({
-  page,
-}) => {
+  playwright,
+  baseURL,
+}, testInfo) => {
   test.setTimeout(60_000);
-  const speech = await stubVoice(page);
-  await page.goto("/");
-  const box = page.getByLabel("Message");
-  await box.fill("Insert here");
-  await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(6, 6));
-  await page.getByRole("button", { name: "Dictate" }).tap();
-  await expect(page.getByText("Recording dictation…")).toBeVisible({
-    timeout: 20_000,
+  // Feed a continuous tone so the short dictation window always carries signal;
+  // the silence guard must not reject a healthy microphone.
+  const file = testInfo.outputPath("mic.wav");
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, toneWav(48000, 6, 6));
+  const browser = await playwright.chromium.launch({
+    args: [...fakeMedia, `--use-file-for-fake-audio-capture=${file}`],
   });
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-recorded-audio",
-    "true",
-  );
-  await page.getByRole("button", { name: "Finish dictation" }).tap();
-  await expect(box).toHaveValue("Insert dictated words here");
-  await expect(page).toHaveURL("/");
-  await page.getByRole("button", { name: "Send", exact: true }).tap();
-  await expect(page).toHaveURL(/\/chat\/n\d+$/);
-  await expect(
-    page.getByRole("log").getByText(/This is a mocked reply/),
-  ).toBeVisible();
-  const read = page.getByRole("button", { name: "Read aloud", exact: true });
-  await expect(read).toBeEnabled();
-  expect(speech).toHaveLength(0);
-  await expect(page.locator("html")).not.toHaveAttribute("data-played-reply");
-  await read.tap();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-played-reply",
-    "running",
-  );
-  expect(speech).toEqual([
-    {
-      input: expect.stringContaining("Insert dictated words here"),
-      voice: "af_heart",
-    },
-  ]);
+  try {
+    const page = await browser.newPage({ baseURL, ...phone });
+    const speech = await stubVoice(page);
+    await page.goto("/");
+    const box = page.getByLabel("Message");
+    await box.fill("Insert here");
+    await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(6, 6));
+    await page.getByRole("button", { name: "Dictate" }).tap();
+    await expect(page.getByText("Recording dictation…")).toBeVisible({
+      timeout: 20_000,
+    });
+    // Raw capture: browser audio processing stays off (it can mute real mics on macOS).
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-gum-audio",
+      JSON.stringify({
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      }),
+    );
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-recorded-audio",
+      "true",
+    );
+    await page.getByRole("button", { name: "Finish dictation" }).tap();
+    await expect(box).toHaveValue("Insert dictated words here");
+    await expect(page).toHaveURL("/");
+    await page.getByRole("button", { name: "Send", exact: true }).tap();
+    await expect(page).toHaveURL(/\/chat\/n\d+$/);
+    await expect(
+      page.getByRole("log").getByText(/This is a mocked reply/),
+    ).toBeVisible();
+    const read = page.getByRole("button", { name: "Read aloud", exact: true });
+    await expect(read).toBeEnabled();
+    expect(speech).toHaveLength(0);
+    await expect(page.locator("html")).not.toHaveAttribute("data-played-reply");
+    await read.tap();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-played-reply",
+      "running",
+    );
+    expect(speech).toEqual([
+      {
+        input: expect.stringContaining("Insert dictated words here"),
+        voice: "af_heart",
+      },
+    ]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a silent microphone reports guidance instead of uploading silence", async ({
+  playwright,
+  baseURL,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  // Digital silence, like the all-zero stream Chrome's processing chain can
+  // deliver from a real microphone: it must never reach the speech service.
+  const file = testInfo.outputPath("mic.wav");
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, toneWav(48000, 6, 0));
+  const browser = await playwright.chromium.launch({
+    args: [...fakeMedia, `--use-file-for-fake-audio-capture=${file}`],
+  });
+  try {
+    const page = await browser.newPage({ baseURL, ...phone });
+    await stubVoice(page);
+    let uploads = 0;
+    await page.route("**/api/voice/transcriptions?*", (route) => {
+      uploads++;
+      return route.fulfill({ json: { text: "silence was uploaded" } });
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Dictate" }).tap();
+    await expect(page.getByText("Recording dictation…")).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-recorded-audio",
+      "true",
+    );
+    await page.getByRole("button", { name: "Finish dictation" }).tap();
+    await expect(page.locator(".voice-error")).toHaveText(
+      "The microphone recorded silence. Check the input device and input volume in your system settings, then try again.",
+    );
+    expect(uploads).toBe(0);
+  } finally {
+    await browser.close();
+  }
 });
 
 test("voice mode sends a first turn, reads the reply, and listens for the next turn", async ({

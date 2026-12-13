@@ -34,6 +34,11 @@ export type Capture = {
   close: () => void;
 };
 
+/** Below this peak RMS (−60 dBFS) a recording is digital silence, not quiet speech. */
+export const SILENT_RECORDING_RMS = 0.001;
+export const SILENT_MIC_MESSAGE =
+  "The microphone recorded silence. Check the input device and input volume in your system settings, then try again.";
+
 /** Request the microphone in the initiating tap too (including standalone iOS). */
 export function captureFromGesture(): Capture {
   if (!recordingSupported()) throw new Error(RECORDING_UNSUPPORTED);
@@ -44,8 +49,14 @@ export function captureFromGesture(): Capture {
     .getUserMedia({
       audio: {
         channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
+        // Raw capture. Recording never overlaps playback (dictation is tap-to-stop,
+        // voice mode listens only after the reply finishes), so echo cancellation has
+        // nothing to cancel — while Chrome's processing chain (AEC + noise suppression
+        // + auto gain) can deliver a silent stream from real microphones on macOS even
+        // though fake/test devices keep working. Unprocessed audio is also what STT wants.
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
       },
     })
     .then((incoming) => {
@@ -168,6 +179,7 @@ function record(
   const vad = new SilenceDetector();
   const chunks: Int16Array[] = [];
   let frames = 0;
+  let peakRms = 0;
   let finish = () => {};
   const result = new Promise<Blob | null>((resolve, reject) => {
     function end(error?: Error) {
@@ -182,6 +194,8 @@ function record(
       node.disconnect();
       track.enabled = false;
       if (error) reject(error);
+      else if (frames && peakRms < SILENT_RECORDING_RMS)
+        reject(new Error(SILENT_MIC_MESSAGE));
       else
         resolve(
           frames && (!automatic || vad.heardSpeech)
@@ -211,6 +225,7 @@ function record(
       const pcm = data.pcm.subarray(0, maxFrames - frames);
       chunks.push(pcm);
       frames += pcm.length;
+      peakRms = Math.max(peakRms, data.rms);
       const silence =
         automatic && vad.feed(data.rms, (pcm.length * 1000) / rate);
       if (silence || frames >= maxFrames) end();

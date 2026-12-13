@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { captureFromGesture, SilenceDetector, wav } from "./audio";
+import {
+  captureFromGesture,
+  openRecorder,
+  SilenceDetector,
+  SILENT_MIC_MESSAGE,
+  wav,
+  type Capture,
+} from "./audio";
+import type { VoiceCapabilities } from "./api";
 import { speechChunks } from "./playback";
 
 describe("voice audio", () => {
@@ -26,6 +34,42 @@ describe("voice audio", () => {
     expect([44, 46, 48].map((offset) => view.getInt16(offset, true))).toEqual([
       -32768, 0, 32767,
     ]);
+  });
+
+  it("round-trips a sine wave through the WAV header and samples", async () => {
+    const rate = 48_000;
+    const samples = new Int16Array(rate / 10);
+    for (let i = 0; i < samples.length; i++) {
+      const v = 0.6 * Math.sin((i * 2 * Math.PI * 440) / rate);
+      samples[i] = Math.trunc(v * (v < 0 ? 32768 : 32767));
+    }
+    const blob = wav(
+      [samples.subarray(0, 1024), samples.subarray(1024)],
+      samples.length,
+      rate,
+    );
+    const bytes = await blob.arrayBuffer();
+    const view = new DataView(bytes);
+    expect(view.getUint32(0)).toBe(0x52494646); // RIFF
+    expect(view.getUint32(4, true)).toBe(bytes.byteLength - 8);
+    expect(view.getUint32(8)).toBe(0x57415645); // WAVE
+    expect(view.getUint32(12)).toBe(0x666d7420); // fmt
+    expect(view.getUint32(16, true)).toBe(16);
+    expect(view.getUint16(20, true)).toBe(1); // PCM
+    expect(view.getUint16(22, true)).toBe(1); // mono
+    expect(view.getUint32(24, true)).toBe(rate);
+    expect(view.getUint32(28, true)).toBe(rate * 2); // byte rate
+    expect(view.getUint16(32, true)).toBe(2); // block align
+    expect(view.getUint16(34, true)).toBe(16); // bits per sample
+    expect(view.getUint32(36)).toBe(0x64617461); // data
+    expect(view.getUint32(40, true)).toBe(samples.length * 2);
+    let energy = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const sample = view.getInt16(44 + i * 2, true);
+      expect(sample).toBe(samples[i]);
+      energy += sample * sample;
+    }
+    expect(Math.sqrt(energy / samples.length) / 32768).toBeGreaterThan(0.3);
   });
 
   it("ignores brief noise and finishes after speech followed by silence", () => {
@@ -79,7 +123,9 @@ class GestureContext {
   }
 }
 
-function stubMicrophone(getUserMedia: () => Promise<unknown>) {
+function stubMicrophone(
+  getUserMedia: (constraints?: MediaStreamConstraints) => Promise<unknown>,
+) {
   vi.stubGlobal("AudioContext", GestureContext);
   vi.stubGlobal("AudioWorkletNode", class {});
   Object.defineProperty(navigator, "mediaDevices", {
@@ -125,6 +171,189 @@ describe("microphone permissions", () => {
       expect(track.enabled).toBe(false);
     } finally {
       restore();
+    }
+  });
+
+  it("requests raw audio: no echo cancellation, noise suppression or auto gain", async () => {
+    let constraints: MediaStreamConstraints | undefined;
+    const restore = stubMicrophone(async (c) => {
+      constraints = c;
+      throw new DOMException("Permission denied", "NotAllowedError");
+    });
+    try {
+      const capture = captureFromGesture();
+      await expect(capture.stream).rejects.toThrow();
+      capture.close();
+      expect(constraints?.audio).toMatchObject({
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      });
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("pcm worklet", () => {
+  /** Load pcm.worklet.js against stub worklet globals and capture its messages. */
+  async function loadWorklet() {
+    vi.resetModules();
+    const messages: { pcm: Int16Array; rms: number }[] = [];
+    class Base {
+      port = {
+        postMessage(msg: { pcm: Int16Array; rms: number }) {
+          messages.push(msg);
+        },
+      };
+    }
+    let Registered: new () => {
+      process: (inputs: Float32Array[][]) => boolean;
+    } = class {
+      process() {
+        return true;
+      }
+    };
+    vi.stubGlobal("AudioWorkletProcessor", Base);
+    vi.stubGlobal(
+      "registerProcessor",
+      (_name: string, ctor: typeof Registered) => {
+        Registered = ctor;
+      },
+    );
+    // @ts-expect-error Worklet script registers processors on globals; it has no exports.
+    await import("./pcm.worklet.js");
+    vi.unstubAllGlobals();
+    return { processor: new Registered(), messages };
+  }
+
+  it("converts float samples to int16 with the right scale and RMS", async () => {
+    const { processor, messages } = await loadWorklet();
+    const channel = new Float32Array(1024);
+    for (let i = 0; i < channel.length; i++)
+      channel[i] = 0.5 * Math.sin((i * 2 * Math.PI * 440) / 48_000);
+    expect(processor.process([[channel]])).toBe(true);
+    expect(messages).toHaveLength(1);
+    const { pcm, rms } = messages[0];
+    for (let i = 0; i < channel.length; i++) {
+      const v = channel[i];
+      // || 0: Int16Array has no signed zero, Math.trunc can produce -0.
+      expect(pcm[i]).toBe(Math.trunc(v * (v < 0 ? 32768 : 32767)) || 0);
+    }
+    expect(rms).toBeCloseTo(0.5 / Math.SQRT2, 2);
+  });
+
+  it("clamps out-of-range samples instead of wrapping", async () => {
+    const { processor, messages } = await loadWorklet();
+    const channel = new Float32Array(1024);
+    channel.set([2, -2, 1, -1]);
+    processor.process([[channel]]);
+    expect([...messages[0].pcm.subarray(0, 5)]).toEqual([
+      32767, -32768, 32767, -32768, 0,
+    ]);
+  });
+
+  it("reports digital silence as zero RMS so the recorder can reject it", async () => {
+    const { processor, messages } = await loadWorklet();
+    processor.process([[new Float32Array(1024)]]);
+    expect(messages[0].rms).toBe(0);
+    expect(messages[0].pcm.every((sample) => sample === 0)).toBe(true);
+  });
+
+  it("accumulates 128-frame render quanta into 1024-sample messages", async () => {
+    const { processor, messages } = await loadWorklet();
+    for (let i = 0; i < 8; i++)
+      processor.process([[new Float32Array(128).fill(0.1)]]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].pcm.length).toBe(1024);
+  });
+});
+
+describe("silent recordings", () => {
+  /** The pieces of the graph record() touches, with a hand-driven worklet port. */
+  function stubRecorder() {
+    let port: {
+      onmessage:
+        ((e: { data: { pcm: Int16Array; rms: number } }) => void) | null;
+      close: () => void;
+    };
+    class Node {
+      port = {
+        onmessage: null as
+          ((e: { data: { pcm: Int16Array; rms: number } }) => void) | null,
+        close() {},
+      };
+      connect() {
+        return this;
+      }
+      disconnect() {}
+      constructor() {
+        port = this.port;
+      }
+    }
+    vi.stubGlobal("AudioWorkletNode", Node);
+    const track = {
+      readyState: "live",
+      enabled: false,
+      addEventListener() {},
+      removeEventListener() {},
+      stop() {},
+    };
+    const source = { connect: (node: unknown) => node, disconnect() {} };
+    const context = {
+      sampleRate: 48_000,
+      destination: {},
+      audioWorklet: { addModule: async () => {} },
+      createMediaStreamSource: () => source,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const capture = {
+      context,
+      stream: Promise.resolve({ getAudioTracks: () => [track] }),
+      close() {},
+    };
+    const caps = {
+      maxRecordSeconds: 60,
+      maxUploadBytes: 12 << 20,
+    } as VoiceCapabilities;
+    return {
+      capture: capture as unknown as Capture,
+      caps,
+      track,
+      port: () => port,
+    };
+  }
+
+  it("rejects a silent recording with guidance instead of uploading it", async () => {
+    const { capture, caps, track, port } = stubRecorder();
+    try {
+      const record = await openRecorder(capture, new AbortController().signal);
+      const recording = record(caps, false);
+      expect(track.enabled).toBe(true);
+      port().onmessage!({ data: { pcm: new Int16Array(1024), rms: 0 } });
+      recording.finish();
+      await expect(recording.result).rejects.toThrow(SILENT_MIC_MESSAGE);
+      expect(track.enabled).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("still uploads audible recordings", async () => {
+    const { capture, caps, port } = stubRecorder();
+    try {
+      const record = await openRecorder(capture, new AbortController().signal);
+      const recording = record(caps, false);
+      const pcm = new Int16Array(1024).fill(4000);
+      port().onmessage!({ data: { pcm, rms: 0.12 } });
+      recording.finish();
+      const blob = await recording.result;
+      expect(blob?.type).toBe("audio/wav");
+      expect(blob?.size).toBe(44 + 1024 * 2);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

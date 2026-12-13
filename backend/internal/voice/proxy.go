@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -81,6 +82,7 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 	})
 	_, _ = file.Write(raw)
 	_ = form.Close()
+	start := time.Now()
 	resp := p.upstream(w, r, "/audio/transcriptions", form.FormDataContentType(), &body)
 	if resp == nil {
 		return
@@ -93,6 +95,16 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		failure(w, http.StatusBadGateway, "upstream", "The transcription service returned an invalid response.")
 		return
 	}
+	// Safe diagnostics for empty-transcript reports: sizes and lengths only,
+	// never the audio or the transcript text.
+	slog.Info("voice transcription",
+		"model", caps.sttModel,
+		"language", language,
+		"upload_bytes", len(raw),
+		"audio_seconds", float64(len(raw)-44)/(2*float64(rate)),
+		"upstream_ms", time.Since(start).Milliseconds(),
+		"text_chars", utf8.RuneCountInString(*result.Text),
+	)
 	writeJSON(w, http.StatusOK, result)
 }
 

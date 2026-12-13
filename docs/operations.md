@@ -1420,6 +1420,8 @@ In **Profile → Settings → Chat and voice**, choose the dictation language (o
 
 **Live check:** Sign in over HTTPS (with the audio roles, if you enforce them). Tap **Dictate**, grant microphone access, speak, and tap **Finish dictation**. The transcript should appear at the caret. Send the message, then tap **Read aloud** on the reply and listen for audio. Try **Voice mode** with auto read-aloud enabled: speak, pause until the turn is sent, listen to the answer, then speak again. **Stop voice** releases the microphone and stops playback; an already sent chat turn can be cancelled separately with the chat's **Stop** button. On iOS, repeat from the Home Screen installation: start recording or playback with a tap, and if permission was denied, allow microphone access in browser or device settings and retry.
 
+**Silent recordings.** The browser captures the microphone raw: echo cancellation, noise suppression and auto gain are all requested off. Recording never overlaps playback, so there is no echo to cancel, and Chrome's processing chain has been observed to deliver an all-zero stream from real microphones on macOS while test devices keep working. If a recording is digital silence the app now says so ("The microphone recorded silence…") instead of uploading it and reporting "No speech detected"; check the input device and input volume in the OS settings. Every transcription is logged by the API with safe metadata only — model, language, upload bytes, audio seconds, upstream latency and transcript character count, never the audio or the text — so an empty transcript can be told apart from a silent upload (`text_chars=0` with a healthy `audio_seconds` means the speech service found no speech).
+
 ---
 
 ## 14. Backups and retention
