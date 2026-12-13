@@ -11,7 +11,7 @@
   with an IANA zone; UpdateSettings is full replace — always send every field.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { clients } from "$lib/api/clients";
   import { create } from "@bufbuild/protobuf";
   import {
@@ -28,6 +28,7 @@
   import { IOS_PUSH_HINT, isIOS, isStandalone } from "$lib/pwa/install";
 
   import { NO_VOICE, voiceCapabilities } from "$lib/voice/api";
+  import { playFromGesture } from "$lib/voice/playback";
   const LANG_LABELS: Record<string, string> = {
     ar: "العربية",
     bg: "Български",
@@ -201,6 +202,43 @@
     s = create(SettingsSchema, { ...s, voice: v });
     void save();
   }
+  // A saved voice the server no longer offers falls back to the default (the server does the same on load).
+  const effectiveVoice = $derived(
+    audio.voices.includes(s.voice) ? s.voice : audio.defaultVoice,
+  );
+  const SAMPLE_PHRASE = "Hello, this is how I sound when I read your replies.";
+  let sampling = $state<AbortController | undefined>();
+  let sampleStatus = $state("");
+  /** Tap-initiated: the audio context is unlocked synchronously inside this click. */
+  async function playSample() {
+    if (sampling) {
+      sampling.abort();
+      return;
+    }
+    const current = new AbortController();
+    sampling = current;
+    sampleStatus = "Preparing sample…";
+    try {
+      await playFromGesture(
+        SAMPLE_PHRASE,
+        effectiveVoice,
+        current.signal,
+        () => {
+          sampleStatus = "Playing sample…";
+        },
+      );
+      sampleStatus = "";
+    } catch (e) {
+      sampleStatus = current.signal.aborted
+        ? ""
+        : e instanceof Error
+          ? e.message
+          : "Couldn't play the sample.";
+    } finally {
+      if (sampling === current) sampling = undefined;
+    }
+  }
+  onDestroy(() => sampling?.abort());
   function setReadAloud(v: boolean) {
     s = create(SettingsSchema, { ...s, readAloud: v });
     void save();
@@ -495,19 +533,33 @@
               Read aloud is not configured
             </div>{/if}
         </div>
-        <select
-          aria-label="Voice"
-          class="sel"
-          value={audio.speech ? s.voice : ""}
-          disabled={!audio.speech}
-          onchange={(e) => setVoice(e.currentTarget.value)}
-        >
-          {#if !audio.speech}<option value="">Unavailable</option>{/if}
-          {#each audio.voices as v (v)}
-            <option value={v}>{v}</option>
-          {/each}
-        </select>
+        <div class="voice-pick">
+          <select
+            aria-label="Voice"
+            class="sel"
+            value={audio.speech ? effectiveVoice : ""}
+            disabled={!audio.speech}
+            onchange={(e) => setVoice(e.currentTarget.value)}
+          >
+            {#if !audio.speech}<option value="">Unavailable</option>{/if}
+            {#each audio.voices as v (v)}
+              <option value={v}>{v}</option>
+            {/each}
+          </select>
+          <button
+            type="button"
+            class="test-btn"
+            disabled={!audio.speech}
+            aria-label="Play a sample of the selected voice"
+            onclick={playSample}
+          >
+            {sampling ? "Stop" : "Sample"}
+          </button>
+        </div>
       </div>
+      {#if sampleStatus}<div class="hint" role="status">
+          {sampleStatus}
+        </div>{/if}
       <label class="row clickable">
         <span
           ><span class="label block">Read replies aloud in voice mode</span
@@ -796,6 +848,11 @@
     padding: 12px 0;
     border-bottom: 1px solid var(--color-surface-active);
     flex-wrap: wrap;
+  }
+  .voice-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .row.clickable {
     cursor: pointer;

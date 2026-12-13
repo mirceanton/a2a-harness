@@ -12,3 +12,4 @@ tests/.output
 tests/screenshots
 frontend/tests/screenshots/
 frontend/src/node_modules/
+frontend/tests/.output

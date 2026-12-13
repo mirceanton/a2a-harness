@@ -180,3 +180,39 @@ test("voice mode sends a first turn, reads the reply, and listens for the next t
     await browser.close();
   }
 });
+
+test("Settings lists the server's voices and Sample plays the selected one on tap", async ({
+  page,
+}) => {
+  const speech = await stubVoice(page);
+  await page.route("**/api/voice/capabilities", (route) =>
+    route.fulfill({
+      json: {
+        transcription: true,
+        speech: true,
+        languages: ["en"],
+        voices: ["af_heart", "bf_emma"],
+        defaultVoice: "af_heart",
+        maxUploadBytes: 12 << 20,
+        maxRecordSeconds: 60,
+      },
+    }),
+  );
+  await page.goto("/profile/settings");
+  const voice = page.getByLabel("Voice", { exact: true });
+  await expect(voice.locator("option")).toHaveText(["af_heart", "bf_emma"]);
+  // The mock's saved voice is not in the server's list: the select falls back to the default.
+  await expect(voice).toHaveValue("af_heart");
+  await voice.selectOption("bf_emma");
+  expect(speech).toHaveLength(0); // nothing plays until the tap
+  await page
+    .getByRole("button", { name: "Play a sample of the selected voice" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-played-reply",
+    "running",
+  );
+  expect(speech).toEqual([
+    { input: expect.stringContaining("how I sound"), voice: "bf_emma" },
+  ]);
+});
