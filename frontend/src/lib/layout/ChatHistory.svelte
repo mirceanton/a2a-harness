@@ -74,9 +74,9 @@
         {#if chat.target?.target.case === "agent"}
           <AgentAvatar name={chat.target.target.value.name} />
         {:else}
-          <span class="glyph" aria-hidden="true"
-            ><Icon name="chat" size={13} /></span
-          >
+          <span class="glyph" aria-hidden="true">
+            <Icon name="chat" size={13} />
+          </span>
         {/if}
         <span class="label">{chat.title || "New chat"}</span>
         {#if chat.waitingForApproval}

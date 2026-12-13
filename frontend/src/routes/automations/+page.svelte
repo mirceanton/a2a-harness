@@ -275,35 +275,36 @@
     {#if error && !editing}<p class="error" role="alert">{error}</p>{/if}
     <div class="table">
       <div class="tablehead">
-        <span>Name</span><span>Trigger</span><span>Target</span><span
-          >Last run</span
-        ><span>Status</span><span>Actions</span>
+        <span>Name</span><span>Trigger</span><span>Target</span><span>
+          Last run
+        </span><span>Status</span><span>Actions</span>
       </div>
       {#each rows as a (a.id)}<div
           class:active={selected?.id === a.id && editing}
           class="row"
         >
-          <button class="link name" onclick={() => open(a)}>{a.name}</button
-          ><span
-            >{a.trigger.case === "schedule"
+          <button class="link name" onclick={() => open(a)}>
+            {a.name}
+          </button><span>
+            {a.trigger.case === "schedule"
               ? `${describe(a.trigger.value.cron)} · ${a.trigger.value.timeZone}`
-              : "Webhook"}</span
-          ><span
-            >{a.target?.kind === AgentKind.TEAM ? "◈" : "●"}
-            {a.target?.name}</span
-          ><span
-            >{time(a.lastRun)}{#if a.lastRun}<br />{status(
-                a.lastRun.state,
-              )}{/if}</span
-          ><span class:success={!a.paused}
-            >{a.paused ? "Paused" : "Active"}</span
-          ><span class="actions"
-            ><button onclick={() => pause(a)}
-              >{a.paused ? "Resume" : "Pause"}</button
-            ><button onclick={() => open(a)}>Edit</button><button
-              onclick={() => remove(a)}>Delete</button
-            ></span
-          >
+              : "Webhook"}
+          </span><span>
+            {a.target?.kind === AgentKind.TEAM ? "◈" : "●"}
+            {a.target?.name}
+          </span><span>
+            {time(a.lastRun)}{#if a.lastRun}<br />{status(a.lastRun.state)}{/if}
+          </span><span class:success={!a.paused}>
+            {a.paused ? "Paused" : "Active"}
+          </span><span class="actions">
+            <button onclick={() => pause(a)}>
+              {a.paused ? "Resume" : "Pause"}
+            </button><button onclick={() => open(a)}>Edit</button><button
+              onclick={() => remove(a)}
+            >
+              Delete
+            </button>
+          </span>
         </div>{:else}<p class="empty">
           No automations yet. Create one to get started.
         </p>{/each}
@@ -316,8 +317,10 @@
           onclick={() => {
             editing = false;
             secret = "";
-          }}>Close</button
+          }}
         >
+          Close
+        </button>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <form
@@ -326,26 +329,23 @@
           void save();
         }}
       >
-        <label>Name<input bind:value={name} required /></label><label
-          >Trigger<select
+        <label>Name<input bind:value={name} required /></label><label>
+          Trigger<select
             bind:value={trigger}
             disabled={!!selected}
             onchange={() => (sample = trigger === "webhook" ? example : "")}
-            ><option value="schedule">Schedule</option><option value="webhook"
-              >Webhook</option
-            ></select
-          ></label
-        >
-        {#if trigger === "schedule"}<label
-            >Cron expression<input bind:value={cron} required /></label
-          ><small>{describe(cron)}</small><label
-            >Time zone<input
-              bind:value={zone}
-              required
-              placeholder="UTC"
-            /></label
-          >{:else}{#if selected?.trigger.case === "webhook"}<label
-              >Webhook URL
+          >
+            <option value="schedule">Schedule</option><option value="webhook">
+              Webhook
+            </option>
+          </select>
+        </label>
+        {#if trigger === "schedule"}<label>
+            Cron expression<input bind:value={cron} required />
+          </label><small>{describe(cron)}</small><label>
+            Time zone<input bind:value={zone} required placeholder="UTC" />
+          </label>{:else}{#if selected?.trigger.case === "webhook"}<label>
+              Webhook URL
               <div class="copy">
                 <input readonly value={selected.trigger.value.url} /><button
                   type="button"
@@ -354,23 +354,27 @@
                       selected!.trigger.case === "webhook"
                         ? selected!.trigger.value.url
                         : "",
-                    )}>Copy</button
+                    )}
                 >
-              </div></label
-            ><button type="button" onclick={rotate}>Rotate secret</button
-            >{:else}<small>Webhook URL will be available after creation.</small
-            >{/if}<small>
+                  Copy
+                </button>
+              </div>
+            </label><button type="button" onclick={rotate}>
+              Rotate secret
+            </button>{:else}<small>
+              Webhook URL will be available after creation.
+            </small>{/if}<small>
             Bearer: <code>Authorization: Bearer &lt;secret&gt;</code>.
             Alertmanager:
-            <code
-              >http_config.authorization: &#123;type: Bearer, credentials_file:
-              …&#125;</code
-            >.
+            <code>
+              http_config.authorization: &#123;type: Bearer, credentials_file:
+              …&#125;
+            </code>.
           </small><small>
-            HMAC: <code
-              >X-Harness-Signature: sha256=&lt;lowercase hex HMAC-SHA256(secret,
-              raw body)&gt;</code
-            >. Use the full secret string as the key, including its
+            HMAC: <code>
+              X-Harness-Signature: sha256=&lt;lowercase hex HMAC-SHA256(secret,
+              raw body)&gt;
+            </code>. Use the full secret string as the key, including its
             <code>whsec_</code>
             prefix. Optionally send
             <code>X-Harness-Timestamp: &lt;unix seconds&gt;</code>
@@ -384,27 +388,30 @@
                   readonly
                   value={secret}
                   aria-label="Webhook secret"
-                /><button type="button" onclick={() => copy(secret)}
-                  >Copy</button
-                >
+                /><button type="button" onclick={() => copy(secret)}>
+                  Copy
+                </button>
               </div>
-              <button type="button" onclick={() => (secret = "")}
-                >Dismiss secret</button
-              >
+              <button type="button" onclick={() => (secret = "")}>
+                Dismiss secret
+              </button>
             </div>{/if}{/if}
-        <label
-          >Target agent or team<select bind:value={target} required
-            ><option value="">Select a target</option
-            >{#each agents as agent (agent.name)}<option value={agent.name}
-                >{agent.kind === AgentKind.TEAM ? "◈" : "●"}
-                {agent.displayName || agent.name}</option
-              >{/each}</select
-          ></label
-        >
-        <label
-          >Prompt template<textarea bind:value={prompt} required rows="6"
-          ></textarea></label
-        ><small>
+        <label>
+          Target agent or team<select bind:value={target} required>
+            <option value="">
+              Select a target
+            </option>{#each agents as agent (agent.name)}<option
+                value={agent.name}
+              >
+                {agent.kind === AgentKind.TEAM ? "◈" : "●"}
+                {agent.displayName || agent.name}
+              </option>{/each}
+          </select>
+        </label>
+        <label>
+          Prompt template<textarea bind:value={prompt} required rows="6"
+          ></textarea>
+        </label><small>
           Schedule variables: <code>.automation</code>,
           <code>.scheduledAt</code>,
           <code>.scheduledDate</code>, <code>.scheduledTime</code>,
@@ -412,64 +419,69 @@
           objects print as JSON. Functions:
           <code>json upper lower trim join truncate default</code>. For optional
           objects use
-          <code
-            >&#123;&#123; with .commonLabels &#125;&#125;…&#123;&#123; end
-            &#125;&#125;</code
-          >.
+          <code>
+            &#123;&#123; with .commonLabels &#125;&#125;…&#123;&#123; end
+            &#125;&#125;
+          </code>.
         </small>
         <fieldset>
-          <legend>Policy</legend><label class="check"
-            ><input
+          <legend>Policy</legend><label class="check">
+            <input
               type="radio"
               bind:group={policy}
               value={AutomationPolicy.READ_ONLY}
-            /> Read-only — approval requests are automatically rejected.</label
-          ><label class="check"
-            ><input
+            /> Read-only — approval requests are automatically rejected.
+          </label><label class="check">
+            <input
               type="radio"
               bind:group={policy}
               value={AutomationPolicy.APPROVAL_REQUIRED}
-            /> Approval required — requests go to your Inbox.</label
-          ><label class="check"
-            ><input
+            /> Approval required — requests go to your Inbox.
+          </label><label class="check">
+            <input
               type="radio"
               bind:group={policy}
               value={AutomationPolicy.AUTO_APPROVE}
-            /> Auto-approve — every approval request is approved automatically.</label
-          >{#if policy === AutomationPolicy.AUTO_APPROVE}<small role="alert"
-              >Warning: the agent may make changes without asking you. Every
+            /> Auto-approve — every approval request is approved automatically.
+          </label>{#if policy === AutomationPolicy.AUTO_APPROVE}<small
+              role="alert"
+            >
+              Warning: the agent may make changes without asking you. Every
               action it requests will run with your identity and connected apps.
-              Questions to you cancel the run.</small
-            >{/if}
+              Questions to you cancel the run.
+            </small>{/if}
         </fieldset>
-        <label class="check"
-          ><input type="checkbox" bind:checked={continuity} /> Include previous run
-          summary</label
-        ><label class="check"
-          ><input type="checkbox" bind:checked={notify} /> Notify only on approval
-          or failure</label
-        ><small>Runs use your identity and connected apps.</small><button
+        <label class="check">
+          <input type="checkbox" bind:checked={continuity} /> Include previous run
+          summary
+        </label><label class="check">
+          <input type="checkbox" bind:checked={notify} /> Notify only on approval
+          or failure
+        </label><small>Runs use your identity and connected apps.</small><button
           class="primary"
-          disabled={busy}>Save</button
+          disabled={busy}
         >
+          Save
+        </button>
       </form>
       {#if selected}<section>
           <h3>Test with sample payload</h3>
-          <label
-            >Sample JSON<textarea
+          <label>
+            Sample JSON<textarea
               bind:value={sample}
               rows="6"
-              placeholder="Optional JSON object"
-            ></textarea></label
-          ><button onclick={test}>Run test</button>{#if testRun}<p>
+              placeholder="Optional JSON object"></textarea>
+          </label><button onclick={test}>Run test</button>{#if testRun}<p>
               Test run: {status(testRun.state)}
               · {testRun.title || selected.name}
               {#if testRun.state === TaskState.FAILED && testRun.error}
                 — {testRun.error}
               {/if}
               {#if testRun.chatId}<a
-                  href="/chat/{encodeURIComponent(testRun.chatId)}">Open chat</a
-                >{/if}
+                  href="/chat/{encodeURIComponent(testRun.chatId)}"
+                >
+                  Open chat
+                </a>{/if}
             </p>{/if}
         </section>
         <section>
@@ -479,9 +491,9 @@
               {#if run.state === TaskState.FAILED && run.error}
                 — {run.error}
               {/if}
-              {#if run.chatId}<a href="/chat/{encodeURIComponent(run.chatId)}"
-                  >Open chat</a
-                >{/if}
+              {#if run.chatId}<a href="/chat/{encodeURIComponent(run.chatId)}">
+                  Open chat
+                </a>{/if}
             </p>{:else}<p>No runs yet.</p>{/each}
         </section>{/if}
     </aside>{/if}

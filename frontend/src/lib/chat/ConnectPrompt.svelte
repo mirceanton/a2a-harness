@@ -86,17 +86,17 @@
   <div class="actions">
     {#if !connected}
       {#if oauth}
-        <button type="button" class="primary" disabled={busy} onclick={connect}
-          >{busy ? "Connecting…" : "Connect"}</button
-        >
+        <button type="button" class="primary" disabled={busy} onclick={connect}>
+          {busy ? "Connecting…" : "Connect"}
+        </button>
       {:else}
         <a class="primary" {href}>Connect</a>
       {/if}
     {/if}
     {#if onretry}
-      <button type="button" class:primary={connected} onclick={onretry}
-        >Retry</button
-      >
+      <button type="button" class:primary={connected} onclick={onretry}>
+        Retry
+      </button>
     {/if}
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}

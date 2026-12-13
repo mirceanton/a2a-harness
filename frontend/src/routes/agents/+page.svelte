@@ -156,15 +156,15 @@
     <p class="banner" role="status">
       Pull request
       {#if httpUrl(deleted.prUrl)}
-        <a href={deleted.prUrl} target="_blank" rel="noopener"
-          >#{deleted.prNumber}</a
-        >
+        <a href={deleted.prUrl} target="_blank" rel="noopener">
+          #{deleted.prNumber}
+        </a>
       {:else}#{deleted.prNumber}{/if}
       opened to delete {deleted.agent.name}. It disappears once the PR merges
       and Flux applies it.
-      <button type="button" onclick={() => (deleted = undefined)}
-        >Dismiss</button
-      >
+      <button type="button" onclick={() => (deleted = undefined)}>
+        Dismiss
+      </button>
     </p>
   {/if}
 
@@ -219,11 +219,11 @@
       <h2>Delete {deleting.name}?</h2>
       <p>
         This opens a pull request on home-ops-agents removing
-        <code
-          >{deleting.kind === AgentKind.TEAM
+        <code>
+          {deleting.kind === AgentKind.TEAM
             ? "teams"
-            : "agents"}/{deleting.name}/</code
-        >. Nothing is deleted until the PR merges and Flux applies it.
+            : "agents"}/{deleting.name}/
+        </code>. Nothing is deleted until the PR merges and Flux applies it.
         {#if deleting.kind === AgentKind.TEAM}
           The member agents stay in Git.
         {:else if deleting.teamNames.length}

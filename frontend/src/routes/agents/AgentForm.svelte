@@ -298,21 +298,22 @@
               aria-label="Icon URL"
             />
           </span>
-          {#if fieldErrors.iconUrl}<small class="fielderror"
-              >{fieldErrors.iconUrl}</small
-            >{/if}
-          {#if edit && !iconUrl}<small
-              >Blank removes the icon; initials are shown.</small
-            >{/if}
+          {#if fieldErrors.iconUrl}<small class="fielderror">
+              {fieldErrors.iconUrl}
+            </small>{/if}
+          {#if edit && !iconUrl}<small>
+              Blank removes the icon; initials are shown.
+            </small>{/if}
         </label>
         <label>
           Name
           <input bind:value={name} disabled={!!edit} required />
-          {#if fieldErrors.name}<small class="fielderror"
-              >{fieldErrors.name}</small
-            >{/if}
-          {#if edit}<small>The name is fixed; renaming means a new agent.</small
-            >{/if}
+          {#if fieldErrors.name}<small class="fielderror">
+              {fieldErrors.name}
+            </small>{/if}
+          {#if edit}<small>
+              The name is fixed; renaming means a new agent.
+            </small>{/if}
         </label>
         <label>
           Model
@@ -328,29 +329,29 @@
       <label>
         Description, published in the agent card
         <input bind:value={description} required />
-        {#if fieldErrors.description}<small class="fielderror"
-            >{fieldErrors.description}</small
-          >{/if}
+        {#if fieldErrors.description}<small class="fielderror">
+            {fieldErrors.description}
+          </small>{/if}
       </label>
 
       <label>
         Instructions
         <textarea bind:value={instructions} rows="5"></textarea>
-        {#if fieldErrors.instructions}<small class="fielderror"
-            >{fieldErrors.instructions}</small
-          >{/if}
+        {#if fieldErrors.instructions}<small class="fielderror">
+            {fieldErrors.instructions}
+          </small>{/if}
       </label>
 
       <div class="group">
-        <span class="grouplabel"
-          >Tools · from MCP servers registered in Git</span
-        >
+        <span class="grouplabel">
+          Tools · from MCP servers registered in Git
+        </span>
         <ToolPicker {servers} bind:selections />
-        <small
-          >Tools whose names look like they change things are preselected for
+        <small>
+          Tools whose names look like they change things are preselected for
           approval; review the list. Only the tools you tick are given to the
-          agent.</small
-        >
+          agent.
+        </small>
       </div>
 
       <label>

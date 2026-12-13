@@ -32,8 +32,9 @@
   });
 </script>
 
-<svelte:head><title>{editName ? "Edit agent" : "New agent"}</title></svelte:head
->
+<svelte:head>
+  <title>{editName ? "Edit agent" : "New agent"}</title>
+</svelte:head>
 
 {#if loading}
   <div class="wait"><p>Loading the agent…</p></div>

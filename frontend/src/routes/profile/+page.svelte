@@ -247,8 +247,10 @@
               activityYear--;
               updateYearNav();
               void load();
-            }}>←</button
+            }}
           >
+            ←
+          </button>
           <span class="yr-label">{activityYear}</span>
           <button
             type="button"
@@ -258,8 +260,10 @@
               activityYear++;
               updateYearNav();
               void load();
-            }}>→</button
+            }}
           >
+            →
+          </button>
         </div>
         <div
           class="hm"
@@ -286,12 +290,12 @@
               <div class="bar-row">
                 <div class="bar-label">
                   <span>{b.displayName}</span>
-                  <span class="subtle"
-                    >{fmtTokens(
+                  <span class="subtle">
+                    {fmtTokens(
                       (b.totals?.inputTokens ?? 0n) +
                         (b.totals?.outputTokens ?? 0n),
-                    )} tokens · {fmtCost(b.totals?.cost ?? 0)}</span
-                  >
+                    )} tokens · {fmtCost(b.totals?.cost ?? 0)}
+                  </span>
                 </div>
                 <div class="bar-track">
                   <div class="bar-fill" style="width: {modelPct(b)}%"></div>
@@ -316,13 +320,14 @@
                       style="background: {agentColor(
                         b.displayName,
                       )}; color: {agentFgColor(b.displayName)}"
-                      >{initials(b.displayName)}</span
                     >
+                      {initials(b.displayName)}
+                    </span>
                     {b.displayName}
                   </span>
-                  <span class="subtle"
-                    >{fmtNum(b.totals?.agentRuns ?? 0n)} runs</span
-                  >
+                  <span class="subtle">
+                    {fmtNum(b.totals?.agentRuns ?? 0n)} runs
+                  </span>
                 </div>
                 <div class="bar-track">
                   <div
@@ -348,8 +353,9 @@
           style="background: {agentColor(
             mostUsed.displayName,
           )}; color: {agentFgColor(mostUsed.displayName)}"
-          >{initials(mostUsed.displayName)}</span
         >
+          {initials(mostUsed.displayName)}
+        </span>
         <div>
           <div class="mu-label">Most used agent</div>
           <div class="mu-name">

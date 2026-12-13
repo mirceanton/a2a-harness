@@ -61,8 +61,9 @@
     >
       {item.label}
       {#if item.href === "/inbox" && inboxCount > 0}
-        <span class="badge" aria-label="{inboxCount} waiting">{inboxCount}</span
-        >
+        <span class="badge" aria-label="{inboxCount} waiting">
+          {inboxCount}
+        </span>
       {/if}
     </a>
   {/each}

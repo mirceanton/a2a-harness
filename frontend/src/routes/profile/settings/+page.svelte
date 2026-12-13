@@ -447,8 +447,9 @@
               class:pill-on={s.theme === theme}
               aria-pressed={s.theme === theme}
               onclick={() => setTheme(theme)}
-              >{theme.charAt(0).toUpperCase() + theme.slice(1)}</button
             >
+              {theme.charAt(0).toUpperCase() + theme.slice(1)}
+            </button>
           {/each}
         </div>
       </div>
@@ -478,8 +479,9 @@
               class:pill-on={s.density === d}
               aria-pressed={s.density === d}
               onclick={() => setDensity(d)}
-              >{d.charAt(0).toUpperCase() + d.slice(1)}</button
             >
+              {d.charAt(0).toUpperCase() + d.slice(1)}
+            </button>
           {/each}
         </div>
       </div>
@@ -518,9 +520,9 @@
           disabled={!audio.transcription}
           onchange={(e) => setDictLang(e.currentTarget.value)}
         >
-          <option value=""
-            >{audio.transcription ? "Auto-detect" : "Unavailable"}</option
-          >
+          <option value="">
+            {audio.transcription ? "Auto-detect" : "Unavailable"}
+          </option>
           {#each audio.languages as code (code)}
             <option value={code}>{LANG_LABELS[code] ?? code}</option>
           {/each}
@@ -561,10 +563,9 @@
           {sampleStatus}
         </div>{/if}
       <label class="row clickable">
-        <span
-          ><span class="label block">Read replies aloud in voice mode</span
-          ></span
-        >
+        <span>
+          <span class="label block">Read replies aloud in voice mode</span>
+        </span>
         <span class="toggle" class:toggle-on={s.readAloud}>
           <input
             type="checkbox"
@@ -624,9 +625,9 @@
             </div>
 
             {#if ch === NotificationChannel.EMAIL}
-              <label for="ch-dest-{ch}" class="ch-hint"
-                >Email address override</label
-              >
+              <label for="ch-dest-{ch}" class="ch-hint">
+                Email address override
+              </label>
               <input
                 id="ch-dest-{ch}"
                 class="inp"
@@ -643,8 +644,9 @@
               {#if available && pushNeedsInstall}
                 <span class="hint">{IOS_PUSH_HINT}</span>
               {:else if available && !pushSupported}
-                <span class="hint">This browser does not support Web Push.</span
-                >
+                <span class="hint">
+                  This browser does not support Web Push.
+                </span>
               {:else if pushSubscription}
                 <button
                   type="button"
@@ -665,14 +667,14 @@
                   Subscribe this device
                 </button>
               {/if}
-              {#if pushStatus}<span class="ch-result" role="status"
-                  >{pushStatus}</span
-                >{/if}
+              {#if pushStatus}<span class="ch-result" role="status">
+                  {pushStatus}
+                </span>{/if}
             {:else}
               {#if ch === NotificationChannel.PUSHOVER}
-                <label for="ch-token-{ch}" class="ch-hint"
-                  >Application token</label
-                >
+                <label for="ch-token-{ch}" class="ch-hint">
+                  Application token
+                </label>
                 <div class="hint">
                   Create your own application at pushover.net/apps/build; both
                   values are stored write-only and never shown again.
@@ -696,11 +698,9 @@
                   }}
                 />
               {/if}
-              <label for="ch-dest-{ch}" class="ch-hint"
-                >{ch === NotificationChannel.NTFY
-                  ? "Topic name"
-                  : "User key"}</label
-              >
+              <label for="ch-dest-{ch}" class="ch-hint">
+                {ch === NotificationChannel.NTFY ? "Topic name" : "User key"}
+              </label>
               {#if ch === NotificationChannel.NTFY}
                 <div class="hint">
                   Topic on your ntfy server (e.g. harness-alerts)
@@ -779,16 +779,16 @@
                     <th scope="row">{EVENT_LABELS[ev]}</th>
                     {#each matrixCols as ch (ch)}
                       <td class="tc">
-                        <label class="hit"
-                          ><input
+                        <label class="hit">
+                          <input
                             type="checkbox"
                             aria-label="{EVENT_LABELS[ev]} via {CHANNEL_LABELS[
                               ch
                             ]}"
                             checked={routeChecked(ev, ch)}
                             onchange={() => toggleRoute(ev, ch)}
-                          /></label
-                        >
+                          />
+                        </label>
                       </td>
                     {/each}
                   </tr>
@@ -801,10 +801,10 @@
 
       <label class="row clickable">
         <span>
-          <span class="label block"
-            >Quiet hours, {s.quietHours?.start ?? "23:00"} to {s.quietHours
-              ?.end ?? "07:00"}</span
-          >
+          <span class="label block">
+            Quiet hours, {s.quietHours?.start ?? "23:00"} to {s.quietHours
+              ?.end ?? "07:00"}
+          </span>
           <span class="hint">Only approvals and failures get through</span>
         </span>
         <span class="toggle" class:toggle-on={s.quietHours?.enabled}>

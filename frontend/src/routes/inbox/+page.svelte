@@ -102,8 +102,10 @@
     <nav aria-label="Filter runs">
       {#each ["All", "Waiting", "Running", "Failed"] as option (option)}<button
           class:active={filter === option}
-          onclick={() => (filter = option)}>{option}</button
-        >{/each}
+          onclick={() => (filter = option)}
+        >
+          {option}
+        </button>{/each}
     </nav>
   </header>
   {#if error}<p role="alert">{error}</p>{/if}
@@ -119,17 +121,17 @@
               <ApprovalCard
                 approval={item}
                 onchange={update}
-              />{#if item.chatId}<a class="open" href="/chat/{item.chatId}"
-                  >Open chat</a
-                >{/if}
+              />{#if item.chatId}<a class="open" href="/chat/{item.chatId}">
+                  Open chat
+                </a>{/if}
             </div>{:else}<p>Nothing waiting for approval.</p>{/each}
         </div>
       </section>{/if}
     {#if isAdmin && (filter === "All" || filter === "Waiting")}
       <section aria-label="All users approvals">
-        <button aria-expanded={showAllUsers} onclick={toggleAllUsers}
-          >All users</button
-        >
+        <button aria-expanded={showAllUsers} onclick={toggleAllUsers}>
+          All users
+        </button>
         {#if showAllUsers}
           <h2>Other users' pending approvals</h2>
           {#if otherError}<p role="alert">{otherError}</p>{/if}
@@ -151,14 +153,13 @@
           {#each filtered as run (run.id)}<a
               class="run"
               href="/chat/{run.chatId}"
-              ><strong>{run.title || "Run"}</strong><span
-                >{run.triggerDescription}</span
-              ><span>{run.target?.name}</span><span
-                >{TaskState[run.state]
-                  ?.toLowerCase()
-                  .replaceAll("_", " ")}</span
-              ></a
-            >{/each}
+            >
+              <strong>{run.title || "Run"}</strong><span>
+                {run.triggerDescription}
+              </span><span>{run.target?.name}</span><span>
+                {TaskState[run.state]?.toLowerCase().replaceAll("_", " ")}
+              </span>
+            </a>{/each}
         </div>{:else}<p>No recent runs.</p>{/if}
     </section>
   {/if}

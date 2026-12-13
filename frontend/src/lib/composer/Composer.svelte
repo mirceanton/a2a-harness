@@ -594,8 +594,10 @@
                 stroke="currentColor"
                 stroke-width="1.75"
                 stroke-linecap="round"
-                stroke-linejoin="round"><path d={svgPath("chat")} /></svg
+                stroke-linejoin="round"
               >
+                <path d={svgPath("chat")} />
+              </svg>
             </span>
             <span class="item-name">{m.displayName}</span>
             <span class="item-desc">{m.description}</span>
@@ -610,8 +612,10 @@
                   stroke="currentColor"
                   stroke-width="1.75"
                   stroke-linecap="round"
-                  stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                  stroke-linejoin="round"
                 >
+                  <path d={svgPath("check")} />
+                </svg>
               </span>
             {/if}
           </button>
@@ -641,8 +645,10 @@
                   stroke="currentColor"
                   stroke-width="1.75"
                   stroke-linecap="round"
-                  stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                  stroke-linejoin="round"
                 >
+                  <path d={svgPath("check")} />
+                </svg>
               </span>
             {/if}
           </button>
@@ -679,8 +685,10 @@
                 stroke="currentColor"
                 stroke-width="1.75"
                 stroke-linecap="round"
-                stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                stroke-linejoin="round"
               >
+                <path d={svgPath("check")} />
+              </svg>
             {/if}
           </span>
         </button>
@@ -706,10 +714,11 @@
             stroke-width="1.75"
             stroke-linecap="round"
             stroke-linejoin="round"
-            ><path
-              d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
-            /><path d="M14 3v5h5" /></svg
           >
+            <path
+              d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
+            /><path d="M14 3v5h5" />
+          </svg>
           <span class="chip-name">{f.name}</span>
           <button
             type="button"
@@ -726,8 +735,10 @@
               stroke="currentColor"
               stroke-width="1.75"
               stroke-linecap="round"
-              stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18" /></svg
+              stroke-linejoin="round"
             >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </span>
       {/each}
@@ -762,8 +773,7 @@
       }}
       oncompositionend={() => {
         composing = false;
-      }}
-    ></textarea>
+      }}></textarea>
 
     {#if voiceActive}
       <div class="voice-status">
@@ -800,8 +810,10 @@
           stroke="currentColor"
           stroke-width="1.75"
           stroke-linecap="round"
-          stroke-linejoin="round"><path d={svgPath("attach")} /></svg
+          stroke-linejoin="round"
         >
+          <path d={svgPath("attach")} />
+        </svg>
       </button>
 
       <!-- Target button -->
@@ -820,8 +832,9 @@
             <span
               aria-hidden="true"
               style={agentAvatarStyle(attachedAgent.name)}
-              >{agentInitials(attachedAgent.name)}</span
             >
+              {agentInitials(attachedAgent.name)}
+            </span>
           {/if}
           <span>{targetLabel}</span>
           <svg
@@ -833,8 +846,10 @@
             stroke="currentColor"
             stroke-width="1.75"
             stroke-linecap="round"
-            stroke-linejoin="round"><path d={svgPath("chevronDown")} /></svg
+            stroke-linejoin="round"
           >
+            <path d={svgPath("chevronDown")} />
+          </svg>
         </button>
       {/if}
 
@@ -859,8 +874,10 @@
             stroke="currentColor"
             stroke-width="1.75"
             stroke-linecap="round"
-            stroke-linejoin="round"><path d={svgPath("mcp")} /></svg
+            stroke-linejoin="round"
           >
+            <path d={svgPath("mcp")} />
+          </svg>
           <span>{mcpLabel}</span>
           <svg
             aria-hidden="true"
@@ -871,8 +888,10 @@
             stroke="currentColor"
             stroke-width="1.75"
             stroke-linecap="round"
-            stroke-linejoin="round"><path d={svgPath("chevronDown")} /></svg
+            stroke-linejoin="round"
           >
+            <path d={svgPath("chevronDown")} />
+          </svg>
         </button>
       {/if}
 
@@ -888,8 +907,10 @@
             stroke="currentColor"
             stroke-width="1.75"
             stroke-linecap="round"
-            stroke-linejoin="round"><path d={svgPath("@")} /></svg
+            stroke-linejoin="round"
           >
+            <path d={svgPath("@")} />
+          </svg>
           to delegate
         </span>
       {/if}
@@ -916,10 +937,11 @@
           stroke-width="1.75"
           stroke-linecap="round"
           stroke-linejoin="round"
-          ><rect x="9" y="3" width="6" height="11" rx="3" /><path
-            d="M5 11a7 7 0 0 0 14 0M12 18v3"
-          /></svg
         >
+          <rect x="9" y="3" width="6" height="11" rx="3" /><path
+            d="M5 11a7 7 0 0 0 14 0M12 18v3"
+          />
+        </svg>
       </button>
 
       <!-- Voice mode -->
@@ -944,8 +966,10 @@
           stroke="currentColor"
           stroke-width="1.75"
           stroke-linecap="round"
-          stroke-linejoin="round"><path d={svgPath("voice")} /></svg
+          stroke-linejoin="round"
         >
+          <path d={svgPath("voice")} />
+        </svg>
       </button>
 
       <!-- Send -->
@@ -966,8 +990,10 @@
           stroke="currentColor"
           stroke-width="1.75"
           stroke-linecap="round"
-          stroke-linejoin="round"><path d={svgPath("send")} /></svg
+          stroke-linejoin="round"
         >
+          <path d={svgPath("send")} />
+        </svg>
       </button>
     </div>
   </div>
@@ -1010,8 +1036,10 @@
                   stroke="currentColor"
                   stroke-width="1.75"
                   stroke-linecap="round"
-                  stroke-linejoin="round"><path d={svgPath("chat")} /></svg
+                  stroke-linejoin="round"
                 >
+                  <path d={svgPath("chat")} />
+                </svg>
               </span>
               <span class="sheet-text">
                 <span class="sheet-name">{m.displayName}</span>
@@ -1028,8 +1056,10 @@
                     stroke="currentColor"
                     stroke-width="1.75"
                     stroke-linecap="round"
-                    stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                    stroke-linejoin="round"
                   >
+                    <path d={svgPath("check")} />
+                  </svg>
                 </span>
               {/if}
             </button>
@@ -1062,8 +1092,10 @@
                     stroke="currentColor"
                     stroke-width="1.75"
                     stroke-linecap="round"
-                    stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                    stroke-linejoin="round"
                   >
+                    <path d={svgPath("check")} />
+                  </svg>
                 </span>
               {/if}
             </button>
@@ -1093,8 +1125,10 @@
                   stroke="currentColor"
                   stroke-width="1.75"
                   stroke-linecap="round"
-                  stroke-linejoin="round"><path d={svgPath("check")} /></svg
+                  stroke-linejoin="round"
                 >
+                  <path d={svgPath("check")} />
+                </svg>
               {/if}
             </span>
           </button>

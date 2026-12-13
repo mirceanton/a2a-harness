@@ -9,9 +9,9 @@
 <ul class="findings" aria-label="Findings from the team">
   {#each findings as f, i (i)}
     <li>
-      <span class="who"
-        ><AgentAvatar name={f.agentName} size={20} />{f.agentName}</span
-      >
+      <span class="who">
+        <AgentAvatar name={f.agentName} size={20} />{f.agentName}
+      </span>
       <span class="text"><InlineMarkdown text={f.text} /></span>
     </li>
   {/each}

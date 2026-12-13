@@ -17,9 +17,9 @@
     {/if}
     <span>{parts.tool}</span>
     {#if args}<span class="args mono">{args}</span>{/if}
-    {#if !call.done}<span class="running"
-        >{frozen ? "In progress at share time" : "running…"}</span
-      >{/if}
+    {#if !call.done}<span class="running">
+        {frozen ? "In progress at share time" : "running…"}
+      </span>{/if}
   </summary>
   <div class="body">
     {#if detail}<div class="mono detail">{detail}</div>{/if}

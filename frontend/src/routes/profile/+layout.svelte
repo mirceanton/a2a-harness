@@ -49,8 +49,10 @@
         <a
           href={tab.href}
           class:on={current(tab.href)}
-          aria-current={current(tab.href) ? "page" : undefined}>{tab.label}</a
+          aria-current={current(tab.href) ? "page" : undefined}
         >
+          {tab.label}
+        </a>
       {/each}
     </nav>
     <div class="body">{@render children()}</div>

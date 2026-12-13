@@ -113,15 +113,15 @@
   }
 </script>
 
-<button type="button" class="secondary" disabled={busy} onclick={open}
-  >Share</button
->
+<button type="button" class="secondary" disabled={busy} onclick={open}>
+  Share
+</button>
 <dialog bind:this={dialog} aria-labelledby={heading}>
   <header>
     <h2 id={heading}>Share this chat</h2>
-    <button type="button" class="secondary" onclick={() => dialog.close()}
-      >Close</button
-    >
+    <button type="button" class="secondary" onclick={() => dialog.close()}>
+      Close
+    </button>
   </header>
   <p>
     Anyone signed in with the link can view a read-only copy of this chat as it
@@ -129,19 +129,19 @@
   </p>
   <fieldset disabled={busy}>
     <legend>Include in this snapshot</legend>
-    <label
-      ><input type="checkbox" bind:checked={includePendingApprovals} /> Pending approvals</label
-    >
-    <label
-      ><input type="checkbox" bind:checked={includeToolDetails} /> Tool call details</label
-    >
-    <label
-      ><input type="checkbox" bind:checked={includeAttachments} /> Attachments</label
-    >
+    <label>
+      <input type="checkbox" bind:checked={includePendingApprovals} /> Pending approvals
+    </label>
+    <label>
+      <input type="checkbox" bind:checked={includeToolDetails} /> Tool call details
+    </label>
+    <label>
+      <input type="checkbox" bind:checked={includeAttachments} /> Attachments
+    </label>
   </fieldset>
-  <button type="button" class="primary" disabled={busy} onclick={createShare}
-    >Create link</button
-  >
+  <button type="button" class="primary" disabled={busy} onclick={createShare}>
+    Create link
+  </button>
 
   <h3>Existing links</h3>
   {#if !shares.length && !busy && !error}<p>No share links yet.</p>{/if}
@@ -169,14 +169,18 @@
                 type="button"
                 class="secondary"
                 disabled={busy}
-                onclick={() => copy(share)}>Copy link</button
+                onclick={() => copy(share)}
               >
+                Copy link
+              </button>
               <button
                 type="button"
                 class="secondary"
                 disabled={busy}
-                onclick={() => revoke(share)}>Revoke</button
+                onclick={() => revoke(share)}
               >
+                Revoke
+              </button>
             </div>
           {/if}
         </li>
@@ -187,8 +191,10 @@
       type="button"
       class="secondary"
       disabled={busy}
-      onclick={() => load(nextPageToken)}>Load more</button
-    >{/if}
+      onclick={() => load(nextPageToken)}
+    >
+      Load more
+    </button>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if status}<p role="status">{status}</p>{/if}
 </dialog>
