@@ -291,3 +291,14 @@ func decryptPush(t *testing.T, body []byte, userKey *ecdh.PrivateKey, auth strin
 	}
 	return data[:len(data)-1]
 }
+
+func TestVAPIDSubjectRequiredWithKeys(t *testing.T) {
+	private, public, err := webpush.GenerateVAPIDKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := map[string]string{"VAPID_PUBLIC_KEY": public, "VAPID_PRIVATE_KEY": private}
+	if w, err := pushConfig(func(key string) (string, error) { return config[key], nil }); err == nil || w != nil {
+		t.Fatalf("keys without a subject must be a configuration error, got %v, %v", w, err)
+	}
+}

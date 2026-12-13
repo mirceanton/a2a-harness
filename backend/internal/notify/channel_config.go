@@ -79,7 +79,8 @@ func pushConfig(get func(string) (string, error)) (*WebPush, error) {
 		return nil, err
 	}
 	if subject == "" {
-		return nil, nil
+		// Push services may reject VAPID requests without a contact; silently disabling the channel hid this.
+		return nil, errors.New("HARNESS_VAPID_SUBJECT is required when the VAPID keys are set")
 	}
 	u, err := url.Parse(subject)
 	if err != nil || !vapidContact(u) {
