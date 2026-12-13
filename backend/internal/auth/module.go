@@ -344,7 +344,8 @@ func (s *serverState) middleware(next http.Handler) http.Handler {
 			return
 		}
 		roles := tokenRoles(session.Tokens.AccessToken, s.settings.ClientID)
-		user := User{ID: session.UserID, Subject: userRow.KeycloakSubject, Username: userRow.Username, Name: userRow.DisplayName, Email: userRow.Email, Roles: roles}
+		user := User{ID: session.UserID, Subject: userRow.KeycloakSubject, Username: userRow.Username, Name: userRow.DisplayName, Email: userRow.Email, Roles: roles,
+			ClientRoles: clientRoles(session.Tokens.AccessToken, s.settings.GatewayClient)}
 		for _, role := range roles {
 			if role == s.settings.AdminRole {
 				user.IsAdmin = true
@@ -436,6 +437,35 @@ func tokenRoles(token, client string) []string {
 			seen[r] = true
 			out = append(out, r)
 		}
+	}
+	return out
+}
+
+// clientRoles reads the roles of one client from the token's resource_access, as the gateway does. They are kept
+// apart from User.Roles (realm plus this app's own client) so access evaluation can tell the claim paths apart.
+func clientRoles(token, client string) map[string][]string {
+	out := map[string][]string{}
+	if client == "" {
+		return out
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) < 2 {
+		return out
+	}
+	b, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return out
+	}
+	var c struct {
+		Resource map[string]struct {
+			Roles []string `json:"roles"`
+		} `json:"resource_access"`
+	}
+	if json.Unmarshal(b, &c) != nil {
+		return out
+	}
+	if roles := c.Resource[client].Roles; len(roles) > 0 {
+		out[client] = slices.Clone(roles)
 	}
 	return out
 }

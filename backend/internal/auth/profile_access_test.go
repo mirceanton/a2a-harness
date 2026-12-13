@@ -2,9 +2,11 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,7 +56,11 @@ func accessTestService(t *testing.T) *access.Service {
 		user, ok := FromContext(ctx)
 		return user.Roles, ok
 	}
-	svc, err := access.NewService(staticPolicies{&access.Objects{Models: []unstructured.Unstructured{{Object: obj}}}}, identity)
+	clients := func(ctx context.Context) map[string][]string {
+		user, _ := FromContext(ctx)
+		return user.ClientRoles
+	}
+	svc, err := access.NewService(staticPolicies{&access.Objects{Models: []unstructured.Unstructured{{Object: obj}}}}, identity, access.WithClientRoles(clients))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +76,9 @@ func profileServer(t *testing.T, h profileHandler) harnessv1connect.ProfileServi
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if roles := r.Header.Get("X-Test-Roles"); roles != "" {
 			user := User{ID: "u", Subject: "alice", Roles: strings.Split(roles, ",")}
+			if client := r.Header.Get("X-Test-Client-Roles"); client != "" {
+				user.ClientRoles = map[string][]string{"agentgateway": strings.Split(client, ",")}
+			}
 			r = r.WithContext(context.WithValue(r.Context(), identityKey{}, identity{user: user}))
 		}
 		handler.ServeHTTP(w, r)
@@ -77,6 +86,18 @@ func profileServer(t *testing.T, h profileHandler) harnessv1connect.ProfileServi
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return harnessv1connect.NewProfileServiceClient(srv.Client(), srv.URL)
+}
+
+func listAccessAs(t *testing.T, c harnessv1connect.ProfileServiceClient, realm, client string) (*harnessv1.ListAccessResponse, error) {
+	t.Helper()
+	req := connect.NewRequest(&harnessv1.ListAccessRequest{})
+	req.Header().Set("X-Test-Roles", realm)
+	req.Header().Set("X-Test-Client-Roles", client)
+	res, err := c.ListAccess(t.Context(), req)
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
 }
 
 func listAccess(t *testing.T, c harnessv1connect.ProfileServiceClient, roles string) (*harnessv1.ListAccessResponse, error) {
@@ -98,7 +119,7 @@ func TestProfileListAccessThroughConnectHandler(t *testing.T) {
 	svc := accessTestService(t)
 	client := profileServer(t, profileHandler{access: func() AccessService { return svc }})
 
-	res, err := listAccess(t, client, "model.example-model,other")
+	res, err := listAccessAs(t, client, "other,realm-role", "model.example-model")
 	if err != nil {
 		t.Fatalf("ListAccess: %v", err)
 	}
@@ -119,7 +140,7 @@ func TestProfileListAccessThroughConnectHandler(t *testing.T) {
 	}
 
 	// A user without the role sees no such entry (denied items are omitted).
-	res, err = listAccess(t, client, "unrelated")
+	res, err = listAccessAs(t, client, "unrelated", "model.something-else")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,6 +152,51 @@ func TestProfileListAccessThroughConnectHandler(t *testing.T) {
 
 	if _, err = listAccess(t, client, ""); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous ListAccess = %v", err)
+	}
+}
+
+// The gateway gates models on a CLIENT role (jwt.resource_access["agentgateway"].roles). A holder sees the model
+// with that role as the granting role; a realm role of the same name does not count, as at the gateway.
+func TestProfileListAccessEvaluatesClientRolesLikeTheGateway(t *testing.T) {
+	svc := accessTestService(t)
+	client := profileServer(t, profileHandler{access: func() AccessService { return svc }})
+	has := func(res *harnessv1.ListAccessResponse) *harnessv1.AccessEntry {
+		for _, e := range res.GetEntries() {
+			if e.GetModel().GetId() == "example-model" {
+				return e
+			}
+		}
+		return nil
+	}
+	res, err := listAccessAs(t, client, "agent.ai-agents.x", "model.example-model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := has(res)
+	if e == nil || len(e.GetGrantingRoles()) != 1 || e.GetGrantingRoles()[0] != "model.example-model" {
+		t.Fatalf("client-role holder: %v", res.GetEntries())
+	}
+	if res, err = listAccessAs(t, client, "agent.ai-agents.x", "model.other"); err != nil || has(res) != nil {
+		t.Fatalf("a different client role granted the model: %v %v", res.GetEntries(), err)
+	}
+	if res, err = listAccessAs(t, client, "model.example-model", "other"); err != nil || has(res) != nil {
+		t.Fatalf("a realm role of the same name must not satisfy a client-role policy: %v %v", res.GetEntries(), err)
+	}
+}
+
+func TestClientRolesComeFromTheGatewayClientOnly(t *testing.T) {
+	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"realm_access":{"roles":["a"]},"resource_access":{"agentgateway":{"roles":["model.x","model.y"]},"harness":{"roles":["h"]},"account":{"roles":["manage"]}}}`))
+	token := "h." + payload + ".s"
+	got := clientRoles(token, "agentgateway")
+	if len(got) != 1 || !slices.Equal(got["agentgateway"], []string{"model.x", "model.y"}) {
+		t.Fatalf("%v", got)
+	}
+	if len(clientRoles(token, "missing")) != 0 || len(clientRoles("garbage", "agentgateway")) != 0 {
+		t.Fatal("unexpected roles")
+	}
+	// The user's own flat roles are unchanged: realm plus this app's client, not the gateway client.
+	if r := tokenRoles(token, "harness"); !slices.Equal(r, []string{"a", "h"}) {
+		t.Fatalf("%v", r)
 	}
 }
 

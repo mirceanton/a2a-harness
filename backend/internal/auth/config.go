@@ -26,6 +26,9 @@ type Settings struct {
 	// may run for minutes; shorter-lived tokens are refreshed first (T31: model calls carry this token).
 	MinTokenRemaining time.Duration
 	AdminRole         string
+	// GatewayClient is the Keycloak client whose roles the gateway policies read from resource_access
+	// (default "agentgateway"); the Access tab evaluates them.
+	GatewayClient string
 }
 
 func LoadSettings() (Settings, error) {
@@ -34,8 +37,9 @@ func LoadSettings() (Settings, error) {
 	for name, dst := range map[string]*string{
 		"OIDC_ISSUER": &s.Issuer, "OIDC_CLIENT_ID": &s.ClientID,
 		"OIDC_CLIENT_SECRET": &s.ClientSecret, "OIDC_REDIRECT_URL": &s.RedirectURL,
-		"SESSION_KEY": &s.SessionKey,
-		"ADMIN_ROLE":  &s.AdminRole,
+		"SESSION_KEY":    &s.SessionKey,
+		"ADMIN_ROLE":     &s.AdminRole,
+		"GATEWAY_CLIENT": &s.GatewayClient,
 	} {
 		if *dst, err = config.String(name); err != nil {
 			return s, err
@@ -75,6 +79,9 @@ func LoadSettings() (Settings, error) {
 	s.MinTokenRemaining, err = durationSetting("TOKEN_MIN_REMAINING", DefaultMinTokenRemaining)
 	if err != nil {
 		return s, err
+	}
+	if s.GatewayClient == "" {
+		s.GatewayClient = "agentgateway"
 	}
 	if s.AdminRole == "" {
 		s.AdminRole = "harness-admin"

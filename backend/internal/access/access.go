@@ -55,21 +55,31 @@ const (
 
 // Service answers ListAccess from cached, CEL-compiled gateway policies.
 type Service struct {
-	identity Identity
-	agents   AgentLister
-	cache    *policyCache
-	logger   *slog.Logger
+	identity    Identity
+	clientRoles ClientRoles
+	agents      AgentLister
+	cache       *policyCache
+	logger      *slog.Logger
 }
+
+// ClientRoles returns the caller's client roles by client (the JWT's resource_access), for the clients the
+// gateway policies reference, typically only "agentgateway". With it, realm roles and client roles are told
+// apart exactly as the gateway reads them; without it Identity's flat list stands in for both.
+type ClientRoles func(ctx context.Context) map[string][]string
 
 // Option configures a Service.
 type Option func(*serviceConfig)
 
 type serviceConfig struct {
-	agents AgentLister
-	ttl    time.Duration
-	logger *slog.Logger
-	reader PolicyReader // overrides the reader built by RegisterAccess
+	clientRoles ClientRoles
+	agents      AgentLister
+	ttl         time.Duration
+	logger      *slog.Logger
+	reader      PolicyReader // overrides the reader built by RegisterAccess
 }
+
+// WithClientRoles supplies the caller's client roles (resource_access) next to Identity's realm roles.
+func WithClientRoles(f ClientRoles) Option { return func(c *serviceConfig) { c.clientRoles = f } }
 
 // WithAgentLister sets the agent/team catalog (T10). Without it the agents
 // and teams category is empty.
@@ -105,10 +115,11 @@ func NewService(reader PolicyReader, identity Identity, opts ...Option) (*Servic
 		cfg.logger = slog.Default()
 	}
 	return &Service{
-		identity: identity,
-		agents:   cfg.agents,
-		cache:    &policyCache{reader: reader, ttl: cfg.ttl, logger: cfg.logger},
-		logger:   cfg.logger,
+		identity:    identity,
+		clientRoles: cfg.clientRoles,
+		agents:      cfg.agents,
+		cache:       &policyCache{reader: reader, ttl: cfg.ttl, logger: cfg.logger},
+		logger:      cfg.logger,
 	}, nil
 }
 
@@ -131,7 +142,13 @@ func (s *Service) ListAccess(ctx context.Context, req *harnessv1.ListAccessReque
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	entries := s.entries(ctx, snap, roles)
+	rs := roleSet{realm: roles}
+	if s.clientRoles != nil {
+		if rs.clients = s.clientRoles(ctx); rs.clients == nil {
+			rs.clients = map[string][]string{}
+		}
+	}
+	entries := s.entries(ctx, snap, rs)
 	if req.GetKind() != harnessv1.AccessKind_ACCESS_KIND_UNSPECIFIED {
 		filtered := entries[:0]
 		for _, e := range entries {
@@ -197,7 +214,7 @@ func (s *Service) CredentialModes(ctx context.Context) (map[string]string, error
 
 // entries evaluates every item for the user. Denied items are dropped;
 // unknown items keep their reason so the UI can show them as unknown.
-func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) []*harnessv1.AccessEntry {
+func (s *Service) entries(ctx context.Context, snap *snapshot, roles roleSet) []*harnessv1.AccessEntry {
 	var entries []*harnessv1.AccessEntry
 	add := func(kind harnessv1.AccessKind, id string, d decision, fill func(*harnessv1.AccessEntry)) {
 		if d.unknown == "" && !d.allowed {
@@ -218,7 +235,7 @@ func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) [
 	// flagged for a policy that could not be evaluated.
 	modelAllowed := map[string]bool{}
 	for _, m := range snap.models {
-		d := decide(m.rules.allow, m.rules.deny, itemContext{path: "/v1/chat/completions", model: m.name}, roles)
+		d := decideSet(m.rules.allow, m.rules.deny, itemContext{path: "/v1/chat/completions", model: m.name}, roles)
 		if m.rules.err != "" {
 			d = decision{unknown: m.rules.err}
 		}
@@ -231,7 +248,7 @@ func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) [
 		})
 	}
 	for _, m := range snap.mcps {
-		d := decide(m.rules.allow, m.rules.deny, itemContext{target: m.target}, roles)
+		d := decideSet(m.rules.allow, m.rules.deny, itemContext{target: m.target}, roles)
 		if m.rules.err != "" {
 			d = decision{unknown: m.rules.err}
 		}
@@ -258,7 +275,7 @@ func (s *Service) entries(ctx context.Context, snap *snapshot, roles []string) [
 		if !snap.a2aFound {
 			d = decision{unknown: "no A2A route found in the gateway configuration"}
 		} else {
-			d = decide(snap.a2aRules.allow, snap.a2aRules.deny, itemContext{path: "/agents/" + ns + "/" + a.Name}, roles)
+			d = decideSet(snap.a2aRules.allow, snap.a2aRules.deny, itemContext{path: "/agents/" + ns + "/" + a.Name}, roles)
 			if snap.a2aRules.err != "" {
 				d = decision{unknown: snap.a2aRules.err}
 			}

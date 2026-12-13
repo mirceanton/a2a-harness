@@ -129,7 +129,7 @@ func All() []app.Module {
 	)
 	// Access (T32) evaluates the AgentGateway policies for the signed-in user's roles; the profile handler
 	// delegates ListAccess to it.
-	accessService := access.NewLazy(slog.Default(), accessIdentity, func() access.AgentLister {
+	accessService := access.NewLazy(slog.Default(), accessIdentity, accessClientRoles, func() access.AgentLister {
 		if c := catalogModule.Catalog(); c != nil {
 			return catalogAgents{c}
 		}
@@ -264,4 +264,11 @@ func (c catalogAgents) ListAgents(ctx context.Context) ([]access.CatalogAgent, e
 		out = append(out, access.CatalogAgent{Namespace: e.Ref.Namespace, Name: e.Name, Info: e.Proto()})
 	}
 	return out, nil
+}
+
+// accessClientRoles gives the Access service the signed-in user's client roles (the gateway client's roles in
+// the token's resource_access), so model policies on jwt.resource_access["agentgateway"].roles evaluate as at the gateway.
+func accessClientRoles(ctx context.Context) map[string][]string {
+	user, _ := auth.FromContext(ctx)
+	return user.ClientRoles
 }
