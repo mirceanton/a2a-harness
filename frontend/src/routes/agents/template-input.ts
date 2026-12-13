@@ -3,8 +3,8 @@ import {
   type AgentDefinition,
   type McpServer,
   type ToolSelection,
-} from "$lib/gen/harness/v1/agent_pb";
-import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+} from "#lib/gen/harness/v1/agent_pb.ts";
+import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
 
 /**
  * The form payload → the T27 template input (gitops/templates/README.md), the

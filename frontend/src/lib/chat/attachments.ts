@@ -1,7 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { MOCK_API } from "$lib/api/clients";
-import type { PartSchema } from "$lib/gen/harness/v1/common_pb";
-import { mockUploadAttachment } from "$lib/mock/attachments";
+import { MOCK_API } from "#lib/api/clients.ts";
+import type { PartSchema } from "#lib/gen/harness/v1/common_pb.ts";
+import { mockUploadAttachment } from "#lib/mock/attachments.ts";
 
 /** Upload every file before sending a turn; an upload failure leaves the draft intact. */
 export async function messageParts(

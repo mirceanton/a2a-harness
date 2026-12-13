@@ -1,8 +1,8 @@
 import { ConnectError } from "@connectrpc/connect";
-import { MOCK_API, clients } from "$lib/api/clients";
-import { redirectIfUnauthenticated } from "$lib/auth/guard";
-import { DEFAULT_CONFIG, loadConfig } from "$lib/config";
-import { voiceCapabilities } from "$lib/voice/api";
+import { MOCK_API, clients } from "#lib/api/clients.ts";
+import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
+import { DEFAULT_CONFIG, loadConfig } from "#lib/config.ts";
+import { voiceCapabilities } from "#lib/voice/api.ts";
 import type { LayoutLoad } from "./$types";
 
 /** A working icon for mock and preview builds, where /api/branding/icon.svg does not exist. */

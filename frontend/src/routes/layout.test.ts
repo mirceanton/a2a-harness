@@ -2,15 +2,15 @@ import { create } from "@bufbuild/protobuf";
 import { render, screen, within } from "@testing-library/svelte";
 import { createRawSnippet } from "svelte";
 import { expect, it, vi } from "vitest";
-import { history } from "$lib/chat/history.svelte";
-import { DEFAULT_CONFIG } from "$lib/config";
-import { NO_VOICE } from "$lib/voice/api";
-import { GetProfileResponseSchema } from "$lib/gen/harness/v1/profile_pb";
+import { history } from "#lib/chat/history.svelte.ts";
+import { DEFAULT_CONFIG } from "#lib/config.ts";
+import { NO_VOICE } from "#lib/voice/api.ts";
+import { GetProfileResponseSchema } from "#lib/gen/harness/v1/profile_pb.ts";
 import Layout from "./+layout.svelte";
 
 vi.mock("$app/state", () => ({ page: { url: new URL("http://localhost/") } }));
 vi.mock("$app/navigation", () => ({ afterNavigate: vi.fn() }));
-vi.mock("$lib/layout/inbox-count.svelte", () => ({
+vi.mock("#lib/layout/inbox-count.svelte.ts", () => ({
   inboxCount: { value: 0 },
   refreshInboxCount: vi.fn(),
 }));

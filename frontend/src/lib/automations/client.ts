@@ -1,7 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
 import type { JsonObject } from "@bufbuild/protobuf";
-import { clients } from "$lib/api/clients";
-import type { Automation } from "$lib/gen/harness/v1/automation_pb";
+import { clients } from "#lib/api/clients.ts";
+import type { Automation } from "#lib/gen/harness/v1/automation_pb.ts";
 
 export const automations = {
   list: (pageToken = "") =>

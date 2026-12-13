@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { clients } from "$lib/api/clients";
-  import type { Share } from "$lib/gen/harness/v1/share_pb";
+  import { clients } from "#lib/api/clients.ts";
+  import type { Share } from "#lib/gen/harness/v1/share_pb.ts";
 
   let {
     chatId,
@@ -164,7 +164,7 @@
                 readonly
                 value={absoluteUrl(share)}
               />
-              <a href={share.url} data-sveltekit-preload-data="off">View</a>
+              <a href={share.url} data-sveltekit-preload-data="false">View</a>
               <button
                 type="button"
                 class="secondary"

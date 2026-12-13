@@ -1,18 +1,13 @@
-<!--
-  Connected apps tab (mockups/screenshots/ProfileApps.png). Lists the apps an
-  MCP server in Git runs with each user's own credentials, in every state, and
-  handles the OAuth return: the T24 callback (/api/connected-apps/oauth/callback)
-  lands here with ?connected=<id> or ?error=<code>, which becomes a one-shot
-  banner. ?connect=<id> and #<id> (chat Connect prompt fallbacks) open that
-  app's form or OAuth flow.
--->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { replaceState } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { connectedApps, connectedAppError } from "$lib/connected-apps/client";
-  import { CredentialType } from "$lib/gen/harness/v1/connected_app_pb";
-  import type { ConnectedApp } from "$lib/gen/harness/v1/connected_app_pb";
+  import {
+    connectedApps,
+    connectedAppError,
+  } from "#lib/connected-apps/client.ts";
+  import { CredentialType } from "#lib/gen/harness/v1/connected_app_pb.ts";
+  import type { ConnectedApp } from "#lib/gen/harness/v1/connected_app_pb.ts";
   import AppCard from "./AppCard.svelte";
 
   /** The callback's ?error=<code> values (backend/internal/credentials/oauth.go). */
@@ -48,7 +43,7 @@
     const connectId = params.get("connect") ?? hashId(page.url.hash);
     if (connectedId || oauthError || connectId) {
       // One-shot params: strip them so a refresh does not replay the banner.
-      replaceState("/profile/apps", {});
+      goto("/profile/apps", { shallow: true, replace: true });
     }
     focusId = connectId;
     await refresh();
@@ -89,6 +84,15 @@
   }
 </script>
 
+<!--
+  Connected apps tab (mockups/screenshots/ProfileApps.png). Lists the apps an
+  MCP server in Git runs with each user's own credentials, in every state, and
+  handles the OAuth return: the T24 callback (/api/connected-apps/oauth/callback)
+  lands here with ?connected=<id> or ?error=<code>, which becomes a one-shot
+  banner. ?connect=<id> and #<id> (chat Connect prompt fallbacks) open that
+  app's form or OAuth flow.
+-->
+
 <div class="apps">
   {#if banner}
     <p
@@ -118,7 +122,7 @@
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      <path d="M5 12l5 5L20 7" />
+      <path d="M5 12l5 5L20 7"></path>
     </svg>
     <span>
       Some tools act as you, so they need your own account. Tokens are stored

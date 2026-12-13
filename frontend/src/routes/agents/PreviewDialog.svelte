@@ -2,7 +2,7 @@
   import type {
     PreviewFile,
     ValidationMessage,
-  } from "$lib/gen/harness/v1/agent_pb";
+  } from "#lib/gen/harness/v1/agent_pb.ts";
 
   let {
     files,

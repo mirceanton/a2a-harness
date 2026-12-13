@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Code, ConnectError } from "@connectrpc/connect";
   import { onDestroy, tick, type Snippet } from "svelte";
-  import { approvals } from "$lib/approvals/client";
-  import { refreshInboxCount } from "$lib/layout/inbox-count.svelte";
-  import { clients } from "$lib/api/clients";
+  import { approvals } from "#lib/approvals/client.ts";
+  import { refreshInboxCount } from "#lib/layout/inbox-count.svelte.ts";
+  import { clients } from "#lib/api/clients.ts";
   import { redirectIfUnauthenticated } from "../auth/guard";
   import type { Agent } from "../gen/harness/v1/agent_pb";
   import {
@@ -20,11 +20,11 @@
     NO_VOICE,
     voicePreferences,
     type VoiceCapabilities,
-  } from "$lib/voice/api";
-  import { playFromGesture } from "$lib/voice/playback";
+  } from "#lib/voice/api.ts";
+  import { playFromGesture } from "#lib/voice/playback.ts";
   import AgentAvatar from "./AgentAvatar.svelte";
   import ApprovalCard from "./ApprovalCard.svelte";
-  import Composer from "$lib/composer/Composer.svelte";
+  import Composer from "#lib/composer/Composer.svelte";
   import FindingsBlock from "./FindingsBlock.svelte";
   import Markdown from "./Markdown.svelte";
   import Notice from "./Notice.svelte";

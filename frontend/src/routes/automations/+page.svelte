@@ -2,19 +2,19 @@
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import type { JsonObject } from "@bufbuild/protobuf";
-  import { clients } from "$lib/api/clients";
-  import { automations, automationError } from "$lib/automations/client";
+  import { clients } from "#lib/api/clients.ts";
+  import { automations, automationError } from "#lib/automations/client.ts";
   import {
     AutomationPolicy,
     AutomationSchema,
     type Automation,
-  } from "$lib/gen/harness/v1/automation_pb";
+  } from "#lib/gen/harness/v1/automation_pb.ts";
   import {
     AgentKind,
     TaskState,
     type Run,
-  } from "$lib/gen/harness/v1/common_pb";
-  import type { Agent } from "$lib/gen/harness/v1/agent_pb";
+  } from "#lib/gen/harness/v1/common_pb.ts";
+  import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
 
   let rows: Automation[] = $state([]);
   let agents: Agent[] = $state([]);

@@ -1,14 +1,14 @@
 <script lang="ts">
-  import "$lib/theme/base.css";
+  import "#lib/theme/base.css";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import { applyBranding } from "$lib/config";
-  import AppShell from "$lib/layout/AppShell.svelte";
-  import PwaStatus from "$lib/pwa/PwaStatus.svelte";
+  import { applyBranding } from "#lib/config.ts";
+  import AppShell from "#lib/layout/AppShell.svelte";
+  import PwaStatus from "#lib/pwa/PwaStatus.svelte";
   import {
     inboxCount,
     refreshInboxCount,
-  } from "$lib/layout/inbox-count.svelte";
+  } from "#lib/layout/inbox-count.svelte.ts";
 
   let { data, children } = $props();
 

@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { clients } from "$lib/api/clients";
-import { history } from "$lib/chat/history.svelte";
-import { refreshInboxCount } from "$lib/layout/inbox-count.svelte";
+import { clients } from "#lib/api/clients.ts";
+import { history } from "#lib/chat/history.svelte.ts";
+import { refreshInboxCount } from "#lib/layout/inbox-count.svelte.ts";
 
 export const approvals = {
   list: (

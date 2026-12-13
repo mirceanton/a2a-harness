@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
-import { takeSharedDraft } from "$lib/pwa/share";
+import { takeSharedDraft } from "#lib/pwa/share.ts";
 import {
   isUnauthenticated,
   loginUrl,

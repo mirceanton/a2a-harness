@@ -222,7 +222,7 @@ describe("pcm worklet", () => {
         Registered = ctor;
       },
     );
-    // @ts-expect-error Worklet script registers processors on globals; it has no exports.
+    // The worklet script registers processors on globals; it has no exports.
     await import("./pcm.worklet.js");
     vi.unstubAllGlobals();
     return { processor: new Registered(), messages };

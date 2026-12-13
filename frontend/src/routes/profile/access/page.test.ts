@@ -1,11 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clients } from "$lib/api/clients";
+import { clients } from "#lib/api/clients.ts";
 import {
   AccessKind,
   ListAccessResponseSchema,
-} from "$lib/gen/harness/v1/profile_pb";
+} from "#lib/gen/harness/v1/profile_pb.ts";
 import AccessPage from "./+page.svelte";
 
 const mockEntries = create(ListAccessResponseSchema, {

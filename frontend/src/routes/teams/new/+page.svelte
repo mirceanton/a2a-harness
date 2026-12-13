@@ -1,8 +1,8 @@
 <!-- New team, or edit when ?edit=<name> preselects a catalogue entry. -->
 <script lang="ts">
   import { page } from "$app/state";
-  import type { Agent } from "$lib/gen/harness/v1/agent_pb";
-  import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+  import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import TeamForm from "../../agents/TeamForm.svelte";
   import { agentError, agentsApi } from "../../agents/client";
 

@@ -6,8 +6,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import Icon from "$lib/layout/Icon.svelte";
-  import { isActive } from "$lib/layout/nav";
+  import Icon from "#lib/layout/Icon.svelte";
+  import { isActive } from "#lib/layout/nav.ts";
 
   let { data, children } = $props();
 

@@ -1,13 +1,13 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { clients } from "$lib/api/clients";
+import { clients } from "#lib/api/clients.ts";
 import {
   type Agent,
   type AgentChange,
   type AgentChangeSpec,
   type McpServer,
   type Model,
-} from "$lib/gen/harness/v1/agent_pb";
-import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+} from "#lib/gen/harness/v1/agent_pb.ts";
+import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
 
 /**
  * Typed wrapper over AgentService (backend T28; lib/mock/agents.ts serves the

@@ -4,8 +4,8 @@ import {
   AgentDefinitionSchema,
   McpServerSchema,
   TeamStrategy,
-} from "$lib/gen/harness/v1/agent_pb";
-import { AgentKind } from "$lib/gen/harness/v1/common_pb";
+} from "#lib/gen/harness/v1/agent_pb.ts";
+import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
 import { templateInput } from "./template-input";
 
 const servers = [

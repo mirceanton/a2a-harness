@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentChangeSchema } from "$lib/gen/harness/v1/agent_pb";
+import { AgentChangeSchema } from "#lib/gen/harness/v1/agent_pb.ts";
 import { agentsApi, httpUrl, looksMutating, pollChange } from "./client";
 
 const change = (state: string, message = "") =>

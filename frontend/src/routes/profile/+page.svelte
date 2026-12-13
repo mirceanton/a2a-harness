@@ -5,12 +5,12 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { clients } from "$lib/api/clients";
+  import { clients } from "#lib/api/clients.ts";
   import {
     type GetUsageResponse,
     type UsageDay,
     type UsageBreakdown,
-  } from "$lib/gen/harness/v1/profile_pb";
+  } from "#lib/gen/harness/v1/profile_pb.ts";
 
   let resp: GetUsageResponse | undefined = $state();
   let loading = $state(true);

@@ -1,5 +1,5 @@
 import { Code, ConnectError, type Interceptor } from "@connectrpc/connect";
-import { shareReturnHash } from "$lib/pwa/share";
+import { shareReturnHash } from "#lib/pwa/share.ts";
 
 /**
  * Auth contract assumed from the backend (T05): the session is an HttpOnly

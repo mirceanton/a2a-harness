@@ -1,20 +1,20 @@
 <!-- Home / new chat: the composer (T15) creates the chat, sends the first message and opens /chat/{id} (T14). -->
 <script lang="ts">
-  import Composer from "$lib/composer/Composer.svelte";
-  import { clients } from "$lib/api/clients";
+  import Composer from "#lib/composer/Composer.svelte";
+  import { clients } from "#lib/api/clients.ts";
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import {
     AgentTargetSchema,
     TargetSchema,
     type Target,
-  } from "$lib/gen/harness/v1/common_pb";
-  import { goto, replaceState } from "$app/navigation";
+  } from "#lib/gen/harness/v1/common_pb.ts";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { ConnectError } from "@connectrpc/connect";
-  import { history } from "$lib/chat/history.svelte";
-  import { messageParts } from "$lib/chat/attachments";
-  import { SHARE_PREFIX, takeSharedDraft } from "$lib/pwa/share";
+  import { history } from "#lib/chat/history.svelte.ts";
+  import { messageParts } from "#lib/chat/attachments.ts";
+  import { SHARE_PREFIX, takeSharedDraft } from "#lib/pwa/share.ts";
 
   let firstName = $state("");
   let sharedDraft = $state("");
@@ -23,10 +23,11 @@
   onMount(async () => {
     sharedDraft = takeSharedDraft(window.location.hash);
     if (window.location.hash.startsWith(SHARE_PREFIX)) {
-      replaceState(
-        window.location.pathname + window.location.search,
-        page.state,
-      );
+      goto(window.location.pathname + window.location.search, {
+        shallow: true,
+        replace: true,
+        state: page.state,
+      });
     }
     const profile = await clients.profile.getProfile({});
     firstName = profile.displayName.split(" ")[0];

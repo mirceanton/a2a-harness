@@ -1,8 +1,8 @@
 import { create } from "@bufbuild/protobuf";
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clients } from "$lib/api/clients";
-import { GetUsageResponseSchema } from "$lib/gen/harness/v1/profile_pb";
+import { clients } from "#lib/api/clients.ts";
+import { GetUsageResponseSchema } from "#lib/gen/harness/v1/profile_pb.ts";
 import UsagePage from "./+page.svelte";
 
 afterEach(() => vi.restoreAllMocks());

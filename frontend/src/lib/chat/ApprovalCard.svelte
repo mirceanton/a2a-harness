@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { approvals, approvalError } from "$lib/approvals/client";
+  import { approvals, approvalError } from "#lib/approvals/client.ts";
   import {
     ApprovalKind,
     ApprovalState,

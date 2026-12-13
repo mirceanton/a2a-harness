@@ -21,7 +21,11 @@
   let open = $state(false);
   const title = $derived(pageTitle(pathname, appName));
 
-  afterNavigate(() => (open = false));
+  afterNavigate(({ shallow, type }) => {
+    if (shallow && type === "goto") return;
+
+    return (open = false);
+  });
 
   let drawerEl = $state<HTMLElement>();
   let menuButton = $state<HTMLButtonElement>();
@@ -75,6 +79,7 @@
       >
         <Icon name="menu" size={20} />
       </button>
+
       <span class="title">{title}</span>
       <a class="icon" href="/" aria-label="New chat">
         <Icon name="plus" size={20} />

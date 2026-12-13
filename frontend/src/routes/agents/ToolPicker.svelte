@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { McpServer } from "$lib/gen/harness/v1/agent_pb";
+  import type { McpServer } from "#lib/gen/harness/v1/agent_pb.ts";
   import { looksMutating } from "./client";
 
   /** One checked server: its selected tools and the approval-gated subset. */

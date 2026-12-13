@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { clients } from "$lib/api/clients";
+  import { clients } from "#lib/api/clients.ts";
   import { create } from "@bufbuild/protobuf";
   import {
     type Settings,
@@ -22,13 +22,13 @@
     QuietHoursSchema,
     NotificationChannel,
     NotificationEvent,
-  } from "$lib/gen/harness/v1/profile_pb";
-  import type { Model } from "$lib/gen/harness/v1/agent_pb";
+  } from "#lib/gen/harness/v1/profile_pb.ts";
+  import type { Model } from "#lib/gen/harness/v1/agent_pb.ts";
   import { ConnectError, Code } from "@connectrpc/connect";
-  import { IOS_PUSH_HINT, isIOS, isStandalone } from "$lib/pwa/install";
+  import { IOS_PUSH_HINT, isIOS, isStandalone } from "#lib/pwa/install.ts";
 
-  import { NO_VOICE, voiceCapabilities } from "$lib/voice/api";
-  import { playFromGesture } from "$lib/voice/playback";
+  import { NO_VOICE, voiceCapabilities } from "#lib/voice/api.ts";
+  import { playFromGesture } from "#lib/voice/playback.ts";
   const LANG_LABELS: Record<string, string> = {
     ar: "العربية",
     bg: "Български",

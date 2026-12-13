@@ -8,17 +8,17 @@ import {
 import { Code, createClient, createRouterTransport } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Page from "./+page.svelte";
-import { clients } from "$lib/api/clients";
-import { createMockTransport } from "$lib/mock/handlers";
-import { settleMockChange } from "$lib/mock/agents";
+import { clients } from "#lib/api/clients.ts";
+import { createMockTransport } from "#lib/mock/handlers.ts";
+import { settleMockChange } from "#lib/mock/agents.ts";
 import {
   AgentService,
   AgentChangeSpecSchema,
   AgentDefinitionSchema,
   ChangeOperation,
-} from "$lib/gen/harness/v1/agent_pb";
-import { AgentKind } from "$lib/gen/harness/v1/common_pb";
-import { ProfileService } from "$lib/gen/harness/v1/profile_pb";
+} from "#lib/gen/harness/v1/agent_pb.ts";
+import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
+import { ProfileService } from "#lib/gen/harness/v1/profile_pb.ts";
 import { create } from "@bufbuild/protobuf";
 import { pollingConfig } from "./client";
 
