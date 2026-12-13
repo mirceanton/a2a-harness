@@ -34,6 +34,7 @@ type module struct {
 	userTokens      *UserTokenProvider
 	notifications   NotificationTester
 	settings        func() SettingsService
+	access          func() AccessService
 }
 
 func NewModule(tokenProviders ...*UserTokenProvider) app.Module {
@@ -56,7 +57,10 @@ type ModuleOption func(*module)
 
 // WithSettings serves GetSettings and UpdateSettings from the settings module (resolved per call).
 func WithSettings(f func() SettingsService) ModuleOption { return func(m *module) { m.settings = f } }
-func (module) Name() string                              { return "auth" }
+
+// WithAccess serves ListAccess from the access module (resolved per call).
+func WithAccess(f func() AccessService) ModuleOption { return func(m *module) { m.access = f } }
+func (module) Name() string                          { return "auth" }
 func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Mode == "worker" {
 		keyring, err := configuredKeyring()
@@ -135,7 +139,7 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 		return fmt.Errorf("configure usage: %w", err)
 	}
 	path, profile := harnessv1connect.NewProfileServiceHandler(profileHandler{
-		realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings, usageReport: usageReport,
+		realm: realmFromIssuer(settings.Issuer), notifications: m.notifications, settings: m.settings, access: m.access, usageReport: usageReport,
 	}, connect.WithInterceptors(otel, Interceptor()))
 	if err = r.Service(path, profile); err != nil {
 		return err
