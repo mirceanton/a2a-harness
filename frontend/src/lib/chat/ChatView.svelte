@@ -570,7 +570,8 @@
                           : "Read aloud"}
                         title={voiceCaps.speech
                           ? undefined
-                          : "Read aloud is not configured"}
+                          : voiceCaps.speechReason ||
+                            "Read aloud is not configured"}
                         disabled={!voiceCaps.speech || voiceActive}
                         onclick={() => readAloud(turn.id, turnText(turn.items))}
                       >

@@ -135,6 +135,62 @@ function mockLoad(emailAvailable = false) {
   );
 }
 
+describe("Settings voice while discovery has not produced anything", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("disables the voice controls with the server's reason", async () => {
+    mockLoad();
+    vi.spyOn(voice, "voiceCapabilities").mockResolvedValue({
+      ...voice.NO_VOICE,
+      transcriptionReason:
+        "Speech is unavailable right now (the speech service could not be reached).",
+      speechReason:
+        "Speech is unavailable right now (the speech service could not be reached).",
+    });
+    render(SettingsPage);
+    await waitFor(() =>
+      expect(screen.getByText("Chat and voice")).toBeTruthy(),
+    );
+    expect(screen.getAllByText(/Speech is unavailable right now/)).toHaveLength(
+      2,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>("Voice").disabled).toBe(
+      true,
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Play a sample of the selected voice",
+      }).disabled,
+    ).toBe(true);
+  });
+
+  it("offers discovered voices and falls back to the default for an unknown saved voice", async () => {
+    mockLoad();
+    vi.spyOn(voice, "voiceCapabilities").mockResolvedValue({
+      ...voice.NO_VOICE,
+      transcription: true,
+      speech: true,
+      voices: ["bf_emma", "af_heart"],
+      defaultVoice: "af_heart",
+    });
+    vi.spyOn(clients.profile, "getSettings").mockResolvedValue(
+      create(GetSettingsResponseSchema, {
+        settings: { ...mockSettings, voice: "alloy" },
+      }),
+    );
+    render(SettingsPage);
+    await waitFor(() =>
+      expect(screen.getByText("Chat and voice")).toBeTruthy(),
+    );
+    const select = screen.getByLabelText<HTMLSelectElement>("Voice");
+    expect(Array.from(select.options, (o) => o.value)).toEqual([
+      "bf_emma",
+      "af_heart",
+    ]);
+    expect(select.value).toBe("af_heart");
+  });
+});
+
 describe("Settings tab", () => {
   it("renders appearance section with Theme, Accent color, and Density", async () => {
     mockLoad();

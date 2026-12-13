@@ -1029,7 +1029,7 @@ The collector's ClickHouse user needs `CREATE DATABASE, CREATE TABLE, CREATE VIE
 
 ### 6.8 Speech routes
 
-The harness calls an **OpenAI-compatible audio API** on AgentGateway: `POST /v1/audio/transcriptions` (multipart) and `POST /v1/audio/speech`. One server can provide both: [Speaches](https://github.com/speaches-ai/speaches) serves faster-whisper speech-to-text and Kokoro text-to-speech on the same port. The audio gateway base URL is separate from the LLM and A2A ones (`HARNESS_GATEWAY_AUDIO_URL`, [section 13](#13-voice)).
+The harness calls an **OpenAI-compatible audio API** on AgentGateway: `POST /v1/audio/transcriptions` (multipart) and `POST /v1/audio/speech`. One server can provide both: [Speaches](https://github.com/speaches-ai/speaches) serves faster-whisper speech-to-text and Kokoro text-to-speech on the same port. The audio gateway base URL is separate from the LLM and A2A ones (`HARNESS_GATEWAY_AUDIO_URL`, [section 13](#13-voice)), and the harness discovers the installed models and voices from `GET /v1/models`, so keep that path routed together with `/v1/audio`.
 
 Shape used in the homelab: a dedicated gateway listener (`audio`) with one `HTTPRoute` for `PathPrefix /v1/audio` and `Exact /v1/models` to an `AgentgatewayBackend` for the speech server, whose policy injects the upstream key (`backend.auth.secretRef`), published on its own hostname, for example `https://audio-gw.example.com`. The harness sends the signed-in user's access token, so the Gateway-wide JWT policy (`jwtAuthentication`, audience `agentgateway`) must cover that listener: a policy whose `targetRef` is the Gateway (no `sectionName`) does. Check it:
 
@@ -1396,20 +1396,25 @@ All three accept `_FILE`. Keep the pair across restarts and upgrades: **if it ch
 
 ## 13. Voice
 
-Configure the [AgentGateway audio route](#68-speech-routes), then set these variables on the harness **API** deployment. Each accepts the `_FILE` form.
+Configure the [AgentGateway audio route](#68-speech-routes), then set `HARNESS_GATEWAY_AUDIO_URL` on the harness **API** deployment. **That is the only required setting**: the speech-to-text model, the text-to-speech model and the voice list are discovered from the gateway. Everything else is an optional override. Each variable accepts the `_FILE` form.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `HARNESS_GATEWAY_AUDIO_URL` | unset | OpenAI-compatible audio gateway **base URL including `/v1`**, e.g. `https://audio-gw.example.com/v1`. Required when either model below is set; separate from the LLM and A2A URLs. The harness appends `/audio/transcriptions` or `/audio/speech`. |
-| `HARNESS_VOICE_STT_MODEL` | unset | Model ID accepted by the transcription provider, e.g. `Systran/faster-whisper-small` with Speaches (the model must be downloaded on the server). Setting it enables Dictate and Voice mode. |
-| `HARNESS_VOICE_LANGUAGES` | unset (auto-detect only) | Comma-separated base language codes supported by the STT model, e.g. `en,ro,fr`. Auto-detect omits `language` in the upstream request. |
-| `HARNESS_VOICE_TTS_MODEL` | unset | Model ID accepted by the speech provider, e.g. `speaches-ai/Kokoro-82M-v1.0-ONNX` with Speaches. Setting it enables Read aloud. |
-| `HARNESS_VOICE_VOICES` | unset | Required with TTS; comma-separated voice IDs exposed to users (the Settings picker and Sample button use this list), e.g. Kokoro: `af_heart,af_bella,af_nicole,af_sarah,af_sky,am_adam,am_michael,bf_emma,bf_isabella,bm_george,bm_lewis`. |
-| `HARNESS_VOICE_DEFAULT_VOICE` | `af_heart` if listed, else the first listed voice | Must be in `HARNESS_VOICE_VOICES`. Used until a user chooses one and when a previously saved voice is no longer offered. |
-| `HARNESS_VOICE_MAX_UPLOAD_BYTES` | `12582912` (12 MiB) | Maximum WAV upload including its header (64 KiB–32 MiB). Ensure the harness ingress accepts the configured size. |
-| `HARNESS_VOICE_MAX_RECORD_SECONDS` | `60` | Maximum audio duration (1–120 seconds). The browser stops at whichever upload limit comes first. |
+| `HARNESS_GATEWAY_AUDIO_URL` | unset = voice off | OpenAI-compatible audio gateway **base URL including `/v1`**, e.g. `https://audio-gw.example.com/v1`. Separate from the LLM and A2A URLs. The harness appends `/models`, `/audio/transcriptions` or `/audio/speech`. |
+| `HARNESS_VOICE_STT_MODEL` | discovered | Pin the speech-to-text model ID, e.g. `Systran/faster-whisper-small`. |
+| `HARNESS_VOICE_TTS_MODEL` | discovered | Pin the text-to-speech model ID, e.g. `speaches-ai/Kokoro-82M-v1.0-ONNX`. |
+| `HARNESS_VOICE_VOICES` | all voices of the chosen model | Comma-separated allow-list of voice IDs offered to users (the Settings picker and Sample button use the result). Entries the server does not offer are dropped; if the server lists no voices, this list is used as is. |
+| `HARNESS_VOICE_DEFAULT_VOICE` | `af_heart` if offered, else the first voice | Used until a user picks one and when a saved voice is no longer offered. Must be in `HARNESS_VOICE_VOICES` when that is set. |
+| `HARNESS_VOICE_LANGUAGES` | the two-letter codes the speech-to-text model reports; none = auto-detect only | Comma-separated base language codes users may choose for dictation. |
+| `HARNESS_VOICE_DISCOVERY_TTL` | `10m` | How long the discovered models and voices are reused (10s to 24h). |
+| `HARNESS_VOICE_MAX_UPLOAD_BYTES` | `12582912` (12 MiB) | Maximum WAV upload including its header (64 KiB to 32 MiB). Ensure the harness ingress accepts the configured size. |
+| `HARNESS_VOICE_MAX_RECORD_SECONDS` | `60` | Maximum audio duration (1 to 120 seconds). The browser stops at whichever upload limit comes first. |
 
-Voice routes can be enabled independently; when transcription is off the microphone controls explain why they are disabled. The API validates the actual length of mono 16-bit PCM WAV uploads, sends them as multipart to the gateway, and streams MP3 synthesis responses back. The harness keeps audio in memory only, and disables response caching. Voice mode sends the transcript as an ordinary chat message.
+**Discovery.** The harness reads `GET /v1/models` on the audio gateway (Speaches lists every installed model there; each has a `task`, `automatic-speech-recognition` or `text-to-speech`, and text-to-speech models carry their `voices`; `GET /v1/audio/voices` is the fallback). The gateway only accepts user tokens, so the **calling user's access token** is used, on first need (the app's voice capabilities, Settings, or a speech call). The result is shared by all users, reused for the TTL, and refreshed by a single request at a time. If a refresh fails, the last good result keeps being served; with none, voice shows as unavailable with the reason (Dictate, Voice mode, Read aloud and the voice picker are disabled and say why) and is retried after 30 seconds. A failure never stops the API from starting. Only `/v1/models` and `/v1/audio/*` need to be routed; `/v1/models/{id}` is not used.
+
+**Which model is used.** A pinned model is used as configured. Otherwise: speech to text is the first discovered model by ID; text to speech is the first by ID whose ID contains `kokoro` and that lists voices, else the first that lists voices, else the first. Install exactly the models you want on the speech server, or pin them.
+
+Voice routes can be on independently (for example only transcription when no text-to-speech model is installed). The API validates the actual length of mono 16-bit PCM WAV uploads, sends them as multipart to the gateway, and streams MP3 synthesis responses back. The harness keeps audio in memory only, and disables response caching. Voice mode sends the transcript as an ordinary chat message.
 
 In **Profile → Settings → Chat and voice**, choose the dictation language (or auto-detect), choose an available voice, and enable **Read replies aloud in voice mode** if desired. Previously saved language variants are reduced to a supported base code; removed languages fall back to auto-detect. Unavailable saved voices (including old OpenAI presets on a Kokoro deployment) use the configured default; the next Settings save stores the new value.
 

@@ -16,11 +16,8 @@ import (
 func testProxy(server *httptest.Server) *proxy {
 	return newProxy(Config{
 		BaseURL: server.URL + "/v1", STTModel: "whisper-local", TTSModel: "kokoro-local",
-		Capabilities: Capabilities{
-			Transcription: true, Speech: true,
-			Languages: []string{"en", "ro"}, Voices: []string{"af_heart", "af_bella"},
-			DefaultVoice: "af_heart", MaxUploadBytes: 64 << 10, MaxRecordSeconds: 1,
-		},
+		Languages: []string{"en", "ro"}, Voices: []string{"af_heart", "af_bella"}, DefaultVoice: "af_heart",
+		MaxUploadBytes: 64 << 10, MaxRecordSeconds: 1,
 	}, func(context.Context) (string, error) { return "alice-access-token", nil })
 }
 
@@ -188,5 +185,44 @@ func TestGatewayErrors(t *testing.T) {
 				t.Fatalf("bad error: %d %s", res.Code, res.Body)
 			}
 		})
+	}
+}
+
+// With only the URL configured, requests use the discovered models and voices, and an unreachable gateway
+// answers 503 with the reason instead of failing the server.
+func TestProxyUsesDiscoveredModelsAndReportsUnavailable(t *testing.T) {
+	var upstream struct{ model, voice string }
+	g := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = w.Write([]byte(speachesModels))
+		case "/v1/audio/speech":
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			upstream.model, upstream.voice = body["model"], body["voice"]
+			w.Header().Set("Content-Type", "audio/mpeg")
+			_, _ = w.Write([]byte("mp3"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	p := newProxy(Config{BaseURL: g.URL + "/v1", MaxUploadBytes: 1 << 20, MaxRecordSeconds: 60},
+		func(context.Context) (string, error) { return "t", nil })
+	rec := httptest.NewRecorder()
+	req0 := httptest.NewRequest("POST", "/api/voice/speech", strings.NewReader(`{"input":"hi","voice":"bf_emma"}`))
+	req0.Header.Set("Content-Type", "application/json")
+	p.speak(rec, req0)
+	if rec.Code != 200 || upstream.model != "speaches-ai/Kokoro-82M-v1.0-ONNX" || upstream.voice != "bf_emma" {
+		t.Fatalf("%d %+v", rec.Code, upstream)
+	}
+	g.Close()
+	down := newProxy(Config{BaseURL: g.URL + "/v1", MaxUploadBytes: 1 << 20, MaxRecordSeconds: 60},
+		func(context.Context) (string, error) { return "t", nil })
+	req := httptest.NewRequest("POST", "/api/voice/speech", strings.NewReader(`{"input":"hi"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	down.speak(rec, req)
+	if rec.Code != 503 || !strings.Contains(rec.Body.String(), "unavailable") {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }

@@ -69,7 +69,7 @@ type Service struct {
 	queries   *db.Queries
 	models    func(context.Context) []*harnessv1.Model
 	connected func(context.Context, uuid.UUID) ([]string, error)
-	voice     func() voice.Capabilities
+	voice     func(context.Context) voice.Capabilities
 }
 
 // prefs is the users.preferences keys this package owns; any other key is kept.
@@ -98,7 +98,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID) (*harnessv1.Setting
 	}
 	// Keep stored preferences while a route is disabled. When enabled with a
 	// different provider, surface the effective values; the next save stores them.
-	audio := s.voice()
+	audio := s.voice(ctx)
 	if audio.Speech {
 		p.Voice = audio.Voice(p.Voice)
 	}
@@ -221,7 +221,7 @@ func (s *Service) validatePrefs(ctx context.Context, in *harnessv1.Settings) (pr
 	if p.Accent != "" && !accentPattern.MatchString(p.Accent) {
 		return p, invalid("accent color must be #RRGGBB")
 	}
-	audio := s.voice()
+	audio := s.voice(ctx)
 	if p.Voice != "" && (!voicePattern.MatchString(p.Voice) || (audio.Speech && !slices.Contains(audio.Voices, p.Voice))) {
 		return p, invalid("voice %q is not available", p.Voice)
 	}

@@ -508,7 +508,7 @@
           <div class="hint">
             {audio.transcription
               ? "Speech to text runs through AgentGateway"
-              : "Dictation is not configured"}
+              : audio.transcriptionReason || "Dictation is not configured"}
           </div>
         </div>
         <select
@@ -530,7 +530,7 @@
         <div>
           <div class="label">Voice</div>
           {#if !audio.speech}<div class="hint">
-              Read aloud is not configured
+              {audio.speechReason || "Read aloud is not configured"}
             </div>{/if}
         </div>
         <div class="voice-pick">

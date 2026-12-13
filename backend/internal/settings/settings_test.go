@@ -59,7 +59,7 @@ func newService(t *testing.T) (*Service, uuid.UUID, *db.Queries) {
 		pool: pool, queries: queries,
 		models:    func(context.Context) []*harnessv1.Model { return []*harnessv1.Model{{Id: "gpt-a"}, {Id: "claude-b"}} },
 		connected: func(context.Context, uuid.UUID) ([]string, error) { return []string{"ntfy"}, nil },
-		voice: func() voice.Capabilities {
+		voice: func(context.Context) voice.Capabilities {
 			return voice.Capabilities{Speech: true, Transcription: true, Voices: []string{"af_heart", "af_bella"}, DefaultVoice: "af_heart", Languages: []string{"en", "ro"}}
 		},
 	}

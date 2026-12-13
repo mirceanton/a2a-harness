@@ -272,6 +272,26 @@ describe("Composer", () => {
     expect(voice.getAttribute("title")).toContain("configured transcription");
   });
 
+  it("shows why dictation is off while the speech server cannot be reached", async () => {
+    const reason =
+      "Speech is unavailable right now (the speech service could not be reached).";
+    render(Composer, {
+      props: {
+        mode: "new",
+        onsubmit,
+        ontargetchange,
+        voiceCaps: { ...NO_VOICE, transcriptionReason: reason },
+      },
+    });
+    await screen.findByText("Sonnet 5.5");
+    const dictate = screen.getByRole("button", { name: "Dictate" });
+    expect((dictate as HTMLButtonElement).disabled).toBe(true);
+    expect(dictate.getAttribute("title")).toBe(reason);
+    expect(
+      screen.getByRole("button", { name: "Voice mode" }).getAttribute("title"),
+    ).toBe(reason);
+  });
+
   it("enables microphone controls with transcription even without TTS", async () => {
     const supported = vi
       .spyOn(audio, "recordingSupported")
