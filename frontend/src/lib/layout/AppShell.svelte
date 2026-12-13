@@ -24,13 +24,25 @@
   afterNavigate(() => (open = false));
 
   let drawerEl = $state<HTMLElement>();
-  onMount(() => trackKeyboard());
+  let menuButton = $state<HTMLButtonElement>();
+  onMount(() => {
+    const stopTracking = trackKeyboard();
+    const docked = window.matchMedia("(min-width: 1024px)");
+    const closeWhenDocked = () => {
+      if (docked.matches) open = false;
+    };
+    docked.addEventListener("change", closeWhenDocked);
+    return () => {
+      stopTracking();
+      docked.removeEventListener("change", closeWhenDocked);
+    };
+  });
   // Modal while open: Tab cycles inside the drawer, focus returns to the menu button on close.
   $effect(() => {
     if (!open || !drawerEl) return;
     let release: (() => void) | undefined;
     // Captured now, not a frame later, so a fast backdrop tap still restores focus correctly.
-    const opener = document.activeElement;
+    const opener = menuButton;
     // Wait a frame: the drawer is still visibility:hidden when this effect first runs.
     const frame = requestAnimationFrame(() => {
       release = focusTrap(drawerEl!, opener);
@@ -38,7 +50,7 @@
     return () => {
       cancelAnimationFrame(frame);
       if (release) release();
-      else if (opener instanceof HTMLElement) opener.focus();
+      else opener?.focus();
     };
   });
 </script>
@@ -50,12 +62,15 @@
     <Sidebar {appName} {iconUrl} {displayName} {pathname} {inboxCount} />
   </aside>
 
-  <div class="column">
+  <div class="column" inert={open}>
     <header class="topbar">
       <button
         type="button"
         class="icon"
         aria-label="Open menu"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        bind:this={menuButton}
         onclick={() => (open = true)}
       >
         <Icon name="menu" size={20} />
@@ -123,7 +138,6 @@
     position: relative;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
-    overscroll-behavior: contain;
   }
   .topbar {
     display: flex;
@@ -185,9 +199,17 @@
     transition-delay: 0s;
   }
 
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    main {
+      overscroll-behavior: contain;
+    }
+  }
   @media (min-width: 1024px) {
     .dock {
       display: block;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
     }
     .topbar,
     .drawer,

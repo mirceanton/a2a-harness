@@ -555,7 +555,7 @@
               d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
             /><path d="M14 3v5h5" /></svg
           >
-          {f.name}
+          <span class="chip-name">{f.name}</span>
           <button
             type="button"
             aria-label="Remove {f.name}"
@@ -1227,6 +1227,7 @@
   .chip {
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
     gap: 6px;
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
@@ -1234,6 +1235,13 @@
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
     background: var(--color-surface);
+  }
+  .chip-name {
+    overflow-wrap: anywhere;
+  }
+  .chip > svg,
+  .chip-remove {
+    flex-shrink: 0;
   }
   .chip-remove {
     display: inline-flex;
@@ -1262,17 +1270,18 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: max(0px, calc(100dvh - var(--app-height, 100dvh)));
     background: var(--color-surface-raised);
     border-radius: 20px 20px 0 0;
     border-top: 1px solid var(--color-border-strong);
-    padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
+    padding: 10px calc(12px + env(safe-area-inset-right))
+      calc(24px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
     gap: 2px;
     z-index: 51;
     max-height: 70vh;
-    max-height: 70dvh;
+    max-height: calc(var(--app-height, 100dvh) * 0.7);
     overflow-y: auto;
     overscroll-behavior: contain;
   }

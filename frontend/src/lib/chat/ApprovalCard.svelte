@@ -324,6 +324,13 @@
     }
     .overlay {
       align-items: end;
+      bottom: max(0px, calc(100dvh - var(--app-height, 100dvh)));
+      padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+      padding-left: calc(var(--space-4) + env(safe-area-inset-left));
+      padding-right: calc(var(--space-4) + env(safe-area-inset-right));
+    }
+    .sheet {
+      max-height: 100%;
     }
   }
 </style>

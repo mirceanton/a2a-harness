@@ -5,7 +5,7 @@ import {
   type Transport,
 } from "@connectrpc/connect";
 import { AutomationService } from "../gen/harness/v1/automation_pb";
-import { mockAutomation } from "./automations";
+import { mockAutomation, mockInboxRuns } from "./automations";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
 import {
@@ -415,6 +415,7 @@ export function createMockTransport(): Transport {
       },
     });
     service(InboxService, {
+      listRuns: mockInboxRuns,
       listApprovals: (req) => ({
         approvals: mockApprovals.filter(
           (a) =>

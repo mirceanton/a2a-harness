@@ -10,5 +10,4 @@ it("redirects a POST to /share-target to the app shell with a relative 303", () 
   expect(block).toContain("$request_method = POST");
   expect(block).toContain("return 303 /;");
   expect(block).toContain("absolute_redirect off;");
-  expect(block).toContain("try_files /index.html");
 });

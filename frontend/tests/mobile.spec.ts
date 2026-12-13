@@ -96,6 +96,30 @@ for (const vp of VIEWPORTS) {
             await expect(menu).toBeVisible();
           }
         }
+        if (name === "inbox") {
+          const approvals = page.locator(".inbox .cards > div");
+          await expect(approvals).toHaveCount(2);
+          await expect(
+            page.getByRole("link", { name: /Nightly cluster health/ }),
+          ).toBeVisible();
+          const first = (await approvals.nth(0).boundingBox())!;
+          const second = (await approvals.nth(1).boundingBox())!;
+          if (vp.phone) {
+            expect(first.x).toBe(second.x);
+            expect(second.y).toBeGreaterThan(first.y);
+          } else {
+            expect(first.y).toBe(second.y);
+            expect(second.x).toBeGreaterThan(first.x);
+          }
+        }
+        if (name === "chat") {
+          await expect(
+            page.getByText("Approval needed · gitops-fixer"),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("button", { name: "Approve", exact: true }),
+          ).toBeVisible();
+        }
         // No sideways scroll at any size.
         expect(
           await page.evaluate(
@@ -124,6 +148,13 @@ for (const vp of VIEWPORTS) {
         await expect(drawer).toBeVisible();
         const backdrop = page.getByTestId("drawer-backdrop");
         await expect(backdrop).toBeVisible();
+        const composer = page.locator("main textarea");
+        expect(
+          await composer.evaluate((el) => {
+            el.focus();
+            return el === document.activeElement;
+          }),
+        ).toBe(false);
         // Wait for the slide-in transition to settle.
         await expect.poll(async () => (await drawer.boundingBox())?.x).toBe(0);
         const box = (await drawer.boundingBox())!;
@@ -161,6 +192,17 @@ for (const vp of VIEWPORTS) {
         await page.mouse.click(vp.width - 5, vp.height / 2);
         await expect(drawer).toBeHidden();
         await expect(menu).toBeFocused();
+        await menu.click();
+        await expect(drawer).toBeVisible();
+        await page.setViewportSize({ width: 1180, height: 820 });
+        await expect(
+          page.getByRole("navigation", { name: "Primary" }),
+        ).toBeVisible();
+        await expect(page.getByRole("main")).toBeVisible();
+        await expect(backdrop).toHaveCount(0);
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await expect(menu).toBeVisible();
+        await expect(drawer).toBeHidden();
       });
     }
 
@@ -199,7 +241,6 @@ for (const vp of VIEWPORTS) {
           await expect(
             page.getByRole("menu", { name: "Model or agent" }),
           ).toHaveCount(0);
-          expect(await smallTargets(page)).toEqual([]);
         } else {
           const menu = page.getByRole("menu", { name: "Model or agent" });
           await expect(menu).toBeVisible();
@@ -209,6 +250,7 @@ for (const vp of VIEWPORTS) {
             page.getByRole("dialog", { name: /Choose/ }),
           ).toHaveCount(0);
         }
+        expect(await smallTargets(page)).toEqual([]);
         await page.screenshot({
           path: `tests/screenshots/mobile/${vp.name}/picker.png`,
         });

@@ -221,9 +221,7 @@
     gap: var(--space-3);
   }
   .open {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
+    display: inline-block;
     text-decoration: none;
     margin-top: var(--space-2);
   }
@@ -242,6 +240,16 @@
   }
   .run:last-child {
     border: 0;
+  }
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    .open {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap-target);
+    }
+    .run {
+      min-height: var(--tap-target);
+    }
   }
   @media (max-width: 700px) {
     .inbox {

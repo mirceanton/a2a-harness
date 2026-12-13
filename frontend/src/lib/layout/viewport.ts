@@ -16,7 +16,11 @@ interface Doc {
 interface Win {
   innerHeight: number;
   innerWidth: number;
+  scrollY: number;
   visualViewport: VisualViewport | null;
+  matchMedia(query: string): MediaQueryList;
+  requestAnimationFrame(callback: FrameRequestCallback): number;
+  cancelAnimationFrame(id: number): void;
   scrollTo(x: number, y: number): void;
   addEventListener(type: string, fn: () => void): void;
   removeEventListener(type: string, fn: () => void): void;
@@ -25,58 +29,80 @@ interface Win {
 /** A visual viewport at least this much shorter than the tallest one seen is a keyboard. */
 export const KEYBOARD_MIN_PX = 120;
 
-export function isEditable(el: Element | null): boolean {
-  if (!el) return false;
-  if (el instanceof HTMLTextAreaElement) return true;
+function isEditable(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement) || el.inputMode === "none") return false;
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
   if (el instanceof HTMLInputElement)
-    return !["checkbox", "radio", "button", "submit", "range", "file"].includes(
-      el.type,
+    return (
+      !el.readOnly &&
+      !el.disabled &&
+      /^(text|search|email|url|tel|password|number)$/.test(el.type)
     );
-  return el instanceof HTMLElement && el.isContentEditable;
+  return el.isContentEditable === true;
 }
 
 export function trackKeyboard(
   win: Win = window,
   doc: Doc = document,
 ): () => void {
+  if (!win.matchMedia("(any-pointer: coarse)").matches) return () => {};
+
   const vv = win.visualViewport;
   const root = doc.documentElement;
   let width = win.innerWidth;
-  let tallest = Math.max(win.innerHeight, vv?.height ?? 0);
+  let tallest = win.innerHeight;
+  let frame: number | undefined;
+  let appHeight = "";
+  let keyboard = false;
 
   const update = () => {
+    frame = undefined;
     if (win.innerWidth !== width) {
       // Rotation or a window resize: the old height is meaningless.
       width = win.innerWidth;
-      tallest = 0;
+      tallest = win.innerHeight;
     }
+    const editable = isEditable(doc.activeElement);
+    if (!editable) tallest = Math.max(tallest, win.innerHeight);
+
     const height = vv?.height ?? win.innerHeight;
-    if (!isEditable(doc.activeElement)) tallest = Math.max(tallest, height);
-    const keyboard =
-      isEditable(doc.activeElement) && tallest - height >= KEYBOARD_MIN_PX;
-    // Only override when the layout viewport did not already shrink (iOS).
-    const overlay = keyboard && Math.abs(win.innerHeight - height) > 1;
-    if (overlay) {
-      root.style.setProperty("--app-height", `${Math.round(height)}px`);
-      // iOS scrolls the layout viewport to reveal the field; the shell is fixed-height, undo it.
-      win.scrollTo(0, 0);
-    } else {
-      root.style.removeProperty("--app-height");
+    const useViewport = editable && (vv?.scale ?? 1) === 1;
+    const overlay = useViewport && win.innerHeight - height >= KEYBOARD_MIN_PX;
+    const nextKeyboard =
+      overlay || (useViewport && tallest - win.innerHeight >= KEYBOARD_MIN_PX);
+    const nextHeight = overlay ? `${Math.round(height)}px` : "";
+    const scrollY = win.scrollY;
+
+    if (appHeight !== nextHeight) {
+      appHeight = nextHeight;
+      if (appHeight) root.style.setProperty("--app-height", appHeight);
+      else root.style.removeProperty("--app-height");
     }
-    if (keyboard) root.dataset.keyboard = "";
-    else delete root.dataset.keyboard;
+    if (keyboard !== nextKeyboard) {
+      keyboard = nextKeyboard;
+      root.toggleAttribute("data-keyboard", keyboard);
+    }
+    // iOS can scroll the layout viewport to reveal the field, even after the resize.
+    if (overlay && scrollY !== 0) win.scrollTo(0, 0);
+  };
+  const schedule = () => {
+    // Read focus after focusout has finished and coalesce resize/scroll events.
+    frame ??= win.requestAnimationFrame(update);
   };
 
-  vv?.addEventListener("resize", update);
-  win.addEventListener("resize", update);
-  win.addEventListener("focusin", update);
-  win.addEventListener("focusout", update);
+  vv?.addEventListener("resize", schedule);
+  vv?.addEventListener("scroll", schedule);
+  win.addEventListener("resize", schedule);
+  win.addEventListener("focusin", schedule);
+  win.addEventListener("focusout", schedule);
   update();
   return () => {
-    vv?.removeEventListener("resize", update);
-    win.removeEventListener("resize", update);
-    win.removeEventListener("focusin", update);
-    win.removeEventListener("focusout", update);
+    if (frame !== undefined) win.cancelAnimationFrame(frame);
+    vv?.removeEventListener("resize", schedule);
+    vv?.removeEventListener("scroll", schedule);
+    win.removeEventListener("resize", schedule);
+    win.removeEventListener("focusin", schedule);
+    win.removeEventListener("focusout", schedule);
     root.style.removeProperty("--app-height");
     delete root.dataset.keyboard;
   };

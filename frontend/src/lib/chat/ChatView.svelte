@@ -521,7 +521,7 @@
   }
   .dock .column {
     padding-top: var(--space-4);
-    padding-bottom: var(--space-6);
+    padding-bottom: calc(var(--space-6) + var(--safe-bottom));
     gap: var(--space-2);
   }
   .user {

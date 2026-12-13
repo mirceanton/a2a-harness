@@ -54,14 +54,13 @@ textarea {
 html[data-keyboard] {
   --safe-bottom: 0px;
 }
-body {
-  overscroll-behavior-y: none;
-}
-
 /* Touch layouts: 44px minimum tap targets (WCAG 2.5.5 / Apple HIG). Applies to the drawer
    layouts (< 1024px) and to any coarse pointer such as a tablet in landscape. Zero specificity so
    components can still opt in to larger sizes. */
 @media (max-width: 1023.98px), (pointer: coarse) {
+  body {
+    overscroll-behavior-y: none;
+  }
   :where(button, select, summary, [role="button"], [role="menuitem"]) {
     min-height: var(--tap-target);
   }
