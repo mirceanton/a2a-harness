@@ -152,7 +152,7 @@
         insert: insertDictation,
       });
     } catch (err) {
-      voiceError = String(err);
+      voiceError = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -196,7 +196,7 @@
         });
       }
     } catch (err) {
-      voiceError = String(err);
+      voiceError = err instanceof Error ? err.message : String(err);
     }
   }
 

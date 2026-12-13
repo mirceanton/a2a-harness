@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { SilenceDetector, wav } from "./audio";
+import { describe, expect, it, vi } from "vitest";
+import { captureFromGesture, SilenceDetector, wav } from "./audio";
 import { speechChunks } from "./playback";
 
 describe("voice audio", () => {
@@ -52,5 +52,79 @@ describe("voice audio", () => {
     expect(chunks[1].startsWith("🙂")).toBe(true);
     expect(chunks.join("")).toBe(text);
     expect(chunks.every((chunk) => chunk.length <= 1500)).toBe(true);
+  });
+});
+
+/** The pieces of AudioContext that unlockAudio() touches inside the tap. */
+class GestureContext {
+  sampleRate = 48_000;
+  destination = {};
+  createBufferSource() {
+    return {
+      buffer: null as unknown,
+      onended: null as (() => void) | null,
+      connect() {},
+      disconnect() {},
+      start() {},
+    };
+  }
+  createBuffer(_channels: number, length: number) {
+    return { length };
+  }
+  resume() {
+    return Promise.resolve();
+  }
+  close() {
+    return Promise.resolve();
+  }
+}
+
+function stubMicrophone(getUserMedia: () => Promise<unknown>) {
+  vi.stubGlobal("AudioContext", GestureContext);
+  vi.stubGlobal("AudioWorkletNode", class {});
+  Object.defineProperty(navigator, "mediaDevices", {
+    value: { getUserMedia },
+    configurable: true,
+  });
+  return () => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  };
+}
+
+describe("microphone permissions", () => {
+  it("turns a denied permission into actionable guidance", async () => {
+    const restore = stubMicrophone(async () => {
+      throw new DOMException("Permission denied", "NotAllowedError");
+    });
+    try {
+      const capture = captureFromGesture();
+      await expect(capture.stream).rejects.toThrow(
+        "Microphone access was denied. Allow microphone access in browser or device settings, then try again.",
+      );
+      capture.close();
+    } finally {
+      restore();
+    }
+  });
+
+  it("stops a microphone granted only after Stop was tapped", async () => {
+    let grant!: (stream: unknown) => void;
+    const restore = stubMicrophone(
+      () => new Promise((resolve) => (grant = resolve)),
+    );
+    try {
+      const capture = captureFromGesture();
+      capture.close();
+      const track = { enabled: true, stop: vi.fn() };
+      grant({ getTracks: () => [track] });
+      await expect(capture.stream).rejects.toMatchObject({
+        name: "AbortError",
+      });
+      expect(track.stop).toHaveBeenCalledOnce();
+      expect(track.enabled).toBe(false);
+    } finally {
+      restore();
+    }
   });
 });
