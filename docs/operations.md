@@ -238,7 +238,7 @@ Off unless `HARNESS_CLICKHOUSE_URL` is set (the Profile's Usage tab then says so
 
 ### 3.10 Notifications
 
-Details in [section 12](#12-notifications). All of them on **both** api and worker (the worker delivers).
+Details in [section 12](#12-notifications). Set them on **both** api and worker: the api reports which channels exist and stores subscriptions, the worker delivers. A channel with its variables unset is shown to users as unavailable.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -249,8 +249,13 @@ Details in [section 12](#12-notifications). All of them on **both** api and work
 | `HARNESS_PUSHOVER_TOKEN` | unset = Pushover off | Application token; setting it enables the channel. |
 | `HARNESS_PUSHOVER_USER_KEY` | | Default recipient (the owner's key). |
 | `HARNESS_PUSHOVER_DEFAULT_FOR_ALL` | `false` | `true` lets users without their own key fall back to the default key. Otherwise only admins do. |
-
-`TODO(T37)`: SMTP and Web Push (VAPID) variables are added when T37 merges; see [12.3](#123-todot37-email-and-web-push).
+| `HARNESS_SMTP_HOST` | unset = email off | SMTP server hostname. Email needs both host and from. |
+| `HARNESS_SMTP_FROM` | unset = email off | Envelope sender and From mailbox (a plain address, validated at start). |
+| `HARNESS_SMTP_TLS_MODE` | `starttls` | `starttls` (the upgrade is required, delivery fails if the server does not offer it), `implicit` (TLS from connect) or `none` (trusted relay, no authentication). |
+| `HARNESS_SMTP_PORT` | `587` / `465` / `25` for the three modes | |
+| `HARNESS_SMTP_USERNAME`, `HARNESS_SMTP_PASSWORD` | unset = no auth | SMTP PLAIN authentication; set both or neither. Refused with `none`. |
+| `HARNESS_VAPID_PUBLIC_KEY`, `HARNESS_VAPID_PRIVATE_KEY` | unset = Web Push off | URL-safe base64 P-256 key pair; the pair is checked at start. |
+| `HARNESS_VAPID_SUBJECT` | | **Required once the keys are set** (startup fails without it): a `mailto:` address or an https URL, the operator contact sent to push services. |
 
 ### 3.11 The YAML config file
 
@@ -275,6 +280,8 @@ Prices are applied at query time to the reporting window, so changing a rate re-
 | `/config/connected-apps/connected-apps.yaml` (`HARNESS_CONNECTED_APPS_FILE`) | api **and** worker | ConfigMap | Connected-apps catalog | for connected apps |
 | `/config/github-app/private-key` (`HARNESS_GITHUB_APP_PRIVATE_KEY_FILE`) | api and worker | Secret | GitHub App PEM | with `HARNESS_GITOPS_REPO` |
 | `/config/pushover/{token,user-key}` (`…_FILE`) | api and worker | Secret | Pushover credentials | no |
+| `/config/vapid/{public-key,private-key}` (`…_FILE`) | api and worker | Secret | Web Push VAPID pair (12.4) | for Web Push |
+| SMTP password file (`HARNESS_SMTP_PASSWORD_FILE`) | api and worker | Secret | SMTP credentials | with SMTP auth |
 | `/tmp` | api | `emptyDir` | Multipart upload spooling | with S3 |
 | `/var/cache/nginx`, `/tmp` | frontend | `emptyDir` | nginx | yes |
 
@@ -638,7 +645,7 @@ CNPG then creates the Secret `harness-postgres-app` with key `uri` (the DSN) tha
 
 - Ingress to the api and frontend on 8080 **only from your ingress gateway** pods. Kagent push callbacks and webhooks arrive through that same public hostname, so the one rule covers them.
 - Ingress to the api on **8082** only from the AgentGateway data-plane pods (the credential hook). It is protected twice: this policy and the shared secret.
-- Egress, if restricted: Postgres, Keycloak, `a2a-gw` (and the Kubernetes API from the api and worker), your S3 endpoint and the OTLP collector from the api, `api.github.com` from api and worker (GitHub App), the connected apps' provider hosts (for example `github.com` and `api.github.com` for GitHub OAuth and Test) from the api and worker, ClickHouse from the api, ntfy / Pushover from api and worker.
+- Egress, if restricted: Postgres, Keycloak, `a2a-gw` (and the Kubernetes API from the api and worker), your S3 endpoint and the OTLP collector from the api, `api.github.com` from api and worker (GitHub App), the connected apps' provider hosts (for example `github.com` and `api.github.com` for GitHub OAuth and Test) from the api and worker, ClickHouse from the api, ntfy, Pushover, your SMTP server and the browsers' push services (12.4) from api and worker.
 
 **Traffic policy on the route.** `/api` carries long-lived streams (Connect server streaming). Nothing in the path may buffer responses, compress them, or time them out sooner than your longest silent tool call. The backend sends `X-Accel-Buffering: no` on every `/api/` response. On Envoy Gateway also set, for the harness route, a `BackendTrafficPolicy` with `timeout.http.requestTimeout: 0s` and `streamIdleTimeout: 0s`, and leave compression off. Other ingresses need the equivalent (for nginx-ingress, `proxy-buffering: off` and long `proxy-read-timeout`).
 
@@ -1238,7 +1245,7 @@ Binary icons do not fit a text ConfigMap's `data`; put them under `binaryData` (
 
 ## 12. Notifications
 
-Notifications are queued in Postgres and delivered by the **worker**; configure the same variables on api and worker. Each channel is enabled by its own variables, independent of the others, and each has a Test button in the user's settings. A retry re-sends only the channels that failed. Quiet hours defer non-urgent notifications; approvals and failures still go through.
+Notifications are queued in Postgres and delivered by the **worker**; configure the same variables on api and worker. Each channel (ntfy, Pushover, email, Web Push) is enabled by its own variables, independent of the others; channels without them are shown as unavailable in Settings, and each available one has a Test button. A retry re-sends only the channels that failed. Users enable channels and route events in **Profile → Settings → Notifications**; quiet hours defer non-urgent notifications, while approvals and failures still go through. With no saved event matrix, approvals and failed runs go to every available destination of the user; other events need a route, and email and Web Push must be enabled explicitly.
 
 ### 12.1 ntfy
 
@@ -1250,13 +1257,62 @@ Create a Pushover application. Set `HARNESS_PUSHOVER_TOKEN` (enables the channel
 
 When no event matrix is configured, approvals and failed runs notify through every channel that has a destination for the user; other events need explicit routes.
 
-### 12.3 `TODO(T37)`: email and Web Push
+### 12.3 Email (SMTP)
 
-Not merged yet. **When T37 lands, document here:**
+Set `HARNESS_SMTP_HOST` and `HARNESS_SMTP_FROM`; the rest is optional ([3.10](#310-notifications)). Choose the TLS mode deliberately:
 
-- **SMTP.** Expected: `HARNESS_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` (`_FILE` capable), `_FROM`, a TLS mode, and per-user address in settings.
-- **Web Push.** Expected: a VAPID key pair (`HARNESS_VAPID_PUBLIC_KEY`, `HARNESS_VAPID_PRIVATE_KEY`, a contact subject such as `mailto:`), how to generate it, that subscriptions are stored in Postgres, that notifications open the right chat or Inbox item with Approve and Reject actions where the platform allows, and the iOS constraint (Web Push works only once the app is on the Home Screen; Settings shows that hint).
-- The ingress must serve the service worker over https at the app origin (the PWA shell already does).
+- `starttls` (default, port 587): the connection is upgraded before anything else and delivery **fails** if the server does not offer STARTTLS. The certificate is validated (TLS 1.2 or later).
+- `implicit` (port 465): TLS from the first byte, same validation.
+- `none` (port 25): plaintext, for a trusted in-cluster relay only. Authentication is refused in this mode, so credentials are never sent in clear.
+
+Credentials: `HARNESS_SMTP_USERNAME` and `HARNESS_SMTP_PASSWORD` (use `HARNESS_SMTP_PASSWORD_FILE` with a mounted Secret). Users get notifications at their sign-in address from Keycloak unless they set another address in **Profile → Settings → Notifications**; email must be enabled per user and routed per event there. A failed delivery is retried by the worker only for temporary failures (4xx replies, network errors); permanent rejections (5xx, an invalid address, no STARTTLS) are not. Error replies from the mail server are reduced to a stage and a code in logs, since they can contain addresses.
+
+Email carries the notification text (including run results), unlike Web Push. Treat the mailbox as the trust boundary, and remember a user can aim their own notifications, including the Test button, at any address, so keep the sending account's rate limits and the relay's recipient restrictions in mind.
+
+### 12.4 Web Push
+
+Browsers receive notifications through their own push service; the backend authenticates to it with a VAPID key pair.
+
+**Generate the key pair once per deployment**, on a workstation, so nothing secret reaches shared logs or shell history (the command writes to files, never to the terminal):
+
+```sh
+( umask 077
+  npx --yes web-push@3.6.7 generate-vapid-keys --json > vapid.json
+  jq -r .publicKey  vapid.json > vapid-public.key
+  jq -r .privateKey vapid.json > vapid-private.key )
+# create the Secret from the files, then delete them:
+kubectl -n harness create secret generic harness-vapid \
+  --from-file=public-key=vapid-public.key --from-file=private-key=vapid-private.key
+shred -u vapid.json vapid-private.key 2>/dev/null || rm -P vapid.json vapid-private.key   # keep the public key, it is not secret
+```
+
+Mount that Secret on **api and worker** and set:
+
+```yaml
+HARNESS_VAPID_PUBLIC_KEY_FILE: /config/vapid/public-key
+HARNESS_VAPID_PRIVATE_KEY_FILE: /config/vapid/private-key
+HARNESS_VAPID_SUBJECT: mailto:ops@example.com        # or an https URL; required
+```
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `HARNESS_VAPID_PUBLIC_KEY` | with the private key | URL-safe base64; served to browsers to subscribe. |
+| `HARNESS_VAPID_PRIVATE_KEY` | with the public key | Never logged or returned. Startup fails if the two are not a matching P-256 pair. |
+| `HARNESS_VAPID_SUBJECT` | yes, once keys are set | `mailto:` mailbox or an https URL. |
+
+All three accept `_FILE`. Keep the pair across restarts and upgrades: **if it changes, every browser must subscribe again**, because subscriptions are bound to the public key (subscriptions for another key are ignored).
+
+**Requirements**
+
+- The app must be served over **https** (a service worker and push need a secure context).
+- The api and worker must reach the browsers' push services over https. Only these hosts are accepted for a subscription (anything else is rejected, so a user cannot make the server call an internal address): `fcm.googleapis.com` (Chrome, Edge, Android), `updates.push.services.mozilla.com` (Firefox), `*.push.apple.com` (Safari, iOS) and `*.notify.windows.com`. Allow outbound 443 to them if egress is restricted. Redirects are not followed.
+- **iOS and iPadOS:** Web Push works only after the app is added to the Home Screen and opened from there (Safari: Share, then Add to Home Screen). Settings shows this hint in Safari when the app is not installed. This is the PWA from the same image; there is nothing to configure.
+
+**What users do.** In Settings, enable Web Push, then choose **Subscribe this device** in each browser that should receive notifications (and grant the browser permission); **Unsubscribe this device** removes the server record and the local subscription. The **Test** button sends one to every subscribed device. A subscription belongs to one account; a browser subscribed by one user cannot be registered by another until the first unsubscribes. Signing out does **not** unsubscribe a browser, so on shared computers users should unsubscribe first.
+
+**What a push contains.** An encrypted payload with a generic title ("Approval needed", "Run failed", ...), a relative path (`/inbox`, `/chat/<id>`) and, for a pending tool approval only, the approval id. No chat text, tool arguments or credentials. The service worker accepts only those path shapes, so a crafted payload cannot navigate elsewhere.
+
+**Approve and Reject actions.** On browsers that show notification actions, they call the existing Inbox RPCs with the browser's same-origin session cookie, passing the normal CSRF check (same-origin fetch metadata) and the owner, pending and expiry checks; nothing is weakened for the service worker. The click also opens or focuses the chat. If the session has expired, the decision is not made and the user lands on the chat or Inbox, where signing in lets them decide. Question prompts (`ask_user`) get no actions. Delivery: temporary push-service failures (429, 5xx, network) are retried by the worker and skip devices already delivered; `404` and `410` remove the device.
 
 ---
 
