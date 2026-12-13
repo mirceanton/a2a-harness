@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -58,22 +59,31 @@ func (w *WebPush) send(ctx context.Context, device db.PushDevice, payload pushPa
 		Endpoint: device.Endpoint,
 		Keys:     webpush.Keys{Auth: device.Auth, P256dh: device.P256dh},
 	}, &webpush.Options{
-		VAPIDPublicKey: w.publicKey, VAPIDPrivateKey: w.privateKey, Subscriber: w.subject,
+		VAPIDPublicKey: w.publicKey, VAPIDPrivateKey: w.privateKey, Subscriber: vapidSubscriber(w.subject),
 		HTTPClient: client, TTL: 300, Urgency: urgency,
 	})
+	host := pushHost(device.Endpoint)
 	if err != nil {
-		return errors.New("push request failed") // network errors can contain the endpoint
+		// Network errors can contain the endpoint (a capability URL): keep only the host.
+		return &DeliveryError{Msg: "push request failed", Stage: "request", Host: host}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	switch {
-	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<10))
+	de := &DeliveryError{
+		Msg: fmt.Sprintf("push service returned HTTP %d", resp.StatusCode), Stage: "push", Code: resp.StatusCode, Host: host,
+		Reason: shortReason(raw, device.Endpoint, device.P256dh, device.Auth, w.privateKey),
+	}
+	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
-		return errPushDeviceGone
+		de.Cause = errPushDeviceGone
+		return de
 	case resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests:
-		return fmt.Errorf("push service returned HTTP %d", resp.StatusCode)
+		return de
 	default:
-		return &PermanentError{fmt.Errorf("push service returned HTTP %d", resp.StatusCode)}
+		return &PermanentError{de}
 	}
 }
 
@@ -120,17 +130,31 @@ func (s *Service) PushDeviceRegistered(ctx context.Context, userID uuid.UUID, en
 }
 
 func (s *Service) RegisterPushDevice(ctx context.Context, userID uuid.UUID, endpoint, p256dh, auth, publicKey string) error {
+	log := s.log().With("channel", "web_push")
 	if s.push == nil {
+		log.WarnContext(ctx, "push device rejected", "reason", "web push not configured")
 		return ErrPushUnavailable
 	}
-	if publicKey != s.push.publicKey || !pushEndpoint(endpoint) || !validSubscriptionKeys(p256dh, auth) {
+	switch {
+	case publicKey != s.push.publicKey:
+		log.WarnContext(ctx, "push device rejected", "reason", "vapid key mismatch (the browser subscribed with a different server key)")
+		return ErrInvalidPushDevice
+	case !pushEndpoint(endpoint):
+		log.WarnContext(ctx, "push device rejected", "reason", "endpoint host not allowed", "host", pushHost(endpoint))
+		return ErrInvalidPushDevice
+	case !validSubscriptionKeys(p256dh, auth):
+		log.WarnContext(ctx, "push device rejected", "reason", "invalid subscription keys", "host", pushHost(endpoint))
 		return ErrInvalidPushDevice
 	}
 	n, err := s.queries.RegisterPushDevice(ctx, db.RegisterPushDeviceParams{
 		UserID: pgID(userID), Endpoint: endpoint, P256dh: p256dh, Auth: auth, VapidPublicKey: publicKey,
 	})
 	if err == nil && n == 0 {
+		log.WarnContext(ctx, "push device rejected", "reason", "subscription belongs to a different account", "host", pushHost(endpoint))
 		return ErrPushDeviceInUse
+	}
+	if err == nil {
+		log.InfoContext(ctx, "push device registered", "host", pushHost(endpoint))
 	}
 	return err
 }
@@ -140,4 +164,23 @@ func (s *Service) RemovePushDevice(ctx context.Context, userID uuid.UUID, endpoi
 		return ErrInvalidPushDevice
 	}
 	return s.queries.RemovePushDevice(ctx, db.RemovePushDeviceParams{UserID: pgID(userID), Endpoint: endpoint})
+}
+
+// vapidSubscriber returns the value for webpush.Options.Subscriber. The library prepends "mailto:" to anything
+// that is not an https URL, so a configured "mailto:" prefix must be removed or the JWT subject would read
+// "mailto:mailto:...", which push services reject. (pushConfig already does this; this keeps send safe for any
+// WebPush built another way.)
+func vapidSubscriber(subject string) string {
+	if len(subject) >= 7 && strings.EqualFold(subject[:7], "mailto:") {
+		return subject[7:]
+	}
+	return subject
+}
+
+// pushHost is the push service's host, safe to log (the rest of the endpoint is a capability URL).
+func pushHost(endpoint string) string {
+	if u, err := url.Parse(endpoint); err == nil {
+		return u.Hostname()
+	}
+	return ""
 }

@@ -15,6 +15,7 @@ import (
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	harnessv1connect "github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
+	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/usage"
 )
 
@@ -145,7 +146,7 @@ func (h profileHandler) TestNotification(ctx context.Context, req *connect.Reque
 	}
 	channel := notificationChannels[req.Msg.Channel]
 	if err := h.notifications.Test(ctx, id, channel); err != nil {
-		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: "Notification delivery failed"}), nil
+		return connect.NewResponse(&harnessv1.TestNotificationResponse{Message: notify.UserMessage(err)}), nil
 	}
 	return connect.NewResponse(&harnessv1.TestNotificationResponse{Sent: true, Message: "Test notification sent"}), nil
 }
