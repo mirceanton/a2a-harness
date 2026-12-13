@@ -34,6 +34,11 @@ export type Capture = {
   close: () => void;
 };
 
+/** A recording is treated as effectively silent below −60 dBFS peak block RMS. */
+const SILENT_RECORDING_RMS = 0.001;
+export const SILENT_MIC_MESSAGE =
+  "The microphone recorded silence. Check the input device and input volume in your system settings, then try again.";
+
 /** Request the microphone in the initiating tap too (including standalone iOS). */
 export function captureFromGesture(): Capture {
   if (!recordingSupported()) throw new Error(RECORDING_UNSUPPORTED);
@@ -44,8 +49,12 @@ export function captureFromGesture(): Capture {
     .getUserMedia({
       audio: {
         channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
+        // Voice mode waits for playback to finish before recording. Prefer raw
+        // input to avoid suspected browser processing issues on real microphones.
+        // These are optional constraints; browsers can ignore unsupported ones.
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
       },
     })
     .then((incoming) => {
@@ -168,6 +177,7 @@ function record(
   const vad = new SilenceDetector();
   const chunks: Int16Array[] = [];
   let frames = 0;
+  let peakRms = 0;
   let finish = () => {};
   const result = new Promise<Blob | null>((resolve, reject) => {
     function end(error?: Error) {
@@ -182,6 +192,8 @@ function record(
       node.disconnect();
       track.enabled = false;
       if (error) reject(error);
+      else if (frames && peakRms < SILENT_RECORDING_RMS)
+        reject(new Error(SILENT_MIC_MESSAGE));
       else
         resolve(
           frames && (!automatic || vad.heardSpeech)
@@ -211,6 +223,7 @@ function record(
       const pcm = data.pcm.subarray(0, maxFrames - frames);
       chunks.push(pcm);
       frames += pcm.length;
+      peakRms = Math.max(peakRms, data.rms);
       const silence =
         automatic && vad.feed(data.rms, (pcm.length * 1000) / rate);
       if (silence || frames >= maxFrames) end();

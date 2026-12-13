@@ -1421,6 +1421,8 @@ In **Profile → Settings → Chat and voice**, choose the dictation language (o
 
 **Live check:** Sign in over HTTPS (with the audio roles, if you enforce them). Tap **Dictate**, grant microphone access, speak, and tap **Finish dictation**. The transcript should appear at the caret. Send the message, then tap **Read aloud** on the reply and listen for audio. Try **Voice mode** with auto read-aloud enabled: speak, pause until the turn is sent, listen to the answer, then speak again. **Stop voice** releases the microphone and stops playback; an already sent chat turn can be cancelled separately with the chat's **Stop** button. On iOS, repeat from the Home Screen installation: start recording or playback with a tap, and if permission was denied, allow microphone access in browser or device settings and retry.
 
+**Silent recordings.** The app requests that the browser turn off echo cancellation, noise suppression, and automatic gain control. Voice mode waits for playback to finish before recording again. If the peak block RMS stays below −60 dBFS, the app shows "The microphone recorded silence…" without uploading; check the input device and input volume in the OS settings. For each successful transcription response, the API logs model, language, upload bytes, audio seconds, upstream latency, and transcript character count. `text_chars=0` means the speech service returned an empty transcript; `audio_seconds` measures duration and does not indicate signal level. The API does not log the audio or transcript.
+
 ---
 
 ## 14. Backups and retention
