@@ -337,15 +337,21 @@ export const AGENTS = [
 ];
 
 /** A short streamed answer, for chats created in a mock session. */
-export function replyEvents(question: string): Ev[] {
+export function replyEvents(question: string, after: number): Ev[] {
   const answer = `You asked: "${question}". This is a mocked reply, streamed in pieces.`;
+  const taskId = `t${after}`;
+  const messageId = `r${after}`;
   return [
-    ev(1, "taskStateChange", { taskId: "t", state: TaskState.WORKING }),
-    ev(2, "messageStarted", { message: msg("r1", "", "") }),
+    ev(after + 1, "taskStateChange", { taskId, state: TaskState.WORKING }),
+    ev(after + 2, "messageStarted", { message: msg(messageId, "", "") }),
     ...(answer.match(/[\s\S]{1,16}/g) ?? []).map((part, i) =>
-      ev(3 + i, "messageDelta", { messageId: "r1", text: part, append: true }),
+      ev(after + 3 + i, "messageDelta", {
+        messageId,
+        text: part,
+        append: true,
+      }),
     ),
-    ev(90, "messageCompleted", { message: msg("r1", "", answer) }),
-    ev(91, "taskStateChange", { taskId: "t", state: TaskState.COMPLETED }),
+    ev(after + 90, "messageCompleted", { message: msg(messageId, "", answer) }),
+    ev(after + 91, "taskStateChange", { taskId, state: TaskState.COMPLETED }),
   ];
 }

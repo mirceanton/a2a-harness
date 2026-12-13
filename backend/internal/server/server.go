@@ -118,6 +118,9 @@ func instrument(next http.Handler, logger *slog.Logger) http.Handler {
 		}
 		defer func() {
 			if recoverValue := recover(); recoverValue != nil {
+				if recoverValue == http.ErrAbortHandler {
+					panic(recoverValue)
+				}
 				logger.Error("request panic", "request_id", requestID, "stack", string(debug.Stack()))
 				http.Error(w, "internal server error", 500)
 			}

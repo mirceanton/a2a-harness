@@ -4,14 +4,14 @@
   matrix and quiet hours. Data from ProfileService.GetSettings/UpdateSettings/
   TestNotification.
 
-  Backend validation (T34): theme=dark|light|system (default dark);
-  density=comfortable|compact; accent is #RRGGBB; voice from a fixed list
-  (default alloy); dictation language from a base-code list; default model
+  Backend validation: theme=dark|light|system (default dark);
+  density=comfortable|compact; accent is #RRGGBB; voices and dictation
+  languages come from the deployment's speech configuration; default model
   must be in the allowlist (get it from listModels); quiet hours are HH:MM
   with an IANA zone; UpdateSettings is full replace — always send every field.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { clients } from "$lib/api/clients";
   import { create } from "@bufbuild/protobuf";
   import {
@@ -27,58 +27,8 @@
   import { ConnectError, Code } from "@connectrpc/connect";
   import { IOS_PUSH_HINT, isIOS, isStandalone } from "$lib/pwa/install";
 
-  const VOICES = [
-    "alloy",
-    "ash",
-    "ballad",
-    "coral",
-    "echo",
-    "fable",
-    "nova",
-    "onyx",
-    "sage",
-    "shimmer",
-    "verse",
-  ];
-  // Base language codes accepted by the backend.
-  const LANGUAGES = [
-    "ar",
-    "bg",
-    "ca",
-    "cs",
-    "da",
-    "de",
-    "el",
-    "en",
-    "es",
-    "et",
-    "fi",
-    "fr",
-    "he",
-    "hi",
-    "hr",
-    "hu",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "lt",
-    "lv",
-    "nl",
-    "no",
-    "pl",
-    "pt",
-    "ro",
-    "ru",
-    "sk",
-    "sl",
-    "sr",
-    "sv",
-    "tr",
-    "uk",
-    "vi",
-    "zh",
-  ];
+  import { NO_VOICE, voiceCapabilities } from "$lib/voice/api";
+  import { playFromGesture } from "$lib/voice/playback";
   const LANG_LABELS: Record<string, string> = {
     ar: "العربية",
     bg: "Български",
@@ -152,9 +102,7 @@
     [NotificationEvent.PR_MERGED]: "Team or agent PR merged",
     [NotificationEvent.WEEKLY_USAGE]: "Weekly usage summary",
   };
-  let s: Settings = $state(
-    create(SettingsSchema, { theme: "dark", voice: "alloy" }),
-  );
+  let s: Settings = $state(create(SettingsSchema, { theme: "dark" }));
   let loading = $state(true);
   let error = $state("");
   let saved = $state(false);
@@ -164,6 +112,7 @@
   let testResult: Record<number, string> = $state({});
   let testBusy: Record<number, boolean> = $state({});
   let models: Model[] = $state([]);
+  let audio = $state(NO_VOICE);
   let availableChannels: NotificationChannel[] = $state([]);
   let vapidPublicKey = $state("");
   let pushRegistration: ServiceWorkerRegistration | undefined = $state();
@@ -178,13 +127,15 @@
     error = "";
     loading = true;
     try {
-      const [res, modelList, capabilities] = await Promise.all([
+      const [res, modelList, capabilities, voice] = await Promise.all([
         clients.profile.getSettings({}),
         clients.agent.listModels({ pageSize: 50 }),
         clients.profile.getNotificationCapabilities({}).catch(() => undefined),
+        voiceCapabilities(),
       ]);
       if (res.settings) s = res.settings;
       models = modelList.models;
+      audio = voice;
       availableChannels = capabilities?.availableChannels ?? [];
       vapidPublicKey = capabilities?.vapidPublicKey ?? "";
     } catch (e) {
@@ -251,6 +202,43 @@
     s = create(SettingsSchema, { ...s, voice: v });
     void save();
   }
+  // A saved voice the server no longer offers falls back to the default (the server does the same on load).
+  const effectiveVoice = $derived(
+    audio.voices.includes(s.voice) ? s.voice : audio.defaultVoice,
+  );
+  const SAMPLE_PHRASE = "Hello, this is how I sound when I read your replies.";
+  let sampling = $state<AbortController | undefined>();
+  let sampleStatus = $state("");
+  /** Tap-initiated: the audio context is unlocked synchronously inside this click. */
+  async function playSample() {
+    if (sampling) {
+      sampling.abort();
+      return;
+    }
+    const current = new AbortController();
+    sampling = current;
+    sampleStatus = "Preparing sample…";
+    try {
+      await playFromGesture(
+        SAMPLE_PHRASE,
+        effectiveVoice,
+        current.signal,
+        () => {
+          sampleStatus = "Playing sample…";
+        },
+      );
+      sampleStatus = "";
+    } catch (e) {
+      sampleStatus = current.signal.aborted
+        ? ""
+        : e instanceof Error
+          ? e.message
+          : "Couldn't play the sample.";
+    } finally {
+      if (sampling === current) sampling = undefined;
+    }
+  }
+  onDestroy(() => sampling?.abort());
   function setReadAloud(v: boolean) {
     s = create(SettingsSchema, { ...s, readAloud: v });
     void save();
@@ -517,33 +505,61 @@
       <div class="row">
         <div>
           <div class="label">Dictation language</div>
-          <div class="hint">Speech to text runs through AgentGateway</div>
+          <div class="hint">
+            {audio.transcription
+              ? "Speech to text runs through AgentGateway"
+              : "Dictation is not configured"}
+          </div>
         </div>
         <select
           aria-label="Dictation language"
           class="sel"
-          value={s.dictationLanguage}
+          value={audio.transcription ? s.dictationLanguage : ""}
+          disabled={!audio.transcription}
           onchange={(e) => setDictLang(e.currentTarget.value)}
         >
-          <option value="">Auto-detect</option>
-          {#each LANGUAGES as code (code)}
+          <option value=""
+            >{audio.transcription ? "Auto-detect" : "Unavailable"}</option
+          >
+          {#each audio.languages as code (code)}
             <option value={code}>{LANG_LABELS[code] ?? code}</option>
           {/each}
         </select>
       </div>
       <div class="row">
-        <div><div class="label">Voice</div></div>
-        <select
-          aria-label="Voice"
-          class="sel"
-          value={s.voice}
-          onchange={(e) => setVoice(e.currentTarget.value)}
-        >
-          {#each VOICES as v (v)}
-            <option value={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>
-          {/each}
-        </select>
+        <div>
+          <div class="label">Voice</div>
+          {#if !audio.speech}<div class="hint">
+              Read aloud is not configured
+            </div>{/if}
+        </div>
+        <div class="voice-pick">
+          <select
+            aria-label="Voice"
+            class="sel"
+            value={audio.speech ? effectiveVoice : ""}
+            disabled={!audio.speech}
+            onchange={(e) => setVoice(e.currentTarget.value)}
+          >
+            {#if !audio.speech}<option value="">Unavailable</option>{/if}
+            {#each audio.voices as v (v)}
+              <option value={v}>{v}</option>
+            {/each}
+          </select>
+          <button
+            type="button"
+            class="test-btn"
+            disabled={!audio.speech}
+            aria-label="Play a sample of the selected voice"
+            onclick={playSample}
+          >
+            {sampling ? "Stop" : "Sample"}
+          </button>
+        </div>
       </div>
+      {#if sampleStatus}<div class="hint" role="status">
+          {sampleStatus}
+        </div>{/if}
       <label class="row clickable">
         <span
           ><span class="label block">Read replies aloud in voice mode</span
@@ -554,6 +570,7 @@
             type="checkbox"
             role="switch"
             checked={s.readAloud}
+            disabled={!audio.speech}
             onchange={(e) => setReadAloud(e.currentTarget.checked)}
           />
           <span class="toggle-knob" aria-hidden="true"></span>
@@ -831,6 +848,11 @@
     padding: 12px 0;
     border-bottom: 1px solid var(--color-surface-active);
     flex-wrap: wrap;
+  }
+  .voice-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .row.clickable {
     cursor: pointer;

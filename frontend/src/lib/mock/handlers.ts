@@ -27,19 +27,30 @@ import { mockConnectedApps } from "./connected-apps";
 import { mockShares } from "./shares";
 
 let created = 0;
+const chatUpdates = new EventTarget();
 
-function idle(signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) =>
-    signal.addEventListener("abort", () => resolve(), { once: true }),
-  );
+function waitForChat(id: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    function done() {
+      chatUpdates.removeEventListener(id, done);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    chatUpdates.addEventListener(id, done);
+    signal.addEventListener("abort", done);
+  });
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const t = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => (clearTimeout(t), resolve()), {
-      once: true,
-    });
+    const t = setTimeout(done, ms);
+    function done() {
+      clearTimeout(t);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done);
   });
 }
 
@@ -501,15 +512,19 @@ export function createMockTransport(): Transport {
         yield {}; // the keepalive the server sends when a stream opens
         const f = FIXTURES[req.chatId];
         if (!f) throw new ConnectError("chat not found", Code.NotFound);
-        const after = Number(req.afterEventId || "0");
-        if (f.liveDelayMs) {
-          for (const e of f.events.filter((e) => Number(e.id) > after)) {
-            await pause(f.liveDelayMs, ctx.signal);
-            if (ctx.signal.aborted) return;
-            yield { event: e };
+        let after = Number(req.afterEventId || "0");
+        while (!ctx.signal.aborted) {
+          const next =
+            f.liveDelayMs && f.events.find((event) => Number(event.id) > after);
+          if (!next) {
+            await waitForChat(req.chatId, ctx.signal);
+            continue;
           }
+          await pause(f.liveDelayMs!, ctx.signal);
+          if (ctx.signal.aborted) return;
+          after = Number(next.id);
+          yield { event: next };
         }
-        await idle(ctx.signal);
       },
       createChat: (req) => {
         const id = `n${++created}`;
@@ -552,7 +567,10 @@ export function createMockTransport(): Transport {
           f.chat = { ...f.chat, title, targetLocked: true };
           f.messages.push(message);
           f.liveDelayMs = 250;
-          f.events = replyEvents(title);
+          f.events.push(
+            ...replyEvents(title, Number(f.events.at(-1)?.id ?? 0)),
+          );
+          chatUpdates.dispatchEvent(new Event(req.chatId));
           HISTORY[0].rows.unshift({ id: req.chatId, title });
         }
         return { message };

@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clients } from "$lib/api/clients";
+import * as voice from "$lib/voice/api";
 import { ListModelsResponseSchema } from "$lib/gen/harness/v1/agent_pb";
 import {
   ChannelSettingsSchema,
@@ -41,7 +42,7 @@ const mockSettings = create(SettingsSchema, {
   density: "comfortable",
   defaultModelId: "sonnet-5.5",
   dictationLanguage: "en",
-  voice: "alloy",
+  voice: "af_heart",
   readAloud: true,
   channels: [
     create(ChannelSettingsSchema, {
@@ -111,6 +112,14 @@ function deferred<T>() {
 }
 
 function mockLoad(emailAvailable = false) {
+  vi.spyOn(voice, "voiceCapabilities").mockResolvedValue({
+    ...voice.NO_VOICE,
+    transcription: true,
+    speech: true,
+    languages: ["en", "ro"],
+    voices: ["af_heart", "af_bella"],
+    defaultVoice: "af_heart",
+  });
   vi.spyOn(clients.agent, "listModels").mockResolvedValue(mockModels);
   vi.spyOn(clients.profile, "getSettings").mockResolvedValue(
     create(GetSettingsResponseSchema, { settings: mockSettings }),
@@ -145,8 +154,19 @@ describe("Settings tab", () => {
     expect(screen.getByLabelText("Default model")).toBeTruthy();
     const select = screen.getByLabelText("Default model") as HTMLSelectElement;
     expect(select.options.length).toBeGreaterThanOrEqual(3); // includes "Pick a model"
-    expect(screen.getByLabelText("Dictation language")).toBeTruthy();
-    expect(screen.getByLabelText("Voice")).toBeTruthy();
+    const languages =
+      screen.getByLabelText<HTMLSelectElement>("Dictation language");
+    const voices = screen.getByLabelText<HTMLSelectElement>("Voice");
+    expect(Array.from(languages.options, (option) => option.value)).toEqual([
+      "",
+      "en",
+      "ro",
+    ]);
+    expect(Array.from(voices.options, (option) => option.value)).toEqual([
+      "af_heart",
+      "af_bella",
+    ]);
+    expect(voices.value).toBe("af_heart");
   });
 
   it("renders notification channel cards with all four channels", async () => {
