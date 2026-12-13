@@ -21,6 +21,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         kind: AgentKind.TEAM,
         displayName: "homelab-team",
       },
+      unknownReason: "",
     },
     {
       kind: AccessKind.AGENT,
@@ -32,6 +33,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         kind: AgentKind.AGENT,
         displayName: "rca-agent",
       },
+      unknownReason: "",
     },
     {
       kind: AccessKind.AGENT,
@@ -43,6 +45,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         kind: AgentKind.AGENT,
         displayName: "gitops-fixer",
       },
+      unknownReason: "Role mapped but agent not found in cluster",
     },
     {
       kind: AccessKind.AGENT,
@@ -54,6 +57,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         kind: AgentKind.TEAM,
         displayName: "backup-team",
       },
+      unknownReason: "",
     },
   ],
   roles: ["harness-admin", "homelab-ops", "media"],
@@ -118,5 +122,14 @@ describe("Access Agents tab", () => {
       "textContent",
       "Error: gateway error",
     );
+  });
+
+  it("shows unknown_reason when agent access cannot be determined", async () => {
+    vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
+    render(AgentsPage);
+    await screen.findByText("homelab-team");
+    expect(
+      screen.getByText("Role mapped but agent not found in cluster"),
+    ).toBeTruthy();
   });
 });

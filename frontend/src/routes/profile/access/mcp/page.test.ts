@@ -20,6 +20,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         name: "kubernetes",
         tools: [{ name: "get" }, { name: "list" }, { name: "apply" }],
       },
+      unknownReason: "",
     },
     {
       kind: AccessKind.MCP_SERVER,
@@ -31,6 +32,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         name: "prometheus",
         tools: [{ name: "query" }],
       },
+      unknownReason: "Server not reachable (connection refused)",
     },
     {
       kind: AccessKind.MCP_SERVER,
@@ -42,6 +44,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         name: "github",
         tools: [{ name: "pr" }, { name: "issue" }],
       },
+      unknownReason: "",
     },
   ],
   roles: ["harness-admin", "homelab-ops"],
@@ -102,5 +105,14 @@ describe("Access MCP tab", () => {
       "textContent",
       "Error: unavailable",
     );
+  });
+
+  it("shows unknown_reason when MCP access cannot be determined", async () => {
+    vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
+    render(McpPage);
+    await screen.findByText("kubernetes");
+    expect(
+      screen.getByText("Server not reachable (connection refused)"),
+    ).toBeTruthy();
   });
 });

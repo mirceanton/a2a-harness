@@ -20,6 +20,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         displayName: "Sonnet 5.5",
         route: "agentgateway / anthropic",
       },
+      unknownReason: "",
     },
     {
       kind: AccessKind.MODEL,
@@ -31,6 +32,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         displayName: "Opus 5.5",
         route: "agentgateway / anthropic",
       },
+      unknownReason: "No token-passthrough binding found",
     },
     {
       kind: AccessKind.MODEL,
@@ -42,6 +44,7 @@ const mockEntries = create(ListAccessResponseSchema, {
         displayName: "Qwen3 32B",
         route: "agentgateway / vllm (local)",
       },
+      unknownReason: "",
     },
   ],
   roles: ["harness-admin", "homelab-ops"],
@@ -114,5 +117,12 @@ describe("Access Models tab", () => {
     expect(
       await screen.findByText("No models available for your roles."),
     ).toBeTruthy();
+  });
+
+  it("shows unknown_reason when access cannot be determined", async () => {
+    vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
+    render(AccessPage);
+    await screen.findByText("Sonnet 5.5");
+    expect(screen.getByText("No token-passthrough binding found")).toBeTruthy();
   });
 });

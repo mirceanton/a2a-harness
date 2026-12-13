@@ -166,6 +166,7 @@
   let saved = $state(false);
   let saveError = $state("");
   let saveBusy = $state(false);
+  let saveSeq = $state(0);
   let testResult: Record<number, string> = $state({});
   let testBusy: Record<number, boolean> = $state({});
   let models: Model[] = $state([]);
@@ -187,23 +188,33 @@
     }
   }
 
-  /** Save: always sends the whole Settings (full replace). */
+  /** Save: always sends the whole Settings (full replace).
+   *  Uses a sequence counter so an older response never overwrites newer
+   *  local state (latest-wins). */
   async function save() {
+    const mySeq = ++saveSeq;
     saveBusy = true;
     saveError = "";
     saved = false;
     try {
       const res = await clients.profile.updateSettings({ settings: s });
-      if (res.settings) s = res.settings;
-      saved = true;
+      // Only apply if no newer save has started.
+      if (mySeq === saveSeq) {
+        if (res.settings) s = res.settings;
+        saved = true;
+      }
     } catch (e) {
-      if (e instanceof ConnectError && e.code === Code.InvalidArgument) {
-        saveError = e.message;
-      } else {
-        saveError = String(e);
+      if (mySeq === saveSeq) {
+        if (e instanceof ConnectError && e.code === Code.InvalidArgument) {
+          saveError = e.message;
+        } else {
+          saveError = String(e);
+        }
       }
     } finally {
-      saveBusy = false;
+      if (mySeq === saveSeq) {
+        saveBusy = false;
+      }
     }
   }
 
@@ -475,6 +486,19 @@
           <div class="ch-card">
             <div class="ch-header">
               <span class="ch-name">{CHANNEL_LABELS[ch]}</span>
+              <label class="mini-toggle" class:mini-on={enabled}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="Enable {CHANNEL_LABELS[ch]}"
+                  checked={enabled}
+                  onchange={(e) =>
+                    upsertChannel(ch, {
+                      enabled: e.currentTarget.checked,
+                    })}
+                />
+                <span class="mini-knob" aria-hidden="true"></span>
+              </label>
               {#if coming}
                 <span class="ch-status ch-status-off">Coming soon</span>
               {:else if chConnected(ch)}
@@ -500,12 +524,20 @@
             {:else}
               <label for="ch-dest-{ch}" class="ch-hint"
                 >{ch === NotificationChannel.NTFY
-                  ? "Topic URL"
+                  ? "Topic name"
                   : "User key"}</label
               >
+              {#if ch === NotificationChannel.NTFY}
+                <div class="hint">
+                  Topic on your ntfy server (e.g. harness-alerts)
+                </div>
+              {/if}
               <input
                 id="ch-dest-{ch}"
-                class="inp mono"
+                class="inp {ch === NotificationChannel.NTFY ? '' : 'mono'}"
+                placeholder={ch === NotificationChannel.NTFY
+                  ? "harness-alerts"
+                  : undefined}
                 value={chDestination(ch)}
                 onblur={(e) =>
                   upsertChannel(ch, { destination: e.currentTarget.value })}
@@ -846,6 +878,38 @@
   .muted {
     color: var(--color-text-muted);
     margin: 0;
+  }
+  .mini-toggle {
+    width: 34px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--color-surface-strong);
+    position: relative;
+    flex-shrink: 0;
+    display: inline-block;
+    cursor: pointer;
+  }
+  .mini-on {
+    background: var(--color-accent);
+  }
+  .mini-toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .mini-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--color-on-accent);
+    transition: left 0.15s;
+  }
+  .mini-on .mini-knob {
+    left: 18px;
   }
   @media (max-width: 700px) {
     .tab-body {

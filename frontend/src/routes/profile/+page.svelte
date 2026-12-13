@@ -76,7 +76,7 @@
   /** Max runs across all by-agent entries for bar scaling. */
   const maxAgentRuns = $derived(
     byAgent.reduce((m, b) => {
-      const r = b.totals?.requests ?? 0n;
+      const r = b.totals?.agentRuns ?? 0n;
       return r > m ? r : m;
     }, 0n),
   );
@@ -107,7 +107,7 @@
   function agentPct(b: UsageBreakdown): number {
     if (maxAgentRuns === 0n) return 0;
     return Math.round(
-      (Number(b.totals?.requests ?? 0n) / Number(maxAgentRuns)) * 100,
+      (Number(b.totals?.agentRuns ?? 0n) / Number(maxAgentRuns)) * 100,
     );
   }
 
@@ -227,7 +227,7 @@
         </div>
         <div class="kpi">
           <div class="kpi-label">Agent runs</div>
-          <div class="kpi-value">{fmtNum(totals.requests)}</div>
+          <div class="kpi-value">{fmtNum(totals.agentRuns ?? 0n)}</div>
         </div>
       </div>
     {/if}
@@ -321,7 +321,7 @@
                     {b.displayName}
                   </span>
                   <span class="subtle"
-                    >{fmtNum(b.totals?.requests ?? 0n)} runs</span
+                    >{fmtNum(b.totals?.agentRuns ?? 0n)} runs</span
                   >
                 </div>
                 <div class="bar-track">
@@ -353,7 +353,7 @@
         <div>
           <div class="mu-label">Most used agent</div>
           <div class="mu-name">
-            {mostUsed.displayName} · {fmtNum(mostUsed.totals?.requests ?? 0n)} runs
+            {mostUsed.displayName} · {fmtNum(mostUsed.totals?.agentRuns ?? 0n)} runs
           </div>
         </div>
       </div>

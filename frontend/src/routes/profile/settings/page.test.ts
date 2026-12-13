@@ -100,6 +100,14 @@ const mockSettings = create(SettingsSchema, {
 
 afterEach(() => vi.restoreAllMocks());
 
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
 function mockLoad() {
   vi.spyOn(clients.agent, "listModels").mockResolvedValue(mockModels);
   vi.spyOn(clients.profile, "getSettings").mockResolvedValue(
@@ -227,5 +235,87 @@ describe("Settings tab", () => {
         "Error: timeout",
       ),
     );
+  });
+
+  it("toggles a channel from disabled to enabled", async () => {
+    mockLoad();
+    const emailEnabled = create(SettingsSchema, {
+      ...mockSettings,
+      channels: mockSettings.channels.map((c) =>
+        c.channel === NotificationChannel.EMAIL
+          ? create(ChannelSettingsSchema, { ...c, enabled: true })
+          : c,
+      ),
+    });
+    vi.spyOn(clients.profile, "updateSettings").mockResolvedValue(
+      create(UpdateSettingsResponseSchema, { settings: emailEnabled }),
+    );
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+
+    // Email starts disabled; find its toggle and enable it.
+    const toggles = screen.getAllByRole("switch");
+    const emailToggle = toggles.find(
+      (t) => t.getAttribute("aria-label") === "Enable Email",
+    ) as HTMLInputElement;
+    expect(emailToggle).toBeTruthy();
+    expect(emailToggle.checked).toBe(false);
+
+    await fireEvent.click(emailToggle!);
+    expect(emailToggle.checked).toBe(true);
+  });
+
+  it("ignores stale save responses (latest-wins)", async () => {
+    mockLoad();
+
+    // First save (click Light) will be slow; second save (click System)
+    // resolves immediately. The stale Light response must NOT overwrite.
+    const stale =
+      deferred<
+        ReturnType<typeof create<typeof UpdateSettingsResponseSchema>>
+      >();
+
+    const systemSettings = create(SettingsSchema, {
+      ...mockSettings,
+      theme: "system",
+    });
+
+    const updateSpy = vi.spyOn(clients.profile, "updateSettings");
+    updateSpy.mockImplementationOnce(() => stale.promise);
+    updateSpy.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, { settings: systemSettings }),
+    );
+
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Appearance")).toBeTruthy());
+
+    // Click Light — triggers slow save (seq 1).
+    await fireEvent.click(screen.getByRole("button", { name: "Light" }));
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+
+    // Click System — triggers fast save (seq 2).
+    await fireEvent.click(screen.getByRole("button", { name: "System" }));
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+
+    // Wait for second save to settle.
+    await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
+
+    // Now resolve the stale save (seq 1) with the OLD light theme.
+    const lightSettings = create(SettingsSchema, {
+      ...mockSettings,
+      theme: "light",
+    });
+    stale.resolve(
+      create(UpdateSettingsResponseSchema, { settings: lightSettings }),
+    );
+    // Let microtasks flush.
+    await new Promise((r) => setTimeout(r, 0));
+
+    // The stale response must have been discarded — System pill remains active.
+    const systemPill = screen.getByRole("button", { name: "System" });
+    expect(systemPill.getAttribute("aria-pressed")).toBe("true");
+
+    const lightPill = screen.getByRole("button", { name: "Light" });
+    expect(lightPill.getAttribute("aria-pressed")).toBe("false");
   });
 });

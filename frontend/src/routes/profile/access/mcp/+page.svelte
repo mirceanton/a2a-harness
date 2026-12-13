@@ -4,8 +4,13 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getContext } from "svelte";
   import { clients } from "$lib/api/clients";
   import { AccessKind, type AccessEntry } from "$lib/gen/harness/v1/profile_pb";
+
+  const counts = getContext<
+    { model: number; mcp: number; agent: number } | undefined
+  >("access-counts");
 
   let entries: AccessEntry[] = $state([]);
   let roles: string[] = $state([]);
@@ -22,6 +27,7 @@
       });
       entries = res.entries;
       roles = res.roles;
+      if (counts) counts.mcp = res.entries.length;
     } catch (e) {
       error = String(e);
     } finally {
@@ -63,6 +69,7 @@
               <th scope="col">Server</th>
               <th scope="col">Tools</th>
               <th scope="col">Granted by</th>
+              <th scope="col">Why</th>
             </tr>
           </thead>
           <tbody>
@@ -81,6 +88,13 @@
                     <span class="role">{role}</span>
                   {/each}
                   {#if !e.grantingRoles.length}
+                    <span class="subtle">—</span>
+                  {/if}
+                </td>
+                <td class="why">
+                  {#if e.unknownReason}
+                    <span class="why-text">{e.unknownReason}</span>
+                  {:else}
                     <span class="subtle">—</span>
                   {/if}
                 </td>
@@ -168,6 +182,15 @@
   }
   .subtle {
     color: var(--color-text-muted);
+  }
+  .why {
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+    max-width: 180px;
+  }
+  .why-text {
+    color: var(--color-text-subtle);
+    font-size: var(--text-xs);
   }
   .error {
     color: var(--color-danger);
