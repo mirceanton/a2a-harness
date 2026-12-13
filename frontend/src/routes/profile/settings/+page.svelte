@@ -276,6 +276,7 @@
     patch: {
       enabled?: boolean;
       destination?: string;
+      pushoverToken?: string;
       clearPushoverKey?: boolean;
     },
   ) {
@@ -651,6 +652,33 @@
                   >{pushStatus}</span
                 >{/if}
             {:else}
+              {#if ch === NotificationChannel.PUSHOVER}
+                <label for="ch-token-{ch}" class="ch-hint"
+                  >Application token</label
+                >
+                <div class="hint">
+                  Create your own application at pushover.net/apps/build; both
+                  values are stored write-only and never shown again.
+                </div>
+                <input
+                  id="ch-token-{ch}"
+                  class="inp mono"
+                  type="password"
+                  autocomplete="new-password"
+                  disabled={!available}
+                  placeholder={findChannel(ch)?.hasPushoverToken
+                    ? "Token saved"
+                    : "Enter application token"}
+                  value={findChannel(ch)?.pushoverToken ?? ""}
+                  onblur={(e) => {
+                    const pushoverToken = e.currentTarget.value;
+                    if (
+                      pushoverToken !== (findChannel(ch)?.pushoverToken ?? "")
+                    )
+                      upsertChannel(ch, { pushoverToken });
+                  }}
+                />
+              {/if}
               <label for="ch-dest-{ch}" class="ch-hint"
                 >{ch === NotificationChannel.NTFY
                   ? "Topic name"
@@ -681,7 +709,7 @@
                     upsertChannel(ch, { destination });
                 }}
               />
-              {#if ch === NotificationChannel.PUSHOVER && findChannel(ch)?.hasPushoverKey}
+              {#if ch === NotificationChannel.PUSHOVER && (findChannel(ch)?.hasPushoverKey || findChannel(ch)?.hasPushoverToken)}
                 <button
                   type="button"
                   class="test-btn"
@@ -689,10 +717,11 @@
                   onclick={() =>
                     upsertChannel(ch, {
                       destination: "",
+                      pushoverToken: "",
                       clearPushoverKey: true,
                     })}
                 >
-                  Remove saved key
+                  Remove saved credentials
                 </button>
               {/if}
             {/if}

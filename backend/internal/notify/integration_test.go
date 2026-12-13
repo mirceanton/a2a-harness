@@ -146,12 +146,13 @@ func TestPushoverDelivery(t *testing.T) {
 	}))
 	defer srv.Close()
 	service := func(forAll bool) *Service {
-		return &Service{queries: queries, publicURL: "https://app.test", defaultPushoverKey: "owner", pushoverForAll: forAll,
-			channels: map[string]Channel{"ntfy": &Ntfy{Server: srv.URL}, "pushover": &Pushover{URL: srv.URL, Token: "t"}}}
+		return &Service{queries: queries, publicURL: "https://app.test", pushoverToken: "t", defaultPushoverKey: "owner", pushoverForAll: forAll,
+			channels: map[string]Channel{"ntfy": &Ntfy{Server: srv.URL}, "pushover": &Pushover{URL: srv.URL}}}
 	}
 	admin := newUser(true, "")
 	member := newUser(false, "")
 	own := newUser(false, `{"pushover":{"enabled":true,"destination":"member-key"}}`)
+	ownApp := newUser(false, `{"pushover":{"enabled":true,"destination":"member-key","token":"member-app"}}`)
 	msg := Message{Title: "Approval needed", Body: "b", Priority: 4}
 	deliver := func(s *Service, id uuid.UUID, event Event) []string {
 		keys = nil
@@ -190,6 +191,48 @@ func TestPushoverDelivery(t *testing.T) {
 	}
 	if err := service(false).Test(ctx, member, "pushover"); err == nil {
 		t.Error("member without key must not be able to test with the owner's key")
+	}
+
+	// Fully per-user: with no operator fallback token the owner's account is never involved, and a user
+	// needs both their own application token and user key.
+	var tokens []string
+	perUserSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		tokens = append(tokens, r.PostForm.Get("token")+"/"+r.PostForm.Get("user"))
+		_, _ = w.Write([]byte(`{"status":1}`))
+	}))
+	defer perUserSrv.Close()
+	perUser := func(fallback string) *Service {
+		return &Service{queries: queries, publicURL: "https://app.test", pushoverToken: fallback, defaultPushoverKey: "owner",
+			channels: map[string]Channel{"pushover": &Pushover{URL: perUserSrv.URL}}}
+	}
+	for _, tt := range []struct {
+		name     string
+		fallback string
+		user     uuid.UUID
+		want     []string
+	}{
+		{"own token and key", "", ownApp, []string{"member-app/member-key"}},
+		{"own token beats the fallback", "t", ownApp, []string{"member-app/member-key"}},
+		{"key without token, no fallback", "", own, nil},
+		{"key without token uses the fallback", "t", own, []string{"t/member-key"}},
+		{"admin without credentials, no fallback", "", admin, nil},
+		{"member without credentials", "", member, nil},
+	} {
+		tokens = nil
+		if err := perUser(tt.fallback).deliver(ctx, JobArgs{UserID: tt.user, Event: ApprovalNeededEvent, Message: msg}, nil); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if !slices.Equal(tokens, tt.want) {
+			t.Errorf("%s: token/key %v want %v", tt.name, tokens, tt.want)
+		}
+	}
+	if err := perUser("").Test(ctx, own, "pushover"); err == nil {
+		t.Error("a key without an application token must not be testable when there is no fallback")
+	}
+	tokens = nil
+	if err := perUser("").Test(ctx, ownApp, "pushover"); err != nil || !slices.Equal(tokens, []string{"member-app/member-key"}) {
+		t.Errorf("own-token test: %v %v", err, tokens)
 	}
 
 	// Failure classification: 5xx is retried, 4xx is cancelled.
@@ -233,8 +276,8 @@ func TestRetryDoesNotResendDeliveredChannels(t *testing.T) {
 	}))
 	defer pushoverSrv.Close()
 	jobs := worker.NewRegistry()
-	s := &Service{queries: queries, jobs: jobs, defaultTopic: "topic", defaultPushoverKey: "owner",
-		channels: map[string]Channel{"ntfy": &Ntfy{Server: ntfySrv.URL}, "pushover": &Pushover{URL: pushoverSrv.URL, Token: "t"}}}
+	s := &Service{queries: queries, jobs: jobs, defaultTopic: "topic", pushoverToken: "t", defaultPushoverKey: "owner",
+		channels: map[string]Channel{"ntfy": &Ntfy{Server: ntfySrv.URL}, "pushover": &Pushover{URL: pushoverSrv.URL}}}
 	worker.RegisterWorker(jobs, &deliveryWorker{service: s})
 	if err = jobs.Build(ctx, pool, &worker.Config{}); err != nil {
 		t.Fatal(err)

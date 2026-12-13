@@ -78,11 +78,12 @@ func (m *Module) Register(_ context.Context, d app.Deps, _ *app.Registry) error 
 	if server != "" {
 		s.channels["ntfy"] = &Ntfy{Server: server, Token: token, Username: username, Password: password}
 	}
-	if pushoverToken != "" {
-		s.channels["pushover"] = &Pushover{Token: pushoverToken}
-		s.defaultPushoverKey = pushoverKey
-		s.pushoverForAll = forAll
-	}
+	// Pushover is always available: each user supplies their own application token and user key.
+	// HARNESS_PUSHOVER_TOKEN is only an optional operator fallback application token.
+	s.channels["pushover"] = &Pushover{}
+	s.pushoverToken = pushoverToken
+	s.defaultPushoverKey = pushoverKey
+	s.pushoverForAll = forAll
 	email, err := smtpConfig(get)
 	if err != nil {
 		return err

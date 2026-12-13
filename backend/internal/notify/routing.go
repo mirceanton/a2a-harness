@@ -11,6 +11,8 @@ import (
 type ChannelSettings struct {
 	Enabled     bool   `json:"enabled"`
 	Destination string `json:"destination"`
+	// Token is the user's own Pushover application token (write-only; never returned by the API).
+	Token string `json:"token,omitempty"`
 }
 type QuietHours struct {
 	Enabled  bool   `json:"enabled"`
@@ -50,21 +52,26 @@ func (s Settings) topic(fallback string) string {
 	return fallback
 }
 
-// pushoverKey resolves the Pushover user key: the user's own key wins. Without one, the deployment's
-// default key (the owner's) applies only to admins, or to everyone when defaultForAll is set, so other
-// users' events never reach the owner's device. An explicitly disabled channel yields no key.
-func (s Settings) pushoverKey(defaultKey string, admin, defaultForAll bool) string {
+// pushoverCredentials resolves the Pushover user key and application token. A user's own key wins, with
+// their own application token; a user key without a token uses the operator's fallback application token
+// (appToken, possibly empty). Without a user key, the deployment's default key (the owner's) applies only
+// when the operator also provided a fallback token, and only to admins, or to everyone when defaultForAll is
+// set. An explicitly disabled channel yields nothing. Callers treat an empty key or token as "not available".
+func (s Settings) pushoverCredentials(appToken, defaultKey string, admin, defaultForAll bool) (key, token string) {
 	c, ok := s.Channels["pushover"]
 	if ok && !c.Enabled {
-		return ""
+		return "", ""
 	}
 	if ok && c.Destination != "" {
-		return c.Destination
+		if c.Token != "" {
+			return c.Destination, c.Token
+		}
+		return c.Destination, appToken
 	}
-	if admin || defaultForAll {
-		return defaultKey
+	if appToken != "" && (admin || defaultForAll) {
+		return defaultKey, appToken
 	}
-	return ""
+	return "", ""
 }
 
 // routes returns the channels for an event. available names the channels that have a destination for
