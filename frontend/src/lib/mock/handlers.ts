@@ -120,6 +120,7 @@ export function createMockTransport(): Transport {
           cost: 38.4,
           requests: 312n,
           chats: 126n,
+          agentRuns: 312n,
         },
         activity: Array.from({ length: 365 }, (_, i) => {
           const d = new Date();
@@ -137,6 +138,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 0n,
               chats: 0n,
+              agentRuns: 0n,
             },
           };
         }),
@@ -150,6 +152,7 @@ export function createMockTransport(): Transport {
               cost: 24.1,
               requests: 0n,
               chats: 0n,
+              agentRuns: 0n,
             },
           },
           {
@@ -161,6 +164,7 @@ export function createMockTransport(): Transport {
               cost: 14.3,
               requests: 0n,
               chats: 0n,
+              agentRuns: 0n,
             },
           },
           {
@@ -172,6 +176,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 0n,
               chats: 0n,
+              agentRuns: 0n,
             },
           },
         ],
@@ -185,6 +190,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 128n,
               chats: 0n,
+              agentRuns: 128n,
             },
           },
           {
@@ -196,6 +202,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 74n,
               chats: 0n,
+              agentRuns: 74n,
             },
           },
           {
@@ -207,6 +214,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 52n,
               chats: 0n,
+              agentRuns: 52n,
             },
           },
           {
@@ -218,6 +226,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 35n,
               chats: 0n,
+              agentRuns: 35n,
             },
           },
           {
@@ -229,6 +238,7 @@ export function createMockTransport(): Transport {
               cost: 0,
               requests: 23n,
               chats: 0n,
+              agentRuns: 23n,
             },
           },
         ],
@@ -241,6 +251,7 @@ export function createMockTransport(): Transport {
             cost: 0,
             requests: 128n,
             chats: 0n,
+            agentRuns: 128n,
           },
         },
       }),
