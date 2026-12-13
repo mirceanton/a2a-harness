@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"slices"
 	"strings"
@@ -18,6 +19,9 @@ import (
 	"github.com/riverqueue/river"
 )
 
+// errChannelNotConfigured: the channel exists but this user has no destination for it.
+var errChannelNotConfigured = errors.New("channel not configured")
+
 type Service struct {
 	queries                 *db.Queries
 	jobs                    *worker.Registry
@@ -28,7 +32,16 @@ type Service struct {
 	pushoverToken, defaultPushoverKey string
 	pushoverForAll                    bool
 	push                              *WebPush
+	logger                            *slog.Logger
 }
+
+func (s *Service) log() *slog.Logger {
+	if s.logger != nil {
+		return s.logger
+	}
+	return slog.Default()
+}
+
 type JobArgs struct {
 	UserID  uuid.UUID `json:"user_id"`
 	Event   Event     `json:"event"`
@@ -167,6 +180,9 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 	var transient, permanent error
 	record := func(name, deliveryID string, err error) {
 		if err != nil {
+			if name != "web_push" { // push failures are logged per device in sendPush
+				logFailure(ctx, s.log(), name, err)
+			}
 			err = fmt.Errorf("%s delivery: %w", name, err)
 			var p *PermanentError
 			if errors.As(err, &p) {
@@ -212,11 +228,25 @@ func (s *Service) deliver(ctx context.Context, args JobArgs, delivered []string)
 }
 
 func (s *Service) sendPush(ctx context.Context, device db.PushDevice, payload pushPayload) (bool, error) {
-	err := s.push.send(ctx, device, payload)
+	sent, _, err := s.sendPushDetailed(ctx, device, payload)
+	return sent, err
+}
+
+// sendPushDetailed also reports that the push service said the subscription is gone (404/410): the device is
+// pruned and that is not an error for the delivery job, but a test must be able to say so.
+func (s *Service) sendPushDetailed(ctx context.Context, device db.PushDevice, payload pushPayload) (sent, gone bool, err error) {
+	err = s.push.send(ctx, device, payload)
 	if errors.Is(err, errPushDeviceGone) {
-		return false, s.queries.PrunePushDevice(ctx, device.ID)
+		var de *DeliveryError
+		if errors.As(err, &de) {
+			s.log().InfoContext(ctx, "push device pruned", "channel", "web_push", "host", de.Host, "status", de.Code, "reason", de.Reason)
+		}
+		return false, true, s.queries.PrunePushDevice(ctx, device.ID)
 	}
-	return err == nil, err
+	if err != nil {
+		logFailure(ctx, s.log(), "web_push", err)
+	}
+	return err == nil, false, err
 }
 
 func (s *Service) pushPayload(ctx context.Context, args JobArgs) (pushPayload, error) {
@@ -281,10 +311,11 @@ func (s *Service) Test(ctx context.Context, userID uuid.UUID, channel string) er
 			return err
 		}
 		var failed error
-		sent := false
+		sent, anyGone := false, false
 		for _, device := range devices {
-			ok, err := s.sendPush(ctx, device, pushPayload{Title: "Test notification", Path: "/profile/settings"})
+			ok, gone, err := s.sendPushDetailed(ctx, device, pushPayload{Title: "Test notification", Path: "/profile/settings"})
 			sent = sent || ok
+			anyGone = anyGone || gone
 			failed = errors.Join(failed, err)
 		}
 		if sent {
@@ -293,6 +324,10 @@ func (s *Service) Test(ctx context.Context, userID uuid.UUID, channel string) er
 		if failed != nil {
 			return failed
 		}
+		if anyGone {
+			return &DeliveryError{Msg: "push device expired", Stage: "push", Code: 410, Cause: errPushDeviceGone}
+		}
+		s.log().WarnContext(ctx, "web push test found no subscribed device", "channel", "web_push")
 		return errors.New("no active push devices")
 	}
 	recipient, err := s.recipient(ctx, userID, settings)
@@ -300,9 +335,13 @@ func (s *Service) Test(ctx context.Context, userID uuid.UUID, channel string) er
 		return err
 	}
 	if !slices.Contains(s.available(recipient, nil), channel) {
-		return errors.New("channel not configured")
+		return errChannelNotConfigured
 	}
-	return s.channels[channel].Send(ctx, recipient, Message{Title: "Test notification", Body: "Notifications are working.", ClickURL: s.publicURL})
+	err = s.channels[channel].Send(ctx, recipient, Message{Title: "Test notification", Body: "Notifications are working.", ClickURL: s.publicURL})
+	if err != nil {
+		logFailure(ctx, s.log(), channel, err)
+	}
+	return err
 }
 func (s *Service) link(path string) string {
 	if s.publicURL == "" {

@@ -86,7 +86,7 @@ func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return errors.New("pushover request failed") // transient; the error may embed the URL, not the secrets
+		return &DeliveryError{Msg: "pushover request failed", Stage: "request", Host: "api.pushover.net"} // transient; the cause may embed the URL
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var body struct {
@@ -97,7 +97,7 @@ func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 && body.Status == 1 {
 		return nil
 	}
-	err = fmt.Errorf("pushover returned HTTP %d", resp.StatusCode)
+	err = &DeliveryError{Msg: fmt.Sprintf("pushover returned HTTP %d", resp.StatusCode), Stage: "response", Code: resp.StatusCode, Host: "api.pushover.net", Reason: pushoverReason(raw)}
 	// 5xx and 429 are retried; any other failure (including a 2xx without status 1) is a bad request.
 	if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 		return err
@@ -110,4 +110,16 @@ func truncate(s string, max int) string {
 		return string(r[:max-1]) + "…"
 	}
 	return s
+}
+
+// pushoverReason extracts Pushover's error list ({"errors":["application token is invalid"]}); those messages
+// never contain the credentials themselves.
+func pushoverReason(raw []byte) string {
+	var body struct {
+		Errors []string `json:"errors"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return ""
+	}
+	return shortReason([]byte(strings.Join(body.Errors, "; ")))
 }

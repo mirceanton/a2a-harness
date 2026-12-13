@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
-	"net/textproto"
 	"strings"
 	"time"
 )
@@ -39,13 +38,13 @@ func (s *SMTP) Send(ctx context.Context, r Recipient, m Message) error {
 		conn, err = dialer.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
-		return errors.New("SMTP connection failed")
+		return &DeliveryError{Msg: "SMTP connection failed", Stage: "dial", Host: s.Host, Cause: err}
 	}
 	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	if err := conn.SetDeadline(deadline); err != nil {
-		return errors.New("SMTP connection failed")
+		return &DeliveryError{Msg: "SMTP connection failed", Stage: "dial", Host: s.Host, Cause: err}
 	}
 	client, err := smtp.NewClient(conn, s.Host)
 	if err != nil {
@@ -53,7 +52,7 @@ func (s *SMTP) Send(ctx context.Context, r Recipient, m Message) error {
 	}
 	if s.TLSMode == "starttls" {
 		if ok, _ := client.Extension("STARTTLS"); !ok {
-			return &PermanentError{errors.New("SMTP server does not offer STARTTLS")}
+			return &PermanentError{&DeliveryError{Msg: "SMTP server does not offer STARTTLS", Stage: "tls", Host: s.Host}}
 		}
 		if err := client.StartTLS(tlsConfig); err != nil {
 			return smtpFailure("STARTTLS", err)
@@ -107,17 +106,4 @@ func (s *SMTP) message(to string, m Message) string {
 func mailbox(value string) bool {
 	a, err := mail.ParseAddress(value)
 	return err == nil && a.Address == value && !hasControl(value) && !strings.ContainsAny(value, "<>")
-}
-
-func smtpFailure(stage string, err error) error {
-	// SMTP replies can contain mailbox addresses, credentials or message contents.
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
-		safe := fmt.Errorf("SMTP %s failed (%d)", stage, reply.Code)
-		if reply.Code >= 500 {
-			return &PermanentError{safe}
-		}
-		return safe
-	}
-	return fmt.Errorf("SMTP %s failed", stage)
 }
