@@ -247,9 +247,9 @@ Details in [section 12](#12-notifications). Set them on **both** api and worker:
 | `HARNESS_NTFY_TOPIC` | | Default topic when a user has not chosen one. |
 | `HARNESS_NTFY_TOKEN` | | Bearer token for the ntfy server. |
 | `HARNESS_NTFY_USERNAME`, `HARNESS_NTFY_PASSWORD` | | Basic auth, used when no token is set. |
-| `HARNESS_PUSHOVER_TOKEN` | unset = Pushover off | Application token; setting it enables the channel. |
-| `HARNESS_PUSHOVER_USER_KEY` | | Default recipient (the owner's key). |
-| `HARNESS_PUSHOVER_DEFAULT_FOR_ALL` | `false` | `true` lets users without their own key fall back to the default key. Otherwise only admins do. |
+| `HARNESS_PUSHOVER_TOKEN` | unset | **Optional** fallback application token. Pushover is always available and per-user: each user enters their own application token and user key in Settings. This token is used only for users who saved a user key but no token of their own, and to deliver to the default key below. Leave it unset to keep the operator's Pushover account out of it entirely. |
+| `HARNESS_PUSHOVER_USER_KEY` | | Default recipient (the owner's key); only used when `HARNESS_PUSHOVER_TOKEN` is set. |
+| `HARNESS_PUSHOVER_DEFAULT_FOR_ALL` | `false` | With the fallback token set, `true` lets users without their own credentials fall back to the default key. Otherwise only admins do. |
 | `HARNESS_SMTP_HOST` | unset = email off | SMTP server hostname. Email needs both host and from. |
 | `HARNESS_SMTP_FROM` | unset = email off | Envelope sender and From mailbox (a plain address, validated at start). |
 | `HARNESS_SMTP_TLS_MODE` | `starttls` | Optional: `starttls` (required upgrade), `implicit` (TLS from connect) or `none` (trusted relay, no authentication). |
@@ -280,7 +280,7 @@ Prices are applied at query time to the reporting window, so changing a rate re-
 | `/config/harness/harness.yaml` (`HARNESS_CONFIG`) | api | ConfigMap | Model price table | no |
 | `/config/connected-apps/connected-apps.yaml` (`HARNESS_CONNECTED_APPS_FILE`) | api **and** worker | ConfigMap | Connected-apps catalog | for connected apps |
 | `/config/github-app/private-key` (`HARNESS_GITHUB_APP_PRIVATE_KEY_FILE`) | api and worker | Secret | GitHub App PEM | with `HARNESS_GITOPS_REPO` |
-| `/config/pushover/{token,user-key}` (`HARNESS_PUSHOVER_TOKEN_FILE`, `HARNESS_PUSHOVER_USER_KEY_FILE`) | api and worker | Secret | Pushover credentials | no |
+| `/config/pushover/{token,user-key}` (`HARNESS_PUSHOVER_TOKEN_FILE`, `HARNESS_PUSHOVER_USER_KEY_FILE`) | api and worker | Secret | Optional Pushover fallback credentials | no |
 | `/config/vapid/{public-key,private-key}` (`HARNESS_VAPID_PUBLIC_KEY_FILE`, `HARNESS_VAPID_PRIVATE_KEY_FILE`) | api and worker | Secret | Web Push VAPID pair ([12.4](#124-web-push)) | if using these `_FILE` variables |
 | SMTP password file (`HARNESS_SMTP_PASSWORD_FILE`) | api and worker | Secret | SMTP password | if using `HARNESS_SMTP_PASSWORD_FILE` |
 | kubeconfig (`HARNESS_KUBECONFIG`) | api and worker, typically outside the cluster | local file or Secret | Kubernetes client configuration | no |
@@ -1310,7 +1310,7 @@ Binary icons do not fit a text ConfigMap's `data`; put them under `binaryData` (
 
 ## 12. Notifications
 
-Notifications are queued in Postgres and delivered by the **worker**; configure the same variables on api and worker. Each channel (ntfy, Pushover, email, Web Push) is enabled by its own variables, independent of the others; channels without them are shown as unavailable in Settings, and each available one has a Test button. A retry re-sends only the channels that failed. Users enable channels and route events in **Profile → Settings → Notifications**; quiet hours defer non-urgent notifications, while approvals and failures still go through. With no saved event matrix, approvals and failed runs go to every available destination of the user; other events need a route, and email and Web Push must be enabled explicitly.
+Notifications are queued in Postgres and delivered by the **worker**; configure the same variables on api and worker. Each channel (ntfy, Pushover, email, Web Push) is enabled by its own variables, independent of the others (Pushover needs none: users bring their own credentials); channels without them are shown as unavailable in Settings, and each available one has a Test button. A retry re-sends only the channels that failed. Users enable channels and route events in **Profile → Settings → Notifications**; quiet hours defer non-urgent notifications, while approvals and failures still go through. With no saved event matrix, approvals and failed runs go to every available destination of the user; other events need a route, and email and Web Push must be enabled explicitly.
 
 ### 12.1 ntfy
 
@@ -1318,7 +1318,9 @@ Run or use an ntfy server; create a private topic and subscribe the owner's devi
 
 ### 12.2 Pushover
 
-Create a Pushover application and set `HARNESS_PUSHOVER_TOKEN` (or `HARNESS_PUSHOVER_TOKEN_FILE`) to enable the channel. Optionally set `HARNESS_PUSHOVER_USER_KEY` (the owner's key). Key resolution per user: the user's own Pushover key (in their notification settings) wins; otherwise the default key is used only for admins, or for everyone if `HARNESS_PUSHOVER_DEFAULT_FOR_ALL=true`. In a multi-user setup, leave that off so other users' events never reach the owner's phone. Approvals and failed runs use high priority; emergency priority is never used. Messages link to the chat or approval and carry no secrets in URLs. The worker retries 429, 5xx and network errors; other 4xx replies are permanent.
+Pushover is **per-user and needs no operator configuration**. Each user creates their own application at pushover.net/apps/build and enters both the **application token** and their **user key** in **Profile → Settings → Notifications → Pushover** (both are 30 letters or digits, write-only secrets: they are never returned by the API, shown again or logged, and an empty field on save keeps the stored value; **Remove saved credentials** deletes both). **Send test** delivers through the user's own application. The operator's Pushover account is not involved.
+
+Credential resolution per user: a user with a key and token of their own uses them; a user with a key but no token uses `HARNESS_PUSHOVER_TOKEN` if the operator set it, otherwise Pushover stays unavailable for them until they add a token. `HARNESS_PUSHOVER_TOKEN` (or `HARNESS_PUSHOVER_TOKEN_FILE`) is an optional fallback application token, and `HARNESS_PUSHOVER_USER_KEY` an optional default recipient used (with that token) only for admins, or for everyone if `HARNESS_PUSHOVER_DEFAULT_FOR_ALL=true`. With none of them set, delivery is entirely per-user. The user key and token are stored in the user's notification settings row (JSON) in Postgres alongside the other settings; no migration is needed, and users who saved only a key before this change must add their token (or rely on the fallback token). Approvals and failed runs use high priority; emergency priority is never used. Messages link to the chat or approval and carry no secrets in URLs. The worker retries 429, 5xx and network errors; other 4xx replies are permanent.
 
 ### 12.3 Email (SMTP)
 

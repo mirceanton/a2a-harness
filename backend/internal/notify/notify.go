@@ -18,7 +18,7 @@ const (
 )
 
 // Recipient holds per-channel destinations; a channel ignores the fields it does not use.
-type Recipient struct{ Topic, PushoverKey, Email string }
+type Recipient struct{ Topic, PushoverKey, PushoverToken, Email string }
 
 // PermanentError marks a delivery failure that retrying cannot fix (bad credentials, invalid request).
 type PermanentError struct{ Err error }

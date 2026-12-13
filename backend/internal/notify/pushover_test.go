@@ -117,28 +117,51 @@ func TestPushoverErrors(t *testing.T) {
 	}
 }
 
-func TestPushoverKeyRule(t *testing.T) {
-	own := Settings{Channels: map[string]ChannelSettings{"pushover": {Enabled: true, Destination: "own"}}}
-	off := Settings{Channels: map[string]ChannelSettings{"pushover": {Enabled: false, Destination: "own"}}}
-	noKey := Settings{Channels: map[string]ChannelSettings{"pushover": {Enabled: true}}}
+func TestPushoverCredentialRule(t *testing.T) {
+	ch := func(enabled bool, key, token string) Settings {
+		return Settings{Channels: map[string]ChannelSettings{"pushover": {Enabled: enabled, Destination: key, Token: token}}}
+	}
 	for _, tt := range []struct {
 		name         string
 		s            Settings
+		app          string // operator fallback application token
 		admin, forAl bool
-		want         string
+		wantKey      string
+		wantToken    string
 	}{
-		{"own key, non-admin", own, false, false, "own"},
-		{"own key beats default for admin", own, true, true, "own"},
-		{"admin, no settings", Settings{}, true, false, "default"},
-		{"non-admin, no settings", Settings{}, false, false, ""},
-		{"non-admin, default for all", Settings{}, false, true, "default"},
-		{"non-admin, enabled without key", noKey, false, false, ""},
-		{"admin, enabled without key", noKey, true, false, "default"},
-		{"disabled channel", off, true, true, ""},
+		{"own key and token, no fallback", ch(true, "own", "mine"), "", false, false, "own", "mine"},
+		{"own token beats the fallback", ch(true, "own", "mine"), "app", true, true, "own", "mine"},
+		{"own key without token uses the fallback", ch(true, "own", ""), "app", false, false, "own", "app"},
+		{"own key without token, no fallback", ch(true, "own", ""), "", false, false, "own", ""},
+		{"admin, no settings, with fallback", Settings{}, "app", true, false, "default", "app"},
+		{"admin, no settings, no fallback", Settings{}, "", true, true, "", ""},
+		{"non-admin, no settings", Settings{}, "app", false, false, "", ""},
+		{"non-admin, default for all", Settings{}, "app", false, true, "default", "app"},
+		{"non-admin, enabled without key", ch(true, "", "mine"), "app", false, false, "", ""},
+		{"admin, enabled without key", ch(true, "", ""), "app", true, false, "default", "app"},
+		{"disabled channel", ch(false, "own", "mine"), "app", true, true, "", ""},
 	} {
-		if got := tt.s.pushoverKey("default", tt.admin, tt.forAl); got != tt.want {
-			t.Errorf("%s: got %q want %q", tt.name, got, tt.want)
+		key, token := tt.s.pushoverCredentials(tt.app, "default", tt.admin, tt.forAl)
+		if key != tt.wantKey || token != tt.wantToken {
+			t.Errorf("%s: got %q/%q want %q/%q", tt.name, key, token, tt.wantKey, tt.wantToken)
 		}
+	}
+}
+
+func TestPushoverUserTokenOverridesFallback(t *testing.T) {
+	var form url.Values
+	srv := pushoverServer(t, 200, `{"status":1}`, &form)
+	p := Pushover{URL: srv.URL, Token: "fallback"}
+	if err := p.Send(context.Background(), Recipient{PushoverKey: "k", PushoverToken: "mine"}, Message{Body: "b"}); err != nil || form.Get("token") != "mine" {
+		t.Fatalf("own token: %v %q", err, form.Get("token"))
+	}
+	if err := p.Send(context.Background(), Recipient{PushoverKey: "k"}, Message{Body: "b"}); err != nil || form.Get("token") != "fallback" {
+		t.Fatalf("fallback: %v %q", err, form.Get("token"))
+	}
+	err := (&Pushover{URL: srv.URL}).Send(context.Background(), Recipient{PushoverKey: "k"}, Message{Body: "b"})
+	var perm *PermanentError
+	if !errors.As(err, &perm) {
+		t.Fatalf("no application token must be permanent: %v", err)
 	}
 }
 

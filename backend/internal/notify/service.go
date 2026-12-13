@@ -23,10 +23,11 @@ type Service struct {
 	jobs                    *worker.Registry
 	channels                map[string]Channel
 	defaultTopic, publicURL string
-	// defaultPushoverKey is the owner's key; see Settings.pushoverKey for who may use it.
-	defaultPushoverKey string
-	pushoverForAll     bool
-	push               *WebPush
+	// pushoverToken is the optional operator fallback application token and defaultPushoverKey the owner's
+	// key; see Settings.pushoverCredentials for who may use them.
+	pushoverToken, defaultPushoverKey string
+	pushoverForAll                    bool
+	push                              *WebPush
 }
 type JobArgs struct {
 	UserID  uuid.UUID `json:"user_id"`
@@ -79,7 +80,7 @@ func (s *Service) recipient(ctx context.Context, userID uuid.UUID, settings Sett
 			return r, err
 		}
 		if pushover {
-			r.PushoverKey = settings.pushoverKey(s.defaultPushoverKey, user.IsAdmin, s.pushoverForAll)
+			r.PushoverKey, r.PushoverToken = settings.pushoverCredentials(s.pushoverToken, s.defaultPushoverKey, user.IsAdmin, s.pushoverForAll)
 		}
 		if email {
 			r.Email = settings.Channels["email"].Destination
@@ -97,7 +98,7 @@ func (s *Service) available(r Recipient, devices []db.PushDevice) []string {
 	if _, ok := s.channels["ntfy"]; ok && r.Topic != "" {
 		out = append(out, "ntfy")
 	}
-	if _, ok := s.channels["pushover"]; ok && r.PushoverKey != "" {
+	if _, ok := s.channels["pushover"]; ok && r.PushoverKey != "" && r.PushoverToken != "" {
 		out = append(out, "pushover")
 	}
 	if s.channels["email"] != nil && mailbox(r.Email) {

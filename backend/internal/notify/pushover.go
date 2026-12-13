@@ -21,8 +21,9 @@ const (
 	pushoverURLMax     = 512
 )
 
-// Pushover delivers via the Pushover Message API. Token is the application token; the user key comes
-// from the Recipient. Neither is ever logged or included in errors.
+// Pushover delivers via the Pushover Message API. The user key and the user's own application token come
+// from the Recipient; Token is only the optional operator fallback application token. None of them is ever
+// logged or included in errors.
 type Pushover struct {
 	URL    string // overridable for tests; defaults to the public API
 	Token  string
@@ -33,6 +34,13 @@ func (p *Pushover) Name() string { return "pushover" }
 func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 	if r.PushoverKey == "" {
 		return &PermanentError{errors.New("pushover user key missing")}
+	}
+	token := r.PushoverToken
+	if token == "" {
+		token = p.Token
+	}
+	if token == "" {
+		return &PermanentError{errors.New("pushover application token missing")}
 	}
 	endpoint := p.URL
 	if endpoint == "" {
@@ -49,7 +57,7 @@ func (p *Pushover) Send(ctx context.Context, r Recipient, m Message) error {
 		message = m.Title // Pushover rejects an empty message
 	}
 	form := url.Values{
-		"token":    {p.Token},
+		"token":    {token},
 		"user":     {r.PushoverKey},
 		"message":  {truncate(message, pushoverMessageMax)},
 		"priority": {priority},

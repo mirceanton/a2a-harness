@@ -375,14 +375,18 @@ type ChannelSettings struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Channel NotificationChannel    `protobuf:"varint,1,opt,name=channel,proto3,enum=harness.v1.NotificationChannel" json:"channel,omitempty"`
 	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// For Pushover this is write-only; an empty value keeps the stored key.
+	// For Pushover this is the user key; write-only, an empty value keeps the stored key.
 	Destination string `protobuf:"bytes,3,opt,name=destination,proto3" json:"destination,omitempty"`
 	// Output-only connectivity state.
 	Connected bool `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
 	// Output-only: the user has stored a Pushover key.
 	HasPushoverKey bool `protobuf:"varint,5,opt,name=has_pushover_key,json=hasPushoverKey,proto3" json:"has_pushover_key,omitempty"`
-	// Input-only: remove the stored Pushover key.
+	// Input-only: remove the stored Pushover credentials (user key and application token).
 	ClearPushoverKey bool `protobuf:"varint,6,opt,name=clear_pushover_key,json=clearPushoverKey,proto3" json:"clear_pushover_key,omitempty"`
+	// Input-only, write-only: the user's own Pushover application token; an empty value keeps the stored one.
+	PushoverToken string `protobuf:"bytes,7,opt,name=pushover_token,json=pushoverToken,proto3" json:"pushover_token,omitempty"`
+	// Output-only: the user has stored a Pushover application token.
+	HasPushoverToken bool `protobuf:"varint,8,opt,name=has_pushover_token,json=hasPushoverToken,proto3" json:"has_pushover_token,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -455,6 +459,20 @@ func (x *ChannelSettings) GetHasPushoverKey() bool {
 func (x *ChannelSettings) GetClearPushoverKey() bool {
 	if x != nil {
 		return x.ClearPushoverKey
+	}
+	return false
+}
+
+func (x *ChannelSettings) GetPushoverToken() string {
+	if x != nil {
+		return x.PushoverToken
+	}
+	return ""
+}
+
+func (x *ChannelSettings) GetHasPushoverToken() bool {
+	if x != nil {
+		return x.HasPushoverToken
 	}
 	return false
 }
@@ -1796,14 +1814,16 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\bis_admin\x18\a \x01(\bR\aisAdmin\"\x85\x01\n" +
 	"\x11NotificationRoute\x123\n" +
 	"\x05event\x18\x01 \x01(\x0e2\x1d.harness.v1.NotificationEventR\x05event\x12;\n" +
-	"\bchannels\x18\x02 \x03(\x0e2\x1f.harness.v1.NotificationChannelR\bchannels\"\xfe\x01\n" +
+	"\bchannels\x18\x02 \x03(\x0e2\x1f.harness.v1.NotificationChannelR\bchannels\"\xd3\x02\n" +
 	"\x0fChannelSettings\x129\n" +
 	"\achannel\x18\x01 \x01(\x0e2\x1f.harness.v1.NotificationChannelR\achannel\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12 \n" +
 	"\vdestination\x18\x03 \x01(\tR\vdestination\x12\x1c\n" +
 	"\tconnected\x18\x04 \x01(\bR\tconnected\x12(\n" +
 	"\x10has_pushover_key\x18\x05 \x01(\bR\x0ehasPushoverKey\x12,\n" +
-	"\x12clear_pushover_key\x18\x06 \x01(\bR\x10clearPushoverKey\"k\n" +
+	"\x12clear_pushover_key\x18\x06 \x01(\bR\x10clearPushoverKey\x12%\n" +
+	"\x0epushover_token\x18\a \x01(\tR\rpushoverToken\x12,\n" +
+	"\x12has_pushover_token\x18\b \x01(\bR\x10hasPushoverToken\"k\n" +
 	"\n" +
 	"QuietHours\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x14\n" +

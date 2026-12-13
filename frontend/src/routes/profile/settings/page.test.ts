@@ -54,6 +54,7 @@ const mockSettings = create(SettingsSchema, {
       channel: NotificationChannel.PUSHOVER,
       enabled: true,
       hasPushoverKey: true,
+      hasPushoverToken: true,
       connected: true,
     }),
     create(ChannelSettingsSchema, {
@@ -170,6 +171,56 @@ describe("Settings tab", () => {
       "",
     );
     expect(screen.getByPlaceholderText("Key saved")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Application token") as HTMLInputElement).value,
+    ).toBe("");
+    expect(screen.getByPlaceholderText("Token saved")).toBeTruthy();
+  });
+
+  it("saves the Pushover application token and user key as separate write-only fields", async () => {
+    mockLoad();
+    const update = vi
+      .spyOn(clients.profile, "updateSettings")
+      .mockResolvedValue(
+        create(UpdateSettingsResponseSchema, { settings: mockSettings }),
+      );
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+    const token = screen.getByLabelText("Application token");
+    await fireEvent.input(token, { target: { value: "t".repeat(30) } });
+    await fireEvent.blur(token);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    const sent = update.mock.calls[0]?.[0]?.settings?.channels?.find(
+      (c) => c.channel === NotificationChannel.PUSHOVER,
+    );
+    expect(sent?.pushoverToken).toBe("t".repeat(30));
+    expect(sent?.destination).toBe("");
+    // The saved value is not echoed back into the field.
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText("Application token") as HTMLInputElement).value,
+      ).toBe(""),
+    );
+  });
+
+  it("removes both saved Pushover credentials", async () => {
+    mockLoad();
+    const update = vi
+      .spyOn(clients.profile, "updateSettings")
+      .mockResolvedValue(
+        create(UpdateSettingsResponseSchema, { settings: mockSettings }),
+      );
+    render(SettingsPage);
+    await waitFor(() => expect(screen.getByText("Notifications")).toBeTruthy());
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Remove saved credentials" }),
+    );
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    const sent = update.mock.calls[0]?.[0]?.settings?.channels?.find(
+      (c) => c.channel === NotificationChannel.PUSHOVER,
+    );
+    expect(sent?.clearPushoverKey).toBe(true);
+    expect(sent?.pushoverToken).toBe("");
   });
 
   it("shows the event×channel matrix for enabled channels", async () => {

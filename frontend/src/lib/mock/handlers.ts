@@ -89,6 +89,7 @@ export function createMockTransport(): Transport {
               channel: 2,
               enabled: true,
               hasPushoverKey: true,
+              hasPushoverToken: true,
               connected: true,
             },
             {

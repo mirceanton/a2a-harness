@@ -68,7 +68,7 @@ func full() *harnessv1.Settings {
 		DictationLanguage: "ro", Voice: "nova", ReadAloud: true,
 		Channels: []*harnessv1.ChannelSettings{
 			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY, Enabled: true, Destination: "my-topic"},
-			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER, Enabled: true, Destination: "abcdefghijklmnopqrstuvwxyz0123"},
+			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER, Enabled: true, Destination: "abcdefghijklmnopqrstuvwxyz0123", PushoverToken: "zyxwvutsrqponmlkjihgfedcba9876"},
 			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_EMAIL, Enabled: true, Destination: "me@example.com"},
 		},
 		NotificationRoutes: []*harnessv1.NotificationRoute{
@@ -122,7 +122,7 @@ func TestSaveAndLoadEverySetting(t *testing.T) {
 		for _, c := range got.Channels {
 			byChannel[c.Channel] = c
 		}
-		if c := byChannel[harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER]; !c.Enabled || c.Destination != "" || !c.HasPushoverKey {
+		if c := byChannel[harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER]; !c.Enabled || c.Destination != "" || c.PushoverToken != "" || !c.HasPushoverKey || !c.HasPushoverToken {
 			t.Errorf("%s pushover: %v", name, c)
 		}
 		if c := byChannel[harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_EMAIL]; !c.Enabled || c.Destination != "me@example.com" || c.Connected {
@@ -210,7 +210,13 @@ func TestInvalidUpdatesAreRejectedAndNothingIsSaved(t *testing.T) {
 		"ntfy topic":            func(s *harnessv1.Settings) { s.Channels[0].Destination = "a b/c" },
 		"pushover key":          func(s *harnessv1.Settings) { s.Channels[1].Destination = "short" },
 		"email":                 func(s *harnessv1.Settings) { s.Channels[2].Destination = "not-an-address" },
+		"pushover token":        func(s *harnessv1.Settings) { s.Channels[1].PushoverToken = "short" },
+		"token on other":        func(s *harnessv1.Settings) { s.Channels[0].PushoverToken = "zyxwvutsrqponmlkjihgfedcba9876" },
 		"clear key and replace": func(s *harnessv1.Settings) { s.Channels[1].ClearPushoverKey = true },
+		"clear and new token": func(s *harnessv1.Settings) {
+			s.Channels[1].Destination = ""
+			s.Channels[1].ClearPushoverKey = true
+		},
 		"duplicate chan": func(s *harnessv1.Settings) {
 			s.Channels = append(s.Channels, &harnessv1.ChannelSettings{Channel: ntfy})
 		},
@@ -256,18 +262,23 @@ func TestPushoverKeyIsWriteOnlyAndExplicitlyClearable(t *testing.T) {
 	ctx := t.Context()
 	in := full()
 	key := in.Channels[1].Destination
+	token := in.Channels[1].PushoverToken
 	check := func(settings *harnessv1.Settings, wantStored string) {
 		t.Helper()
-		if c := settings.Channels[1]; c.Destination != "" || c.HasPushoverKey != (wantStored != "") {
-			t.Fatal("settings did not redact the key or report its presence")
+		wantToken := ""
+		if wantStored != "" {
+			wantToken = token
+		}
+		if c := settings.Channels[1]; c.Destination != "" || c.PushoverToken != "" || c.HasPushoverKey != (wantStored != "") || c.HasPushoverToken != (wantToken != "") {
+			t.Fatal("settings did not redact the key and token or report their presence")
 		}
 		row, err := q.GetNotificationSettings(ctx, pgtype.UUID{Bytes: id, Valid: true})
 		if err != nil {
 			t.Fatal(err)
 		}
 		got, err := notify.DecodeSettings(row.Channels, row.EventMatrix, row.QuietHours)
-		if err != nil || got.Channels["pushover"].Destination != wantStored {
-			t.Fatal("stored Pushover key is incorrect")
+		if err != nil || got.Channels["pushover"].Destination != wantStored || got.Channels["pushover"].Token != wantToken {
+			t.Fatal("stored Pushover key or token is incorrect")
 		}
 	}
 	saved, err := svc.Update(ctx, id, in)
@@ -293,6 +304,58 @@ func TestPushoverKeyIsWriteOnlyAndExplicitlyClearable(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(saved, "")
+}
+
+func TestPushoverTokenAndKeyAreKeptIndependently(t *testing.T) {
+	svc, id, q := newService(t)
+	ctx := t.Context()
+	stored := func() (key, token string) {
+		t.Helper()
+		row, err := q.GetNotificationSettings(ctx, pgtype.UUID{Bytes: id, Valid: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := notify.DecodeSettings(row.Channels, row.EventMatrix, row.QuietHours)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Channels["pushover"].Destination, got.Channels["pushover"].Token
+	}
+	in := full()
+	in.Channels[1].PushoverToken = ""
+	saved, err := svc.Update(ctx, id, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := saved.Channels[1]; !c.HasPushoverKey || c.HasPushoverToken {
+		t.Fatalf("key only: %v", c)
+	}
+	// Supplying only a token keeps the stored key; supplying only a key keeps the stored token.
+	in = full()
+	in.Channels[1].Destination = ""
+	if _, err = svc.Update(ctx, id, in); err != nil {
+		t.Fatal(err)
+	}
+	if k, tk := stored(); k != "abcdefghijklmnopqrstuvwxyz0123" || tk != "zyxwvutsrqponmlkjihgfedcba9876" {
+		t.Fatalf("token-only update: %q %q", k, tk)
+	}
+	in = full()
+	in.Channels[1].Destination, in.Channels[1].PushoverToken = "0123456789abcdefghijklmnopqrst", ""
+	if _, err = svc.Update(ctx, id, in); err != nil {
+		t.Fatal(err)
+	}
+	if k, tk := stored(); k != "0123456789abcdefghijklmnopqrst" || tk != "zyxwvutsrqponmlkjihgfedcba9876" {
+		t.Fatalf("key-only update: %q %q", k, tk)
+	}
+	// Clearing removes both.
+	in = full()
+	in.Channels[1].Destination, in.Channels[1].PushoverToken, in.Channels[1].ClearPushoverKey = "", "", true
+	if _, err = svc.Update(ctx, id, in); err != nil {
+		t.Fatal(err)
+	}
+	if k, tk := stored(); k != "" || tk != "" {
+		t.Fatalf("clear: %q %q", k, tk)
+	}
 }
 
 func TestDisabledQuietHoursAreNotValidatedAndNoModelMeansNone(t *testing.T) {

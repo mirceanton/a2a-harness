@@ -33,7 +33,7 @@ var (
 
 	accentPattern    = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	languagePattern  = regexp.MustCompile(`^([a-z]{2})(-[A-Z]{2})?$`)
-	pushoverKeyShape = regexp.MustCompile(`^[A-Za-z0-9]{30}$`)
+	pushoverKeyShape = regexp.MustCompile(`^[A-Za-z0-9]{30}$`) // user keys and application tokens alike
 	topicShape       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
 
@@ -158,10 +158,10 @@ func (s *Service) Update(ctx context.Context, userID uuid.UUID, in *harnessv1.Se
 	if err = q.SetUserPreferences(ctx, db.SetUserPreferencesParams{ID: id, Preferences: raw}); err != nil {
 		return nil, err
 	}
-	// SetUserPreferences locks the user row. Preserve a write-only key from the
-	// latest committed settings unless the caller supplied a replacement or cleared it.
+	// SetUserPreferences locks the user row. Preserve the write-only Pushover user key and application token
+	// from the latest committed settings unless the caller supplied a replacement or cleared them.
 	push := n.Channels["pushover"]
-	if push.Destination == "" && !slices.ContainsFunc(in.Channels, func(c *harnessv1.ChannelSettings) bool {
+	if (push.Destination == "" || push.Token == "") && !slices.ContainsFunc(in.Channels, func(c *harnessv1.ChannelSettings) bool {
 		return c.GetChannel() == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_PUSHOVER && c.GetClearPushoverKey()
 	}) {
 		row, err := q.GetNotificationSettings(ctx, id)
@@ -172,7 +172,12 @@ func (s *Service) Update(ctx context.Context, userID uuid.UUID, in *harnessv1.Se
 		if err != nil {
 			return nil, err
 		}
-		push.Destination = previous.Channels["pushover"].Destination
+		if push.Destination == "" {
+			push.Destination = previous.Channels["pushover"].Destination
+		}
+		if push.Token == "" {
+			push.Token = previous.Channels["pushover"].Token
+		}
 		n.Channels["pushover"] = push
 	}
 	channels, matrix, quiet, err := n.Encode()
@@ -251,7 +256,7 @@ func validateNotifications(in *harnessv1.Settings) (notify.Settings, error) {
 		if err := validateDestination(name, c); err != nil {
 			return n, err
 		}
-		n.Channels[name] = notify.ChannelSettings{Enabled: c.Enabled, Destination: c.Destination}
+		n.Channels[name] = notify.ChannelSettings{Enabled: c.Enabled, Destination: c.Destination, Token: c.PushoverToken}
 	}
 	// A channel the client left out keeps its default, stored explicitly so later deployment changes do not move it.
 	for _, ch := range channelOrder {
@@ -300,8 +305,14 @@ func validateNotifications(in *harnessv1.Settings) (notify.Settings, error) {
 
 func validateDestination(name string, c *harnessv1.ChannelSettings) error {
 	d := c.Destination
-	if c.ClearPushoverKey && (name != "pushover" || d != "") {
-		return invalid("clear Pushover key cannot be combined with a replacement")
+	if c.ClearPushoverKey && (name != "pushover" || d != "" || c.PushoverToken != "") {
+		return invalid("clear Pushover credentials cannot be combined with a replacement")
+	}
+	if c.PushoverToken != "" && name != "pushover" {
+		return invalid("only Pushover has an application token")
+	}
+	if c.PushoverToken != "" && !pushoverKeyShape.MatchString(c.PushoverToken) {
+		return invalid("pushover application token must be 30 letters or digits")
 	}
 	switch {
 	case d == "":
@@ -332,12 +343,13 @@ func toProto(p prefs, n notify.Settings, connected []string) *harnessv1.Settings
 			c.Enabled = ch == harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY
 		}
 		hasKey := name == "pushover" && c.Destination != ""
+		hasToken := name == "pushover" && c.Token != ""
 		if name == "pushover" {
 			c.Destination = ""
 		}
 		out.Channels = append(out.Channels, &harnessv1.ChannelSettings{
 			Channel: ch, Enabled: c.Enabled, Destination: c.Destination, Connected: slices.Contains(connected, name),
-			HasPushoverKey: hasKey,
+			HasPushoverKey: hasKey, HasPushoverToken: hasToken,
 		})
 	}
 	for _, event := range []harnessv1.NotificationEvent{

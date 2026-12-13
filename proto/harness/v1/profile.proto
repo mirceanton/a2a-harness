@@ -56,14 +56,18 @@ message NotificationRoute {
 message ChannelSettings {
   NotificationChannel channel = 1;
   bool enabled = 2;
-  // For Pushover this is write-only; an empty value keeps the stored key.
+  // For Pushover this is the user key; write-only, an empty value keeps the stored key.
   string destination = 3;
   // Output-only connectivity state.
   bool connected = 4;
   // Output-only: the user has stored a Pushover key.
   bool has_pushover_key = 5;
-  // Input-only: remove the stored Pushover key.
+  // Input-only: remove the stored Pushover credentials (user key and application token).
   bool clear_pushover_key = 6;
+  // Input-only, write-only: the user's own Pushover application token; an empty value keeps the stored one.
+  string pushover_token = 7;
+  // Output-only: the user has stored a Pushover application token.
+  bool has_pushover_token = 8;
 }
 
 // QuietHours defines a local daily interval; approvals and failures bypass it.
