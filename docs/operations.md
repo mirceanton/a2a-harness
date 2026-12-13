@@ -136,6 +136,7 @@ In the tables, **where** is `api`, `worker` or both; **req.** is "yes" when star
 | `HARNESS_SESSION_MAX_AGE` | api, worker | no | `720h` | Absolute session expiry. |
 | `HARNESS_TOKEN_MIN_REMAINING` | api, worker | no | `10m` | A user access token with less validity left is refreshed before it is used for a call. Keep it above `HARNESS_A2A_MAX_RUN_DURATION`. |
 | `HARNESS_ADMIN_ROLE` | api; read with OIDC on worker | no | `harness-admin` | Realm role (or client role on the login client) whose holders are administrators. The API reads roles from the session's access token and persists admin status at login. |
+| `HARNESS_GATEWAY_CLIENT` | api | no | `agentgateway` | The Keycloak client whose roles the gateway policies read from `jwt.resource_access`. The Access tab evaluates model, MCP and agent policies against the signed-in user's realm roles and this client's roles (for example `model.<alias>`), as the gateway does. |
 | `HARNESS_OIDC_REALM` | api | no | unset | Display-only realm label in `/api/config`. |
 | `HARNESS_PUBLIC_URL` | api, worker | no | origin of `HARNESS_OIDC_REDIRECT_URL` | Public origin used in webhook URLs, notification links, the OAuth redirect of connected apps and the credential hook's `connect_url`. Must start with `http`. |
 

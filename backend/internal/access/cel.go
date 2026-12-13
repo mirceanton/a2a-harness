@@ -2,6 +2,7 @@ package access
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -58,24 +59,45 @@ func compileRules(env *cel.Env, exprs []string) ([]compiledRule, error) {
 	return rules, nil
 }
 
-// activation builds the synthetic JWT and request variables. The user's roles
-// are placed in both claim paths the policies use (realm_access.roles and
-// resource_access.agentgateway.roles): T05's Identity returns one flat role
-// list, so realm and client roles cannot be told apart here. No act claim is
-// set — Access is computed for the plain user, and agent-on-behalf-of guards
+// roleSet is the caller's roles by claim path, as the gateway sees them in the JWT: realm roles
+// (realm_access.roles) and client roles per client (resource_access.<client>.roles). A nil clients map is the
+// legacy flat mode: the caller supplied one list that cannot tell the paths apart, so it is placed in both
+// realm_access and resource_access.agentgateway.
+type roleSet struct {
+	realm   []string
+	clients map[string][]string
+}
+
+func (rs roleSet) flat() bool { return rs.clients == nil }
+
+// activation builds the synthetic JWT and request variables. No act claim is
+// set: Access is computed for the plain user, and agent-on-behalf-of guards
 // (jwt.act) never apply to them.
-func activation(roles []string, ic itemContext) map[string]any {
-	if roles == nil {
-		roles = []string{}
+func activation(rs roleSet, ic itemContext) map[string]any {
+	realm := rs.realm
+	if realm == nil {
+		realm = []string{}
+	}
+	resource := map[string]any{}
+	if rs.flat() {
+		resource["agentgateway"] = map[string]any{"roles": realm}
+	}
+	for client, roles := range rs.clients {
+		if roles == nil {
+			roles = []string{}
+		}
+		resource[client] = map[string]any{"roles": roles}
+	}
+	// A client the caller holds no roles for still resolves, as an empty list.
+	if _, ok := resource["agentgateway"]; !ok {
+		resource["agentgateway"] = map[string]any{"roles": []string{}}
 	}
 	return map[string]any{
 		"jwt": map[string]any{
-			"realm_access": map[string]any{"roles": roles},
-			"resource_access": map[string]any{
-				"agentgateway": map[string]any{"roles": roles},
-			},
-			"azp": "harness",
-			"sub": "access-check",
+			"realm_access":    map[string]any{"roles": realm},
+			"resource_access": resource,
+			"azp":             "harness",
+			"sub":             "access-check",
 		},
 		"request":    map[string]any{"path": ic.path, "headers": map[string]any{}},
 		"llmRequest": map[string]any{"model": ic.model},
@@ -126,11 +148,43 @@ func toolForRole(ic itemContext, role string) string {
 // reported (documented limit of per-role attribution). Items without Allow
 // rules are open to any authenticated user.
 func decide(allow, deny []compiledRule, ic itemContext, roles []string) decision {
+	return decideSet(allow, deny, ic, roleSet{realm: roles})
+}
+
+// decideSet is decide for realm and client roles. Each role is evaluated alone on its own claim path.
+func decideSet(allow, deny []compiledRule, ic itemContext, rs roleSet) decision {
+	type candidate struct {
+		name string
+		set  roleSet
+	}
+	var cands []candidate
+	var all []string
+	empty := func() map[string][]string {
+		if rs.flat() {
+			return nil
+		}
+		return map[string][]string{}
+	}
+	for _, role := range rs.realm {
+		cands = append(cands, candidate{role, roleSet{realm: []string{role}, clients: empty()}})
+		all = append(all, role)
+	}
+	clients := make([]string, 0, len(rs.clients))
+	for c := range rs.clients {
+		clients = append(clients, c)
+	}
+	sort.Strings(clients)
+	for _, c := range clients {
+		for _, role := range rs.clients[c] {
+			cands = append(cands, candidate{role, roleSet{clients: map[string][]string{c: {role}}}})
+			all = append(all, role)
+		}
+	}
 	var granting []string
-	for _, role := range roles {
+	for _, cand := range cands {
 		ric := ic
-		ric.tool = toolForRole(ic, role)
-		act := activation([]string{role}, ric)
+		ric.tool = toolForRole(ic, cand.name)
+		act := activation(cand.set, ric)
 		if denied, err := evalAny(deny, act); err != nil {
 			return decision{unknown: "deny policy evaluation failed: " + err.Error()}
 		} else if denied {
@@ -138,13 +192,13 @@ func decide(allow, deny []compiledRule, ic itemContext, roles []string) decision
 		}
 		if ok, err := evalAny(allow, act); err != nil {
 			return decision{unknown: "authorization policy evaluation failed: " + err.Error()}
-		} else if ok {
-			granting = append(granting, role)
+		} else if ok && !slices.Contains(granting, cand.name) {
+			granting = append(granting, cand.name)
 		}
 	}
 	// Full set: multi-role rules, and a Deny that needs several roles wins
 	// over everything.
-	act := activation(roles, ic)
+	act := activation(rs, ic)
 	if denied, err := evalAny(deny, act); err != nil {
 		return decision{unknown: "deny policy evaluation failed: " + err.Error()}
 	} else if denied {
@@ -158,7 +212,7 @@ func decide(allow, deny []compiledRule, ic itemContext, roles []string) decision
 		return decision{}
 	}
 	if len(granting) == 0 && fullSet {
-		granting = append([]string(nil), roles...)
+		granting = slices.Clone(all)
 	}
 	sort.Strings(granting)
 	return decision{allowed: true, granting: granting}

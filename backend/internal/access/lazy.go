@@ -13,6 +13,7 @@ import (
 // pod's service account (or HARNESS_KUBECONFIG in development).
 type Lazy struct {
 	identity Identity
+	clients  ClientRoles
 	agents   func() AgentLister
 	logger   *slog.Logger
 
@@ -21,8 +22,8 @@ type Lazy struct {
 }
 
 // NewLazy returns the lazily built Service. agents resolves the catalog per call and may return nil.
-func NewLazy(logger *slog.Logger, identity Identity, agents func() AgentLister) *Lazy {
-	return &Lazy{identity: identity, agents: agents, logger: logger}
+func NewLazy(logger *slog.Logger, identity Identity, clients ClientRoles, agents func() AgentLister) *Lazy {
+	return &Lazy{identity: identity, clients: clients, agents: agents, logger: logger}
 }
 
 // Service returns the Access service, or nil when the cluster configuration cannot be loaded yet.
@@ -42,7 +43,7 @@ func (l *Lazy) Service() *Service {
 		l.logger.Warn("access: cannot read the gateway policies", "error", err)
 		return nil
 	}
-	svc, err := NewService(reader, l.identity, WithLogger(l.logger), WithAgentLister(lazyAgents{l.agents}))
+	svc, err := NewService(reader, l.identity, WithLogger(l.logger), WithAgentLister(lazyAgents{l.agents}), WithClientRoles(l.clients))
 	if err != nil {
 		l.logger.Warn("access: service unavailable", "error", err)
 		return nil

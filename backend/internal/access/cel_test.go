@@ -109,3 +109,24 @@ func TestWithoutDelegationGuards(t *testing.T) {
 		t.Fatalf("mixed policy must keep the role rule: %+v", got)
 	}
 }
+
+func TestClientRolesAreEvaluatedOnTheirOwnClaimPath(t *testing.T) {
+	allow := mustCompile(t, `("model." + llmRequest.model) in jwt.resource_access["agentgateway"].roles`)
+	ic := itemContext{path: "/v1/chat/completions", model: "m"}
+	holder := roleSet{realm: []string{"agent.x"}, clients: map[string][]string{"agentgateway": {"model.m"}}}
+	if d := decideSet(allow, nil, ic, holder); !d.allowed || len(d.granting) != 1 || d.granting[0] != "model.m" {
+		t.Fatalf("%+v", d)
+	}
+	realmOnly := roleSet{realm: []string{"model.m"}, clients: map[string][]string{}}
+	if d := decideSet(allow, nil, ic, realmOnly); d.allowed {
+		t.Fatalf("a realm role must not satisfy a client-role rule: %+v", d)
+	}
+	otherClient := roleSet{clients: map[string][]string{"other": {"model.m"}}}
+	if d := decideSet(allow, nil, ic, otherClient); d.allowed {
+		t.Fatalf("a role of another client must not count: %+v", d)
+	}
+	// Legacy flat mode still places the list on both paths.
+	if d := decide(allow, nil, ic, []string{"model.m"}); !d.allowed {
+		t.Fatalf("%+v", d)
+	}
+}

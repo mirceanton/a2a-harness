@@ -20,7 +20,9 @@ type User struct {
 	Name     string
 	Email    string
 	Roles    []string
-	IsAdmin  bool
+	// ClientRoles are the roles from resource_access of the gateway client (HARNESS_GATEWAY_CLIENT), by client.
+	ClientRoles map[string][]string
+	IsAdmin     bool
 }
 
 type identityKey struct{}

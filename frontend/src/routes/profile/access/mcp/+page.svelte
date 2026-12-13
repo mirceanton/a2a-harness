@@ -13,7 +13,6 @@
   >("access-counts");
 
   let entries: AccessEntry[] = $state([]);
-  let roles: string[] = $state([]);
   let loading = $state(true);
   let error = $state("");
 
@@ -26,7 +25,6 @@
         pageSize: 50,
       });
       entries = res.entries;
-      roles = res.roles;
       if (counts) counts.mcp = res.entries.length;
     } catch (e) {
       error = String(e);
@@ -47,65 +45,50 @@
     <p class="error" role="alert">{error}</p>
   {:else if loading}
     <p class="muted">Loading access…</p>
-  {:else}
-    {#if roles.length}
-      <div class="roles-banner">
-        <span class="check" aria-hidden="true">✓</span>
-        <span>
-          Worked out from your Keycloak roles
-          {#each roles as role (role)}
-            <span class="role">{role}</span>
-          {/each}
-          . Roles are managed in Keycloak; this list is read-only.
-        </span>
-      </div>
-    {/if}
-
-    {#if entries.length}
-      <div class="table-wrap">
-        <table class="t">
-          <thead>
+  {:else if entries.length}
+    <div class="table-wrap">
+      <table class="t">
+        <thead>
+          <tr>
+            <th scope="col">Server</th>
+            <th scope="col">Tools</th>
+            <th scope="col">Granted by</th>
+            <th scope="col">Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each entries as e (e.id)}
             <tr>
-              <th scope="col">Server</th>
-              <th scope="col">Tools</th>
-              <th scope="col">Granted by</th>
-              <th scope="col">Why</th>
+              <th scope="row">
+                <span class="mono">{e.displayName}</span>
+              </th>
+              <td>
+                {e.mcpServer?.tools?.length
+                  ? `${e.mcpServer.tools.length} tools`
+                  : "—"}
+              </td>
+              <td>
+                {#each e.grantingRoles as role (role)}
+                  <span class="role">{role}</span>
+                {/each}
+                {#if !e.grantingRoles.length}
+                  <span class="subtle">—</span>
+                {/if}
+              </td>
+              <td class="why">
+                {#if e.unknownReason}
+                  <span class="why-text">{e.unknownReason}</span>
+                {:else}
+                  <span class="subtle">—</span>
+                {/if}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {#each entries as e (e.id)}
-              <tr>
-                <th scope="row">
-                  <span class="mono">{e.displayName}</span>
-                </th>
-                <td>
-                  {e.mcpServer?.tools?.length
-                    ? `${e.mcpServer.tools.length} tools`
-                    : "—"}
-                </td>
-                <td>
-                  {#each e.grantingRoles as role (role)}
-                    <span class="role">{role}</span>
-                  {/each}
-                  {#if !e.grantingRoles.length}
-                    <span class="subtle">—</span>
-                  {/if}
-                </td>
-                <td class="why">
-                  {#if e.unknownReason}
-                    <span class="why-text">{e.unknownReason}</span>
-                  {:else}
-                    <span class="subtle">—</span>
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <p class="muted">No MCP servers available for your roles.</p>
-    {/if}
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {:else}
+    <p class="muted">No MCP servers available for your roles.</p>
   {/if}
 </div>
 
@@ -163,22 +146,6 @@
     padding: 3px 7px;
     margin-right: 4px;
     margin-bottom: 2px;
-  }
-  .roles-banner {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    padding: 14px 16px;
-    font-size: var(--text-sm);
-    line-height: 1.5;
-    color: var(--color-text-secondary);
-  }
-  .check {
-    color: var(--color-accent);
-    margin-top: 2px;
   }
   .subtle {
     color: var(--color-text-muted);

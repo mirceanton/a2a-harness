@@ -96,13 +96,12 @@ describe("Access Agents tab", () => {
     vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
     render(AgentsPage);
     await screen.findByText("homelab-team");
-    // Each role appears in banner + at least one row
     const ops = screen.getAllByText("homelab-ops");
-    expect(ops.length).toBe(3);
+    expect(ops.length).toBe(2);
     const admins = screen.getAllByText("harness-admin");
-    expect(admins.length).toBe(2);
+    expect(admins.length).toBe(1);
     const medias = screen.getAllByText("media");
-    expect(medias.length).toBe(2);
+    expect(medias.length).toBe(1);
   });
 
   it("shows empty state when no entries", async () => {

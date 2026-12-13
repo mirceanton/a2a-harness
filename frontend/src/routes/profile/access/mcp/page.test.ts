@@ -80,12 +80,12 @@ describe("Access MCP tab", () => {
     vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
     render(McpPage);
     await screen.findByText("kubernetes");
-    // homelab-ops appears in banner + two server rows
+    // homelab-ops appears in two server rows
     const ops = screen.getAllByText("homelab-ops");
-    expect(ops.length).toBe(3);
-    // harness-admin appears in banner + one server row
+    expect(ops.length).toBe(2);
+    // harness-admin appears in one server row
     const admins = screen.getAllByText("harness-admin");
-    expect(admins.length).toBe(2);
+    expect(admins.length).toBe(1);
   });
 
   it("shows empty state when no entries", async () => {

@@ -60,7 +60,7 @@ const emptyEntries = create(ListAccessResponseSchema, {
 afterEach(() => vi.restoreAllMocks());
 
 describe("Access Models tab", () => {
-  it("renders a table with model rows and roles banner", async () => {
+  it("renders a table with model rows", async () => {
     vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
     render(AccessPage);
     expect(await screen.findByText("Sonnet 5.5")).toBeTruthy();
@@ -72,24 +72,23 @@ describe("Access Models tab", () => {
     expect(screen.getByText("agentgateway / vllm (local)")).toBeTruthy();
   });
 
-  it("shows the roles banner with granting roles", async () => {
+  it("does not show a roles header", async () => {
     vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
     render(AccessPage);
+    await screen.findByText("Sonnet 5.5");
     expect(
-      await screen.findByText(/Worked out from your Keycloak roles/),
-    ).toBeTruthy();
+      screen.queryByText(/Worked out from your Keycloak roles/),
+    ).toBeNull();
   });
 
   it("shows granting role badges in the table", async () => {
     vi.spyOn(clients.profile, "listAccess").mockResolvedValue(mockEntries);
     render(AccessPage);
     await screen.findByText("Sonnet 5.5");
-    // homelab-ops appears in both the banner and the table
     const ops = screen.getAllByText("homelab-ops");
-    expect(ops.length).toBeGreaterThanOrEqual(2);
-    // harness-admin appears in banner + one table row
+    expect(ops.length).toBeGreaterThanOrEqual(1);
     const admins = screen.getAllByText("harness-admin");
-    expect(admins.length).toBe(2);
+    expect(admins.length).toBe(1);
   });
 
   it("shows loading message before data arrives", () => {
