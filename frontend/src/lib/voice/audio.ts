@@ -34,8 +34,8 @@ export type Capture = {
   close: () => void;
 };
 
-/** Below this peak RMS (−60 dBFS) a recording is digital silence, not quiet speech. */
-export const SILENT_RECORDING_RMS = 0.001;
+/** A recording is treated as effectively silent below −60 dBFS peak block RMS. */
+const SILENT_RECORDING_RMS = 0.001;
 export const SILENT_MIC_MESSAGE =
   "The microphone recorded silence. Check the input device and input volume in your system settings, then try again.";
 
@@ -49,11 +49,9 @@ export function captureFromGesture(): Capture {
     .getUserMedia({
       audio: {
         channelCount: 1,
-        // Raw capture. Recording never overlaps playback (dictation is tap-to-stop,
-        // voice mode listens only after the reply finishes), so echo cancellation has
-        // nothing to cancel — while Chrome's processing chain (AEC + noise suppression
-        // + auto gain) can deliver a silent stream from real microphones on macOS even
-        // though fake/test devices keep working. Unprocessed audio is also what STT wants.
+        // Voice mode waits for playback to finish before recording. Prefer raw
+        // input to avoid suspected browser processing issues on real microphones.
+        // These are optional constraints; browsers can ignore unsupported ones.
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,

@@ -341,17 +341,20 @@ describe("silent recordings", () => {
     }
   });
 
-  it("still uploads audible recordings", async () => {
+  it("keeps a quiet signal just above the threshold even after silent blocks", async () => {
     const { capture, caps, port } = stubRecorder();
     try {
       const record = await openRecorder(capture, new AbortController().signal);
       const recording = record(caps, false);
-      const pcm = new Int16Array(1024).fill(4000);
-      port().onmessage!({ data: { pcm, rms: 0.12 } });
+      const pcm = new Int16Array(1024).fill(33);
+      port().onmessage!({ data: { pcm, rms: 33 / 32768 } });
+      const silence = new Int16Array(1024);
+      for (let i = 0; i < 10; i++)
+        port().onmessage!({ data: { pcm: silence, rms: 0 } });
       recording.finish();
       const blob = await recording.result;
       expect(blob?.type).toBe("audio/wav");
-      expect(blob?.size).toBe(44 + 1024 * 2);
+      expect(blob?.size).toBe(44 + 11 * 1024 * 2);
     } finally {
       vi.unstubAllGlobals();
     }

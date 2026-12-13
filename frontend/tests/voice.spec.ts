@@ -149,7 +149,7 @@ test("fake microphone dictates at the caret and a tap plays the reply", async ({
     await expect(page.getByText("Recording dictation…")).toBeVisible({
       timeout: 20_000,
     });
-    // Raw capture: browser audio processing stays off (it can mute real mics on macOS).
+    // Request raw capture through the real browser API.
     await expect(page.locator("html")).toHaveAttribute(
       "data-gum-audio",
       JSON.stringify({
@@ -196,8 +196,7 @@ test("a silent microphone reports guidance instead of uploading silence", async 
   baseURL,
 }, testInfo) => {
   test.setTimeout(60_000);
-  // Digital silence, like the all-zero stream Chrome's processing chain can
-  // deliver from a real microphone: it must never reach the speech service.
+  // An all-zero capture must never reach the speech service.
   const file = testInfo.outputPath("mic.wav");
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, toneWav(48000, 6, 0));
@@ -237,7 +236,7 @@ test("voice mode sends a first turn, reads the reply, and listens for the next t
 }, testInfo) => {
   test.setTimeout(60_000);
   // Loop one second of tone followed by five seconds of quiet through the
-  // real microphone and VAD path, including the handoff from the home screen.
+  // browser capture and VAD path, including the handoff from the home screen.
   const file = testInfo.outputPath("mic.wav");
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, toneWav(48000, 6));
