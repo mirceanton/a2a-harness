@@ -1248,8 +1248,11 @@ type AccessEntry struct {
 	// Set when the guarding policy could not be parsed or evaluated: the item
 	// is shown as unknown instead of silently granted or dropped.
 	UnknownReason string `protobuf:"bytes,8,opt,name=unknown_reason,json=unknownReason,proto3" json:"unknown_reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Set on an allowed agent or team whose model (or a member's) the caller's token does not grant: model calls
+	// carry the caller's own token, so the turn would be refused mid-run.
+	UnavailableModelIds []string `protobuf:"bytes,9,rep,name=unavailable_model_ids,json=unavailableModelIds,proto3" json:"unavailable_model_ids,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AccessEntry) Reset() {
@@ -1336,6 +1339,13 @@ func (x *AccessEntry) GetUnknownReason() string {
 		return x.UnknownReason
 	}
 	return ""
+}
+
+func (x *AccessEntry) GetUnavailableModelIds() []string {
+	if x != nil {
+		return x.UnavailableModelIds
+	}
+	return nil
 }
 
 // ListAccessRequest selects a page and optional resource kind.
@@ -1540,7 +1550,7 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\bactivity\x18\x02 \x03(\v2\x14.harness.v1.UsageDayR\bactivity\x125\n" +
 	"\bby_model\x18\x03 \x03(\v2\x1a.harness.v1.UsageBreakdownR\abyModel\x125\n" +
 	"\bby_agent\x18\x04 \x03(\v2\x1a.harness.v1.UsageBreakdownR\abyAgent\x12B\n" +
-	"\x0fmost_used_agent\x18\x05 \x01(\v2\x1a.harness.v1.UsageBreakdownR\rmostUsedAgent\"\xc2\x02\n" +
+	"\x0fmost_used_agent\x18\x05 \x01(\v2\x1a.harness.v1.UsageBreakdownR\rmostUsedAgent\"\xf6\x02\n" +
 	"\vAccessEntry\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.harness.v1.AccessKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -1550,7 +1560,8 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\n" +
 	"mcp_server\x18\x06 \x01(\v2\x15.harness.v1.McpServerR\tmcpServer\x12'\n" +
 	"\x05agent\x18\a \x01(\v2\x11.harness.v1.AgentR\x05agent\x12%\n" +
-	"\x0eunknown_reason\x18\b \x01(\tR\runknownReason\"{\n" +
+	"\x0eunknown_reason\x18\b \x01(\tR\runknownReason\x122\n" +
+	"\x15unavailable_model_ids\x18\t \x03(\tR\x13unavailableModelIds\"{\n" +
 	"\x11ListAccessRequest\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.harness.v1.AccessKindR\x04kind\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +

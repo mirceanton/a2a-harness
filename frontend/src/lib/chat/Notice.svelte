@@ -38,6 +38,12 @@
   {#if code === ChatErrorCode.BUDGET_REACHED}
     <strong>Budget reached.</strong>
     You've used your allowance for now. It resets with your budget window.
+  {:else if code === ChatErrorCode.SESSION_EXPIRED}
+    <strong>Session expired.</strong>
+    {message || "Your sign-in ran out during the turn."} Send the message again.
+  {:else if code === ChatErrorCode.RATE_LIMITED}
+    <strong>Model busy.</strong>
+    {message || "The model is rate limited right now. Try again in a moment."}
   {:else if code === ChatErrorCode.NOT_CONNECTED}
     {#if connect}{@render connect(appId)}{:else}
       <ConnectPrompt {appId} {serverId} {connectUrl} {onretry} />

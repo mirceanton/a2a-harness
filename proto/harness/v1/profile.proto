@@ -168,6 +168,9 @@ message AccessEntry {
   // Set when the guarding policy could not be parsed or evaluated: the item
   // is shown as unknown instead of silently granted or dropped.
   string unknown_reason = 8;
+  // Set on an allowed agent or team whose model (or a member's) the caller's token does not grant: model calls
+  // carry the caller's own token, so the turn would be refused mid-run.
+  repeated string unavailable_model_ids = 9;
 }
 
 // ListAccessRequest selects a page and optional resource kind.

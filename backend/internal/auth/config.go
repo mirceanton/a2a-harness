@@ -10,13 +10,22 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/config"
 )
 
+// DefaultMinTokenRemaining lets a turn capped at 8 minutes finish on the token it started with.
+const DefaultMinTokenRemaining = 10 * time.Minute
+
+// expiryFloor is the validity below which a token is treated as unusable.
+const expiryFloor = 60 * time.Second
+
 type Settings struct {
 	Issuer, ClientID, ClientSecret, RedirectURL string
 	Scopes                                      []string
 	SessionKey                                  string
 	OldSessionKeys                              []string
 	IdleTimeout, MaxAge                         time.Duration
-	AdminRole                                   string
+	// MinTokenRemaining is the validity an access token must still have when it is handed out for a call that
+	// may run for minutes; shorter-lived tokens are refreshed first (T31: model calls carry this token).
+	MinTokenRemaining time.Duration
+	AdminRole         string
 }
 
 func LoadSettings() (Settings, error) {
@@ -60,6 +69,10 @@ func LoadSettings() (Settings, error) {
 		return s, err
 	}
 	s.MaxAge, err = durationSetting("SESSION_MAX_AGE", 30*24*time.Hour)
+	if err != nil {
+		return s, err
+	}
+	s.MinTokenRemaining, err = durationSetting("TOKEN_MIN_REMAINING", DefaultMinTokenRemaining)
 	if err != nil {
 		return s, err
 	}

@@ -164,3 +164,21 @@ Also keep branch protection on `main` (required reviews or the validate workflow
   or expired token, validation errors), `AlreadyExists` (name taken or an open change exists), `NotFound`,
   `InvalidArgument` (bad name, team in team, unknown member, model outside the allowlist, malformed model/tool names),
   `Unavailable` (GitHub or the cluster catalog temporarily unreachable).
+
+## Token budgets (T31, harness side)
+
+Model calls of Kagent agents carry the user's token (`ModelConfig.tokenPassthrough`, S8), so the harness bounds how long
+one token must last:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `HARNESS_TOKEN_MIN_REMAINING` | `10m` | An access token with less validity left is refreshed before a send or a worker call. Keep it above `HARNESS_A2A_MAX_RUN_DURATION`. |
+| `HARNESS_A2A_MAX_RUN_DURATION` | `8m` | A turn running longer is cancelled with a clear chat error (was 30m). |
+| `GENERIC_AGENT_EXCHANGE_MIN_REMAINING_SECONDS` | `600` | The generic agent reuses a cached exchanged token only with this much validity left (capped at half its lifetime). Give the `harness-generic-agent` Keycloak client an `access.token.lifespan` of at least 20 minutes. |
+
+A 429 is "budget reached" only when its **body** names the budget (`budget_reached`; the gateway rewrites the limiter's
+denial into `{"error":{"code":"budget_reached",...}}`). The gateway adds advisory `x-ratelimit-*` headers to every response while
+the limiter is deployed, a provider's 429 included, so headers never decide on their own: any other non-empty 429 body is shown
+as "model busy", and a 429 with an empty body counts as a budget only when `x-ratelimit-remaining` is `0`.
+Automation runs started with push callbacks are not capped by the harness: they are bounded by the token's validity, so keep
+unattended runs under about ten minutes.

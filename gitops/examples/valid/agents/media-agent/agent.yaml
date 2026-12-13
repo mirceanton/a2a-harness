@@ -8,8 +8,11 @@ metadata:
 spec:
   provider: OpenAI
   model: deepseek-v4.1-flash
-  apiKeySecret: kagent-media-agent-token
-  apiKeySecretKey: token
+  # S8: the agent holds no model credential. The caller's bearer (the user's
+  # gateway token) is forwarded as the model API key, so every model call carries
+  # the initiating user's identity (per-user budgets, T31). The token goes only
+  # to baseUrl: check.Run rejects any other host.
+  tokenPassthrough: true
   openAI:
     baseUrl: https://llm-gw.home.mirceanton.com/v1
     apiFormat: chatCompletions

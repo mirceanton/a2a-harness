@@ -78,10 +78,12 @@ type AgentInput struct {
 }
 
 // Member is one team member. The behaviour fields mirror the member's own
-// agent (T28 fills them from the catalog at render time): compiled subagents
-// run inside the lead's Actor under the lead's identity and model (S2), so
-// only the lead model is configurable and member credentials do not apply
-// inside the team.
+// agent (T28 fills them from the catalog at render time). The member is compiled
+// into the lead's runtime as an AgentTemplate (S2) that keeps the member's own
+// ModelConfig (<name>), prompt, tool allowlist, approval flags and the member
+// agent's own RemoteMCPServers (<name>-<server>, with their credentials), so the
+// member agent must exist (checked in CI). MCP roles on the servers are the
+// member agent's own and are ignored here.
 type Member struct {
 	Name         string      `json:"name"` // must exist in Git as a specialized agent
 	Description  string      `json:"description"`
@@ -91,12 +93,14 @@ type Member struct {
 
 // TeamInput is the New team form payload (gitops/templates/README.md).
 type TeamInput struct {
-	Kind         string   `json:"kind,omitempty"` // "team" (default)
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	IconURL      string   `json:"iconUrl,omitempty"`
-	Model        string   `json:"model,omitempty"` // lead model
-	Style        string   `json:"style,omitempty"` // "parallel" (default) or "sequential"
+	Kind        string `json:"kind,omitempty"` // "team" (default)
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	IconURL     string `json:"iconUrl,omitempty"`
+	Model       string `json:"model,omitempty"` // lead model
+	// Style is accepted for form compatibility and has no effect: Kagent 1.0.2 runs subAgent members as a handoff,
+	// one member at a time, whatever the style (S8). "parallel" is the default.
+	Style        string   `json:"style,omitempty"`
 	Instructions string   `json:"instructions,omitempty"`
 	Members      []Member `json:"members"`
 }

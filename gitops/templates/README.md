@@ -23,7 +23,7 @@ complete `agents/<name>/` or `teams/<name>/` directory: the bundle files and a `
 | `name` | string | yes | DNS label (lowercase, digits, `-`, ≤63). Becomes the Agent name; companions are `kagent-<name>-*` |
 | `description` | string | yes | published in the agent card (`template.inline.description`) |
 | `iconUrl` | string | no | absolute http(s) URL → `harness.mirceanton.com/icon-url` annotation (S4: the card has no icon field; the app reads the annotation) |
-| `model` | string | no | gateway model id; default `deepseek-v4.1-flash` (cheapest). Maps the `model.<model>` role on client `agentgateway` |
+| `model` | string | no | gateway model id; default `deepseek-v4.1-flash` (cheapest). The ModelConfig uses `tokenPassthrough` (S8): the caller's own token is the model credential, so the user needs the gateway's `model.<model>` role; nothing is mapped for the agent |
 | `instructions` | string | yes | system prompt → ConfigMap `kagent-<name>-prompt`, key `prompt.md` |
 | `credentialRef` | string | no | name of a Secret **already in Git** (SOPS). Renders get-only RBAC for the worker SA + `harness.mirceanton.com/credential-ref` annotation; CI checks the Secret exists in the repo. New secrets go in with SOPS first |
 | `mcpServers` | array | no | one entry per selected MCP server (below) |
@@ -53,8 +53,8 @@ complete `agents/<name>/` or `teams/<name>/` directory: the bundle files and a `
 | `name` | string | yes | DNS label; the lead Agent's name |
 | `description` | string | yes | published in the team's agent card |
 | `iconUrl` | string | no | as for agents |
-| `model` | string | no | **lead model**; default `deepseek-v4.1-flash`. Compiled members run under the lead's model and identity (S2) |
-| `style` | `"parallel"` \| `"sequential"` | no | how the lead works: ask members in parallel then combine (default), or one at a time in the order that fits. Encoded in the generated lead prompt |
+| `model` | string | no | **lead model**; default `deepseek-v4.1-flash`. Members keep their own ModelConfig; the whole tree calls models with the caller's token (S8) |
+| `style` | `"parallel"` \| `"sequential"` | no | accepted for form compatibility, **no effect**: Kagent 1.0.2 runs `subAgent` members as a handoff (the lead transfers the chat to one member, who answers and may transfer back), never in parallel (S8) |
 | `instructions` | string | no | extra instructions for the lead, appended to the generated lead prompt |
 | `members` | array | yes | ≥1 member (below). Members must be **existing specialized agents** in Git — never teams (CI enforces; at most one level of nesting) |
 
@@ -64,29 +64,30 @@ complete `agents/<name>/` or `teams/<name>/` directory: the bundle files and a `
 | --- | --- | --- | --- |
 | `name` | string | yes | the member agent's name; must exist under `agents/<name>/` with `harness.mirceanton.com/kind: agent`. Becomes the `subAgent` tool name and the `team-members` annotation entry |
 | `description` | string | yes | the `subAgent` binding description the lead routes on (fill from the member's card) |
-| `instructions` | string | yes | the member's behaviour, compiled into `AgentTemplate <team>-<member>` as an inline `systemPrompt` (the S2-proven shape) |
-| `mcpServers` | array | no | the member's tools, same shape as the agent input. The team renders the **union** of member servers as `<team>-<server>` RemoteMCPServers under the lead's identity; each member keeps its own tool allowlist and approval flags in its template |
+| `instructions` | string | yes | the member's behaviour, compiled into `AgentTemplate <team>-<member>` as an inline `systemPrompt`; a handoff rule (answer directly, transfer back to the lead when the rest is not yours) is appended |
+| `mcpServers` | array | no | the member's tools (allowlist and approval flags), same shape as the agent input. The template binds the **member agent's own** RemoteMCPServers `<member>-<server>`, so each member's `headersFrom` credential is preserved; roles on the servers belong to the member agent and are ignored here |
 
-Members carry no `model` or `credentialRef`: the compiled subagent runs inside
-the lead's Actor under the **lead's** ModelConfig, token and RBAC (S2 live
-verification). A member's own credentials apply when it is chatting directly,
-not inside the team. Conflicting server roles between members are a render
-error.
+A member's AgentTemplate keeps its own ModelConfig (`<member>`), prompt, tools and
+RemoteMCPServers, so the member agent must exist (CI checks). The lead holds no
+credential: no identity.yaml is rendered, and the credential-provider Role lists
+the member token Secrets the compiled runtime needs (`kagent-<member>-token`).
 
 ## What gets rendered
 
-Files per directory: `kustomization.yaml` (kustomize config, `namespace: ai-agents`), `identity.yaml`, `runtime.yaml`,
-`agent.yaml`, `credential-access.yaml`, `prompt.configmap.yaml` and, for teams, `members.yaml`. Identity and token
+Files per directory: `kustomization.yaml` (kustomize config, `namespace: ai-agents`), `identity.yaml` (agents only),
+`runtime.yaml`, `agent.yaml`, `credential-access.yaml`, `prompt.configmap.yaml` and, for teams, `members.yaml`. Identity and token
 objects keep `kustomize.toolkit.fluxcd.io/prune: disabled`.
 
 Per agent (~15 objects, S4 Q5): worker ServiceAccount, credential-provider
 Role/RoleBinding, prompt ConfigMap, Password generator + ExternalSecret oidc
 (stamps `external-secrets.io/type: webhook`), KeycloakClient
 (`clientSecretRef.create: false`, token-exchange attribute, S5) + `act.sub`
-hardcoded-claim mapper, Webhook generator + ExternalSecret token, ModelConfig,
-`model.<model>` + MCP role mappings, one RemoteMCPServer per server, WorkerPool
-(gvisor), Harness, Agent. A team adds one AgentTemplate per member and the
-`harness.mirceanton.com/team-members` annotation; the lead Agent binds members
+hardcoded-claim mapper, Webhook generator + ExternalSecret token, ModelConfig
+(`tokenPassthrough`, no model credential), MCP role mappings (the client token
+only authenticates the agent's MCP routes), one RemoteMCPServer per server, WorkerPool
+(gvisor), Harness, Agent. A team has no identity objects and no RemoteMCPServers
+of its own: it adds one AgentTemplate per member (binding the members' own
+servers) and the `harness.mirceanton.com/team-members` annotation; the lead Agent binds members
 as native `subAgent` tools — **never** controller-MCP `invoke_agent` (S2: that
 path bypasses approval gates).
 

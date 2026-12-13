@@ -46,10 +46,11 @@ def jwt_claims(token: str) -> dict[str, Any]:
 class _Entry:
     token: str
     expires_at: float  # monotonic seconds
+    lifetime: float = 0.0
 
 
 class TokenExchanger:
-    """Exchanges user tokens, caching each result until shortly before it expires."""
+    """Exchanges user tokens, caching each result while enough validity is left for a whole turn."""
 
     def __init__(
         self,
@@ -89,7 +90,9 @@ class TokenExchanger:
         entry = self._cache.get(key)
         if entry is None:
             return None
-        if entry.expires_at - self._settings.exchange_skew_seconds <= self._clock():
+        s = self._settings
+        headroom = max(s.exchange_skew_seconds, min(s.exchange_min_remaining_seconds, entry.lifetime / 2))
+        if entry.expires_at - headroom <= self._clock():
             del self._cache[key]
             return None
         self._cache.move_to_end(key)
@@ -132,7 +135,7 @@ class TokenExchanger:
             lifetime = float(body.get("expires_in", 60))
         except (ValueError, KeyError, TypeError):
             raise HarnessError(TOKEN_EXCHANGE_FAILED, "the identity provider returned an unexpected response") from None
-        return _Entry(token=token, expires_at=self._clock() + lifetime)
+        return _Entry(token=token, expires_at=self._clock() + lifetime, lifetime=lifetime)
 
     async def aclose(self) -> None:
         await self._client.aclose()

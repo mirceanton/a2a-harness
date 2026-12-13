@@ -39,7 +39,7 @@ Spike findings this builds on: S1 (A2A v1.0 only, `a2a-go/v2`, gateway URL schem
 
 ## Behaviour
 
-- **Detached runs.** `Tracker.Send` returns once the first event registered the task (so the caller can already approve or cancel it), then keeps consuming in the tracker's own context, bounded by `MaxRunDuration` (30m; past it the task is cancelled at the agent and a chat error is stored). One live turn per chat per replica (`ErrBusy`).
+- **Detached runs.** `Tracker.Send` returns once the first event registered the task (so the caller can already approve or cancel it), then keeps consuming in the tracker's own context, bounded by `MaxRunDuration` (8m, kept below the 10m a user token is guaranteed to stay valid; past it the task is cancelled at the agent and a chat error is stored). One live turn per chat per replica (`ErrBusy`).
 - **Ownership.** Threads, contexts and tasks are looked up with the owner id. The context id is server-issued and bound once per thread; a task id that already belongs to another owner or chat is `ErrForeignTask`, and nothing is stored. Callers never pass A2A ids for first turns; for resumes they pass the task id and the tracker checks it belongs to (owner, thread).
 - **Reconnect.** A task is "followed" by a lease: whoever consumes it heartbeats `tasks.updated_at` every `Lease/3`. `Resume` (called at api start and every `Lease`) claims open tasks untouched for `Lease` (push-tracked, paused and sign-in-flagged tasks: `ReconcileInterval`) and follows them with `GetTask` then `SubscribeToTask`. Each snapshot is normalised against the thread's stored events (`Seed`), so only what is missing is appended. Run a second replica and they never follow the same task.
 - **No token at resume.** Background calls use `UserTokens.TokenForUser(ctx, userID)` first, then the token captured for the turn. When neither works the task stays open with `needs_user_action = true` and one "Sign in again" chat error; it is retried on the next sweep and unflagged when it goes through.
@@ -55,4 +55,4 @@ Spike findings this builds on: S1 (A2A v1.0 only, `a2a-go/v2`, gateway URL schem
 
 ## Settings
 
-`HARNESS_GATEWAY_A2A_URL` (required in production), `HARNESS_A2A_PUSH_BASE_URL`, `HARNESS_A2A_MAX_RUN_DURATION` (30m), `HARNESS_A2A_LEASE` (30s), `HARNESS_A2A_RECONCILE_INTERVAL` (5m), `HARNESS_AGENT_NAMESPACES` (`ai-agents`), `HARNESS_KUBECONFIG` (in-cluster when empty), `HARNESS_A2A_CARD_TTL` (60s). The backend's service account needs `list` on `agents.api.kagent.dev` in the listed namespaces.
+`HARNESS_GATEWAY_A2A_URL` (required in production), `HARNESS_A2A_PUSH_BASE_URL`, `HARNESS_A2A_MAX_RUN_DURATION` (8m), `HARNESS_A2A_LEASE` (30s), `HARNESS_A2A_RECONCILE_INTERVAL` (5m), `HARNESS_AGENT_NAMESPACES` (`ai-agents`), `HARNESS_KUBECONFIG` (in-cluster when empty), `HARNESS_A2A_CARD_TTL` (60s). The backend's service account needs `list` on `agents.api.kagent.dev` in the listed namespaces.

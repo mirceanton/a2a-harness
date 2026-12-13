@@ -211,23 +211,117 @@ func TestTeamValidation(t *testing.T) {
 	}
 }
 
-func TestTeamServerRoleConflict(t *testing.T) {
-	roleA, roleB := "mcp.a", "mcp.b"
+// S8: no bundle carries a model credential. The ModelConfig forwards the caller's bearer, and nothing renders the
+// per-agent model token wiring or the model.<id> role mapping.
+func TestModelConfigsUseTokenPassthrough(t *testing.T) {
+	agent, err := Agent(AgentInput{Name: "pt-agent", Description: "d", Instructions: "i", Model: "qwen3.8-flash",
+		MCPServers: []MCPServer{{Name: "utils", Tools: []Tool{{Name: "utils_calculate"}}}}}, DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	team, err := Team(TeamInput{Name: "pt-team", Description: "d", Members: []Member{{Name: "pt-agent", Description: "d", Instructions: "i"}}}, DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, files := range map[string]Files{"agent": agent, "team": team} {
+		var model map[string]any
+		dec := yaml.NewDecoder(bytes.NewReader(files["agent.yaml"]))
+		for {
+			var v map[string]any
+			if err := dec.Decode(&v); err != nil {
+				break
+			}
+			if v["kind"] == "ModelConfig" {
+				model = v
+			}
+		}
+		if model == nil {
+			t.Fatalf("%s: no ModelConfig rendered", name)
+		}
+		spec := model["spec"].(map[string]any)
+		if spec["tokenPassthrough"] != true {
+			t.Errorf("%s: ModelConfig must set tokenPassthrough: %v", name, spec)
+		}
+		for _, k := range []string{"apiKeySecret", "apiKeySecretKey"} {
+			if _, ok := spec[k]; ok {
+				t.Errorf("%s: ModelConfig must not set %s (mutually exclusive with tokenPassthrough)", name, k)
+			}
+		}
+		if base := spec["openAI"].(map[string]any)["baseUrl"]; base != DefaultConfig().ModelBaseURL {
+			t.Errorf("%s: the token may only go to the gateway, got %v", name, base)
+		}
+		for path, content := range files {
+			if strings.Contains(string(content), "model.qwen3.8-flash") || strings.Contains(string(content), "-model\n") {
+				t.Errorf("%s: %s maps a model role; model access comes from the user's token", name, path)
+			}
+		}
+	}
+	// The agent's token still authenticates its MCP routes.
+	if !strings.Contains(string(agent["agent.yaml"]), "key: authorization") || !strings.Contains(string(agent["identity.yaml"]), "kagent-pt-agent-token") {
+		t.Error("an agent keeps its client token for MCP (headersFrom)")
+	}
+}
+
+// S8: team members are compiled into the lead's runtime but keep their own model, tools and credentials; the lead
+// holds no identity.
+func TestTeamMembersKeepTheirOwnModelServersAndCredentials(t *testing.T) {
 	in := TeamInput{
-		Name:        "t",
-		Description: "d",
+		Name: "crew", Description: "d",
 		Members: []Member{
-			{Name: "m1", Description: "d", Instructions: "i", MCPServers: []MCPServer{
-				{Name: "utils", Role: &roleA, Tools: []Tool{{Name: "x"}}},
-			}},
-			{Name: "m2", Description: "d", Instructions: "i", MCPServers: []MCPServer{
-				{Name: "utils", Role: &roleB, Tools: []Tool{{Name: "y"}}},
-			}},
+			{Name: "m-one", Description: "d1", Instructions: "one", MCPServers: []MCPServer{{Name: "utils", Tools: []Tool{{Name: "a"}, {Name: "b", RequireApproval: true}}}}},
+			{Name: "m-two", Description: "d2", Instructions: "two", MCPServers: []MCPServer{{Name: "utils", Tools: []Tool{{Name: "c"}}}, {Name: "loki", Tools: []Tool{{Name: "q"}}}}},
+			{Name: "m-bare", Description: "d3", Instructions: "no tools"},
 		},
 	}
-	_, err := Team(in, DefaultConfig())
-	if err == nil || !strings.Contains(err.Error(), "conflicting role") {
-		t.Fatalf("want conflicting role error, got %v", err)
+	files, err := Team(in, DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := files["identity.yaml"]; ok {
+		t.Error("a team's lead holds no credential: no identity.yaml")
+	}
+	if strings.Contains(string(files["agent.yaml"]), "kind: RemoteMCPServer") {
+		t.Error("the team must reuse the members' own RemoteMCPServers, not render a union under the lead")
+	}
+	members := string(files["members.yaml"])
+	for _, want := range []string{
+		"name: crew-m-one", "name: crew-m-two", "name: crew-m-bare",
+		"modelConfig:\n    name: m-one", "modelConfig:\n    name: m-two", // the member's own ModelConfig
+		"name: m-one-utils", "name: m-two-utils", "name: m-two-loki", // the member agent's own servers
+		"requireApproval: true",
+		"transfer back to the team lead",
+	} {
+		if !strings.Contains(members, want) {
+			t.Errorf("members.yaml lacks %q:\n%s", want, members)
+		}
+	}
+	if strings.Contains(members, "name: crew-utils") {
+		t.Error("members must not bind a team-level union server")
+	}
+	cred := string(files["credential-access.yaml"])
+	if !strings.Contains(cred, "[kagent-m-one-token, kagent-m-two-token]") {
+		t.Errorf("credential access must name exactly the members that use MCP servers:\n%s", cred)
+	}
+	kust := string(files["kustomization.yaml"])
+	if strings.Contains(kust, "identity.yaml") || !strings.Contains(kust, "./credential-access.yaml") {
+		t.Errorf("kustomization lists the wrong files:\n%s", kust)
+	}
+	if prompt := string(files["prompt.configmap.yaml"]); !strings.Contains(prompt, "transfer_to_agent") || strings.Contains(prompt, "in parallel") {
+		t.Errorf("the lead prompt must describe handoff, not parallel delegation:\n%s", prompt)
+	}
+}
+
+// A team whose members use no MCP server renders no credential Role: an empty resourceNames would match every Secret.
+func TestTeamWithoutMemberServersRendersNoCredentialRole(t *testing.T) {
+	files, err := Team(TeamInput{Name: "bare-team", Description: "d", Members: []Member{{Name: "m", Description: "d", Instructions: "i"}}}, DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := files["credential-access.yaml"]; ok {
+		t.Error("no member credentials: no credential-access.yaml")
+	}
+	if strings.Contains(string(files["kustomization.yaml"]), "credential-access.yaml") {
+		t.Error("the kustomization must not list a file that does not exist")
 	}
 }
 
@@ -307,7 +401,7 @@ func TestBundleHasNoFluxKustomizationAndIsFlat(t *testing.T) {
 				t.Errorf("%s: kustomization does not list %s", name, path)
 			}
 		}
-		if !strings.Contains(string(files["identity.yaml"]), "kustomize.toolkit.fluxcd.io/prune: disabled") {
+		if identity, ok := files["identity.yaml"]; ok && !strings.Contains(string(identity), "kustomize.toolkit.fluxcd.io/prune: disabled") {
 			t.Errorf("%s: identity objects must stay prune-disabled", name)
 		}
 	}

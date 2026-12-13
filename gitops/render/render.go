@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -62,26 +63,29 @@ type memberData struct {
 }
 
 type bundleData struct {
-	Kind            string
-	Name            string
-	KName           string // kagent-<name>: KeycloakClient, WorkerPool, Harness
-	WorkerSA        string
-	PromptCM        string
-	OidcName        string
-	TokenName       string
-	CredRole        string
-	Namespace       string
-	Description     string
-	IconURL         string
-	Model           string
-	CredentialRef   string
-	PromptText      string
-	Servers         []serverData
-	Bindings        []bindingData
-	Members         []memberData
-	TeamMembersJSON string
-	AppFiles        []string
-	Cfg             Config
+	Kind      string
+	Name      string
+	KName     string // kagent-<name>: KeycloakClient, WorkerPool, Harness
+	WorkerSA  string
+	PromptCM  string
+	OidcName  string
+	TokenName string
+	CredRole  string
+	// CredentialSecrets are the token Secrets the runtime sends to MCP servers (credential-provider RBAC): an
+	// agent's own, a team's members' own.
+	CredentialSecrets []string
+	Namespace         string
+	Description       string
+	IconURL           string
+	Model             string
+	CredentialRef     string
+	PromptText        string
+	Servers           []serverData
+	Bindings          []bindingData
+	Members           []memberData
+	TeamMembersJSON   string
+	AppFiles          []string
+	Cfg               Config
 }
 
 func names(name, namespace string) (d bundleData) {
@@ -194,6 +198,10 @@ func execute(kind string, d bundleData) (Files, error) {
 		if !ok || t.Tree == nil || t.Root == nil {
 			continue
 		}
+		// The common templates are shared; a bundle emits only the files it lists (a team has no identity.yaml).
+		if out != "kustomization.yaml" && !slices.Contains(d.AppFiles, out) {
+			continue
+		}
 		var buf bytes.Buffer
 		if err := t.Execute(&buf, d); err != nil {
 			return nil, fmt.Errorf("render %s: %w", out, err)
@@ -222,14 +230,16 @@ func Agent(in AgentInput, cfg Config) (Files, error) {
 		d.Servers = append(d.Servers, sd)
 		d.Bindings = append(d.Bindings, bindings(sd.ObjectName, s.Tools)...)
 	}
+	d.CredentialSecrets = []string{d.TokenName}
 	d.AppFiles = []string{"identity.yaml", "runtime.yaml", "agent.yaml", "credential-access.yaml", "prompt.configmap.yaml"}
 	return execute("agent", d)
 }
 
-// Team renders the full team bundle for one teams/<name>/ directory: the
-// lead's own bundle plus one AgentTemplate per member (native subAgent
-// bindings, S2) and the union of the members' MCP servers, all under the
-// lead's identity.
+// Team renders the full team bundle for one teams/<name>/ directory (S2, S8): the lead (ModelConfig with
+// tokenPassthrough, Agent with one native subAgent binding per member, runtime, prompt) and one AgentTemplate per
+// member, compiled into the lead's runtime. A member keeps its own ModelConfig, prompt, tool allowlist, approval
+// flags and the member agent's own RemoteMCPServers (<member>-<server>) with their headersFrom credentials; the
+// lead holds no identity of its own, so no identity.yaml is rendered.
 func Team(in TeamInput, cfg Config) (Files, error) {
 	if err := in.Normalize(); err != nil {
 		return nil, err
@@ -242,44 +252,19 @@ func Team(in TeamInput, cfg Config) (Files, error) {
 	d.Cfg = cfg
 	d.PromptText = leadPrompt(in)
 
-	// Union of the members' MCP servers: one RemoteMCPServer + role mappings
-	// per distinct server, under the lead's identity. Each member keeps its
-	// own tool allowlist in its AgentTemplate bindings.
-	byName := map[string]int{}
-	for _, m := range in.Members {
-		for _, s := range m.MCPServers {
-			sd := resolveServer(s, in.Name, d.KName, cfg.MCPBaseURL)
-			if i, ok := byName[s.Name]; ok {
-				prev := d.Servers[i]
-				if prev.Role != sd.Role {
-					return nil, fmt.Errorf("member %q: MCP server %q has conflicting role %q (already %q); members must agree on the server role", m.Name, s.Name, sd.Role, prev.Role)
-				}
-				seen := map[string]bool{}
-				for _, tr := range prev.ToolRoles {
-					seen[tr.Role] = true
-				}
-				for _, tr := range sd.ToolRoles {
-					if !seen[tr.Role] {
-						d.Servers[i].ToolRoles = append(d.Servers[i].ToolRoles, tr)
-					}
-				}
-				continue
-			}
-			byName[s.Name] = len(d.Servers)
-			d.Servers = append(d.Servers, sd)
-		}
-	}
-
 	refs := make([]map[string]string, 0, len(in.Members))
 	for _, m := range in.Members {
 		md := memberData{
 			Name:         m.Name,
 			TemplateName: in.Name + "-" + m.Name,
 			Description:  m.Description,
-			Instructions: m.Instructions,
+			Instructions: memberPrompt(m.Instructions),
 		}
 		for _, s := range m.MCPServers {
-			md.Bindings = append(md.Bindings, bindings(in.Name+"-"+s.Name, s.Tools)...)
+			md.Bindings = append(md.Bindings, bindings(m.Name+"-"+s.Name, s.Tools)...)
+		}
+		if len(m.MCPServers) > 0 {
+			d.CredentialSecrets = append(d.CredentialSecrets, "kagent-"+m.Name+"-token")
 		}
 		d.Members = append(d.Members, md)
 		refs = append(refs, map[string]string{"namespace": cfg.Namespace, "name": m.Name})
@@ -289,26 +274,38 @@ func Team(in TeamInput, cfg Config) (Files, error) {
 		return nil, err
 	}
 	d.TeamMembersJSON = string(membersJSON)
-	d.AppFiles = []string{"identity.yaml", "runtime.yaml", "agent.yaml", "members.yaml", "credential-access.yaml", "prompt.configmap.yaml"}
+	d.AppFiles = []string{"runtime.yaml", "agent.yaml", "members.yaml", "prompt.configmap.yaml"}
+	if len(d.CredentialSecrets) > 0 {
+		d.AppFiles = []string{"runtime.yaml", "agent.yaml", "members.yaml", "credential-access.yaml", "prompt.configmap.yaml"}
+	}
 	return execute("team", d)
 }
 
+// leadPrompt is written for Kagent 1.0.2's handoff semantics (S8): the lead transfers the conversation to one
+// member, who answers the user directly and can transfer back; the lead never sees a member's result, so it cannot
+// run members in parallel or merge their answers.
 func leadPrompt(in TeamInput) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are the lead of the %s team. You do no work yourself: delegate every request to the member best suited for it, then combine the members' results into one answer.\n\nMembers:\n", in.Name)
+	fmt.Fprintf(&b, "You are the lead of the %s team. You do no work yourself: you route each request to the member best suited to it.\n\nMembers:\n", in.Name)
 	for _, m := range in.Members {
 		fmt.Fprintf(&b, "- %s: %s\n", m.Name, m.Description)
 	}
-	if in.Style == "sequential" {
-		b.WriteString("\nAsk members one at a time, in the order that fits the request, and build on each answer.\n")
-	} else {
-		b.WriteString("\nAsk members in parallel when their parts are independent, then combine their findings.\n")
-	}
+	b.WriteString("\nHow you work:\n")
+	b.WriteString("- Hand the conversation over with transfer_to_agent, naming the one member whose description fits the request. The member answers the user directly; do not repeat or rewrite its answer.\n")
+	b.WriteString("- When a member hands the conversation back to you, decide whether the request is done. If part of it is left for another member, transfer to that member next; otherwise confirm briefly that the request is complete.\n")
+	b.WriteString("- You cannot ask several members at once or combine their answers. If a request spans several members, take the parts one after the other, and say which part you are handing over.\n")
+	b.WriteString("- If no member fits, say so and ask the user to rephrase; do not answer from your own knowledge.\n")
 	b.WriteString("Some member tools require human approval. When a tool call pauses for approval, wait for the decision; if it is rejected, report that to the user and do not retry the same call.\n")
 	if strings.TrimSpace(in.Instructions) != "" {
 		b.WriteString("\n" + strings.TrimRight(in.Instructions, "\n") + "\n")
 	}
 	return b.String()
+}
+
+// memberPrompt appends the handoff rule to a member's own instructions: it answers the user itself, and gives the
+// conversation back to the lead when the request is not (only) its own.
+func memberPrompt(instructions string) string {
+	return strings.TrimRight(instructions, "\n") + "\n\nYou are a member of a team. Answer the user directly with your own tools. When the request is outside your area, or once your part is done and another member's part remains, transfer back to the team lead (transfer_to_agent) with one line on what is left.\n"
 }
 
 // Write writes files under dir, creating parent directories. Existing files

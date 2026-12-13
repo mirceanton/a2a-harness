@@ -130,6 +130,9 @@ func (s *stubKagent) serve(w http.ResponseWriter, r *http.Request) {
 		if s.reject != 0 {
 			status := s.reject
 			s.mu.Unlock()
+			if status == http.StatusTooManyRequests {
+				w.Header().Set("X-RateLimit-Remaining", "0") // the limiter's denial: allowance spent, no body
+			}
 			w.WriteHeader(status)
 			return
 		}

@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"net/http"
 	"net/url"
@@ -135,15 +136,21 @@ func (rt *roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
-		// The SDK folds every non-200 into one generic error; keep the status so budget errors are detectable.
+		// The SDK folds every non-200 into one generic error; keep the status, headers and the start of the body so a
+		// budget refusal can be told from a provider's throttling (IsBudgetLimit).
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		_ = resp.Body.Close()
-		return nil, &StatusError{Status: resp.StatusCode}
+		return nil, &StatusError{Status: resp.StatusCode, Header: resp.Header.Clone(), Body: string(body)}
 	}
 	return resp, nil
 }
 
 // StatusError is a gateway refusal the SDK cannot express (currently only 429).
-type StatusError struct{ Status int }
+type StatusError struct {
+	Status int
+	Header http.Header
+	Body   string // the first 4 KiB
+}
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("gateway answered %d %s", e.Status, http.StatusText(e.Status))

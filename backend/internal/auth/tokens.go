@@ -2,11 +2,9 @@ package auth
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -30,7 +28,7 @@ func (p *UserTokenProvider) setState(state *serverState) {
 }
 
 // TokenForUser returns an access token from the user's latest usable session,
-// refreshing it when it expires within 60 seconds.
+// refreshing it when less than Settings.MinTokenRemaining of validity is left, so a long turn does not outlive it.
 func (p *UserTokenProvider) TokenForUser(ctx context.Context, userID uuid.UUID) (string, error) {
 	p.mu.RLock()
 	state := p.state
@@ -45,20 +43,16 @@ func (p *UserTokenProvider) TokenForUser(ctx context.Context, userID uuid.UUID) 
 		}
 		return "", fmt.Errorf("load latest user session: %w", err)
 	}
-	if time.Until(session.Tokens.Expiry) < 60*time.Second {
-		value, refreshErr, _ := state.refresh.Do(hex.EncodeToString(session.IDHash), func() (any, error) {
-			hash, hashErr := hashArray(session.IDHash)
-			if hashErr != nil {
-				return nil, hashErr
-			}
-			return state.refreshSession(ctx, hash, session)
-		})
-		if refreshErr != nil {
-			_ = state.store.Delete(ctx, session.IDHash)
-			return "", ErrNoSession
-		}
-		session = value.(Session)
+	hash, err := hashArray(session.IDHash)
+	if err != nil {
+		return "", err
 	}
+	fresh, err := state.freshSession(ctx, hash, session)
+	if err != nil {
+		_ = state.store.Delete(ctx, hash[:])
+		return "", ErrNoSession
+	}
+	session = fresh
 	if session.Tokens.AccessToken == "" {
 		return "", ErrNoSession
 	}
