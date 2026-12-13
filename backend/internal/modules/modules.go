@@ -124,13 +124,29 @@ func All() []app.Module {
 		settings.WithModels(func(ctx context.Context) []*harnessv1.Model { return genericChat.Models(ctx) }),
 		settings.WithConnected(notifications.Service.Connected),
 	)
+	// Access (T32) evaluates the AgentGateway policies for the signed-in user's roles; the profile handler
+	// delegates ListAccess to it.
+	accessService := access.NewLazy(slog.Default(), accessIdentity, func() access.AgentLister {
+		if c := catalogModule.Catalog(); c != nil {
+			return catalogAgents{c}
+		}
+		return nil
+	})
 	return []app.Module{
-		auth.NewModuleWithNotifications(userTokens, notifications.Service, auth.WithSettings(func() auth.SettingsService {
-			if s := settingsModule.Service(); s != nil {
-				return s
-			}
-			return nil
-		})),
+		auth.NewModuleWithNotifications(userTokens, notifications.Service,
+			auth.WithSettings(func() auth.SettingsService {
+				if s := settingsModule.Service(); s != nil {
+					return s
+				}
+				return nil
+			}),
+			auth.WithAccess(func() auth.AccessService {
+				if s := accessService.Service(); s != nil {
+					return s
+				}
+				return nil
+			}),
+		),
 		branding.Module{},
 		notifications,
 		settingsModule,
@@ -220,4 +236,28 @@ func credentialIdentity(ctx context.Context) (uuid.UUID, error) {
 		return uuid.Nil, errors.New("no authenticated user")
 	}
 	return uuid.Parse(user.ID)
+}
+
+// accessIdentity gives the Access service the signed-in user's roles.
+func accessIdentity(ctx context.Context) ([]string, bool) {
+	user, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, false
+	}
+	return user.Roles, true
+}
+
+// catalogAgents adapts the agent catalog to the Access service's AgentLister.
+type catalogAgents struct{ catalog *catalog.Catalog }
+
+func (c catalogAgents) ListAgents(ctx context.Context) ([]access.CatalogAgent, error) {
+	entries, err := c.catalog.List(ctx, nil) // no card fetches: Access only needs names and kinds
+	if err != nil {
+		return nil, err
+	}
+	out := make([]access.CatalogAgent, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, access.CatalogAgent{Namespace: e.Ref.Namespace, Name: e.Name, Info: e.Proto()})
+	}
+	return out, nil
 }

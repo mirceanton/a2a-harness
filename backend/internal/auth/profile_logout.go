@@ -26,6 +26,7 @@ type profileHandler struct {
 	notifications NotificationTester
 	usageReport   *usage.Service
 	settings      func() SettingsService
+	access        func() AccessService
 }
 
 func (h profileHandler) GetProfile(ctx context.Context, _ *connect.Request[harnessv1.GetProfileRequest]) (*connect.Response[harnessv1.GetProfileResponse], error) {
@@ -54,6 +55,30 @@ type NotificationTester interface {
 type SettingsService interface {
 	Get(context.Context, uuid.UUID) (*harnessv1.Settings, error)
 	Update(context.Context, uuid.UUID, *harnessv1.Settings) (*harnessv1.Settings, error)
+}
+
+// AccessService computes the Access tab (the access module); the handler resolves it per call because the
+// cluster connection is built lazily.
+type AccessService interface {
+	ListAccess(context.Context, *harnessv1.ListAccessRequest) (*harnessv1.ListAccessResponse, error)
+}
+
+func (h profileHandler) ListAccess(ctx context.Context, req *connect.Request[harnessv1.ListAccessRequest]) (*connect.Response[harnessv1.ListAccessResponse], error) {
+	if _, ok := FromContext(ctx); !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+	}
+	var svc AccessService
+	if h.access != nil {
+		svc = h.access()
+	}
+	if svc == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("access information is unavailable"))
+	}
+	resp, err := svc.ListAccess(ctx, req.Msg)
+	if err != nil {
+		return nil, internalUnlessConnect(err)
+	}
+	return connect.NewResponse(resp), nil
 }
 
 func (h profileHandler) settingsFor(ctx context.Context) (SettingsService, uuid.UUID, error) {
@@ -103,7 +128,7 @@ func internalUnlessConnect(err error) error {
 	if errors.As(err, &ce) {
 		return ce
 	}
-	return connect.NewError(connect.CodeInternal, errors.New("settings request failed"))
+	return connect.NewError(connect.CodeInternal, errors.New("request failed"))
 }
 
 func (h profileHandler) TestNotification(ctx context.Context, req *connect.Request[harnessv1.TestNotificationRequest]) (*connect.Response[harnessv1.TestNotificationResponse], error) {
