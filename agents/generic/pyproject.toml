@@ -30,7 +30,7 @@ kagent-proto = { git = "https://github.com/kagent-dev/kagent", tag = "v1.0.1", s
 
 [dependency-groups]
 dev = [
-    "pytest>=8.4,<9",
+    "pytest>=9,<10",
     "pytest-asyncio>=1.0,<2",
     "ruff>=0.14,<1",
     "uvicorn>=0.34",
