@@ -125,6 +125,25 @@
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
+  /* Phone (mockup PhoneHome): headline centred in the free space, composer pinned to the bottom. */
+  @media (max-width: 639.98px) {
+    .home {
+      padding: var(--space-3);
+      padding-bottom: calc(var(--space-3) + var(--safe-bottom));
+      align-items: stretch;
+    }
+    .home-content {
+      margin-bottom: 0;
+      gap: var(--space-3);
+      justify-content: flex-end;
+    }
+    h1 {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
   h1 {
     margin: 0;
     text-align: center;

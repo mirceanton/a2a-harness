@@ -1,8 +1,10 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { afterNavigate } from "$app/navigation";
   import Icon from "./Icon.svelte";
   import Sidebar from "./Sidebar.svelte";
+  import { focusTrap } from "./focus-trap";
+  import { trackKeyboard } from "./viewport";
   import { pageTitle } from "./nav";
 
   interface Props {
@@ -20,6 +22,25 @@
   const title = $derived(pageTitle(pathname, appName));
 
   afterNavigate(() => (open = false));
+
+  let drawerEl = $state<HTMLElement>();
+  onMount(() => trackKeyboard());
+  // Modal while open: Tab cycles inside the drawer, focus returns to the menu button on close.
+  $effect(() => {
+    if (!open || !drawerEl) return;
+    let release: (() => void) | undefined;
+    // Captured now, not a frame later, so a fast backdrop tap still restores focus correctly.
+    const opener = document.activeElement;
+    // Wait a frame: the drawer is still visibility:hidden when this effect first runs.
+    const frame = requestAnimationFrame(() => {
+      release = focusTrap(drawerEl!, opener);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (release) release();
+      else if (opener instanceof HTMLElement) opener.focus();
+    };
+  });
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && (open = false)} />
@@ -49,13 +70,19 @@
 
   {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="scrim" onclick={() => (open = false)}></div>
+    <div
+      class="scrim"
+      data-testid="drawer-backdrop"
+      onclick={() => (open = false)}
+    ></div>
   {/if}
   <div
     class="drawer"
     class:open
     role="dialog"
+    aria-modal="true"
     aria-label="Menu"
+    bind:this={drawerEl}
     aria-hidden={!open}
     inert={!open}
   >
@@ -75,6 +102,7 @@
     display: flex;
     height: 100vh;
     height: 100dvh;
+    height: var(--app-height, 100dvh);
     overflow: hidden;
   }
   .dock {
@@ -93,12 +121,18 @@
     min-height: 0;
     overflow-y: auto;
     position: relative;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    overscroll-behavior: contain;
   }
   .topbar {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     padding: var(--space-2);
+    padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+    padding-left: calc(var(--space-2) + env(safe-area-inset-left));
+    padding-right: calc(var(--space-2) + env(safe-area-inset-right));
     border-bottom: 1px solid var(--color-surface-active);
     flex-shrink: 0;
   }
@@ -133,14 +167,22 @@
     z-index: 50;
     transform: translateX(-100%);
     visibility: hidden;
+    /* Hide after the slide-out finishes; show immediately on open so focus can move in. */
     transition:
       transform 0.2s ease,
-      visibility 0.2s;
+      visibility 0s linear 0.2s;
     box-shadow: var(--shadow-modal);
+    /* Clear the notch and home indicator when installed (viewport-fit=cover). */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    background: var(--color-surface);
+    overscroll-behavior: contain;
   }
   .drawer.open {
     transform: none;
     visibility: visible;
+    transition-delay: 0s;
   }
 
   @media (min-width: 1024px) {

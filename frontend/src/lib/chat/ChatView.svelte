@@ -697,6 +697,11 @@
     .column {
       padding: var(--space-4);
     }
+    /* Composer stays pinned at the bottom of the flex column (the shell tracks the visible
+       viewport, so it rides above the keyboard); clear the home indicator when it is showing. */
+    .dock .column {
+      padding-bottom: calc(var(--space-3) + var(--safe-bottom));
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .dots i {
