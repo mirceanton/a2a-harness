@@ -239,11 +239,11 @@ Off unless `HARNESS_CLICKHOUSE_URL` is set (the Profile's Usage tab then says so
 
 ### 3.10 Notifications
 
-Details in [section 12](#12-notifications). Set them on **both** api and worker: the api reports which channels exist and stores subscriptions, the worker delivers. A channel with its variables unset is shown to users as unavailable.
+Details in [section 12](#12-notifications). Set them on **both** api and worker: the api reports which channels exist, stores subscriptions and sends test notifications; the worker handles queued delivery. A channel without its enabling settings is shown as unavailable. Every variable in this table supports `_FILE`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `HARNESS_NTFY_URL` | unset | ntfy base URL. An empty URL does not prevent startup; an attempted publish fails until a valid URL is configured. |
+| `HARNESS_NTFY_URL` | unset = ntfy off | ntfy base URL. |
 | `HARNESS_NTFY_TOPIC` | | Default topic when a user has not chosen one. |
 | `HARNESS_NTFY_TOKEN` | | Bearer token for the ntfy server. |
 | `HARNESS_NTFY_USERNAME`, `HARNESS_NTFY_PASSWORD` | | Basic auth, used when no token is set. |
@@ -252,11 +252,11 @@ Details in [section 12](#12-notifications). Set them on **both** api and worker:
 | `HARNESS_PUSHOVER_DEFAULT_FOR_ALL` | `false` | `true` lets users without their own key fall back to the default key. Otherwise only admins do. |
 | `HARNESS_SMTP_HOST` | unset = email off | SMTP server hostname. Email needs both host and from. |
 | `HARNESS_SMTP_FROM` | unset = email off | Envelope sender and From mailbox (a plain address, validated at start). |
-| `HARNESS_SMTP_TLS_MODE` | `starttls` | `starttls` (the upgrade is required, delivery fails if the server does not offer it), `implicit` (TLS from connect) or `none` (trusted relay, no authentication). |
-| `HARNESS_SMTP_PORT` | `587` / `465` / `25` for the three modes | |
+| `HARNESS_SMTP_TLS_MODE` | `starttls` | Optional: `starttls` (required upgrade), `implicit` (TLS from connect) or `none` (trusted relay, no authentication). |
+| `HARNESS_SMTP_PORT` | `587` / `465` / `25` for the three modes | Optional override, `1`–`65535`. |
 | `HARNESS_SMTP_USERNAME`, `HARNESS_SMTP_PASSWORD` | unset = no auth | SMTP PLAIN authentication; set both or neither. Refused with `none`. |
-| `HARNESS_VAPID_PUBLIC_KEY`, `HARNESS_VAPID_PRIVATE_KEY` | unset = Web Push off | URL-safe base64 P-256 key pair; the pair is checked at start. |
-| `HARNESS_VAPID_SUBJECT` | | **Required once the keys are set** (startup fails without it): a `mailto:` address or an https URL, the operator contact sent to push services. |
+| `HARNESS_VAPID_PUBLIC_KEY`, `HARNESS_VAPID_PRIVATE_KEY` | unset = Web Push off | Both needed to enable Web Push. The matching P-256 pair must be unpadded URL-safe base64 and is checked at startup. |
+| `HARNESS_VAPID_SUBJECT` | unset | **Required once both keys are set** (startup fails without it): a `mailto:` address or an HTTPS URL, the operator contact sent to push services. |
 
 ### 3.11 The YAML config file
 
@@ -458,7 +458,7 @@ controllers:
           # --- tracing (3.13): remove both to switch off ---
           OTEL_EXPORTER_OTLP_ENDPOINT: http://telemetry-collector.monitoring.svc:4318
           OTEL_SERVICE_NAME: harness-api       # exactly this: the usage views match it
-          # --- notifications (3.10): add HARNESS_NTFY_* / HARNESS_PUSHOVER_*_FILE as needed ---
+          # --- notifications (3.10): add the same settings on api and worker ---
         ports:
           - { name: hook, containerPort: 8082, protocol: TCP }     # credential hook, not on the public Service
         probes:
@@ -658,7 +658,7 @@ CNPG then creates the Secret `harness-postgres-app` with key `uri` (the DSN) tha
 
 - Ingress to the api and frontend on 8080 **only from your ingress gateway** pods. Kagent push callbacks and webhooks arrive through that same public hostname, so the one rule covers them.
 - Ingress to the api on **8082** only from the AgentGateway data-plane pods (the credential hook). It is protected twice: this policy and the shared secret.
-- Egress, if restricted: Postgres, Keycloak, `a2a-gw` (and the Kubernetes API from the api and worker), your S3 endpoint and the OTLP collector from the api, `api.github.com` from api and worker (GitHub App), the connected apps' provider hosts (for example `github.com` and `api.github.com` for GitHub OAuth and Test) from the api and worker, ClickHouse from the api, ntfy, Pushover, your SMTP server and the browsers' push services (12.4) from api and worker.
+- Egress, if restricted: Postgres, Keycloak, `a2a-gw` (and the Kubernetes API from the api and worker), your S3 endpoint from the api and the OTLP collector from api and worker, `api.github.com` from api and worker (GitHub App), the connected apps' provider hosts (for example `github.com` and `api.github.com` for GitHub OAuth and Test) from the api and worker, ClickHouse from the api, and ntfy, Pushover, your SMTP server (its configured port) and the [browser push services](#124-web-push) (port 443) from api and worker. The push-service hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`.
 
 **Traffic policy on the route.** `/api` carries long-lived streams (Connect server streaming). Nothing in the path may buffer responses, compress them, or time them out sooner than your longest silent tool call. The backend sends `X-Accel-Buffering: no` on every `/api/` response. On Envoy Gateway also set, for the harness route, a `BackendTrafficPolicy` with `timeout.http.requestTimeout: 0s` and `streamIdleTimeout: 0s`, and leave compression off. Other ingresses need the equivalent (for nginx-ingress, `proxy-buffering: off` and long `proxy-read-timeout`).
 
@@ -1318,37 +1318,38 @@ Run or use an ntfy server; create a private topic and subscribe the owner's devi
 
 ### 12.2 Pushover
 
-Create a Pushover application. Set `HARNESS_PUSHOVER_TOKEN` (enables the channel) and `HARNESS_PUSHOVER_USER_KEY` (the owner's key). Key resolution per user: the user's own Pushover key (in their notification settings) wins; otherwise the default key is used only for admins, or for everyone if `HARNESS_PUSHOVER_DEFAULT_FOR_ALL=true`. In a multi-user setup, leave that off so other users' events never reach the owner's phone. Approvals and failed runs use high priority; emergency priority is never used. Messages link to the chat or approval and carry no secrets in URLs. 4xx replies are not retried, 5xx, 429 and network errors are.
-
-When no event matrix is configured, approvals and failed runs notify through every channel that has a destination for the user; other events need explicit routes.
+Create a Pushover application and set `HARNESS_PUSHOVER_TOKEN` (or `HARNESS_PUSHOVER_TOKEN_FILE`) to enable the channel. Optionally set `HARNESS_PUSHOVER_USER_KEY` (the owner's key). Key resolution per user: the user's own Pushover key (in their notification settings) wins; otherwise the default key is used only for admins, or for everyone if `HARNESS_PUSHOVER_DEFAULT_FOR_ALL=true`. In a multi-user setup, leave that off so other users' events never reach the owner's phone. Approvals and failed runs use high priority; emergency priority is never used. Messages link to the chat or approval and carry no secrets in URLs. The worker retries 429, 5xx and network errors; other 4xx replies are permanent.
 
 ### 12.3 Email (SMTP)
 
 Set `HARNESS_SMTP_HOST` and `HARNESS_SMTP_FROM`; the rest is optional ([3.10](#310-notifications)). Choose the TLS mode deliberately:
 
-- `starttls` (default, port 587): the connection is upgraded before anything else and delivery **fails** if the server does not offer STARTTLS. The certificate is validated (TLS 1.2 or later).
+- `starttls` (default, port 587): after the SMTP greeting, the connection is upgraded before authentication or sending mail. Delivery **fails** if the server does not offer STARTTLS. The certificate is validated (TLS 1.2 or later).
 - `implicit` (port 465): TLS from the first byte, same validation.
 - `none` (port 25): plaintext, for a trusted in-cluster relay only. Authentication is refused in this mode, so credentials are never sent in clear.
 
-Credentials: `HARNESS_SMTP_USERNAME` and `HARNESS_SMTP_PASSWORD` (use `HARNESS_SMTP_PASSWORD_FILE` with a mounted Secret). Users get notifications at their sign-in address from Keycloak unless they set another address in **Profile → Settings → Notifications**; email must be enabled per user and routed per event there. A failed delivery is retried by the worker only for temporary failures (4xx replies, network errors); permanent rejections (5xx, an invalid address, no STARTTLS) are not. Error replies from the mail server are reduced to a stage and a code in logs, since they can contain addresses.
+Credentials: `HARNESS_SMTP_USERNAME` and `HARNESS_SMTP_PASSWORD` (use `HARNESS_SMTP_PASSWORD_FILE` with a mounted Secret). Users get notifications at their sign-in address from Keycloak unless they set another address in **Profile → Settings → Notifications**. Each user must enable email; delivery follows the event routing defaults above until they save a matrix. A failed delivery is retried by the worker only for temporary failures (4xx replies, network errors); permanent rejections (5xx, an invalid address, no STARTTLS) are not. Error replies from the mail server are reduced to a stage and a code in logs, since they can contain addresses.
 
-Email carries the notification text (including run results), unlike Web Push. Treat the mailbox as the trust boundary, and remember a user can aim their own notifications, including the Test button, at any address, so keep the sending account's rate limits and the relay's recipient restrictions in mind.
+Email carries the notification text (including run results) and a link back to Harness. Users can point their own notifications, including the Test button, at any mailbox address without verifying it. Harness has no per-user email rate limit; apply recipient restrictions and sending limits at the relay if needed.
 
 ### 12.4 Web Push
 
 Browsers receive notifications through their own push service; the backend authenticates to it with a VAPID key pair.
 
-**Generate the key pair once per deployment**, on a workstation, so nothing secret reaches shared logs or shell history (the command writes to files, never to the terminal):
+**Generate the key pair once per deployment**, on a workstation with Node.js, `npx` and `jq`. This writes the keys only to files in a private temporary directory and creates the Secret without printing its contents:
 
 ```sh
-( umask 077
-  npx --yes web-push@3.6.7 generate-vapid-keys --json > vapid.json
-  jq -r .publicKey  vapid.json > vapid-public.key
-  jq -r .privateKey vapid.json > vapid-private.key )
-# create the Secret from the files, then delete them:
-kubectl -n harness create secret generic harness-vapid \
-  --from-file=public-key=vapid-public.key --from-file=private-key=vapid-private.key
-shred -u vapid.json vapid-private.key 2>/dev/null || rm -P vapid.json vapid-private.key   # keep the public key, it is not secret
+(
+  set -eu
+  umask 077
+  dir=$(mktemp -d)
+  trap 'rm -f "$dir/vapid.json" "$dir/public-key" "$dir/private-key"; rmdir "$dir"' EXIT
+  npx --yes web-push@3.6.7 generate-vapid-keys --json > "$dir/vapid.json"
+  jq -er .publicKey "$dir/vapid.json" > "$dir/public-key"
+  jq -er .privateKey "$dir/vapid.json" > "$dir/private-key"
+  kubectl -n harness create secret generic harness-vapid \
+    --from-file="public-key=$dir/public-key" --from-file="private-key=$dir/private-key"
+)
 ```
 
 Mount that Secret on **api and worker** and set:
@@ -1361,7 +1362,7 @@ HARNESS_VAPID_SUBJECT: mailto:ops@example.com        # or an https URL; required
 
 | Variable | Required | Notes |
 | --- | --- | --- |
-| `HARNESS_VAPID_PUBLIC_KEY` | with the private key | URL-safe base64; served to browsers to subscribe. |
+| `HARNESS_VAPID_PUBLIC_KEY` | with the private key | Unpadded URL-safe base64; served to browsers to subscribe. |
 | `HARNESS_VAPID_PRIVATE_KEY` | with the public key | Never logged or returned. Startup fails if the two are not a matching P-256 pair. |
 | `HARNESS_VAPID_SUBJECT` | yes, once keys are set | `mailto:` mailbox or an https URL. |
 
@@ -1373,9 +1374,9 @@ All three accept `_FILE`. Keep the pair across restarts and upgrades: **if it ch
 - The api and worker must reach the browsers' push services over https. Only these hosts are accepted for a subscription (anything else is rejected, so a user cannot make the server call an internal address): `fcm.googleapis.com` (Chrome, Edge, Android), `updates.push.services.mozilla.com` (Firefox), `*.push.apple.com` (Safari, iOS) and `*.notify.windows.com`. Allow outbound 443 to them if egress is restricted. Redirects are not followed.
 - **iOS and iPadOS:** Web Push works only after the app is added to the Home Screen and opened from there (Safari: Share, then Add to Home Screen). Settings shows this hint in Safari when the app is not installed. This is the PWA from the same image; there is nothing to configure.
 
-**What users do.** In Settings, enable Web Push, then choose **Subscribe this device** in each browser that should receive notifications (and grant the browser permission); **Unsubscribe this device** removes the server record and the local subscription. The **Test** button sends one to every subscribed device. A subscription belongs to one account; a browser subscribed by one user cannot be registered by another until the first unsubscribes. Signing out does **not** unsubscribe a browser, so on shared computers users should unsubscribe first.
+**What users do.** In Settings, enable Web Push, then choose **Subscribe this device** in each browser that should receive notifications (and grant the browser permission); **Unsubscribe this device** removes the current account's server record and the local subscription. The **Test** button sends one to every subscribed device. A subscription endpoint belongs to one account; subscribing from another account replaces the local subscription. Signing out does **not** unsubscribe a browser, so on shared computers users should unsubscribe before signing out.
 
-**What a push contains.** An encrypted payload with a generic title ("Approval needed", "Run failed", ...), a relative path (`/inbox`, `/chat/<id>`) and, for a pending tool approval only, the approval id. No chat text, tool arguments or credentials. The service worker accepts only those path shapes, so a crafted payload cannot navigate elsewhere.
+**What a push contains.** An encrypted payload with a generic title ("Approval needed", "Run failed", ...), a relative path (`/inbox` or `/chat/<id>`; `/profile/settings` for a test) and, for a pending tool approval only, the approval id. No chat text, tool arguments or credentials. The service worker accepts only those path shapes, so a crafted payload cannot navigate elsewhere.
 
 **Approve and Reject actions.** On browsers that show notification actions, they call the existing Inbox RPCs with the browser's same-origin session cookie, passing the normal CSRF check (same-origin fetch metadata) and the owner, pending and expiry checks; nothing is weakened for the service worker. The click also opens or focuses the chat. If the session has expired, the decision is not made and the user lands on the chat or Inbox, where signing in lets them decide. Question prompts (`ask_user`) get no actions. Delivery: temporary push-service failures (429, 5xx, network) are retried by the worker and skip devices already delivered; `404` and `410` remove the device.
 
