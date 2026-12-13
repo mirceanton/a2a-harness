@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { applyBranding } from "$lib/config";
   import AppShell from "$lib/layout/AppShell.svelte";
+  import PwaStatus from "$lib/pwa/PwaStatus.svelte";
   import {
     inboxCount,
     refreshInboxCount,
@@ -12,12 +13,23 @@
   let { data, children } = $props();
 
   onMount(() => {
-    applyBranding(data.config);
-    if (!data.redirecting) void refreshInboxCount();
+    if (data.profile) {
+      applyBranding(data.config);
+      void refreshInboxCount();
+    }
   });
 </script>
 
-{#if !data.redirecting && data.profile}
+{#if data.offline}
+  <main class="offline">
+    <h1>You’re offline</h1>
+    <p>Reconnect to load your chats and start a new one.</p>
+    <button type="button" onclick={() => window.location.reload()}>
+      Retry
+    </button>
+  </main>
+{:else if !data.redirecting && data.profile}
+  <PwaStatus />
   <AppShell
     appName={data.config.appName}
     iconUrl={data.config.iconUrl}
@@ -28,3 +40,17 @@
     {@render children()}
   </AppShell>
 {/if}
+
+<style>
+  .offline {
+    margin: var(--space-6) auto;
+    max-width: 32rem;
+    padding: var(--space-6);
+  }
+  button {
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-md);
+  }
+</style>

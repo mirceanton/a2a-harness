@@ -157,9 +157,6 @@ func (h *Handler) handleManifest(w http.ResponseWriter, r *http.Request) {
 				"title": "title",
 				"text":  "text",
 				"url":   "url",
-				"files": []map[string]any{
-					{"name": "files", "accept": []string{"*/*"}},
-				},
 			},
 		},
 	}

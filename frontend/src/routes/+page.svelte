@@ -9,16 +9,25 @@
     TargetSchema,
     type Target,
   } from "$lib/gen/harness/v1/common_pb";
-  import { goto } from "$app/navigation";
+  import { goto, replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import { ConnectError } from "@connectrpc/connect";
   import { history } from "$lib/chat/history.svelte";
   import { messageParts } from "$lib/chat/attachments";
+  import { SHARE_PREFIX, takeSharedDraft } from "$lib/pwa/share";
 
   let firstName = $state("");
+  let sharedDraft = $state("");
   /** Agents page "Chat" links land here with ?agent=<name>; preselect it. */
   let initialTarget: Target | undefined = $state();
   onMount(async () => {
+    sharedDraft = takeSharedDraft(window.location.hash);
+    if (window.location.hash.startsWith(SHARE_PREFIX)) {
+      replaceState(
+        window.location.pathname + window.location.search,
+        page.state,
+      );
+    }
     const profile = await clients.profile.getProfile({});
     firstName = profile.displayName.split(" ")[0];
     const wanted = page.url?.searchParams.get("agent");
@@ -83,6 +92,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <Composer
       mode="new"
+      initialText={sharedDraft}
       target={initialTarget}
       attachmentsAvailable={page.data.config?.features?.attachments ?? false}
       {onsubmit}

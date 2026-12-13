@@ -1,3 +1,4 @@
+import { ConnectError } from "@connectrpc/connect";
 import { MOCK_API, clients } from "$lib/api/clients";
 import { redirectIfUnauthenticated } from "$lib/auth/guard";
 import { DEFAULT_CONFIG, loadConfig } from "$lib/config";
@@ -19,6 +20,14 @@ export const prerender = false;
  * (see lib/auth/guard.ts for the contract) and the shell stays blank meanwhile.
  */
 export const load: LayoutLoad = async ({ fetch, url }) => {
+  if (!navigator.onLine)
+    return {
+      config: DEFAULT_CONFIG,
+      profile: null,
+      redirecting: false,
+      offline: true,
+    };
+
   const config = MOCK_API
     ? {
         ...DEFAULT_CONFIG,
@@ -31,6 +40,10 @@ export const load: LayoutLoad = async ({ fetch, url }) => {
     const profile = await clients.profile.getProfile({});
     return { config, profile, redirecting: false };
   } catch (err) {
+    // A failing root load can bypass the Svelte layout altogether. Render the
+    // offline shell explicitly rather than showing the generic error page.
+    if (!navigator.onLine || ConnectError.from(err).cause instanceof TypeError)
+      return { config, profile: null, redirecting: false, offline: true };
     if (redirectIfUnauthenticated(err, url))
       return { config, profile: null, redirecting: true };
     throw err;
