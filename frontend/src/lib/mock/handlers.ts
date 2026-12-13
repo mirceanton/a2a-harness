@@ -18,11 +18,13 @@ import { ConfigService } from "../gen/harness/v1/config_pb";
 import { ConnectedAppService } from "../gen/harness/v1/connected_app_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
+import { ShareService } from "../gen/harness/v1/share_pb";
 import { FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
 import { mockAgents } from "./agents";
 import { mockApprovals, mockGet, mockDecide } from "./approvals";
 import { mockAttachment } from "./attachments";
 import { mockConnectedApps } from "./connected-apps";
+import { mockShares } from "./shares";
 
 let created = 0;
 
@@ -50,6 +52,7 @@ export function createMockTransport(): Transport {
   return createRouterTransport(({ service }) => {
     service(AutomationService, mockAutomation);
     service(ConnectedAppService, mockConnectedApps);
+    service(ShareService, mockShares());
     service(ConfigService, {
       getConfig: () => ({
         appName: "harness",

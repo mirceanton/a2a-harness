@@ -279,6 +279,63 @@ func (q *Queries) ListDueApprovals(ctx context.Context, arg ListDueApprovalsPara
 	return items, nil
 }
 
+const listThreadApprovals = `-- name: ListThreadApprovals :many
+SELECT a.id, a.task_id, a.owner_id, a.requesting_agent, a.title, a.description, a.diff, a.state, a.expires_at, a.created_at, a.decided_at, a.kind, a.fingerprint, a.request_id, a.tools, a.questions, a.member_agent, a.decision_reason, k.a2a_task_id FROM approvals a JOIN tasks k ON k.id=a.task_id
+WHERE k.thread_id=$1 AND a.owner_id=$2 AND ($3::bool OR a.state<>'PENDING')
+ORDER BY a.created_at,a.id
+`
+
+type ListThreadApprovalsParams struct {
+	ThreadID       pgtype.UUID `json:"thread_id"`
+	OwnerID        pgtype.UUID `json:"owner_id"`
+	IncludePending bool        `json:"include_pending"`
+}
+
+type ListThreadApprovalsRow struct {
+	Approval  Approval `json:"approval"`
+	A2aTaskID string   `json:"a2a_task_id"`
+}
+
+func (q *Queries) ListThreadApprovals(ctx context.Context, arg ListThreadApprovalsParams) ([]ListThreadApprovalsRow, error) {
+	rows, err := q.db.Query(ctx, listThreadApprovals, arg.ThreadID, arg.OwnerID, arg.IncludePending)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListThreadApprovalsRow
+	for rows.Next() {
+		var i ListThreadApprovalsRow
+		if err := rows.Scan(
+			&i.Approval.ID,
+			&i.Approval.TaskID,
+			&i.Approval.OwnerID,
+			&i.Approval.RequestingAgent,
+			&i.Approval.Title,
+			&i.Approval.Description,
+			&i.Approval.Diff,
+			&i.Approval.State,
+			&i.Approval.ExpiresAt,
+			&i.Approval.CreatedAt,
+			&i.Approval.DecidedAt,
+			&i.Approval.Kind,
+			&i.Approval.Fingerprint,
+			&i.Approval.RequestID,
+			&i.Approval.Tools,
+			&i.Approval.Questions,
+			&i.Approval.MemberAgent,
+			&i.Approval.DecisionReason,
+			&i.A2aTaskID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const resolvePendingApprovalsForTask = `-- name: ResolvePendingApprovalsForTask :many
 UPDATE approvals SET state=$1,decided_at=now(),decision_reason=$2
 FROM tasks k WHERE k.id=approvals.task_id AND k.a2a_task_id=$3 AND k.owner_id=approvals.owner_id AND approvals.state='PENDING'

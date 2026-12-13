@@ -1,5 +1,8 @@
 <script lang="ts">
-  import PagePlaceholder from "$lib/layout/PagePlaceholder.svelte";
+  import { page } from "$app/state";
+  import SharedChat from "./SharedChat.svelte";
 </script>
 
-<PagePlaceholder title="Shared chat" subtitle="" />
+{#key page.params.id}
+  <SharedChat shareId={page.params.id ?? ""} />
+{/key}

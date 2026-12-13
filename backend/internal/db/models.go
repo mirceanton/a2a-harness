@@ -193,6 +193,11 @@ type Share struct {
 	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
 }
 
+type ShareAttachment struct {
+	ShareID      pgtype.UUID `json:"share_id"`
+	AttachmentID pgtype.UUID `json:"attachment_id"`
+}
+
 type Task struct {
 	ID              pgtype.UUID        `json:"id"`
 	OwnerID         pgtype.UUID        `json:"owner_id"`

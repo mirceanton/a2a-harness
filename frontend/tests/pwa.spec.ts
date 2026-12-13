@@ -31,7 +31,34 @@ test("the active worker precaches only the app shell and never serves API respon
   expect((await onlineResponse).fromServiceWorker()).toBe(false);
   await context.unroute(api);
 
+  const shareAPI = "/api/harness.v1.ShareService/GetSharedView";
+  await context.route(`**${shareAPI}`, (route) =>
+    route.fulfill({ json: { chat: { title: "Online snapshot" } } }),
+  );
+  const shareResponse = page.waitForResponse(`**${shareAPI}`);
+  expect(
+    await page.evaluate(async (path) => {
+      const response = await fetch(path, {
+        method: "POST",
+        body: '{"shareId":"offline-example"}',
+      });
+      return response.json();
+    }, shareAPI),
+  ).toEqual({ chat: { title: "Online snapshot" } });
+  expect((await shareResponse).fromServiceWorker()).toBe(false);
+  await context.unroute(`**${shareAPI}`);
+
   await context.setOffline(true);
+  expect(
+    await page.evaluate(
+      (path) =>
+        fetch(path, { method: "POST" }).then(
+          () => false,
+          () => true,
+        ),
+      shareAPI,
+    ),
+  ).toBe(true);
   await expect(
     page.getByRole("status").filter({ hasText: "You’re offline" }),
   ).toBeVisible();
@@ -64,6 +91,7 @@ test("the active worker precaches only the app shell and never serves API respon
     ),
   ).toEqual([]);
   await expect(page.goto("/api/auth/callback?code=example")).rejects.toThrow();
+  await expect(page.goto("/share/offline-example")).rejects.toThrow();
 });
 
 test("an Android-style share POST opens a prefilled new chat without caching the share", async ({

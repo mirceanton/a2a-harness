@@ -1,14 +1,37 @@
 package approvals
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
+	"github.com/mirceanton/a2a-harness/backend/internal/db"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+// ReadThreadSnapshot resolves approval states from the same transaction as the
+// chat, without exposing viewer-specific owner attributes.
+func ReadThreadSnapshot(ctx context.Context, q *db.Queries, owner, thread pgtype.UUID, includePending bool) ([]*harnessv1.Approval, error) {
+	rows, err := q.ListThreadApprovals(ctx, db.ListThreadApprovalsParams{
+		OwnerID: owner, ThreadID: thread, IncludePending: includePending,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*harnessv1.Approval, 0, len(rows))
+	for _, row := range rows {
+		a, err := toProto(record{Approval: row.Approval, thread: fromPG(thread), a2aTaskID: row.A2aTaskID})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
 
 var states = map[string]harnessv1.ApprovalState{
 	"PENDING":  harnessv1.ApprovalState_APPROVAL_STATE_PENDING,

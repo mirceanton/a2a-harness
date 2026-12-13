@@ -133,6 +133,13 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 		writeLookupError(w, err)
 		return
 	}
+	s.ServeDownload(w, r, att)
+}
+
+// ServeDownload streams an attachment already authorized by the caller.
+func (s *Service) ServeDownload(w http.ResponseWriter, r *http.Request, att db.Attachment) {
+	ctx := r.Context()
+	var err error
 	w.Header().Set("Cache-Control", "private, no-store")
 	switch {
 	case att.Expired:
