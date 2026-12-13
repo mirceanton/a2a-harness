@@ -580,14 +580,16 @@
                     <th scope="row">{EVENT_LABELS[ev]}</th>
                     {#each matrixCols as ch (ch)}
                       <td class="tc">
-                        <input
-                          type="checkbox"
-                          aria-label="{EVENT_LABELS[ev]} via {CHANNEL_LABELS[
-                            ch
-                          ]}"
-                          checked={routeChecked(ev, ch)}
-                          onchange={() => toggleRoute(ev, ch)}
-                        />
+                        <label class="hit"
+                          ><input
+                            type="checkbox"
+                            aria-label="{EVENT_LABELS[ev]} via {CHANNEL_LABELS[
+                              ch
+                            ]}"
+                            checked={routeChecked(ev, ch)}
+                            onchange={() => toggleRoute(ev, ch)}
+                          /></label
+                        >
                       </td>
                     {/each}
                   </tr>
@@ -914,6 +916,54 @@
   @media (max-width: 700px) {
     .tab-body {
       padding: 16px;
+    }
+  }
+  /* Touch layouts: 44px tap targets. The switch tracks keep their look; the padding is the hit
+     area (background-clip keeps it transparent). */
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    .toggle,
+    .mini-toggle {
+      box-sizing: content-box;
+      background-clip: content-box;
+    }
+    .toggle {
+      padding: 12px 4px;
+    }
+    .toggle-knob {
+      top: 14px;
+      left: 6px;
+    }
+    .toggle-on .toggle-knob {
+      left: 22px;
+    }
+    .mini-toggle {
+      padding: 13px 5px;
+    }
+    .mini-knob {
+      top: 15px;
+      left: 7px;
+    }
+    .mini-on .mini-knob {
+      left: 23px;
+    }
+    .hit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--tap-target);
+      height: var(--tap-target);
+    }
+    .adot {
+      /* 28px swatch drawn inside a 44px button. */
+      box-sizing: content-box;
+      width: 28px;
+      height: 28px;
+      padding: 8px;
+      background-clip: content-box;
+      background-origin: content-box;
+    }
+    .test-btn {
+      min-height: var(--tap-target);
     }
   }
 </style>

@@ -151,6 +151,14 @@
     color: var(--color-text);
     border-bottom-color: var(--color-accent);
   }
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    .signout,
+    .x {
+      min-height: var(--tap-target);
+      display: inline-flex;
+      align-items: center;
+    }
+  }
   @media (max-width: 1023.98px) {
     .backdrop {
       padding: 0;
@@ -160,9 +168,13 @@
       border-radius: 0;
       border-width: 0;
       min-height: 100%;
+      padding-bottom: var(--safe-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
     }
     header {
       padding: var(--space-4);
+      padding-top: calc(var(--space-4) + env(safe-area-inset-top));
     }
   }
 </style>

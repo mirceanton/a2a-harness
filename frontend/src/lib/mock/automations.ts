@@ -117,3 +117,24 @@ export const mockAutomation = {
     return { runs: a.lastRun ? [a.lastRun] : [] };
   },
 };
+
+// Use the same runs in the Inbox and automation detail views.
+export function mockInboxRuns() {
+  return {
+    runs: rows.flatMap(({ name, lastRun, target, trigger }) =>
+      lastRun
+        ? [
+            {
+              ...lastRun,
+              title: name,
+              target,
+              triggerDescription:
+                trigger.case === "schedule"
+                  ? `Cron · ${trigger.value.cron}`
+                  : "Webhook · Alertmanager",
+            },
+          ]
+        : [],
+    ),
+  };
+}

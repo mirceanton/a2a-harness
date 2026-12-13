@@ -75,6 +75,7 @@
         {/each}
       </span>
       <a
+        class="meta-link"
         href={pending || state === "failed" || state === "closed"
           ? prUrl
           : chatHref(agent)}
@@ -268,13 +269,15 @@
     border-color: var(--color-danger);
     color: var(--color-danger);
   }
-  @media (max-width: 700px) {
+  @media (max-width: 1023.98px), (pointer: coarse) {
     .admin {
       min-height: var(--tap-target);
       padding: 10px 14px;
     }
-    .actions a {
+    .actions a,
+    .meta-link {
       min-height: var(--tap-target);
+      min-width: var(--tap-target);
       display: inline-flex;
       align-items: center;
     }
