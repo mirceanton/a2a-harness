@@ -191,7 +191,7 @@
   }
 
   /* Touch layouts (drawer): 44px tap targets. */
-  @media (max-width: 1023.98px) {
+  @media (max-width: 1023.98px), (pointer: coarse) {
     .nav,
     .profile,
     .new-chat {

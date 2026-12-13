@@ -45,3 +45,50 @@ textarea {
   position: absolute;
   left: -9999px;
 }
+
+/* Bottom safe-area inset (home indicator). Dropped while the on-screen keyboard is up, because
+   the keyboard already covers that area (see layout/viewport.ts). */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html[data-keyboard] {
+  --safe-bottom: 0px;
+}
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Touch layouts: 44px minimum tap targets (WCAG 2.5.5 / Apple HIG). Applies to the drawer
+   layouts (< 1024px) and to any coarse pointer such as a tablet in landscape. Zero specificity so
+   components can still opt in to larger sizes. */
+@media (max-width: 1023.98px), (pointer: coarse) {
+  :where(button, select, summary, [role="button"], [role="menuitem"]) {
+    min-height: var(--tap-target);
+  }
+  :where(button) {
+    min-width: var(--tap-target);
+  }
+  /* Rows that wrap a checkbox or radio: the whole row is the target. */
+  :where(
+    label:has(> input[type="checkbox"], > input[type="radio"]):not(
+        :has(> [role="switch"])
+      ):not(.hit)
+  ) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap-target);
+  }
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ),
+    textarea
+  ) {
+    min-height: var(--tap-target);
+  }
+  /* Keep text at 16px in fields so iOS does not zoom the page on focus. */
+  :where(input, select, textarea) {
+    font-size: max(16px, 1em);
+  }
+}

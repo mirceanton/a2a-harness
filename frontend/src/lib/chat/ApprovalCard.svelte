@@ -250,6 +250,11 @@
     cursor: pointer;
     padding: 0 var(--space-4);
   }
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    button {
+      min-height: var(--tap-target);
+    }
+  }
   button:disabled {
     opacity: 0.55;
     cursor: not-allowed;

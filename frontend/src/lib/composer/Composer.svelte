@@ -1119,6 +1119,10 @@
   .composer-phone .composer-bar {
     gap: 4px;
   }
+  /* With 44px targets the bar wraps on narrow phones: keep send at the trailing edge. */
+  .composer-phone .send-btn {
+    margin-left: auto;
+  }
   .spacer {
     flex-grow: 1;
   }
@@ -1262,13 +1266,15 @@
     background: var(--color-surface-raised);
     border-radius: 20px 20px 0 0;
     border-top: 1px solid var(--color-border-strong);
-    padding: 10px 12px 24px;
+    padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     gap: 2px;
     z-index: 51;
     max-height: 70vh;
+    max-height: 70dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .sheet-handle {
     flex-shrink: 0;

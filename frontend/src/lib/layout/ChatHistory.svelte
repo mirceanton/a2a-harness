@@ -203,7 +203,7 @@
   .sentinel {
     height: 1px;
   }
-  @media (max-width: 1023px) {
+  @media (max-width: 1023px), (pointer: coarse) {
     .row {
       min-height: var(--tap-target);
     }

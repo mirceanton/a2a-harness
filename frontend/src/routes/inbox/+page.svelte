@@ -221,7 +221,9 @@
     gap: var(--space-3);
   }
   .open {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
     text-decoration: none;
     margin-top: var(--space-2);
   }
