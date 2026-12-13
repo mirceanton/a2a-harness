@@ -102,8 +102,13 @@ for (const vp of VIEWPORTS) {
           await expect(
             page.getByRole("link", { name: /Nightly cluster health/ }),
           ).toBeVisible();
-          const first = (await approvals.nth(0).boundingBox())!;
-          const second = (await approvals.nth(1).boundingBox())!;
+          // Read both boxes in the same layout pass; the admin controls can still be loading.
+          const [first, second] = await approvals.evaluateAll((cards) =>
+            cards.map((card) => {
+              const { x, y } = card.getBoundingClientRect();
+              return { x, y };
+            }),
+          );
           if (vp.phone) {
             expect(first.x).toBe(second.x);
             expect(second.y).toBeGreaterThan(first.y);
