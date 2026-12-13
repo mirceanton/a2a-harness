@@ -261,6 +261,77 @@ for (const vp of VIEWPORTS) {
         });
       },
     );
+
+    test(
+      vp.phone
+        ? "share dialog is a bottom sheet; the shared view fits and has 44px targets"
+        : "share dialog is a centred dialog; the shared view fits and has 44px targets",
+      async ({ page }) => {
+        await page.goto("/chat/c1");
+        await page.getByRole("button", { name: "Share", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "Share this chat" });
+        await expect(dialog).toBeVisible();
+        await dialog.getByLabel("Tool call details").check();
+        await dialog.getByRole("button", { name: "Create link" }).click();
+        const link = dialog.getByRole("link", { name: "View" });
+        await expect(link).toBeVisible();
+        const box = (await dialog.boundingBox())!;
+        if (vp.phone) {
+          expect(box.x).toBe(0);
+          expect(box.width).toBe(vp.width);
+          expect(Math.round(box.y + box.height)).toBe(vp.height);
+        } else {
+          expect(box.width).toBeLessThan(vp.width);
+          expect(box.y + box.height).toBeLessThan(vp.height);
+        }
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(true);
+        const inDialog = await dialog.evaluate((d) => {
+          const out: string[] = [];
+          for (const el of d.querySelectorAll<HTMLElement>(
+            "a[href],button,input,select,textarea,summary",
+          )) {
+            const target =
+              el instanceof HTMLInputElement && el.type === "checkbox"
+                ? (el.closest("label") ?? el)
+                : el;
+            const r = target.getBoundingClientRect();
+            if (r.width && (r.height < 43.5 || r.width < 43.5))
+              out.push(
+                `${el.tagName} ${Math.round(r.width)}x${Math.round(r.height)}`,
+              );
+          }
+          return out;
+        });
+        expect(inDialog).toEqual([]);
+        await page.screenshot({
+          path: `tests/screenshots/mobile/${vp.name}/share-dialog.png`,
+        });
+        await link.click();
+        const transcript = page.getByRole("list", {
+          name: "Shared conversation",
+        });
+        await expect(transcript.getByText("list_pods")).toBeVisible();
+        await expect(page.getByText("Read-only snapshot")).toBeVisible();
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(true);
+        await page.waitForTimeout(300);
+        await page.screenshot({
+          path: `tests/screenshots/mobile/${vp.name}/share-view.png`,
+        });
+        expect(await smallTargets(page)).toEqual([]);
+      },
+    );
   });
 }
 

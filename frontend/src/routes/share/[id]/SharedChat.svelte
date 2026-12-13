@@ -222,6 +222,10 @@
     box-sizing: border-box;
     max-width: 860px;
     padding: var(--space-5);
+    padding-top: calc(var(--space-5) + env(safe-area-inset-top));
+    padding-right: calc(var(--space-5) + env(safe-area-inset-right));
+    padding-bottom: calc(var(--space-5) + var(--safe-bottom));
+    padding-left: calc(var(--space-5) + env(safe-area-inset-left));
     margin: 0 auto;
     overflow-wrap: anywhere;
   }
@@ -261,6 +265,11 @@
   }
   .file {
     margin-bottom: var(--space-2);
+  }
+  .file a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
   }
   .approval {
     padding: var(--space-3);

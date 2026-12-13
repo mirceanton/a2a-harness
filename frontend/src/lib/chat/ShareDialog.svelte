@@ -207,6 +207,47 @@
   dialog::backdrop {
     background: rgb(0 0 0 / 65%);
   }
+  /* View link is a tap target on touch layouts, like the buttons beside it. */
+  .actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding-inline: var(--space-3);
+  }
+  @media (max-width: 1023.98px), (pointer: coarse) {
+    .actions a {
+      min-height: var(--tap-target);
+      min-width: var(--tap-target);
+    }
+  }
+  /* Phone: a bottom sheet pinned to the visible viewport, clear of the home indicator. */
+  @media (max-width: 639.98px) {
+    dialog {
+      position: fixed;
+      inset: auto 0 max(0px, calc(100dvh - var(--app-height, 100dvh))) 0;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      max-height: calc(var(--app-height, 100dvh) * 0.9);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-radius: 20px 20px 0 0;
+      border-bottom: 0;
+      padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right))
+        calc(var(--space-5) + var(--safe-bottom))
+        calc(var(--space-4) + env(safe-area-inset-left));
+    }
+    dialog::before {
+      content: "";
+      display: block;
+      width: 40px;
+      height: 5px;
+      border-radius: 3px;
+      background: var(--color-border-hover);
+      margin: 0 auto var(--space-3);
+    }
+  }
   header,
   .actions {
     display: flex;
