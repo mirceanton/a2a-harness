@@ -13,6 +13,14 @@ export interface PendingSend {
   attachments: File[];
 }
 
+/** Returned by recoverDraft — signals whether attachments were lost. */
+export interface RecoveredDraft {
+  draft: PendingSend;
+  /** True when the draft came from sessionStorage; File objects can't be
+   * serialised, so attachments are empty in that case. */
+  lostAttachments: boolean;
+}
+
 const STORAGE_KEY = "a2a-harness:draft";
 
 let _draft: PendingSend | undefined = $state();
@@ -44,17 +52,27 @@ export function takeDraft(): PendingSend | undefined {
 }
 
 /**
- * Recover a draft from sessionStorage after a page refresh.  File objects
- * cannot be serialised, so attachments are lost across a refresh.
+ * Recover a draft, preferring module state (in-memory SPA navigation),
+ * falling back to sessionStorage (page refresh).  A draft recovered from
+ * sessionStorage has {@link RecoveredDraft.lostAttachments} = true because
+ * File objects cannot be serialised — the caller must warn the user.
  */
-export function recoverDraft(): PendingSend | undefined {
-  if (_draft) return takeDraft();
+export function recoverDraft(): RecoveredDraft | undefined {
+  const fromModule = takeDraft();
+  if (fromModule) return { draft: fromModule, lostAttachments: false };
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return undefined;
     const stored = JSON.parse(raw) as { text: string; target: Target };
     sessionStorage.removeItem(STORAGE_KEY);
-    return { text: stored.text, target: stored.target, attachments: [] };
+    return {
+      draft: {
+        text: stored.text,
+        target: stored.target,
+        attachments: [],
+      },
+      lostAttachments: true,
+    };
   } catch {
     return undefined;
   }

@@ -18,7 +18,9 @@ function sampleDraft() {
         }),
       },
     }),
-    attachments: [],
+    attachments: [
+      new File(["data"], "report.pdf", { type: "application/pdf" }),
+    ],
   };
 }
 
@@ -34,7 +36,9 @@ describe("draft", () => {
   it("stores a draft and returns it via takeDraft, then clears it", () => {
     const d = sampleDraft();
     setDraft(d);
-    expect(takeDraft()).toMatchObject({ text: "hello" });
+    const taken = takeDraft();
+    expect(taken).toMatchObject({ text: "hello" });
+    expect(taken!.attachments).toHaveLength(1);
     expect(takeDraft()).toBeUndefined();
   });
 
@@ -48,13 +52,11 @@ describe("draft", () => {
     expect(takeDraft()).toMatchObject({ text: "replaced" });
   });
 
-  it("persists to sessionStorage so recoverDraft works after a refresh", () => {
-    // setDraft writes to both module state and sessionStorage.
+  it("recoverDraft from sessionStorage has lostAttachments=true", () => {
     setDraft(sampleDraft());
-    // Simulate a page refresh: drain module state but leave sessionStorage.
-    takeDraft(); // consumes module state AND clears sessionStorage
+    takeDraft(); // drain module state AND clears sessionStorage
 
-    // For a realistic refresh test, write directly to sessionStorage:
+    // Simulate refresh: write directly to sessionStorage.
     sessionStorage.setItem(
       KEY,
       JSON.stringify({
@@ -63,16 +65,18 @@ describe("draft", () => {
       }),
     );
     const recovered = recoverDraft();
-    expect(recovered).toMatchObject({ text: "hello from refresh" });
-    expect(recovered!.attachments).toEqual([]); // files lost across refresh
+    expect(recovered!.draft).toMatchObject({ text: "hello from refresh" });
+    expect(recovered!.draft.attachments).toEqual([]);
+    expect(recovered!.lostAttachments).toBe(true);
     expect(sessionStorage.getItem(KEY)).toBeNull(); // consumed
   });
 
-  it("recoverDraft returns module-level draft before falling back", () => {
-    setDraft({ ...sampleDraft(), text: "module" });
-    sessionStorage.setItem(KEY, JSON.stringify({ text: "stale" }));
+  it("recoverDraft from module state has lostAttachments=false", () => {
+    setDraft(sampleDraft());
     const recovered = recoverDraft();
-    expect(recovered).toMatchObject({ text: "module" });
+    expect(recovered!.draft.text).toBe("hello");
+    expect(recovered!.draft.attachments).toHaveLength(1);
+    expect(recovered!.lostAttachments).toBe(false);
   });
 
   it("recoverDraft returns undefined when nothing is stored", () => {

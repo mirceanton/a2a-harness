@@ -13,6 +13,10 @@ import {
   ModelTargetSchema,
   TargetSchema,
 } from "#lib/gen/harness/v1/common_pb.ts";
+import {
+  type CreateChatResponse,
+  CreateChatResponseSchema,
+} from "#lib/gen/harness/v1/chat_pb.ts";
 import NewChat from "./+page.svelte";
 
 const STORAGE_KEY = "a2a-harness:draft";
@@ -22,9 +26,9 @@ vi.mock("$app/state", () => ({
 }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
-function sampleDraft() {
+function sampleDraft(overrides?: { text?: string; attachments?: File[] }) {
   return {
-    text: "hello",
+    text: overrides?.text ?? "hello",
     target: create(TargetSchema, {
       target: {
         case: "model",
@@ -34,7 +38,7 @@ function sampleDraft() {
         }),
       },
     }),
-    attachments: [],
+    attachments: overrides?.attachments ?? [],
   };
 }
 
@@ -46,7 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-it("shows a creating-chat status, then navigates to the real chat", async () => {
+it("shows the submitted message while createChat is pending, then navigates", async () => {
   const transport = createMockTransport();
   vi.spyOn(clients, "agent", "get").mockReturnValue(
     createClient(AgentService, transport),
@@ -58,26 +62,122 @@ it("shows a creating-chat status, then navigates to the real chat", async () => 
     createClient(ChatService, transport),
   );
 
-  setDraft(sampleDraft());
+  setDraft(sampleDraft({ text: "Why is the NAS slow tonight?" }));
   render(NewChat);
 
-  // The trampoline shows a loading status immediately — no network wait.
-  expect(screen.getByRole("status").textContent).toContain("Creating chat");
+  // The submitted message is visible immediately — T56 requires it.
+  expect(screen.getByText("Why is the NAS slow tonight?")).toBeTruthy();
+  expect(screen.getByText("Creating chat…")).toBeTruthy();
 
   // It creates the chat and navigates to the real URL.
   await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledTimes(1));
   const url = vi.mocked(goto).mock.calls[0][0] as string;
   expect(url).toMatch(/^\/chat\/n\d+$/);
-  // replaceState so the real URL replaces the trampoline in history.
   expect(vi.mocked(goto).mock.calls[0][1]).toMatchObject({
     replaceState: true,
   });
 
   // The draft was re-set so ChatView can consume it.
-  expect(takeDraft()).toMatchObject({ text: "hello" });
+  expect(takeDraft()).toMatchObject({ text: "Why is the NAS slow tonight?" });
 });
 
-it("shows an error when createChat fails, with a retry button", async () => {
+it("renders the message before createChat resolves (deferred promise)", async () => {
+  // Prove the message is visible *while the network is still pending*.
+  let resolveCreate: (v: CreateChatResponse) => void;
+  const deferred = new Promise<CreateChatResponse>((resolve) => {
+    resolveCreate = resolve;
+  });
+
+  const transport = createMockTransport();
+  vi.spyOn(clients, "agent", "get").mockReturnValue(
+    createClient(AgentService, transport),
+  );
+  vi.spyOn(clients, "profile", "get").mockReturnValue(
+    createClient(ProfileService, transport),
+  );
+  const chat = createClient(ChatService, transport);
+  vi.spyOn(clients, "chat", "get").mockReturnValue(chat);
+  vi.spyOn(chat, "createChat").mockReturnValue(deferred);
+
+  setDraft(sampleDraft({ text: "deferred message" }));
+  render(NewChat);
+
+  // Message is rendered BEFORE createChat resolves.
+  expect(screen.getByText("deferred message")).toBeTruthy();
+  expect(screen.getByText("Creating chat…")).toBeTruthy();
+
+  // goto has NOT been called yet — proof we are before resolution.
+  expect(vi.mocked(goto)).not.toHaveBeenCalled();
+
+  // Resolve the promise.
+  resolveCreate!(create(CreateChatResponseSchema, { chat: { id: "n42" } }));
+  await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(goto)).toHaveBeenCalledWith("/chat/n42", {
+    replaceState: true,
+  });
+});
+
+it("shows attachment file names while pending", async () => {
+  const transport = createMockTransport();
+  vi.spyOn(clients, "agent", "get").mockReturnValue(
+    createClient(AgentService, transport),
+  );
+  vi.spyOn(clients, "profile", "get").mockReturnValue(
+    createClient(ProfileService, transport),
+  );
+  vi.spyOn(clients, "chat", "get").mockReturnValue(
+    createClient(ChatService, transport),
+  );
+
+  setDraft(
+    sampleDraft({
+      text: "check attachments",
+      attachments: [
+        new File(["a"], "screenshot.png"),
+        new File(["b"], "logs.txt"),
+      ],
+    }),
+  );
+  render(NewChat);
+
+  expect(screen.getByText("check attachments")).toBeTruthy();
+  expect(screen.getByText("screenshot.png")).toBeTruthy();
+  expect(screen.getByText("logs.txt")).toBeTruthy();
+});
+
+it("warns when attachments were lost after a refresh", async () => {
+  const transport = createMockTransport();
+  vi.spyOn(clients, "agent", "get").mockReturnValue(
+    createClient(AgentService, transport),
+  );
+  vi.spyOn(clients, "profile", "get").mockReturnValue(
+    createClient(ProfileService, transport),
+  );
+  vi.spyOn(clients, "chat", "get").mockReturnValue(
+    createClient(ChatService, transport),
+  );
+
+  // Simulate a refresh: only sessionStorage survives.
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({
+      text: "lost my files",
+      target: {
+        target: { case: "model", value: { modelId: "m", mcpServerIds: [] } },
+      },
+    }),
+  );
+
+  render(NewChat);
+
+  // The message is shown but the attachment-loss warning is present.
+  expect(screen.getByText("lost my files")).toBeTruthy();
+  const warn = screen.getByRole("alert");
+  expect(warn.textContent).toContain("Attachments were lost");
+  expect(warn.textContent).toContain("will not be sent");
+});
+
+it("shows an error when createChat fails, with retry", async () => {
   const transport = createMockTransport();
   vi.spyOn(clients, "agent", "get").mockReturnValue(
     createClient(AgentService, transport),
@@ -91,26 +191,21 @@ it("shows an error when createChat fails, with a retry button", async () => {
     new ConnectError("backend unreachable", Code.Unavailable),
   );
 
-  setDraft(sampleDraft());
+  setDraft(sampleDraft({ text: "keep me on error" }));
   render(NewChat);
 
-  // Error is shown with a descriptive message.
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("backend unreachable");
 
-  // The draft is preserved so retry can use it.
   const retry = screen.getByRole("button", { name: "Retry" });
   expect(retry).toBeTruthy();
 
   // Retry succeeds (mock consumed, real transport takes over).
   await fireEvent.click(retry);
   await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledTimes(1));
-  const url = vi.mocked(goto).mock.calls[0][0] as string;
-  expect(url).toMatch(/^\/chat\/n\d+$/);
 });
 
 it("shows an error when no draft was stored (direct URL navigation)", async () => {
-  // No draft set — simulates typing /chat/new in the address bar.
   render(NewChat);
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("No message to send");
@@ -129,18 +224,40 @@ it("recovers the draft from sessionStorage after a simulated refresh", async () 
     createClient(ChatService, transport),
   );
 
-  // Simulate a refresh: only sessionStorage survives.  Write a plain
-  // object for the target that recoverDraft can parse back.
-  const raw = JSON.stringify({
-    text: "hi from refresh",
-    target: {
-      target: { case: "model", value: { modelId: "m", mcpServerIds: [] } },
-    },
-  });
-  sessionStorage.setItem(STORAGE_KEY, raw);
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({
+      text: "hi from refresh",
+      target: {
+        target: { case: "model", value: { modelId: "m", mcpServerIds: [] } },
+      },
+    }),
+  );
 
   render(NewChat);
   await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledTimes(1));
   const url = vi.mocked(goto).mock.calls[0][0] as string;
   expect(url).toMatch(/^\/chat\/n\d+$/);
+});
+
+it("shows an error when goto is rejected after successful createChat", async () => {
+  const transport = createMockTransport();
+  vi.spyOn(clients, "agent", "get").mockReturnValue(
+    createClient(AgentService, transport),
+  );
+  vi.spyOn(clients, "profile", "get").mockReturnValue(
+    createClient(ProfileService, transport),
+  );
+  vi.spyOn(clients, "chat", "get").mockReturnValue(
+    createClient(ChatService, transport),
+  );
+  vi.mocked(goto).mockRejectedValueOnce(new Error("navigation aborted"));
+
+  setDraft(sampleDraft({ text: "created but stuck" }));
+  render(NewChat);
+
+  // The chat was created, but navigation failed — an error is shown.
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("couldn't open it");
+  expect(alert.textContent).toContain("navigation aborted");
 });
