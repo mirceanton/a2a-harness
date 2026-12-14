@@ -67,7 +67,7 @@ func (s *Service) ServeWebhook(w http.ResponseWriter, r *http.Request) {
 	if sealer, supports := s.cfg.Sealer.(interface{ NeedsReseal(string) bool }); supports && sealer.NeedsReseal(string(a.WebhookSecretEncrypted)) {
 		if sealed, sealErr := s.cfg.Sealer.Seal(secret); sealErr != nil {
 			s.cfg.Logger.Error("reseal webhook secret", "automation", fromPG(a.ID), "error", sealErr)
-		} else if _, updateErr := s.q.ReencryptWebhookSecret(r.Context(), db.ReencryptWebhookSecretParams{ID: a.ID, WebhookSecretEncrypted: a.WebhookSecretEncrypted, Column3: []byte(sealed)}); updateErr != nil {
+		} else if _, updateErr := s.q.ReencryptWebhookSecret(r.Context(), db.ReencryptWebhookSecretParams{ID: a.ID, WebhookSecretEncrypted: a.WebhookSecretEncrypted, WebhookSecretEncrypted_2: []byte(sealed)}); updateErr != nil {
 			s.cfg.Logger.Error("reseal webhook secret", "automation", fromPG(a.ID), "error", updateErr)
 		}
 	}

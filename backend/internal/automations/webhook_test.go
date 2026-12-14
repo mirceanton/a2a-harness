@@ -232,7 +232,7 @@ func TestWebhookResealsOnlyAfterAuthentication(t *testing.T) {
 	newKey := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("b", 32)))
 	legacy, _ := auth.NewKeyring("active", map[string]string{"active": old})
 	envelope, _ := legacy.Seal([]byte(h.secret))
-	if _, err := e.q.ReencryptWebhookSecret(ctx, db.ReencryptWebhookSecretParams{ID: id, WebhookSecretEncrypted: before.WebhookSecretEncrypted, Column3: []byte(envelope)}); err != nil {
+	if _, err := e.q.ReencryptWebhookSecret(ctx, db.ReencryptWebhookSecretParams{ID: id, WebhookSecretEncrypted: before.WebhookSecretEncrypted, WebhookSecretEncrypted_2: []byte(envelope)}); err != nil {
 		t.Fatal(err)
 	}
 	rotated, _ := auth.NewKeyring("new", map[string]string{"new": newKey, "old": old})
@@ -255,7 +255,7 @@ func TestWebhookResealsOnlyAfterAuthentication(t *testing.T) {
 	if err != nil || string(plain) != h.secret {
 		t.Fatalf("resealed secret: %v", err)
 	}
-	n, err := e.q.ReencryptWebhookSecret(ctx, db.ReencryptWebhookSecretParams{ID: id, WebhookSecretEncrypted: []byte(envelope), Column3: []byte("stale")})
+	n, err := e.q.ReencryptWebhookSecret(ctx, db.ReencryptWebhookSecretParams{ID: id, WebhookSecretEncrypted: []byte(envelope), WebhookSecretEncrypted_2: []byte("stale")})
 	if err != nil || n != 0 {
 		t.Fatalf("stale update: %d %v", n, err)
 	}

@@ -11,24 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const reencryptWebhookSecret = `-- name: ReencryptWebhookSecret :execrows
-UPDATE automations SET webhook_secret_encrypted=$3 WHERE id=$1 AND webhook_secret_encrypted=$2 AND trigger_kind='WEBHOOK'
-`
-
-type ReencryptWebhookSecretParams struct {
-	ID                     pgtype.UUID `json:"id"`
-	WebhookSecretEncrypted []byte      `json:"webhook_secret_encrypted"`
-	Column3                []byte      `json:"column_3"`
-}
-
-func (q *Queries) ReencryptWebhookSecret(ctx context.Context, arg ReencryptWebhookSecretParams) (int64, error) {
-	result, err := q.db.Exec(ctx, reencryptWebhookSecret, arg.ID, arg.WebhookSecretEncrypted, arg.Column3)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const createAutomation = `-- name: CreateAutomation :one
 INSERT INTO automations (owner_id,name,trigger_kind,cron_expression,time_zone,webhook_secret_encrypted,target,prompt_template,policy,notification_settings,continuity) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at
 `
@@ -242,6 +224,24 @@ func (q *Queries) ListScheduledAutomations(ctx context.Context) ([]Automation, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const reencryptWebhookSecret = `-- name: ReencryptWebhookSecret :execrows
+UPDATE automations SET webhook_secret_encrypted=$3 WHERE id=$1 AND webhook_secret_encrypted=$2 AND trigger_kind='WEBHOOK'
+`
+
+type ReencryptWebhookSecretParams struct {
+	ID                       pgtype.UUID `json:"id"`
+	WebhookSecretEncrypted   []byte      `json:"webhook_secret_encrypted"`
+	WebhookSecretEncrypted_2 []byte      `json:"webhook_secret_encrypted_2"`
+}
+
+func (q *Queries) ReencryptWebhookSecret(ctx context.Context, arg ReencryptWebhookSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reencryptWebhookSecret, arg.ID, arg.WebhookSecretEncrypted, arg.WebhookSecretEncrypted_2)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setOwnedAutomationPaused = `-- name: SetOwnedAutomationPaused :one
