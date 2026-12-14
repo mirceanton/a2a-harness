@@ -180,6 +180,10 @@ Catalog conventions read off the Agent objects: annotation `harness.mirceanton.c
 | `HARNESS_GENERIC_MODELS` | both (used by api) | no | empty = **model chats off** | Models offered: comma-separated ids, or a JSON array `[{"id":"…","name":"…","description":"…"}]`. |
 | `HARNESS_GENERIC_MCP_SERVERS` | both (used by api) | no | empty = no MCP servers | MCP servers offered: same format plus `"credentialMode":"agent"` or `"user"` per entry. |
 | `HARNESS_GENERIC_SYSTEM_PROMPT` | both (used by api) | no | the agent's own default | System prompt sent with every turn. |
+| `HARNESS_TITLE_MODEL` | api | no | disabled | Small gateway model alias for automatic titles in both agent and model chats, e.g. `gpt-4.1-nano`. |
+| `HARNESS_GATEWAY_LLM_URL` | api | for automatic titles | empty | Trusted HTTPS OpenAI-compatible base URL including `/v1`, e.g. `https://llm-gw.example.com/v1`. |
+
+**Automatic titles.** Set both variables to enable. The API sends up to 2,048 characters of the first accepted message's text (no files) to `/chat/completions` with the caller's bearer token. Grant users `model.<alias>` at AgentGateway; the extra request uses their normal gateway permissions and budget. The title model need not appear in the chat picker. The first-message excerpt or attachment name appears immediately. It stays for file-only starts, missing or invalid configuration, unavailable models, denied requests, timeouts (10 seconds), saturation (eight background calls per replica) or restarts. There is no automatic retry. A manual rename takes precedence over any pending title.
 
 **One allowlist, two places.** What you list here is what users see and what the backend accepts. The agent keeps its own copy (`GENERIC_AGENT_ALLOWED_MODELS`, `GENERIC_AGENT_ALLOWED_MCP_SERVERS`, [section 8](#8-the-generic-chat-agent)); every entry here must also be there or the turn fails with `model_not_allowed` / `mcp_server_not_allowed`. Change both in the same commit. A listed model or server still needs the user's Keycloak role (`model.<name>` on the `agentgateway` client, `mcp.<server>` realm role) or the turn fails with `upstream_forbidden`.
 

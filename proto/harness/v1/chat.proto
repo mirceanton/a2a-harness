@@ -126,10 +126,11 @@ message StreamChatRequest {
   string after_event_id = 2;
 }
 
-// StreamChatResponse contains a single durable event. A response with no event is a keepalive sent while the
-// stream is idle (every 20 seconds) and once when the stream opens; clients ignore it.
+// StreamChatResponse carries a durable event or current title. Empty responses are keepalives.
 message StreamChatResponse {
   ChatEvent event = 1;
+  // Current metadata on open and after a title change; independent of the event cursor.
+  string title = 2;
 }
 
 // CancelTurnRequest cancels the active turn by chat, never by an arbitrary A2A ID.
