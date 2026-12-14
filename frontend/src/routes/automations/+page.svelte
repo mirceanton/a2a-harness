@@ -451,13 +451,18 @@
               Questions to you cancel the run.
             </small>{/if}
         </fieldset>
-        <label class="check">
-          <input type="checkbox" bind:checked={continuity} /> Include previous run
-          summary
-        </label><label class="check">
-          <input type="checkbox" bind:checked={notify} /> Notify only on approval
-          or failure
-        </label><small>Runs use your identity and connected apps.</small><button
+        <fieldset>
+          <legend>Context</legend><label class="check">
+            <input type="checkbox" bind:checked={continuity} /> Include previous run
+            summary
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Notifications</legend><label class="check">
+            <input type="checkbox" bind:checked={notify} /> Notify only on approval
+            or failure
+          </label>
+        </fieldset><small>Runs use your identity and connected apps.</small><button
           class="primary"
           disabled={busy}
         >
