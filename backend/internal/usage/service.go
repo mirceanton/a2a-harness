@@ -22,7 +22,7 @@ func New(query Querier) *Service {
 	return &Service{query: query, now: time.Now}
 }
 
-func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUsageRequest) (*harnessv1.GetUsageResponse, error) {
+func (s *Service) Get(ctx context.Context, owner uuid.UUID, subject string, req *harnessv1.GetUsageRequest) (*harnessv1.GetUsageResponse, error) {
 	if s == nil {
 		return nil, unavailable()
 	}
@@ -30,6 +30,14 @@ func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUs
 	start, end, year, err := window(now, req)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	// Record the session's Keycloak subject so gateway calls from other clients
+	// under the same identity can join this owner. Reporting does not depend on
+	// budget status: metered and llm.unmetered users are attributed alike.
+	if subject != "" {
+		if err := s.query.Subject(ctx, subject, owner); err != nil {
+			return nil, unavailable()
+		}
 	}
 	groups, err := s.query.Range(ctx, owner, start, end)
 	if err != nil {
@@ -40,7 +48,15 @@ func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUs
 		return nil, unavailable()
 	}
 
-	res := &harnessv1.GetUsageResponse{Totals: &harnessv1.UsageTotals{}, Activity: activity(year, days)}
+	res := &harnessv1.GetUsageResponse{
+		Totals:   &harnessv1.UsageTotals{},
+		Activity: activity(year, days),
+		Sources: &harnessv1.UsageSources{
+			Chats:        &harnessv1.UsageTotals{},
+			Automations:  &harnessv1.UsageTotals{},
+			OtherClients: &harnessv1.UsageTotals{},
+		},
+	}
 	for _, row := range groups {
 		switch row.Dimension {
 		case "total":
@@ -51,6 +67,19 @@ func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUs
 			if row.ID != "" {
 				res.ByAgent = append(res.ByAgent, row.proto())
 			}
+		case "client":
+			if row.ID != "" {
+				res.ByClient = append(res.ByClient, row.proto())
+			}
+		case "source":
+			switch row.ID {
+			case "automation":
+				res.Sources.Automations = row.Totals.proto()
+			case "other":
+				res.Sources.OtherClients = row.Totals.proto()
+			default:
+				res.Sources.Chats = row.Totals.proto()
+			}
 		}
 	}
 	slices.SortFunc(res.ByModel, func(a, b *harnessv1.UsageBreakdown) int {
@@ -59,6 +88,10 @@ func (s *Service) Get(ctx context.Context, owner uuid.UUID, req *harnessv1.GetUs
 	})
 	slices.SortFunc(res.ByAgent, func(a, b *harnessv1.UsageBreakdown) int {
 		return cmp.Or(cmp.Compare(b.Totals.AgentRuns, a.Totals.AgentRuns), cmp.Compare(a.Id, b.Id))
+	})
+	slices.SortFunc(res.ByClient, func(a, b *harnessv1.UsageBreakdown) int {
+		return cmp.Or(cmp.Compare(b.Totals.InputTokens+b.Totals.OutputTokens, a.Totals.InputTokens+a.Totals.OutputTokens),
+			cmp.Compare(a.Id, b.Id))
 	})
 	if len(res.ByAgent) > 0 {
 		res.MostUsedAgent = res.ByAgent[0]

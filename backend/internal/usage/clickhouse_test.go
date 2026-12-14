@@ -62,13 +62,23 @@ func TestClickHouseUsage(t *testing.T) {
 			'harness.model', {model:String}, 'harness.agent', 'team')`,
 			map[string]string{"trace": id, "owner": user.String(), "chat": uuid.NewString(), "model": model})
 	}
-	llm := func(id, span, model, kind string, stamp time.Time) {
+	markerAs := func(id string, user uuid.UUID, model, source string) {
+		exec(`INSERT INTO telemetry.otel_traces SELECT now64(9), {trace:String}, 'root', 'harness.a2a',
+			'Client', 'harness-worker', map('harness.owner_id', {owner:String}, 'harness.chat_id', {chat:String},
+			'harness.model', {model:String}, 'harness.agent', 'team', 'harness.source', {source:String})`,
+			map[string]string{"trace": id, "owner": user.String(), "chat": uuid.NewString(), "model": model, "source": source})
+	}
+	llmAs := func(id, span, model, kind string, stamp time.Time, sub, azp string) {
 		exec(`INSERT INTO telemetry.otel_traces SELECT {at:DateTime64(9)}, {trace:String}, {span:String},
 			'POST /v1/chat/completions', {kind:String}, 'agentgateway', map(
 			'agw.ai.original_model', {model:String}, 'gen_ai.request.model', 'upstream',
 			'gen_ai.usage.input_tokens', '11', 'gen_ai.usage.output_tokens', '35',
-			'http.response.status_code', '200')`,
-			map[string]string{"trace": id, "span": span, "model": model, "kind": kind, "at": stamp.Format(time.DateTime)})
+			'http.response.status_code', '200', 'jwt.sub', {sub:String}, 'jwt.azp', {azp:String})`,
+			map[string]string{"trace": id, "span": span, "model": model, "kind": kind,
+				"at": stamp.Format(time.DateTime), "sub": sub, "azp": azp})
+	}
+	llm := func(id, span, model, kind string, stamp time.Time) {
+		llmAs(id, span, model, kind, stamp, "", "")
 	}
 	// Member call arrives first and is retried by the exporter. Gateway client
 	// spans, unattributed traffic and another user's chat do not count.
@@ -106,5 +116,101 @@ func TestClickHouseUsage(t *testing.T) {
 		days[0].Requests != 4 || days[0].Chats != 2 || days[0].AgentRuns != 1 ||
 		math.Abs(days[0].Cost-81e-6) > 1e-12 {
 		t.Fatalf("unexpected rolled up activity: %+v, %v", days, err)
+	}
+
+	// Other-client attribution: gateway spans carry the validated subject and
+	// client. The mapping comes from the API's session write (q.Subject); budget
+	// status plays no role here — `other` stands in for an llm.unmetered user,
+	// who must still see their numbers. Subjects are unique per run so a reused
+	// test instance never reattributes a previous run's spans to a new owner.
+	subUser, subOther := "kc-sub-"+user.String(), "kc-sub-"+other.String()
+	if err := q.Subject(ctx, subUser, user); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO harness_usage.user_subjects VALUES ({sub:String}, {owner:UUID}, now64(9))`,
+		map[string]string{"sub": subOther, "owner": other.String()})
+	chatOwned, autoOwned := uuid.NewString(), uuid.NewString()
+	oc, cli, anon, sa, otherClient, late := uuid.NewString(), uuid.NewString(), uuid.NewString(),
+		uuid.NewString(), uuid.NewString(), uuid.NewString()
+	// Harness calls carry the user's subject too; trace ownership wins and the
+	// call must not also count as other-client traffic.
+	llmAs(chatOwned, "chat-as-user", "fixture-price", "Server", at, subUser, "harness")
+	markerAs(chatOwned, user, "", "chat")
+	llmAs(autoOwned, "auto-call", "fixture-local", "Server", at, subUser, "harness-generic-agent")
+	markerAs(autoOwned, user, "fixture-local", "automation")
+	// Other clients: no ownership span. A repeated export deduplicates.
+	llmAs(oc, "oc-1", "fixture-price", "Server", at, subUser, "opencode")
+	llmAs(oc, "oc-1", "fixture-price", "Server", at, subUser, "opencode")
+	llmAs(cli, "cli-1", "fixture-local", "Server", at, subUser, "agentgateway-cli")
+	llmAs(anon, "anon", "fixture-local", "Server", at, "", "")                   // no subject: stays unattributed
+	llmAs(sa, "sa", "fixture-local", "Server", at, "sa-subject", "some-service") // service account: no mapping
+	llmAs(otherClient, "other-client", "fixture-local", "Server", at, subOther, "opencode")
+	llmAs(late, "late", "fixture-local", "Server", at, subUser, "opencode") // ownership span arrives later
+	refresh := func() {
+		exec("SYSTEM REFRESH VIEW harness_usage.daily", nil)
+		exec("SYSTEM WAIT VIEW harness_usage.daily", nil)
+		exec("SYSTEM REFRESH VIEW harness_usage.daily_callers", nil)
+		exec("SYSTEM WAIT VIEW harness_usage.daily_callers", nil)
+	}
+	refresh()
+
+	groups, err = q.Range(ctx, user, at, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found = map[string]Totals{}
+	for _, g := range groups {
+		found[g.Dimension+"/"+g.ID] = g.Totals
+	}
+	total = found["total/"]
+	if total.Requests != 8 || total.Input != 88 || total.Output != 280 || total.Chats != 4 || total.AgentRuns != 2 ||
+		math.Abs(total.Cost-243e-6) > 1e-12 {
+		t.Fatalf("merged totals must count other clients once: %+v", total)
+	}
+	if found["client/opencode"].Requests != 2 || found["client/agentgateway-cli"].Requests != 1 ||
+		found["source/chat"].Requests != 4 || found["source/automation"].Requests != 1 ||
+		found["source/other"].Requests != 3 || found["model/fixture-price"].Requests != 3 {
+		t.Fatalf("unexpected client/source split: %+v", found)
+	}
+	days, err = q.Activity(ctx, user, at.Year())
+	if err != nil || len(days) != 1 || days[0].Requests != 9 || days[0].Chats != 4 || days[0].AgentRuns != 2 ||
+		math.Abs(days[0].Cost-243e-6) > 1e-12 {
+		t.Fatalf("activity must include other-client days: %+v, %v", days, err)
+	}
+	// The unmetered user sees their own harness and other-client numbers.
+	groups, err = q.Range(ctx, other, at, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found = map[string]Totals{}
+	for _, g := range groups {
+		found[g.Dimension+"/"+g.ID] = g.Totals
+	}
+	if found["total/"].Requests != 2 || found["client/opencode"].Requests != 1 || found["source/other"].Requests != 1 {
+		t.Fatalf("unmetered user report: %+v", found)
+	}
+
+	// The late ownership span moves the call from other-client to harness at
+	// read time; the merged totals must not change (no double counting).
+	markerAs(late, user, "", "chat")
+	refresh()
+	groups, err = q.Range(ctx, user, at, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found = map[string]Totals{}
+	for _, g := range groups {
+		found[g.Dimension+"/"+g.ID] = g.Totals
+	}
+	total = found["total/"]
+	if total.Requests != 8 || total.Input != 88 || total.Output != 280 || total.Chats != 5 || total.AgentRuns != 3 {
+		t.Fatalf("late ownership must reattribute, not duplicate: %+v", total)
+	}
+	if found["client/opencode"].Requests != 1 || found["source/other"].Requests != 2 || found["source/chat"].Requests != 5 {
+		t.Fatalf("late ownership split: %+v", found)
+	}
+	days, err = q.Activity(ctx, user, at.Year())
+	if err != nil || len(days) != 1 || days[0].Requests != 9 || days[0].Chats != 5 || days[0].AgentRuns != 3 {
+		t.Fatalf("late ownership activity: %+v, %v", days, err)
 	}
 }
