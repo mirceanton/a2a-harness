@@ -1,6 +1,7 @@
 package a2a
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -24,6 +25,9 @@ const (
 
 // Update is what one A2A event contributes to a chat.
 type Update struct {
+	// Inline bytes stay out of protobufs. The tracker fills these messages
+	// with owned attachment references before committing the events.
+	files []generatedFile
 	// Events are the normalised chat events, in order. Ids are assigned when they are stored.
 	Events []*harnessv1.ChatEvent
 	// TaskID and ContextID come from the event (empty for a bare Message).
@@ -33,6 +37,12 @@ type Update struct {
 	// Pause is set whenever the event reports an input-required task, even if its approval event was already
 	// emitted (for example in a repeated snapshot). Consumers must treat it as idempotent.
 	Pause *Pause
+}
+
+type generatedFile struct {
+	message         *harnessv1.Message
+	name, mediaType string
+	data            []byte
 }
 
 // Pause is a decoded input-required payload (HITL extension).
@@ -67,12 +77,16 @@ type Normalizer struct {
 	calls  map[string]*toolCall
 	member string
 	pauses map[string]bool
+	// Bound outstanding raw parts across all unfinished artifacts.
+	pendingBytes, pendingFiles int
 }
 
 type textMsg struct {
-	text  string
-	done  bool
-	agent string
+	files        []generatedFile
+	skippedFiles bool
+	text         string
+	done         bool
+	agent        string
 }
 
 type toolCall struct {
@@ -195,9 +209,7 @@ func (n *Normalizer) Normalize(ev a2a.Event) Update {
 		n.artifact(&u, e.Artifact, e.Append, e.LastChunk, false)
 	case *a2a.Message:
 		u.ContextID = e.ContextID
-		if text := partsPlain(e.Parts); text != "" {
-			n.text(&u, e.ID, text, false, true, false)
-		}
+		n.content(&u, e.ID, "", e.Parts, false, true, false)
 	}
 	return u
 }
@@ -214,23 +226,13 @@ func (n *Normalizer) emit(u *Update, f func(*harnessv1.ChatEvent)) {
 	u.Events = append(u.Events, ev)
 }
 
-// artifact handles text and tool parts. snapshot is true for artifacts of a Task snapshot, whose text is
+// artifact handles text, inline files and tool parts. snapshot is true for artifacts of a Task snapshot, whose text is
 // the complete text so far rather than a chunk.
 func (n *Normalizer) artifact(u *Update, a *a2a.Artifact, appendText, last, snapshot bool) {
 	if a == nil {
 		return
 	}
-	var text strings.Builder
-	var hasText bool
-	for _, p := range a.Parts {
-		if t := p.Text(); t != "" {
-			text.WriteString(t)
-			hasText = true
-		}
-	}
-	if hasText {
-		n.text(u, string(a.ID), text.String(), appendText, last, snapshot)
-	}
+	n.content(u, string(a.ID), a.Name, a.Parts, appendText, last, snapshot)
 	at := metaTime(a.Metadata)
 	for _, p := range a.Parts {
 		data, ok := p.Data().(map[string]any)
@@ -246,13 +248,45 @@ func (n *Normalizer) artifact(u *Update, a *a2a.Artifact, appendText, last, snap
 	}
 }
 
-func (n *Normalizer) text(u *Update, id, text string, appendText, last, snapshot bool) {
+func (n *Normalizer) content(u *Update, id, name string, parts a2a.ContentParts, appendText, last, snapshot bool) {
+	text := partsPlain(parts)
+	var files []generatedFile
+	remote := false
+	for _, p := range parts {
+		// Never dereference agent URLs or accept agent-supplied attachment IDs.
+		if raw, ok := p.Content.(a2a.Raw); ok {
+			files = append(files, generatedFile{name: cmp.Or(p.Filename, name, "attachment"), mediaType: p.MediaType, data: raw})
+		} else if p.URL() != "" {
+			remote = true
+		}
+	}
+	if remote && text == "" && len(files) == 0 {
+		text = "Remote agent files aren’t available in this chat."
+	}
+	if text == "" && len(files) == 0 {
+		return
+	}
 	_, existed := n.msgs[id]
 	m := n.message(id, "")
 	if !existed {
 		n.emit(u, func(e *harnessv1.ChatEvent) {
 			e.Event = &harnessv1.ChatEvent_MessageStarted{MessageStarted: &harnessv1.MessageStarted{Message: n.protoMessage(id, m, "")}}
 		})
+	}
+	if !m.done {
+		if !appendText || snapshot {
+			n.releaseFiles(m)
+			m.skippedFiles = false
+		}
+		for _, file := range files {
+			if n.pendingFiles >= 32 || len(file.data) > (32<<20)-n.pendingBytes {
+				m.skippedFiles = true
+				break
+			}
+			n.pendingBytes += len(file.data)
+			n.pendingFiles++
+			m.files = append(m.files, file)
+		}
 	}
 	prev := m.text
 	switch {
@@ -267,14 +301,24 @@ func (n *Normalizer) text(u *Update, id, text string, appendText, last, snapshot
 	if m.done && m.text == prev {
 		return
 	}
-	n.emit(u, func(e *harnessv1.ChatEvent) {
-		e.Event = &harnessv1.ChatEvent_MessageDelta{MessageDelta: &harnessv1.MessageDelta{
-			MessageId: id, Text: text, Append: appendText && !snapshot, LastChunk: last,
-		}}
-	})
+	if text != "" || prev != "" {
+		n.emit(u, func(e *harnessv1.ChatEvent) {
+			e.Event = &harnessv1.ChatEvent_MessageDelta{MessageDelta: &harnessv1.MessageDelta{
+				MessageId: id, Text: text, Append: appendText && !snapshot, LastChunk: last,
+			}}
+		})
+	}
 	if last {
 		n.complete(u, id, m)
 	}
+}
+
+func (n *Normalizer) releaseFiles(m *textMsg) {
+	for _, file := range m.files {
+		n.pendingBytes -= len(file.data)
+	}
+	n.pendingFiles -= len(m.files)
+	m.files = nil
 }
 
 func (n *Normalizer) complete(u *Update, id string, m *textMsg) {
@@ -282,8 +326,17 @@ func (n *Normalizer) complete(u *Update, id string, m *textMsg) {
 		return
 	}
 	m.done = true
+	msg := n.protoMessage(id, m, m.text)
+	for _, file := range m.files {
+		file.message = msg
+		u.files = append(u.files, file)
+	}
+	n.releaseFiles(m)
+	if m.skippedFiles {
+		msg.Parts = append(msg.Parts, &harnessv1.Part{Content: &harnessv1.Part_Text{Text: "\nSome files exceeded the attachment limit."}})
+	}
 	n.emit(u, func(e *harnessv1.ChatEvent) {
-		e.Event = &harnessv1.ChatEvent_MessageCompleted{MessageCompleted: &harnessv1.MessageCompleted{Message: n.protoMessage(id, m, m.text)}}
+		e.Event = &harnessv1.ChatEvent_MessageCompleted{MessageCompleted: &harnessv1.MessageCompleted{Message: msg}}
 	})
 	if m.agent != n.Agent && m.text != "" {
 		n.emit(u, func(e *harnessv1.ChatEvent) {

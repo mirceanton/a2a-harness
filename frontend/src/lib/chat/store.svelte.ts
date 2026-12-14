@@ -3,6 +3,7 @@ import {
   ApprovalState,
   TaskState,
   type Approval,
+  type Attachment,
   type Message,
   type Part,
 } from "../gen/harness/v1/common_pb";
@@ -23,13 +24,7 @@ export type Item =
       id: string;
       text: string;
       /** Attachment chips shown above the text. */
-      files?: {
-        id: string;
-        name: string;
-        sizeBytes: number;
-        expired: boolean;
-        downloadUrl: string;
-      }[];
+      files?: Attachment[];
       /** Shown immediately, not yet confirmed by the server. */
       pending?: boolean;
       failed?: boolean;
@@ -38,6 +33,7 @@ export type Item =
       kind: "agent";
       id: string;
       agentName: string;
+      files?: Attachment[];
       text: string;
       done: boolean;
     }
@@ -146,7 +142,11 @@ export class ChatStore {
         ev.event.case === "messageCompleted"
           ? ev.event.value.message
           : undefined;
-      if (message?.taskId && message.id && !completedIds[message.id]) {
+      if (
+        message?.id &&
+        !completedIds[message.id] &&
+        (message.taskId || messageFiles(message).length)
+      ) {
         completedIds[message.id] = true;
         const key = messageKey(message);
         completed[key] = (completed[key] ?? 0) + 1;
@@ -155,7 +155,7 @@ export class ChatStore {
     flushUsersBefore(Infinity);
     for (const m of agentMessages) {
       const key = messageKey(m);
-      const copies = m.taskId ? (completed[key] ?? 0) : 0;
+      const copies = completed[key] ?? 0;
       if (copies) completed[key] = copies - 1;
       if (known[m.id] || copies) continue;
       this.items.push({
@@ -163,6 +163,7 @@ export class ChatStore {
         id: m.id,
         agentName: m.agentName,
         text: partsText(m.parts),
+        files: messageFiles(m),
         done: true,
       });
     }
@@ -197,6 +198,7 @@ export class ChatStore {
         if (!m) break;
         const item = this.agentItem(m.id, m.agentName);
         item.text = partsText(m.parts);
+        item.files = messageFiles(m);
         item.done = true;
         break;
       }
@@ -267,7 +269,9 @@ export class ChatStore {
         i.agentName === f.agentName &&
         i.text === f.text,
     );
-    if (dup >= 0) this.items.splice(dup, 1);
+    const item = this.items[dup];
+    if (item?.kind === "agent" && item.files?.length) item.text = "";
+    else if (dup >= 0) this.items.splice(dup, 1);
     const last = this.items[this.items.length - 1];
     if (last?.kind === "findings") last.findings.push(f);
     else
@@ -380,7 +384,12 @@ export class ChatStore {
 }
 
 function messageKey(m: Message): string {
-  return JSON.stringify([m.taskId, m.agentName, partsText(m.parts)]);
+  return JSON.stringify([
+    m.taskId,
+    m.agentName,
+    partsText(m.parts),
+    messageFiles(m).map((f) => f.id),
+  ]);
 }
 
 function userItem(m: Message): Item {
@@ -394,16 +403,6 @@ function userItem(m: Message): Item {
 
 function messageFiles(m: Message) {
   return (m.parts ?? []).flatMap((p) =>
-    p.content.case === "file"
-      ? [
-          {
-            id: p.content.value.id,
-            name: p.content.value.name,
-            sizeBytes: Number(p.content.value.sizeBytes),
-            expired: p.content.value.expired,
-            downloadUrl: p.content.value.downloadUrl,
-          },
-        ]
-      : [],
+    p.content.case === "file" ? [p.content.value] : [],
   );
 }

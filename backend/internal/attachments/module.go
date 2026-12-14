@@ -19,9 +19,6 @@ func NewModule() *Module { return &Module{} }
 func (*Module) Name() string { return "attachments" }
 
 func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error {
-	if d.Mode != "api" {
-		return nil
-	}
 	cfg, err := loadConfig()
 	if err != nil {
 		return err
@@ -36,6 +33,9 @@ func (m *Module) Register(_ context.Context, d app.Deps, r *app.Registry) error 
 		return uuid.Parse(user.ID)
 	}
 	m.Service = New(cfg)
+	if d.Mode != "api" {
+		return nil
+	}
 	r.AttachmentsAvailable = cfg.Store != nil
 	mux := http.NewServeMux()
 	m.RegisterHTTP(mux)

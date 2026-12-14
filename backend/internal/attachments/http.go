@@ -1,6 +1,7 @@
 package attachments
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,10 +10,13 @@ import (
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 )
 
@@ -82,29 +86,9 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = file.Close() }()
-	contentType, _, _ := mime.ParseMediaType(fh.Header.Get("Content-Type"))
-	if contentType == "" || contentType == "application/octet-stream" {
-		if guessed, _, _ := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(fh.Filename))); guessed != "" {
-			contentType = guessed
-		}
-	}
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	key := thread.String() + "/" + uuid.NewString()
-	if err := s.cfg.Store.Put(ctx, key, contentType, file, fh.Size); err != nil {
-		http.Error(w, "attachment storage is unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	att, err := s.q.CreateAttachment(ctx, db.CreateAttachmentParams{
-		OwnerID: pg(owner), ThreadID: pg(thread), S3Key: key,
-		Name: fh.Filename, ContentType: contentType, SizeBytes: fh.Size,
-	})
+	att, err := s.save(ctx, owner, thread, fh.Filename, fh.Header.Get("Content-Type"), file, fh.Size)
 	if err != nil {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		_ = s.cfg.Store.Remove(cleanup, key)
-		http.Error(w, "upload failed", http.StatusInternalServerError)
+		http.Error(w, "attachment storage is unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	id := fromPG(att.ID).String()
@@ -114,6 +98,53 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(uploadResponse{
 		ID: id, Name: att.Name, ContentType: att.ContentType, SizeBytes: att.SizeBytes, DownloadURL: route + "/" + id,
 	})
+}
+
+// SaveGenerated binds raw agent output to the authenticated run, never to
+// identifiers, storage keys or download locations supplied by the agent.
+func (s *Service) SaveGenerated(ctx context.Context, owner, thread uuid.UUID, name, mediaType string, data []byte) (*harnessv1.Attachment, error) {
+	if s.cfg.Store == nil || int64(len(data)) > s.cfg.MaxSizeBytes {
+		return nil, errUnavailable
+	}
+	if _, err := s.q.GetOwnedThread(ctx, db.GetOwnedThreadParams{ID: pg(thread), OwnerID: pg(owner)}); err != nil {
+		return nil, err
+	}
+	name = filepath.Base(strings.ReplaceAll(name, `\`, "/"))
+	if name == "." || name == ".." || name == "/" || len(name) > 255 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		name = "attachment"
+	}
+	att, err := s.save(ctx, owner, thread, name, mediaType, bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, err
+	}
+	id := fromPG(att.ID).String()
+	return &harnessv1.Attachment{Id: id, Name: att.Name, ContentType: att.ContentType, SizeBytes: att.SizeBytes, DownloadUrl: route + "/" + id}, nil
+}
+
+func (s *Service) save(ctx context.Context, owner, thread uuid.UUID, name, mediaType string, file io.Reader, size int64) (db.Attachment, error) {
+	contentType, _, _ := mime.ParseMediaType(mediaType)
+	if contentType == "" || contentType == "application/octet-stream" {
+		if guessed, _, _ := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(name))); guessed != "" {
+			contentType = guessed
+		}
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	key := thread.String() + "/" + uuid.NewString()
+	if err := s.cfg.Store.Put(ctx, key, contentType, file, size); err != nil {
+		return db.Attachment{}, err
+	}
+	att, err := s.q.CreateAttachment(ctx, db.CreateAttachmentParams{
+		OwnerID: pg(owner), ThreadID: pg(thread), S3Key: key,
+		Name: name, ContentType: contentType, SizeBytes: size,
+	})
+	if err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = s.cfg.Store.Remove(cleanup, key)
+	}
+	return att, err
 }
 
 func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
@@ -130,6 +161,10 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	att, err := s.q.GetAttachment(ctx, db.GetAttachmentParams{ID: pg(id), OwnerID: pg(owner)})
 	if err != nil {
+		writeLookupError(w, err)
+		return
+	}
+	if _, err := s.q.GetOwnedThread(ctx, db.GetOwnedThreadParams{ID: att.ThreadID, OwnerID: pg(owner)}); err != nil {
 		writeLookupError(w, err)
 		return
 	}

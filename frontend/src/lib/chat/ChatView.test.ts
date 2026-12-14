@@ -71,7 +71,20 @@ function view(client: ReturnType<typeof fakeClient>["client"], extra = {}) {
 beforeEach(() => vi.restoreAllMocks());
 
 describe("ChatView", () => {
-  it("links available files and marks expired files without linking them", async () => {
+  beforeEach(() => {
+    // jsdom does not implement native dialogs; Playwright covers modal behavior.
+    HTMLDialogElement.prototype.show = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.showModal = HTMLDialogElement.prototype.show;
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
+  it("previews uploads as inert text, restores focus and disables expired files", async () => {
+    const unsafe = '<img src=x onerror="alert(1)">';
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(unsafe));
     const { client } = fakeClient(
       snapshot({
         messages: [
@@ -107,12 +120,141 @@ describe("ChatView", () => {
       }),
     );
     view(client);
-    const link = await screen.findByRole("link", { name: "new.csv" });
+    const chip = await screen.findByRole("button", { name: /new.csv/ });
+    await fireEvent.click(chip);
+    const panel = await screen.findByRole("dialog");
+    expect(await within(panel).findByText(unsafe)).toBeTruthy();
+    expect(panel.querySelector("img")).toBeNull();
+    const link = within(panel).getByRole("link", { name: "Download" });
     expect(link.getAttribute("href")).toBe("/api/attachments/fresh");
     expect(link.getAttribute("download")).toBe("new.csv");
     expect(screen.getByText("old.csv")).toBeTruthy();
     expect(screen.getByText("Expired")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "old.csv" })).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: /old.csv/ })
+        .disabled,
+    ).toBe(true);
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("shows streamed agent files and keeps the download when access fails", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("private", { status: 403 }));
+    view(client);
+    feed.push(
+      event(1, {
+        case: "messageCompleted",
+        value: {
+          message: {
+            id: "output",
+            author: MessageAuthor.AGENT,
+            parts: [
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "report",
+                    name: "result.txt",
+                    contentType: "text/plain",
+                    downloadUrl: "/api/attachments/report",
+                  },
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await fireEvent.click(
+      await screen.findByRole("button", { name: /result.txt/ }),
+    );
+    expect(await screen.findByText(/Couldn’t load the preview/)).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/attachments/report",
+      expect.objectContaining({ redirect: "error", mode: "same-origin" }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Download" }).getAttribute("href"),
+    ).toBe("/api/attachments/report");
+    expect(screen.queryByText("private")).toBeNull();
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Close preview" }),
+    );
+    fetch.mockResolvedValueOnce(new Response("Generated report"));
+    await fireEvent.click(screen.getByRole("button", { name: /result.txt/ }));
+    expect(await screen.findByText("Generated report")).toBeTruthy();
+  });
+
+  it("does not fetch active, oversized or untrusted files on replay", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    const { client } = fakeClient(
+      snapshot({
+        messages: [
+          {
+            id: "saved",
+            author: MessageAuthor.AGENT,
+            parts: [
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "svg",
+                    name: "icon.svg",
+                    contentType: "image/svg+xml",
+                    downloadUrl: "/api/attachments/svg",
+                  },
+                },
+              },
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "huge",
+                    name: "huge.txt",
+                    sizeBytes: 9999999n,
+                    downloadUrl: "/api/attachments/huge",
+                  },
+                },
+              },
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "remote",
+                    name: "remote.txt",
+                    downloadUrl: "https://example.org/file",
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    view(client);
+    await fireEvent.click(
+      await screen.findByRole("button", { name: /icon.svg/ }),
+    );
+    expect(await screen.findByText(/isn’t supported/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Download" }).getAttribute("download"),
+    ).toBe("icon.svg");
+    await fireEvent.click(screen.getByRole("button", { name: /huge.txt/ }));
+    expect(await screen.findByText(/too large/)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: /remote.txt/ })
+        .disabled,
+    ).toBe(true);
+    expect(
+      fetch.mock.calls.filter(
+        ([url]) => !String(url).startsWith("/api/harness."),
+      ),
+    ).toEqual([]);
   });
 
   it("keeps a failed file-only draft and links its upload after retry", async () => {
@@ -163,7 +305,14 @@ describe("ChatView", () => {
     expect(client.sendMessage).not.toHaveBeenCalled();
     await waitFor(() => expect(send.disabled).toBe(false));
     await fireEvent.click(send);
-    const link = await screen.findByRole("link", { name: attachment.name });
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(new Response("a,b"));
+    await fireEvent.click(
+      await within(screen.getByRole("log")).findByRole("button", {
+        name: /report.csv/,
+      }),
+    );
+    expect(await screen.findByText("a,b")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Download" });
     expect(link.getAttribute("href")).toBe(attachment.downloadUrl);
     expect(client.sendMessage).toHaveBeenCalledTimes(1);
     expect(client.sendMessage.mock.calls[0][0].parts).toEqual([

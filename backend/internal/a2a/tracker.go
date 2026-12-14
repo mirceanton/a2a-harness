@@ -55,8 +55,13 @@ type Observer interface {
 	TaskUpdated(ctx context.Context, info TaskInfo)
 }
 
+type FileWriter interface {
+	SaveGenerated(ctx context.Context, owner, thread uuid.UUID, name, mediaType string, data []byte) (*harnessv1.Attachment, error)
+}
+
 // Options configure a Tracker. Gateway and Store are required.
 type Options struct {
+	Files       FileWriter
 	OnRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
 	// OnChatError sees every chat error event stored for a run, with the run's owner (T25 turns an upstream
 	// 401 into an Expired check). It must return quickly; start slow work in a goroutine.
@@ -366,6 +371,11 @@ func (t *Tracker) apply(ctx context.Context, rs *runState, u Update) error {
 		state = DBState(u.State)
 		rs.state = u.State
 	}
+	if len(u.files) > 0 {
+		writeCtx, cancel := context.WithTimeout(sctx, 30*time.Second)
+		defer cancel()
+		t.saveFiles(writeCtx, rs, u.files)
+	}
 	if err := t.o.Store.Commit(sctx, rs.thread, rs.task, state, u.Events); err != nil {
 		return fmt.Errorf("store events: %w", err)
 	}
@@ -385,6 +395,21 @@ func (t *Tracker) apply(ctx context.Context, rs *runState, u Update) error {
 		t.notify(sctx, rs, u)
 	}
 	return nil
+}
+
+func (t *Tracker) saveFiles(ctx context.Context, rs *runState, files []generatedFile) {
+	for _, file := range files {
+		part := &harnessv1.Part{Content: &harnessv1.Part_Text{Text: "\nAn agent file could not be saved."}}
+		if t.o.Files != nil {
+			att, err := t.o.Files.SaveGenerated(ctx, rs.owner, rs.thread, file.name, file.mediaType, file.data)
+			if err == nil {
+				part.Content = &harnessv1.Part_File{File: att}
+			} else {
+				t.o.Logger.Warn("could not save generated attachment", "thread", rs.thread, "error", err)
+			}
+		}
+		file.message.Parts = append(file.message.Parts, part)
+	}
 }
 
 func (t *Tracker) register(ctx context.Context, rs *runState, u Update) error {

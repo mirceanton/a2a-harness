@@ -185,7 +185,9 @@ Catalog conventions read off the Agent objects: annotation `harness.mirceanton.c
 
 ### 3.6 Attachments (S3)
 
-Off unless both `HARNESS_S3_ENDPOINT` and `HARNESS_S3_BUCKET` are set; then the composer's Attach button is enabled. Any S3-compatible store works (AWS, MinIO, Garage, Backblaze B2). The api only; the worker does not touch attachments.
+Off unless both `HARNESS_S3_ENDPOINT` and `HARNESS_S3_BUCKET` are set; then the composer's Attach button is enabled. Any S3-compatible store works (AWS, MinIO, Garage, Backblaze B2). Configure the same store for the API and worker so either can save inline agent files when following a task.
+
+The harness stores raw A2A file parts under the chat owner (up to 32 files and 32 MiB buffered per task at a time, subject to the per-file upload limit). It does not retrieve agent-supplied URLs. The chat previews UTF-8 text, Markdown, CSV, TSV and JSON as plain text up to 512 KiB, and PNG, JPEG, GIF and WebP images up to 10 MiB. Other files are download-only.
 
 | Variable | Req. | Default | Purpose |
 | --- | --- | --- | --- |

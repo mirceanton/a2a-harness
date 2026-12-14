@@ -31,7 +31,9 @@
   import ShareDialog from "./ShareDialog.svelte";
   import ToolCallRow from "./ToolCallRow.svelte";
   import { messageParts } from "./attachments";
-  import { formatSize } from "./format";
+  import FileChip from "./FileChip.svelte";
+  import FilePreview from "./FilePreview.svelte";
+  import type { Selection } from "./preview";
   import { renderMarkdown } from "./markdown";
   import { followChat, type ChatClient } from "./stream";
   import { ChatStore, type Item } from "./store.svelte";
@@ -61,6 +63,7 @@
   }: Props = $props();
 
   const store = new ChatStore();
+  let preview = $state<Selection>();
   let chat = $state<Chat>();
   let agent = $state<Agent>();
   let loadError = $state("");
@@ -435,7 +438,12 @@
 />
 <svelte:head><title>{chat?.title || "Chat"}</title></svelte:head>
 
-<div class="chat" class:agent={!!agentTarget}>
+{#key preview}
+  {#if preview}
+    <FilePreview selection={preview} onclose={() => (preview = undefined)} />
+  {/if}
+{/key}
+<div class="chat" class:preview={!!preview} class:agent={!!agentTarget}>
   {#if loadError}
     <p class="load-error" role="alert">
       {loadError} <a href="/">Start a new chat</a>
@@ -471,37 +479,11 @@
           {#if turn.kind === "user"}
             <div class="user" class:pending={turn.item.pending}>
               {#each turn.item.files ?? [] as file, i (`${file.id}-${i}`)}
-                <div class="file">
-                  <svg
-                    aria-hidden="true"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
-                    /><path d="M14 3v5h5" />
-                  </svg>
-                  {#if !file.expired && file.downloadUrl}
-                    <a
-                      class="mono"
-                      href={file.downloadUrl}
-                      download={file.name}
-                    >
-                      {file.name}
-                    </a>
-                  {:else}
-                    <span class="mono">{file.name}</span>
-                  {/if}
-                  <span class="size">
-                    {file.expired ? "Expired" : formatSize(file.sizeBytes)}
-                  </span>
-                </div>
+                <FileChip
+                  {file}
+                  {chatId}
+                  onpreview={(selection) => (preview = selection)}
+                />
               {/each}
               {#if turn.item.text}<div class="bubble">
                   {turn.item.text}
@@ -520,6 +502,13 @@
                 {#each turn.items as item (item.id)}
                   {#if item.kind === "agent"}
                     {#if item.text}<Markdown text={item.text} />{/if}
+                    {#each item.files ?? [] as file, i (`${file.id}-${i}`)}
+                      <FileChip
+                        {file}
+                        {chatId}
+                        onpreview={(selection) => (preview = selection)}
+                      />
+                    {/each}
                   {:else if item.kind === "findings"}
                     <FindingsBlock findings={item.findings} />
                   {:else if item.kind === "tool"}
@@ -728,21 +717,10 @@
     align-items: flex-end;
     gap: 6px;
   }
-  .file {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-md);
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-  }
-  .file .mono {
-    font-size: var(--text-xs);
-  }
-  .size {
-    color: var(--color-text-subtle);
+  @media (min-width: 1100px) {
+    .chat.preview {
+      right: min(38vw, 36rem);
+    }
   }
   .bubble {
     background: var(--color-surface-active);

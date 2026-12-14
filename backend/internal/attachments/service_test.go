@@ -98,6 +98,49 @@ func upload(t *testing.T, mux http.Handler, thread uuid.UUID, content string) *h
 	return w
 }
 
+func TestGeneratedDownload(t *testing.T) {
+	ctx := t.Context()
+	q := db.New(newTestDB(t))
+	alice, thread := testThread(t, q)
+	bob, other := testThread(t, q)
+	owner := alice
+	store := make(fakeStore)
+	svc := New(Config{Queries: q, Store: store, MaxSizeBytes: 12, Identity: func(context.Context) (uuid.UUID, error) { return owner, nil }})
+	if _, err := svc.SaveGenerated(ctx, alice, other, "a", "", nil); err == nil {
+		t.Fatal("accepted foreign thread")
+	}
+	if _, err := svc.SaveGenerated(ctx, alice, thread, "a", "", make([]byte, 13)); err == nil || len(store) != 0 {
+		t.Fatal("accepted oversized file")
+	}
+	file, err := svc.SaveGenerated(ctx, alice, thread, "../out.html", "text/html", []byte("<script>"))
+	if err != nil || file.GetName() != "out.html" || file.GetDownloadUrl() != route+"/"+file.GetId() {
+		t.Fatalf("%v: %v", file, err)
+	}
+	mux := http.NewServeMux()
+	svc.RegisterHTTP(mux)
+	get := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, file.GetDownloadUrl(), nil))
+		return w
+	}
+	if w := get(); w.Code != 200 || w.Body.String() != "<script>" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment;") || w.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+		t.Fatalf("unsafe download: %v", w)
+	}
+	// Even a mismatched legacy attachment row must not grant access to another user's chat.
+	bad, err := q.CreateAttachment(ctx, db.CreateAttachmentParams{OwnerID: pg(bob), ThreadID: pg(thread), S3Key: "wrong-owner", ContentType: "text/plain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner = bob
+	if w := get(); w.Code != 404 {
+		t.Fatalf("foreign download: %d", w.Code)
+	}
+	file.DownloadUrl = route + "/" + fromPG(bad.ID).String()
+	if w := get(); w.Code != 404 {
+		t.Fatalf("foreign chat download: %d", w.Code)
+	}
+}
+
 func TestUploadAndDelivery(t *testing.T) {
 	ctx := t.Context()
 	q := db.New(newTestDB(t))
