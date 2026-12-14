@@ -636,7 +636,9 @@
             onclick={() => pickAgent(a)}
           >
             <PickerAvatar name={a.name} iconUrl={a.iconUrl} />
-            <span class="item-name" title={a.description}>{a.displayName || a.name}</span>
+            <span class="item-name" title={a.description}>
+              {a.displayName || a.name}
+            </span>
             {#if selectedAgentName === a.name}
               <span class="checkmark">
                 <svg
@@ -1081,7 +1083,9 @@
             >
               <PickerAvatar name={a.name} iconUrl={a.iconUrl} size={34} />
               <span class="sheet-text">
-                <span class="sheet-name" title={a.description}>{a.displayName || a.name}</span>
+                <span class="sheet-name" title={a.description}>
+                  {a.displayName || a.name}
+                </span>
               </span>
               {#if selectedAgentName === a.name}
                 <span class="checkmark">
