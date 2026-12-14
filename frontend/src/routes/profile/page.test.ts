@@ -95,6 +95,56 @@ const mockUsage = create(GetUsageResponseSchema, {
       chats: 0n,
     },
   },
+  byClient: [
+    {
+      id: "opencode",
+      displayName: "opencode",
+      totals: {
+        inputTokens: 300_000n,
+        outputTokens: 100_000n,
+        cost: 4.2,
+        requests: 40n,
+        chats: 0n,
+      },
+    },
+    {
+      id: "agentgateway-cli",
+      displayName: "agentgateway-cli",
+      totals: {
+        inputTokens: 200_000n,
+        outputTokens: 100_000n,
+        cost: 2.1,
+        requests: 25n,
+        chats: 0n,
+      },
+    },
+  ],
+  sources: {
+    chats: {
+      inputTokens: 2_000_000n,
+      outputTokens: 500_000n,
+      cost: 25,
+      requests: 200n,
+      chats: 126n,
+      agentRuns: 200n,
+    },
+    automations: {
+      inputTokens: 700_000n,
+      outputTokens: 300_000n,
+      cost: 7.1,
+      requests: 47n,
+      chats: 0n,
+      agentRuns: 112n,
+    },
+    otherClients: {
+      inputTokens: 500_000n,
+      outputTokens: 200_000n,
+      cost: 6.3,
+      requests: 65n,
+      chats: 0n,
+      agentRuns: 0n,
+    },
+  },
 });
 
 const emptyUsage = create(GetUsageResponseSchema, {
@@ -188,5 +238,32 @@ describe("Usage tab", () => {
     mock(emptyUsage);
     render(UsagePage);
     expect(await screen.findByText(/No activity data yet/)).toBeTruthy();
+  });
+
+  it("shows the source split (chats, automations, other clients)", async () => {
+    mock();
+    render(UsagePage);
+    expect(await screen.findByText("Where tokens went")).toBeTruthy();
+    // 2.5M / 1M / 0.7M of 4.2M total tokens.
+    expect(screen.getByText(/Chats 60%/)).toBeTruthy();
+    expect(screen.getByText(/Automations 24%/)).toBeTruthy();
+    expect(screen.getByText(/Other clients 17%/)).toBeTruthy();
+  });
+
+  it("shows the by-client breakdown for other clients", async () => {
+    mock();
+    render(UsagePage);
+    expect(await screen.findByText("By client")).toBeTruthy();
+    expect(screen.getByText("opencode")).toBeTruthy();
+    expect(screen.getByText("agentgateway-cli")).toBeTruthy();
+    expect(screen.getByText("400.0K tokens · $4.20")).toBeTruthy();
+  });
+
+  it("hides source split and by-client when the backend sends none", async () => {
+    mock(emptyUsage);
+    render(UsagePage);
+    await screen.findByText(/No activity data yet/);
+    expect(screen.queryByText("Where tokens went")).toBeNull();
+    expect(screen.queryByText("By client")).toBeNull();
   });
 });
