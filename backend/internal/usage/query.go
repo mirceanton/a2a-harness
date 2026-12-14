@@ -1,11 +1,13 @@
 package usage
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -16,9 +18,13 @@ import (
 )
 
 // Querier returns range aggregates and independent daily activity for one owner.
+// Subject records the owner's Keycloak subject so gateway calls made by other
+// clients under the same identity can be attributed; it never comes from the
+// request body, only from the authenticated session.
 type Querier interface {
 	Range(context.Context, uuid.UUID, time.Time, time.Time) ([]Group, error)
 	Activity(context.Context, uuid.UUID, int) ([]Day, error)
+	Subject(ctx context.Context, subject string, owner uuid.UUID) error
 }
 
 type Totals struct {
@@ -28,6 +34,13 @@ type Totals struct {
 	Requests  int64   `json:"requests,string"`
 	Chats     int64   `json:"chats,string"`
 	AgentRuns int64   `json:"agent_runs,string"`
+}
+
+func addTotals(a, b Totals) Totals {
+	return Totals{
+		Input: a.Input + b.Input, Output: a.Output + b.Output, Cost: a.Cost + b.Cost,
+		Requests: a.Requests + b.Requests, Chats: a.Chats + b.Chats, AgentRuns: a.AgentRuns + b.AgentRuns,
+	}
 }
 
 type Group struct {
@@ -54,21 +67,48 @@ const rates = `WITH JSONExtract({prices:String}, 'Map(String, Tuple(Float64, Flo
 
 const cost = `sum((source.input_tokens * tupleElement(rates[model], 1) + source.output_tokens * tupleElement(rates[model], 2)) / 1000000) AS cost`
 
-// Grouping sets preserve distinct chat and run counts across models.
+// Grouping sets preserve distinct chat and run counts across models. The source
+// split comes from the dispatch marker; dispatches recorded before the marker
+// existed have no trace_sources row and count as chats.
 const rangeSQL = rates + `
 SELECT
-    multiIf(GROUPING(model) = 0, 'model', GROUPING(agent) = 0, 'agent', 'total') AS dimension,
-    multiIf(GROUPING(model) = 0, model, GROUPING(agent) = 0, agent, '') AS id,
+    multiIf(GROUPING(model) = 0, 'model', GROUPING(agent) = 0, 'agent', GROUPING(src) = 0, 'source', 'total') AS dimension,
+    multiIf(GROUPING(model) = 0, model, GROUPING(agent) = 0, agent, GROUPING(src) = 0, src, '') AS id,
     sum(input_tokens) AS input_tokens,
     sum(output_tokens) AS output_tokens,
     count() AS requests,
     uniqExact(chat) AS chats,
     uniqExactIf(trace_id, agent != '') AS agent_runs,
     ` + cost + `
-FROM harness_usage.facts AS source
+FROM (
+    SELECT f.*, if(s.source = '', 'chat', s.source) AS src
+    FROM harness_usage.facts AS f
+    LEFT JOIN (SELECT * FROM harness_usage.trace_sources FINAL) AS s USING (trace_id)
+) AS source
 WHERE owner = {owner:UUID}
   AND called_at >= {start:DateTime64(9, 'UTC')} AND called_at < {end:DateTime64(9, 'UTC')}
-GROUP BY GROUPING SETS ((), (model), (agent))
+GROUP BY GROUPING SETS ((), (model), (agent), (src))
+SETTINGS output_format_json_quote_64bit_integers = 1
+FORMAT JSONEachRow`
+
+// Other-client calls: gateway model spans attributed by the caller's validated
+// subject instead of a Harness ownership span. caller_facts already excludes
+// trace-owned calls, so nothing here is counted twice. Chats and runs stay zero:
+// these calls belong to no Harness chat.
+const callerRangeSQL = rates + `
+SELECT
+    multiIf(GROUPING(model) = 0, 'model', GROUPING(client) = 0, 'client', 'total') AS dimension,
+    multiIf(GROUPING(model) = 0, model, GROUPING(client) = 0, client, '') AS id,
+    sum(input_tokens) AS input_tokens,
+    sum(output_tokens) AS output_tokens,
+    count() AS requests,
+    toUInt64(0) AS chats,
+    toUInt64(0) AS agent_runs,
+    ` + cost + `
+FROM harness_usage.caller_facts AS source
+WHERE owner = {owner:UUID}
+  AND called_at >= {start:DateTime64(9, 'UTC')} AND called_at < {end:DateTime64(9, 'UTC')}
+GROUP BY GROUPING SETS ((), (model), (client))
 SETTINGS output_format_json_quote_64bit_integers = 1
 FORMAT JSONEachRow`
 
@@ -88,6 +128,27 @@ ORDER BY day
 SETTINGS output_format_json_quote_64bit_integers = 1
 FORMAT JSONEachRow`
 
+const callerActivitySQL = rates + `
+SELECT
+    toString(day) AS date,
+    sum(input_tokens) AS input_tokens,
+    sum(output_tokens) AS output_tokens,
+    sum(requests) AS requests,
+    toUInt64(0) AS chats,
+    toUInt64(0) AS agent_runs,
+    ` + cost + `
+FROM harness_usage.daily_callers AS source
+WHERE owner = {owner:UUID} AND day >= {start:Date} AND day < {end:Date}
+GROUP BY day
+ORDER BY day
+SETTINGS output_format_json_quote_64bit_integers = 1
+FORMAT JSONEachRow`
+
+// The mapping is server-owned: the API writes it from the authenticated session,
+// never from client-supplied identity. ReplacingMergeTree keeps the newest row.
+const subjectSQL = `INSERT INTO harness_usage.user_subjects (subject, owner, updated_at)
+VALUES ({subject:String}, {owner:UUID}, now64(9))`
+
 func newQuerier(db queryDB, prices map[string]config.ModelPrice) *querier {
 	table := make(map[string][2]float64, len(prices))
 	for model, price := range prices {
@@ -100,17 +161,90 @@ func newQuerier(db queryDB, prices map[string]config.ModelPrice) *querier {
 
 func (q *querier) Range(ctx context.Context, owner uuid.UUID, start, end time.Time) ([]Group, error) {
 	const precision = "2006-01-02 15:04:05.000000000"
-	return queryRows[Group](ctx, q.db, rangeSQL, map[string]string{
+	params := map[string]string{
 		"owner": owner.String(), "prices": q.prices,
 		"start": start.UTC().Format(precision), "end": end.UTC().Format(precision),
-	})
+	}
+	harness, err := queryRows[Group](ctx, q.db, rangeSQL, params)
+	if err != nil {
+		return nil, err
+	}
+	callers, err := queryRows[Group](ctx, q.db, callerRangeSQL, params)
+	if err != nil {
+		return nil, err
+	}
+	return mergeRange(harness, callers), nil
+}
+
+// mergeRange folds the trace-attributed and subject-attributed aggregates into
+// one report: summed totals and per-model rows, harness agents, the chat /
+// automation / other source split, and per-client rows for other clients.
+func mergeRange(harness, callers []Group) []Group {
+	out := make([]Group, 0, len(harness)+len(callers)+2)
+	models := make(map[string]Totals)
+	var harnessTotal, callerTotal Totals
+	for _, g := range harness {
+		switch g.Dimension {
+		case "total":
+			harnessTotal = g.Totals
+		case "model":
+			models[g.ID] = addTotals(models[g.ID], g.Totals)
+		default:
+			out = append(out, g)
+		}
+	}
+	for _, g := range callers {
+		switch g.Dimension {
+		case "total":
+			callerTotal = g.Totals
+		case "model":
+			models[g.ID] = addTotals(models[g.ID], g.Totals)
+		default:
+			out = append(out, g)
+		}
+	}
+	out = append(out, Group{Dimension: "total", Totals: addTotals(harnessTotal, callerTotal)})
+	for id, totals := range models {
+		out = append(out, Group{Dimension: "model", ID: id, Totals: totals})
+	}
+	out = append(out, Group{Dimension: "source", ID: "other", Totals: callerTotal})
+	return out
 }
 
 func (q *querier) Activity(ctx context.Context, owner uuid.UUID, year int) ([]Day, error) {
-	return queryRows[Day](ctx, q.db, activitySQL, map[string]string{
+	params := map[string]string{
 		"owner": owner.String(), "prices": q.prices,
 		"start": strconv.Itoa(year) + "-01-01", "end": strconv.Itoa(year+1) + "-01-01",
-	})
+	}
+	days, err := queryRows[Day](ctx, q.db, activitySQL, params)
+	if err != nil {
+		return nil, err
+	}
+	callerDays, err := queryRows[Day](ctx, q.db, callerActivitySQL, params)
+	if err != nil {
+		return nil, err
+	}
+	byDate := make(map[string]Totals, len(days)+len(callerDays))
+	for _, d := range days {
+		byDate[d.Date] = addTotals(byDate[d.Date], d.Totals)
+	}
+	for _, d := range callerDays {
+		byDate[d.Date] = addTotals(byDate[d.Date], d.Totals)
+	}
+	out := make([]Day, 0, len(byDate))
+	for date, totals := range byDate {
+		out = append(out, Day{Date: date, Totals: totals})
+	}
+	slices.SortFunc(out, func(a, b Day) int { return cmp.Compare(a.Date, b.Date) })
+	return out, nil
+}
+
+func (q *querier) Subject(ctx context.Context, subject string, owner uuid.UUID) error {
+	body, err := q.db.Query(ctx, subjectSQL, map[string]string{"subject": subject, "owner": owner.String()})
+	if err != nil {
+		return err
+	}
+	return body.Close()
 }
 
 func queryRows[T any](ctx context.Context, db queryDB, sql string, params map[string]string) ([]T, error) {
@@ -201,4 +335,11 @@ func (m *migrating) Activity(ctx context.Context, owner uuid.UUID, year int) ([]
 		return nil, err
 	}
 	return m.Querier.Activity(ctx, owner, year)
+}
+
+func (m *migrating) Subject(ctx context.Context, subject string, owner uuid.UUID) error {
+	if err := m.prepare(ctx); err != nil {
+		return err
+	}
+	return m.Querier.Subject(ctx, subject, owner)
 }

@@ -32,6 +32,14 @@ func (u usageOwnerCheck) Activity(_ context.Context, owner uuid.UUID, _ int) ([]
 	return nil, nil
 }
 
+func (u usageOwnerCheck) Subject(_ context.Context, subject string, owner uuid.UUID) error {
+	u.t.Helper()
+	if owner != u.owner || subject != "keycloak-subject" {
+		u.t.Fatalf("subject mapping recorded %q for %v, want the session subject for %v", subject, owner, u.owner)
+	}
+	return nil
+}
+
 func TestProfileUsageUsesSessionOwner(t *testing.T) {
 	owner := uuid.New()
 	h := profileHandler{usageReport: usage.New(usageOwnerCheck{t: t, owner: owner})}

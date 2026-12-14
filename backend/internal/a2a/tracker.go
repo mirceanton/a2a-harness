@@ -211,13 +211,21 @@ func (t *Tracker) tokens(owner uuid.UUID, initial string) TokenSource {
 	}
 }
 
-func (t *Tracker) newState(owner, thread uuid.UUID, agentName, model string, ref AgentRef, token string) *runState {
+func (t *Tracker) newState(owner, thread uuid.UUID, agentName, model string, ref AgentRef, token, source string) *runState {
 	n := NewNormalizer(agentName, "")
 	n.Now = t.o.Now
 	return &runState{owner: owner, thread: thread, agentName: agentName, ref: ref, norm: n,
 		agent: t.o.Gateway.agent(ref, t.tokens(owner, token), usage.Attribution{
-			Owner: owner.String(), Chat: thread.String(), Agent: ref.Name, Model: model,
+			Owner: owner.String(), Chat: thread.String(), Agent: ref.Name, Model: model, Source: source,
 		})}
+}
+
+// usageSource maps the thread origin to the usage breakdown marker.
+func usageSource(origin string) string {
+	if origin == "AUTOMATION_RUN" {
+		return "automation"
+	}
+	return "chat"
 }
 
 func (t *Tracker) agentThread(ctx context.Context, owner, thread uuid.UUID, turn Turn) (db.Thread, error) {
@@ -266,14 +274,15 @@ func (t *Tracker) running(thread uuid.UUID) bool {
 // or the send was refused; refusals (budget, sign-in, access) are also stored as chat error events and
 // returned. The returned Run ends when the task finishes or pauses.
 func (t *Tracker) Send(ctx context.Context, turn Turn) (*Run, error) {
-	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn); err != nil {
+	th, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn)
+	if err != nil {
 		return nil, err
 	}
 	contextID, err := t.o.Store.ContextID(ctx, turn.Owner, turn.Thread)
 	if err != nil {
 		return nil, err
 	}
-	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token)
+	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token, usageSource(th.Origin))
 	return t.start(ctx, rs, func(ctx context.Context) iter.Seq2[a2a.Event, error] {
 		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata})
 	})
@@ -598,7 +607,8 @@ func (t *Tracker) StartLong(ctx context.Context, turn Turn) (TaskRef, error) {
 	if t.o.PushBaseURL == "" {
 		return TaskRef{}, ErrPushDisabled
 	}
-	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn); err != nil {
+	th, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn)
+	if err != nil {
 		return TaskRef{}, err
 	}
 	contextID, err := t.o.Store.ContextID(ctx, turn.Owner, turn.Thread)
@@ -609,7 +619,7 @@ func (t *Tracker) StartLong(ctx context.Context, turn Turn) (TaskRef, error) {
 	if err != nil {
 		return TaskRef{}, err
 	}
-	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token)
+	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token, usageSource(th.Origin))
 	rs.pushOnly, rs.pushToken = true, token
 	res, err := rs.agent.Send(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata, ReturnImmediately: true,
 		PushURL: strings.TrimRight(t.o.PushBaseURL, "/") + "/api/a2a/push/" + token})
@@ -666,7 +676,7 @@ func (t *Tracker) respond(ctx context.Context, owner, thread uuid.UUID, taskID, 
 		return nil, err
 	}
 	ref := AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, ref, token)
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, ref, token, usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	if err := t.seed(ctx, rs); err != nil {
@@ -701,7 +711,7 @@ func (t *Tracker) Cancel(ctx context.Context, owner, thread uuid.UUID, token str
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, token)
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, token, usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	task, err := rs.agent.Cancel(ctx, row.A2aTaskID)
@@ -759,7 +769,7 @@ func (t *Tracker) resumeTask(row db.Task) error {
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "", usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	rs.pushOnly = row.PushTokenHash != nil || Paused(rs.state)
@@ -820,7 +830,7 @@ func (t *Tracker) reconcile(row db.Task) error {
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "", usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound, rs.pushOnly = &row, StateFromDB(row.State), true, true
 	rs.norm.taskID = row.A2aTaskID
 	if err := t.seed(ctx, rs); err != nil {
