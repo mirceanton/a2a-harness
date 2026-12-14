@@ -16,6 +16,7 @@
   } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
   import Callout from "#lib/chat/Callout.svelte";
+  import Select, { type Option } from "#lib/Select.svelte";
 
   let rows: Automation[] = $state([]);
   let agents: Agent[] = $state([]);
@@ -53,6 +54,17 @@
     null,
     2,
   );
+  const triggerOptions: Option[] = [
+    { value: "schedule", label: "Schedule" },
+    { value: "webhook", label: "Webhook" },
+  ];
+  const targetOptions = $derived([
+    { value: "", label: "Select a target" },
+    ...agents.map((agent) => ({
+      value: agent.name,
+      label: `${agent.kind === AgentKind.TEAM ? "◈" : "●"} ${agent.displayName || agent.name}`,
+    })),
+  ]);
   function status(state: TaskState) {
     return {
       [TaskState.WORKING]: "Running",
@@ -330,16 +342,17 @@
           void save();
         }}
       >
-        <label>Name<input bind:value={name} required /></label><label>
-          Trigger<select
-            bind:value={trigger}
-            disabled={!!selected}
-            onchange={() => (sample = trigger === "webhook" ? example : "")}
-          >
-            <option value="schedule">Schedule</option><option value="webhook">
-              Webhook
-            </option>
-          </select>
+        <label>Name<input bind:value={name} required /></label>
+        <label>
+          Trigger
+          <span class="select-wrap">
+            <Select
+              options={triggerOptions}
+              bind:value={trigger}
+              disabled={!!selected}
+              onchange={() => (sample = trigger === "webhook" ? example : "")}
+            />
+          </span>
         </label>
         {#if trigger === "schedule"}<label>
             Cron expression<input bind:value={cron} required />
@@ -398,16 +411,10 @@
               </button>
             </div>{/if}{/if}
         <label>
-          Target agent or team<select bind:value={target} required>
-            <option value="">
-              Select a target
-            </option>{#each agents as agent (agent.name)}<option
-                value={agent.name}
-              >
-                {agent.kind === AgentKind.TEAM ? "◈" : "●"}
-                {agent.displayName || agent.name}
-              </option>{/each}
-          </select>
+          Target agent or team
+          <span class="select-wrap">
+            <Select options={targetOptions} bind:value={target} />
+          </span>
         </label>
         <label>
           Prompt template<textarea bind:value={prompt} required rows="6"
@@ -545,7 +552,6 @@
   }
   button,
   input,
-  select,
   textarea {
     font: inherit;
     color: var(--color-text);
@@ -633,10 +639,13 @@
     font-size: var(--text-sm);
   }
   input,
-  textarea,
-  select {
+  textarea {
     width: 100%;
     box-sizing: border-box;
+  }
+  .select-wrap {
+    position: relative;
+    display: block;
   }
   textarea {
     resize: vertical;
