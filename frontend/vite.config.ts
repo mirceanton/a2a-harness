@@ -35,6 +35,10 @@ export default defineConfig(({ mode }) => {
     ],
     server: { proxy },
     preview: { proxy },
-    test: { include: ["src/**/*.test.ts"], environment: "jsdom" },
+    test: {
+      include: ["src/**/*.test.ts"],
+      environment: "jsdom",
+      setupFiles: ["src/test-setup.ts"],
+    },
   };
 });

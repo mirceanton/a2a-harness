@@ -269,7 +269,7 @@ export const FIXTURES: Record<string, Fixture> = {
   c3: flux,
 };
 
-interface HistoryRow {
+export interface HistoryRow {
   id: string;
   title: string;
   agent?: string;
