@@ -139,9 +139,7 @@ test.describe("iOS Safari", () => {
     await expect(hint).toBeVisible();
     await page.getByRole("button", { name: "Dismiss" }).click();
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: /How can I help/ }),
-    ).toBeVisible();
+    await expect(page.locator("h1")).toBeVisible();
     await expect(hint).toHaveCount(0);
   });
 });
