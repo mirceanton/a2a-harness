@@ -171,6 +171,8 @@
     overflow: auto;
     height: 100%;
     box-sizing: border-box;
+    max-width: 1100px;
+    margin: 0 auto;
   }
   header {
     display: flex;
