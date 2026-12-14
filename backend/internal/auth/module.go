@@ -131,6 +131,7 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	if err != nil {
 		return fmt.Errorf("configure usage: %w", err)
 	}
+	r.Route("GET /api/admin/users", adminUsersHandler(d.DB.Pool, usageReport), false)
 	path := "/" + harnessv1connect.ProfileServiceName + "/"
 	profile := server.ServiceHandler([]connect.ServerInterceptor{otel, Interceptor()}, func(s *connect.Server) {
 		harnessv1connect.RegisterProfileServiceHandler(s, profileHandler{
