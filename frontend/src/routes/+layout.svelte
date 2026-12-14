@@ -34,6 +34,7 @@
     appName={data.config.appName}
     iconUrl={data.config.iconUrl}
     displayName={data.profile.displayName || data.profile.username}
+    isAdmin={data.profile.isAdmin}
     pathname={page.url.pathname}
     inboxCount={inboxCount.value}
   >

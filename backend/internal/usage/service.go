@@ -22,6 +22,25 @@ func New(query Querier) *Service {
 	return &Service{query: query, now: time.Now}
 }
 
+// TotalsForAdmin returns the same 30-day usage totals as the profile report,
+// without writing an identity mapping or loading the annual activity grid.
+func (s *Service) TotalsForAdmin(ctx context.Context, owner uuid.UUID) (*harnessv1.UsageTotals, error) {
+	if s == nil {
+		return nil, unavailable()
+	}
+	end := s.now().UTC()
+	groups, err := s.query.Range(ctx, owner, end.AddDate(0, 0, -30), end)
+	if err != nil {
+		return nil, unavailable()
+	}
+	for _, row := range groups {
+		if row.Dimension == "total" {
+			return row.Totals.proto(), nil
+		}
+	}
+	return &harnessv1.UsageTotals{}, nil
+}
+
 func (s *Service) Get(ctx context.Context, owner uuid.UUID, subject string, req *harnessv1.GetUsageRequest) (*harnessv1.GetUsageResponse, error) {
 	if s == nil {
 		return nil, unavailable()
