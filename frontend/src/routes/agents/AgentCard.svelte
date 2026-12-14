@@ -247,6 +247,39 @@
   .actions a {
     font-size: var(--text-sm);
     margin-right: auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    padding: 0 14px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    background: transparent;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .actions a:hover {
+    border-color: var(--color-accent);
+    background: var(--color-surface-hover);
+  }
+  .actions a:active {
+    background: var(--color-surface-active);
+  }
+  .meta-link {
+    font-size: var(--text-sm);
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    padding: 0 14px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .meta-link:hover {
+    border-color: var(--color-accent);
+    background: var(--color-surface-hover);
   }
   .admin {
     background: none;
