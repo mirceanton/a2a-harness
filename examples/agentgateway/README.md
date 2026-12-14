@@ -34,6 +34,7 @@ Token exchange itself is done by the agents (T16); budgets belong to T31.
 | `mcp/optional/tool-deny.yaml` | Gateway-level deny of named tools (S3 defense in depth). Not in the kustomization. |
 | `auth/on-behalf-of.yaml` | Only listed agents acting for a user (`act.sub` = `azp`) may call the user-mode MCP route. |
 | `auth/jwt-reference.yaml` | The Gateway-wide `jwt` policy that already exists. Reference only, **do not apply**. |
+| `observability/tracing-usage.yaml` | The tracing change other-client usage attribution needs (#107): keep the `jwt.sub` span attribute and add `jwt.azp`. Reference only, **do not apply**: the live policy is gateway-wide and owned by home-ops. |
 | `keycloak/` (own kustomization) | hostzero operator objects: roles, a template agent client with token exchange enabled + `act` mapper, audience mapper on the login client (generic agent). |
 | `generic-agent/` (own kustomization) | The generic chat agent (T16): its Keycloak client (token exchange, `act` mapper, role `agent.ai-agents.generic-agent`), egress policy (Keycloak, `llm-gw`, `mcp-gw`; injects the client credential), and the Kagent BYO `Harness` / `WorkerPool` / `Agent` with the hide-from-catalog label. `echo/` is an optional MCP fixture that returns the token claims it sees. See `agents/generic/README.md` for the agent itself. |
 | `test/` | How this was verified: `validate.sh`, a stub upstream and test identities. See [Verified](#verified). |
@@ -141,3 +142,4 @@ User-mode MCP (`/mcp/example-user`): call it with an **agent's exchanged token**
 - **`ReferenceGrant`** for the cross-namespace credential Service: modelled on the existing `telemetry-collector-agentgateway` grant, not exercised (the stub lived in the policy's namespace).
 - **Real MCP clients** (Python ADK, Kagent) reading the `403 not_connected` response; only curl was used (S6).
 - **Real token exchange by an agent in the cluster** (T16): the test exchanged with `curl`; the exchanged token's claims and the gateway rules were exercised.
+- **Other-client usage attribution (#107).** The harness pipeline is tested against a disposable ClickHouse, but the live gateway tracing policy removes `jwt.sub` and emits no `azp`, so other-client traffic stays unattributed until the owner applies `observability/tracing-usage.yaml` in home-ops. The attribute names are the gateway's documented defaults (`jwt.sub`) and a CEL custom attribute (`jwt.azp`); not exercised against the live gateway.

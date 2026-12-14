@@ -1252,9 +1252,11 @@ For `<target>`: backend, route and policy applied and `Accepted`/`Attached` (`ku
 
 ## 10. Usage: ClickHouse
 
-The Profile's Usage tab (totals, activity grid, by model, by agent, most used agent) and the price table read ClickHouse. The app counts nothing itself.
+The Profile's Usage tab (totals, activity grid, by model, by agent, most used agent, source split and by client) and the price table read ClickHouse. The app counts nothing itself.
 
-**How it works.** The harness api/worker open a `harness.a2a` span for each call of a chat, carrying the owner and chat. AgentGateway records a span for every model call with the token counts. Two materialized views in the `harness_usage` database copy just those fields out of `telemetry.otel_traces`, a view joins them by trace id and a refreshable materialized view rolls them up by UTC day, user, model and agent every 5 minutes. A model call counts for the user who started the chat and the chat's team, however deep the delegation; a call whose trace context was lost is recorded but unattributed. Only successful (`2xx`) gateway model calls count. Usage begins at instrumentation: older traces cannot be assigned to chat owners.
+**How it works.** The harness api/worker open a `harness.a2a` span for each call of a chat, carrying the owner, chat and dispatch kind (chat or automation). AgentGateway records a span for every model call with the token counts. Two materialized views in the `harness_usage` database copy just those fields out of `telemetry.otel_traces`, a view joins them by trace id and a refreshable materialized view rolls them up by UTC day, user, model and agent every 5 minutes. A model call counts for the user who started the chat and the chat's team, however deep the delegation. Calls from other clients (OpenCode, the CLI client, ...) are attributed by the gateway span's validated `jwt.sub` instead, mapped to the owner through a table the API writes from the signed-in session; trace-owned calls are excluded from that path, so nothing counts twice. Only successful (`2xx`) gateway model calls count. Usage begins at instrumentation: older traces cannot be assigned to chat owners.
+
+**Gateway dependency for other clients.** The live tracing policy removes `jwt.sub` from spans and emits no client (`azp`) attribute, so other-client usage stays unattributed until the gateway owner keeps `jwt.sub` and adds `jwt.azp` (reference: [`examples/agentgateway/observability/tracing-usage.yaml`](../examples/agentgateway/observability/tracing-usage.yaml), a home-ops change). The harness side is ready either way: without the attributes the report simply shows harness traffic only. Budget-exempt (`llm.unmetered`) users are reported like everyone else; the exemption only drops the limiter descriptors.
 
 **Set it up**
 
@@ -1273,12 +1275,13 @@ The Profile's Usage tab (totals, activity grid, by model, by agent, most used ag
 
 **Lazy migration.** The api applies the embedded SQL in [`backend/clickhouse/`](../backend/clickhouse/) on the **first usage request**, not at start, when ClickHouse is configured and automatic migrations are enabled (the same `HARNESS_AUTO_MIGRATE` as Postgres). If ClickHouse is down, or `telemetry.otel_traces` does not exist yet (the collector creates it on its first export), that request answers "unavailable" and the next one retries. A slow or absent ClickHouse never stops the API from starting. The statements are idempotent; new schema changes arrive as new numbered files.
 
-**Check attribution** (should stay near zero for traffic that comes from chats; scheduled agents and other clients legitimately appear):
+**Check attribution** (should stay near zero once the gateway keeps `jwt.sub` on spans; calls with a subject but no owner mapping — service accounts, users who never opened Usage — are expected):
 
 ```sql
 SELECT toDate(called_at) AS day, count() AS unattributed
 FROM harness_usage.model_calls FINAL
 WHERE trace_id NOT IN (SELECT trace_id FROM harness_usage.trace_owners)
+  AND (trace_id, span_id) NOT IN (SELECT trace_id, span_id FROM harness_usage.call_subjects)
   AND called_at < now() - INTERVAL 10 MINUTE
 GROUP BY day ORDER BY day DESC
 ```

@@ -80,7 +80,7 @@ See [Approvals and automations](architecture/approvals-and-automations.md) and [
 
 ## Usage, spend limits and observability
 
-The `llm` listener enforces per-user UTC day/calendar-month token budgets using `jwt.sub`, a `sid` guard and the `llm.unmetered` client role. Dragonfly stores ratelimit counters. Harness distinguishes a budget `429` from provider throttling, primarily by error body. OTel traces carry server-owned chat attribution through propagation; model/token facts and daily aggregates in ClickHouse feed the profile Usage page, with a price table applied at query time. Calls without matching ownership spans are unattributed.
+The `llm` listener enforces per-user UTC day/calendar-month token budgets using `jwt.sub`, a `sid` guard and the `llm.unmetered` client role. Dragonfly stores ratelimit counters. Harness distinguishes a budget `429` from provider throttling, primarily by error body. OTel traces carry server-owned chat attribution through propagation; model/token facts and daily aggregates in ClickHouse feed the profile Usage page, with a price table applied at query time. Calls without matching ownership spans are attributed by the gateway span's validated `jwt.sub` when a subject mapping exists (other clients, per-client breakdown), and are unattributed otherwise; the live gateway must keep `jwt.sub` and add `jwt.azp` on spans for that path.
 
 See [Usage and budgets](architecture/usage-and-budgets.md), [`backend/clickhouse`](../backend/clickhouse/README.md) and [operator configuration](operations.md#6-agentgateway).
 
