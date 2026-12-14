@@ -1,4 +1,5 @@
-<!-- Home / new chat: the composer creates the chat, navigates immediately, and ChatView sends the first message in the background (T56). -->
+<!-- Home / new chat: stores the first message and navigates to /chat/new immediately
+     (zero network calls), which creates the chat and hands off the send to ChatView (T56). -->
 <script lang="ts">
   import Composer from "#lib/composer/Composer.svelte";
   import { clients } from "#lib/api/clients.ts";
@@ -11,9 +12,8 @@
   } from "#lib/gen/harness/v1/common_pb.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ConnectError } from "@connectrpc/connect";
-  import { history } from "#lib/chat/history.svelte.ts";
   import { setDraft } from "#lib/chat/draft.svelte.ts";
+  import { history } from "#lib/chat/history.svelte.ts";
   import { SHARE_PREFIX, takeSharedDraft } from "#lib/pwa/share.ts";
 
   let firstName = $state("");
@@ -54,41 +54,24 @@
   });
 
   let error = $state("");
-  let draftChatId: string | undefined;
 
   /**
-   * Creates the chat (or reuses a draft), navigates to the chat view
-   * immediately, and lets ChatView send the first message in the background
-   * while showing it as pending. This makes the transition feel instant:
-   * the user sees the chat view right away, without waiting for the
-   * sendMessage network round-trip (T56).
+   * Stores the first message and navigates to /chat/new immediately — zero
+   * network calls.  The /chat/new trampoline creates the chat server-side and
+   * ChatView sends the message in the background while showing it as pending.
+   * This makes the transition feel instant even on slow networks (T56).
    */
   async function onsubmit(msg: {
     text: string;
     target: Target;
     attachments: File[];
   }) {
-    error = "";
-    try {
-      if (!draftChatId) {
-        const { chat } = await clients.chat.createChat({ target: msg.target });
-        if (!chat) throw new Error("no chat returned");
-        draftChatId = chat.id;
-      }
-      // Hand off to ChatView: it will show the message as pending, send it,
-      // and stream the reply. Navigate before any sendMessage network work.
-      setDraft({
-        text: msg.text.trim(),
-        target: msg.target,
-        attachments: msg.attachments,
-      });
-      history.refreshSoon(0);
-      await goto(`/chat/${draftChatId}`);
-      draftChatId = undefined;
-    } catch (err) {
-      error = `Couldn't create your chat: ${ConnectError.from(err).rawMessage}. Please try again.`;
-      return false;
-    }
+    setDraft({
+      text: msg.text.trim(),
+      target: msg.target,
+      attachments: msg.attachments,
+    });
+    await goto("/chat/new");
   }
 
   async function createVoiceChat(target: Target, signal: AbortSignal) {
