@@ -1,5 +1,6 @@
 // Package chats implements ChatService: creating and listing chats, reading a consistent snapshot, sending
-// messages and streaming a chat's durable events.
+// messages, streaming a chat's durable events, and the history actions (rename, archive, delete, title
+// regeneration).
 //
 // Agent chats are served by the A2A tracker (T10); model chats are handed to a ModelChatSender that T17
 // implements. Every lookup is scoped by owner and a chat that is not yours is NotFound, never PermissionDenied,
@@ -110,7 +111,9 @@ type Config struct {
 	Attachments AttachmentResolver
 	// Connections is the pre-flight "is every app this turn acts through connected?" check; nil skips it.
 	Connections func() Connections
-	Now         func() time.Time
+	// Titles requests automatic title regeneration (issue #54); resolved per call, nil answers Unimplemented.
+	Titles func() TitleRegenerator
+	Now    func() time.Time
 	// Heartbeat is the idle interval of StreamChat keepalives (default 20s).
 	Heartbeat time.Duration
 }
@@ -275,7 +278,7 @@ func (s *Service) ListChats(ctx context.Context, req *harnessv1.ListChatsRequest
 		size = defaultPageSize
 	}
 	size = min(size, maxPageSize)
-	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats()}
+	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats(), Archived: req.GetArchived()}
 	if name := req.GetAgentName(); name != "" {
 		p.AgentName = pgtype.Text{String: name, Valid: true}
 	}

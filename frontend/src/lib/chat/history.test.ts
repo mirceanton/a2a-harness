@@ -53,6 +53,10 @@ describe("request", () => {
       pageToken: "tok",
     });
     expect(request({ kind: "all" }, "", "UTC").filter).toBeUndefined();
+    expect(request({ kind: "archived" }, "", "UTC")).toMatchObject({
+      archived: true,
+    });
+    expect(request({ kind: "all" }, "", "UTC").archived).toBeUndefined();
   });
 });
 

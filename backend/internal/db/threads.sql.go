@@ -12,7 +12,7 @@ import (
 )
 
 const createThread = `-- name: CreateThread :one
-INSERT INTO threads (owner_id,target_kind,agent_name,target,model_id,mcp_server_ids,title,origin) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at
+INSERT INTO threads (owner_id,target_kind,agent_name,target,model_id,mcp_server_ids,title,origin) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision
 `
 
 type CreateThreadParams struct {
@@ -51,6 +51,9 @@ func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thr
 		&i.TargetLocked,
 		&i.LastActivity,
 		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
 	)
 	return i, err
 }
@@ -73,7 +76,7 @@ func (q *Queries) DeleteOwnedThread(ctx context.Context, arg DeleteOwnedThreadPa
 }
 
 const getOwnedChat = `-- name: GetOwnedChat :one
-SELECT t.id, t.owner_id, t.target_kind, t.agent_name, t.target, t.model_id, t.mcp_server_ids, t.title, t.origin, t.target_locked, t.last_activity, t.created_at,
+SELECT t.id, t.owner_id, t.target_kind, t.agent_name, t.target, t.model_id, t.mcp_server_ids, t.title, t.origin, t.target_locked, t.last_activity, t.created_at, t.archived_at, t.title_manual, t.title_revision,
   EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
   COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
 FROM threads t WHERE t.id=$1 AND t.owner_id=$2
@@ -97,6 +100,9 @@ type GetOwnedChatRow struct {
 	TargetLocked       bool               `json:"target_locked"`
 	LastActivity       pgtype.Timestamptz `json:"last_activity"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
+	TitleManual        bool               `json:"title_manual"`
+	TitleRevision      int64              `json:"title_revision"`
 	WaitingForApproval bool               `json:"waiting_for_approval"`
 	AutomationID       string             `json:"automation_id"`
 }
@@ -117,6 +123,9 @@ func (q *Queries) GetOwnedChat(ctx context.Context, arg GetOwnedChatParams) (Get
 		&i.TargetLocked,
 		&i.LastActivity,
 		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
 		&i.WaitingForApproval,
 		&i.AutomationID,
 	)
@@ -124,7 +133,7 @@ func (q *Queries) GetOwnedChat(ctx context.Context, arg GetOwnedChatParams) (Get
 }
 
 const getOwnedThread = `-- name: GetOwnedThread :one
-SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE id=$1 AND owner_id=$2
+SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision FROM threads WHERE id=$1 AND owner_id=$2
 `
 
 type GetOwnedThreadParams struct {
@@ -148,12 +157,15 @@ func (q *Queries) GetOwnedThread(ctx context.Context, arg GetOwnedThreadParams) 
 		&i.TargetLocked,
 		&i.LastActivity,
 		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
 	)
 	return i, err
 }
 
 const getThread = `-- name: GetThread :one
-SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE id=$1
+SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision FROM threads WHERE id=$1
 `
 
 func (q *Queries) GetThread(ctx context.Context, id pgtype.UUID) (Thread, error) {
@@ -172,6 +184,9 @@ func (q *Queries) GetThread(ctx context.Context, id pgtype.UUID) (Thread, error)
 		&i.TargetLocked,
 		&i.LastActivity,
 		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
 	)
 	return i, err
 }
@@ -188,20 +203,22 @@ func (q *Queries) HasOpenTask(ctx context.Context, threadID pgtype.UUID) (bool, 
 }
 
 const listOwnedChats = `-- name: ListOwnedChats :many
-SELECT t.id, t.owner_id, t.target_kind, t.agent_name, t.target, t.model_id, t.mcp_server_ids, t.title, t.origin, t.target_locked, t.last_activity, t.created_at,
+SELECT t.id, t.owner_id, t.target_kind, t.agent_name, t.target, t.model_id, t.mcp_server_ids, t.title, t.origin, t.target_locked, t.last_activity, t.created_at, t.archived_at, t.title_manual, t.title_revision,
   EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
   COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
 FROM threads t
 WHERE t.owner_id=$1 AND t.target_locked
-  AND (NOT $2::bool OR t.target_kind='MODEL')
-  AND ($3::text IS NULL OR t.agent_name=$3::text)
-  AND ($4::timestamptz IS NULL OR (t.last_activity,t.id) < ($4::timestamptz,$5::uuid))
+  AND (t.archived_at IS NOT NULL)=$2::bool
+  AND (NOT $3::bool OR t.target_kind='MODEL')
+  AND ($4::text IS NULL OR t.agent_name=$4::text)
+  AND ($5::timestamptz IS NULL OR (t.last_activity,t.id) < ($5::timestamptz,$6::uuid))
 ORDER BY t.last_activity DESC,t.id DESC
-LIMIT $6
+LIMIT $7
 `
 
 type ListOwnedChatsParams struct {
 	OwnerID       pgtype.UUID        `json:"owner_id"`
+	Archived      bool               `json:"archived"`
 	ModelOnly     bool               `json:"model_only"`
 	AgentName     pgtype.Text        `json:"agent_name"`
 	AfterActivity pgtype.Timestamptz `json:"after_activity"`
@@ -222,14 +239,19 @@ type ListOwnedChatsRow struct {
 	TargetLocked       bool               `json:"target_locked"`
 	LastActivity       pgtype.Timestamptz `json:"last_activity"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ArchivedAt         pgtype.Timestamptz `json:"archived_at"`
+	TitleManual        bool               `json:"title_manual"`
+	TitleRevision      int64              `json:"title_revision"`
 	WaitingForApproval bool               `json:"waiting_for_approval"`
 	AutomationID       string             `json:"automation_id"`
 }
 
 // Started chats only (target locked), newest first, keyset-paginated by (last_activity, id).
+// archived=false (the default) lists active chats; archived=true lists only archived ones.
 func (q *Queries) ListOwnedChats(ctx context.Context, arg ListOwnedChatsParams) ([]ListOwnedChatsRow, error) {
 	rows, err := q.db.Query(ctx, listOwnedChats,
 		arg.OwnerID,
+		arg.Archived,
 		arg.ModelOnly,
 		arg.AgentName,
 		arg.AfterActivity,
@@ -256,6 +278,9 @@ func (q *Queries) ListOwnedChats(ctx context.Context, arg ListOwnedChatsParams) 
 			&i.TargetLocked,
 			&i.LastActivity,
 			&i.CreatedAt,
+			&i.ArchivedAt,
+			&i.TitleManual,
+			&i.TitleRevision,
 			&i.WaitingForApproval,
 			&i.AutomationID,
 		); err != nil {
@@ -270,7 +295,7 @@ func (q *Queries) ListOwnedChats(ctx context.Context, arg ListOwnedChatsParams) 
 }
 
 const listOwnedThreads = `-- name: ListOwnedThreads :many
-SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at FROM threads WHERE owner_id=$1 ORDER BY last_activity DESC,id LIMIT $2 OFFSET $3
+SELECT id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision FROM threads WHERE owner_id=$1 ORDER BY last_activity DESC,id LIMIT $2 OFFSET $3
 `
 
 type ListOwnedThreadsParams struct {
@@ -301,6 +326,9 @@ func (q *Queries) ListOwnedThreads(ctx context.Context, arg ListOwnedThreadsPara
 			&i.TargetLocked,
 			&i.LastActivity,
 			&i.CreatedAt,
+			&i.ArchivedAt,
+			&i.TitleManual,
+			&i.TitleRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -313,7 +341,7 @@ func (q *Queries) ListOwnedThreads(ctx context.Context, arg ListOwnedThreadsPara
 }
 
 const lockThreadTarget = `-- name: LockThreadTarget :exec
-UPDATE threads SET target_locked=true,title=CASE WHEN title='' THEN $2 ELSE title END,last_activity=now() WHERE id=$1
+UPDATE threads SET target_locked=true,title=CASE WHEN title='' THEN $2 ELSE title END,last_activity=now(),archived_at=NULL WHERE id=$1
 `
 
 type LockThreadTargetParams struct {
@@ -321,15 +349,86 @@ type LockThreadTargetParams struct {
 	Title string      `json:"title"`
 }
 
-// Called once the first message was accepted: the target stops changing and the title is the first message.
+// Called once the first message was accepted: the target stops changing and the title is the first message
+// (a title the user already set is kept). Sending also restores an archived chat to the active history.
 func (q *Queries) LockThreadTarget(ctx context.Context, arg LockThreadTargetParams) error {
 	_, err := q.db.Exec(ctx, lockThreadTarget, arg.ID, arg.Title)
 	return err
 }
 
+const renameOwnedThread = `-- name: RenameOwnedThread :one
+UPDATE threads SET title=$3,title_manual=true,title_revision=title_revision+1 WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision
+`
+
+type RenameOwnedThreadParams struct {
+	ID      pgtype.UUID `json:"id"`
+	OwnerID pgtype.UUID `json:"owner_id"`
+	Title   string      `json:"title"`
+}
+
+// A manual rename marks the title so automatic generation (issue #54) leaves it alone, and bumps
+// title_revision so a generation already in flight cannot overwrite the newer manual title.
+func (q *Queries) RenameOwnedThread(ctx context.Context, arg RenameOwnedThreadParams) (Thread, error) {
+	row := q.db.QueryRow(ctx, renameOwnedThread, arg.ID, arg.OwnerID, arg.Title)
+	var i Thread
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.TargetKind,
+		&i.AgentName,
+		&i.Target,
+		&i.ModelID,
+		&i.McpServerIds,
+		&i.Title,
+		&i.Origin,
+		&i.TargetLocked,
+		&i.LastActivity,
+		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
+	)
+	return i, err
+}
+
+const setThreadArchived = `-- name: SetThreadArchived :one
+UPDATE threads SET archived_at=CASE WHEN $3::bool THEN COALESCE(archived_at,now()) ELSE NULL END
+WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision
+`
+
+type SetThreadArchivedParams struct {
+	ID       pgtype.UUID `json:"id"`
+	OwnerID  pgtype.UUID `json:"owner_id"`
+	Archived bool        `json:"archived"`
+}
+
+// Archiving keeps the first archive time; unarchiving clears it.
+func (q *Queries) SetThreadArchived(ctx context.Context, arg SetThreadArchivedParams) (Thread, error) {
+	row := q.db.QueryRow(ctx, setThreadArchived, arg.ID, arg.OwnerID, arg.Archived)
+	var i Thread
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.TargetKind,
+		&i.AgentName,
+		&i.Target,
+		&i.ModelID,
+		&i.McpServerIds,
+		&i.Title,
+		&i.Origin,
+		&i.TargetLocked,
+		&i.LastActivity,
+		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
+	)
+	return i, err
+}
+
 const setThreadTarget = `-- name: SetThreadTarget :one
 UPDATE threads SET target_kind=$3,agent_name=$4,target=$5,model_id=$6,mcp_server_ids=$7
-WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at
+WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, target_kind, agent_name, target, model_id, mcp_server_ids, title, origin, target_locked, last_activity, created_at, archived_at, title_manual, title_revision
 `
 
 type SetThreadTargetParams struct {
@@ -366,6 +465,9 @@ func (q *Queries) SetThreadTarget(ctx context.Context, arg SetThreadTargetParams
 		&i.TargetLocked,
 		&i.LastActivity,
 		&i.CreatedAt,
+		&i.ArchivedAt,
+		&i.TitleManual,
+		&i.TitleRevision,
 	)
 	return i, err
 }

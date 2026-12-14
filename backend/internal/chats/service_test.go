@@ -179,6 +179,11 @@ func TestEveryRPCHidesOtherUsersChats(t *testing.T) {
 	_, checks["GetChat"] = e.client.GetChat(as(ctx, mallory, &harnessv1.GetChatRequest{ChatId: chat}))
 	_, checks["SendMessage"] = e.client.SendMessage(as(ctx, mallory, &harnessv1.SendMessageRequest{ChatId: chat, Parts: text("hi")}))
 	_, checks["CancelTurn"] = e.client.CancelTurn(as(ctx, mallory, &harnessv1.CancelTurnRequest{ChatId: chat}))
+	_, checks["RenameChat"] = e.client.RenameChat(as(ctx, mallory, &harnessv1.RenameChatRequest{ChatId: chat, Title: "stolen"}))
+	_, checks["ArchiveChat"] = e.client.ArchiveChat(as(ctx, mallory, &harnessv1.ArchiveChatRequest{ChatId: chat}))
+	_, checks["UnarchiveChat"] = e.client.UnarchiveChat(as(ctx, mallory, &harnessv1.UnarchiveChatRequest{ChatId: chat}))
+	_, checks["DeleteChat"] = e.client.DeleteChat(as(ctx, mallory, &harnessv1.DeleteChatRequest{ChatId: chat}))
+	_, checks["RegenerateChatTitle"] = e.client.RegenerateChatTitle(as(ctx, mallory, &harnessv1.RegenerateChatTitleRequest{ChatId: chat}))
 	stream, err := e.client.StreamChat(as(ctx, mallory, &harnessv1.StreamChatRequest{ChatId: chat}))
 	if err != nil {
 		t.Fatal(err)

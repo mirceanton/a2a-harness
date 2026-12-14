@@ -22,6 +22,7 @@ type Module struct {
 	models      ModelChatSender
 	attachments AttachmentResolver
 	connections func() Connections
+	titles      func() TitleRegenerator
 	handlers    []connect.ServerInterceptor
 }
 
@@ -49,6 +50,10 @@ func WithAttachmentResolver(r AttachmentResolver) Option {
 // credentials module may be disabled.
 func WithConnections(f func() Connections) Option { return func(m *Module) { m.connections = f } }
 
+// WithTitles plugs in automatic title regeneration (issue #54); the function is read per request because the
+// titles module may be disabled. Without it RegenerateChatTitle answers Unimplemented.
+func WithTitles(f func() TitleRegenerator) Option { return func(m *Module) { m.titles = f } }
+
 // NewModule creates the module.
 func NewModule(a *a2a.Module, c *catalog.Module, opts ...Option) *Module {
 	m := &Module{a2a: a, catalog: c}
@@ -70,7 +75,7 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 	h := newHub(d.Config.DatabaseURL, d.Logger)
 	go h.run(ctx)
 	svc := New(Config{
-		Pool: d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments, Connections: m.connections,
+		Pool: d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments, Connections: m.connections, Titles: m.titles,
 		Agents: func() Agents {
 			if c := m.catalog.Catalog(); c != nil {
 				return c
