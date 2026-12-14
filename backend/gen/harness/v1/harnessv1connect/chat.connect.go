@@ -36,6 +36,17 @@ const (
 	ChatServiceStreamChatProcedure = "/harness.v1.ChatService/StreamChat"
 	// ChatServiceCancelTurnProcedure is the procedure name of the ChatService's CancelTurn RPC.
 	ChatServiceCancelTurnProcedure = "/harness.v1.ChatService/CancelTurn"
+	// ChatServiceRenameChatProcedure is the procedure name of the ChatService's RenameChat RPC.
+	ChatServiceRenameChatProcedure = "/harness.v1.ChatService/RenameChat"
+	// ChatServiceArchiveChatProcedure is the procedure name of the ChatService's ArchiveChat RPC.
+	ChatServiceArchiveChatProcedure = "/harness.v1.ChatService/ArchiveChat"
+	// ChatServiceUnarchiveChatProcedure is the procedure name of the ChatService's UnarchiveChat RPC.
+	ChatServiceUnarchiveChatProcedure = "/harness.v1.ChatService/UnarchiveChat"
+	// ChatServiceDeleteChatProcedure is the procedure name of the ChatService's DeleteChat RPC.
+	ChatServiceDeleteChatProcedure = "/harness.v1.ChatService/DeleteChat"
+	// ChatServiceRegenerateChatTitleProcedure is the procedure name of the ChatService's
+	// RegenerateChatTitle RPC.
+	ChatServiceRegenerateChatTitleProcedure = "/harness.v1.ChatService/RegenerateChatTitle"
 )
 
 var (
@@ -81,6 +92,41 @@ var (
 			Procedure:  ChatServiceCancelTurnProcedure,
 		}
 	})
+	chatServiceRenameChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("RenameChat"),
+			Procedure:  ChatServiceRenameChatProcedure,
+		}
+	})
+	chatServiceArchiveChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("ArchiveChat"),
+			Procedure:  ChatServiceArchiveChatProcedure,
+		}
+	})
+	chatServiceUnarchiveChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("UnarchiveChat"),
+			Procedure:  ChatServiceUnarchiveChatProcedure,
+		}
+	})
+	chatServiceDeleteChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("DeleteChat"),
+			Procedure:  ChatServiceDeleteChatProcedure,
+		}
+	})
+	chatServiceRegenerateChatTitleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("RegenerateChatTitle"),
+			Procedure:  ChatServiceRegenerateChatTitleProcedure,
+		}
+	})
 )
 
 // ChatServiceClient is a client for the harness.v1.ChatService service.
@@ -91,6 +137,12 @@ type ChatServiceClient interface {
 	SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error)
 	StreamChat(context.Context, *v1.StreamChatRequest) (ChatServiceStreamChatClientStream, error)
 	CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error)
+	// History management actions; owner only, like every chat lookup.
+	RenameChat(context.Context, *v1.RenameChatRequest) (*v1.RenameChatResponse, error)
+	ArchiveChat(context.Context, *v1.ArchiveChatRequest) (*v1.ArchiveChatResponse, error)
+	UnarchiveChat(context.Context, *v1.UnarchiveChatRequest) (*v1.UnarchiveChatResponse, error)
+	DeleteChat(context.Context, *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error)
+	RegenerateChatTitle(context.Context, *v1.RegenerateChatTitleRequest) (*v1.RegenerateChatTitleResponse, error)
 }
 
 // NewChatServiceClient constructs a client for the harness.v1.ChatService service. Multiple service
@@ -127,6 +179,12 @@ type ChatServiceHandler interface {
 	SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error)
 	StreamChat(context.Context, *v1.StreamChatRequest, ChatServiceStreamChatServerStream) error
 	CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error)
+	// History management actions; owner only, like every chat lookup.
+	RenameChat(context.Context, *v1.RenameChatRequest) (*v1.RenameChatResponse, error)
+	ArchiveChat(context.Context, *v1.ArchiveChatRequest) (*v1.ArchiveChatResponse, error)
+	UnarchiveChat(context.Context, *v1.UnarchiveChatRequest) (*v1.UnarchiveChatResponse, error)
+	DeleteChat(context.Context, *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error)
+	RegenerateChatTitle(context.Context, *v1.RegenerateChatTitleRequest) (*v1.RegenerateChatTitleResponse, error)
 }
 
 // RegisterChatServiceHandler registers svc as the harness.v1.ChatService implementation on server.
@@ -139,6 +197,11 @@ func RegisterChatServiceHandler(server *connect.Server, svc ChatServiceHandler) 
 		connect.Method{Spec: chatServiceSendMessageSpec(), Handler: adapter.sendMessage},
 		connect.Method{Spec: chatServiceStreamChatSpec(), Handler: adapter.streamChat},
 		connect.Method{Spec: chatServiceCancelTurnSpec(), Handler: adapter.cancelTurn},
+		connect.Method{Spec: chatServiceRenameChatSpec(), Handler: adapter.renameChat},
+		connect.Method{Spec: chatServiceArchiveChatSpec(), Handler: adapter.archiveChat},
+		connect.Method{Spec: chatServiceUnarchiveChatSpec(), Handler: adapter.unarchiveChat},
+		connect.Method{Spec: chatServiceDeleteChatSpec(), Handler: adapter.deleteChat},
+		connect.Method{Spec: chatServiceRegenerateChatTitleSpec(), Handler: adapter.regenerateChatTitle},
 	)
 }
 
@@ -182,6 +245,26 @@ func (UnimplementedChatServiceHandler) StreamChat(context.Context, *v1.StreamCha
 
 func (UnimplementedChatServiceHandler) CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.CancelTurn is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) RenameChat(context.Context, *v1.RenameChatRequest) (*v1.RenameChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.RenameChat is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) ArchiveChat(context.Context, *v1.ArchiveChatRequest) (*v1.ArchiveChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.ArchiveChat is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) UnarchiveChat(context.Context, *v1.UnarchiveChatRequest) (*v1.UnarchiveChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.UnarchiveChat is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) DeleteChat(context.Context, *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.DeleteChat is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) RegenerateChatTitle(context.Context, *v1.RegenerateChatTitleRequest) (*v1.RegenerateChatTitleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.RegenerateChatTitle is not implemented")
 }
 
 type chatServiceClient struct {
@@ -231,6 +314,46 @@ func (c *chatServiceClient) StreamChat(ctx context.Context, req *v1.StreamChatRe
 func (c *chatServiceClient) CancelTurn(ctx context.Context, req *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error) {
 	var res v1.CancelTurnResponse
 	if err := c.client.CallUnary(ctx, chatServiceCancelTurnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) RenameChat(ctx context.Context, req *v1.RenameChatRequest) (*v1.RenameChatResponse, error) {
+	var res v1.RenameChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceRenameChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) ArchiveChat(ctx context.Context, req *v1.ArchiveChatRequest) (*v1.ArchiveChatResponse, error) {
+	var res v1.ArchiveChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceArchiveChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) UnarchiveChat(ctx context.Context, req *v1.UnarchiveChatRequest) (*v1.UnarchiveChatResponse, error) {
+	var res v1.UnarchiveChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceUnarchiveChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) DeleteChat(ctx context.Context, req *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error) {
+	var res v1.DeleteChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceDeleteChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) RegenerateChatTitle(ctx context.Context, req *v1.RegenerateChatTitleRequest) (*v1.RegenerateChatTitleResponse, error) {
+	var res v1.RegenerateChatTitleResponse
+	if err := c.client.CallUnary(ctx, chatServiceRegenerateChatTitleSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -300,6 +423,66 @@ func (h chatServiceHandler) cancelTurn(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.CancelTurn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) renameChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RenameChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenameChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) archiveChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ArchiveChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ArchiveChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) unarchiveChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UnarchiveChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UnarchiveChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) deleteChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) regenerateChatTitle(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RegenerateChatTitleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RegenerateChatTitle(ctx, &req)
 	if err != nil {
 		return err
 	}

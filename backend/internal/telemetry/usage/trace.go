@@ -17,6 +17,9 @@ type Attribution struct {
 	Chat  string
 	Agent string
 	Model string
+	// Source marks the dispatch kind ("chat" or "automation") for the usage
+	// breakdown. Empty leaves the span unmarked; readers count it as a chat.
+	Source string
 }
 
 // StartA2A starts a fresh, server-owned trace for an attributed request, so
@@ -33,6 +36,9 @@ func StartA2A(req *http.Request, a Attribution) (*http.Request, trace.Span) {
 			attribute.String("harness.chat_id", a.Chat),
 			attribute.String("harness.model", a.Model),
 		))
+		if a.Source != "" {
+			opts = append(opts, trace.WithAttributes(attribute.String("harness.source", a.Source)))
+		}
 	}
 	ctx, span := otel.Tracer("harness/usage").Start(req.Context(), "harness.a2a", opts...)
 	req = req.Clone(ctx)

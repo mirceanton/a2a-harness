@@ -11,7 +11,10 @@ export interface Group {
 }
 
 export type Filter =
-  { kind: "all" } | { kind: "models" } | { kind: "agent"; name: string };
+  | { kind: "all" }
+  | { kind: "models" }
+  | { kind: "agent"; name: string }
+  | { kind: "archived" };
 
 const ORDER = [
   ChatGroup.TODAY,
@@ -63,5 +66,6 @@ export function request(
   if (filter.kind === "models") r.filter = { case: "modelChats", value: true };
   if (filter.kind === "agent")
     r.filter = { case: "agentName", value: filter.name };
+  if (filter.kind === "archived") r.archived = true;
   return r;
 }

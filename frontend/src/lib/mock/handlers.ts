@@ -19,7 +19,12 @@ import { ConnectedAppService } from "../gen/harness/v1/connected_app_pb";
 import { InboxService } from "../gen/harness/v1/inbox_pb";
 import { ProfileService } from "../gen/harness/v1/profile_pb";
 import { ShareService } from "../gen/harness/v1/share_pb";
-import { FIXTURES, HISTORY, replyEvents } from "./chat-fixtures";
+import {
+  FIXTURES,
+  HISTORY,
+  replyEvents,
+  type HistoryRow,
+} from "./chat-fixtures";
 import { mockAgents } from "./agents";
 import { mockApprovals, mockGet, mockDecide } from "./approvals";
 import { mockAttachment } from "./attachments";
@@ -460,6 +465,41 @@ export function createMockTransport(): Transport {
       cancelApproval: (req) =>
         mockDecide(req.approvalId, ApprovalState.CANCELED),
     });
+    const archivedChats = new Set<string>();
+    const findRow = (id: string) => {
+      for (const g of HISTORY) {
+        const row = g.rows.find((r) => r.id === id);
+        if (row) return row;
+      }
+      return undefined;
+    };
+    const chatSummary = (r: HistoryRow) => ({
+      id: r.id,
+      title: r.title,
+      archived: archivedChats.has(r.id),
+      waitingForApproval: mockApprovals.some(
+        (a) => a.chatId === r.id && a.state === ApprovalState.PENDING,
+      ),
+      targetLocked: true,
+      target: r.agent
+        ? {
+            target: {
+              case: "agent" as const,
+              value: { name: r.agent },
+            },
+          }
+        : {
+            target: {
+              case: "model" as const,
+              value: { modelId: "Sonnet 5.5" },
+            },
+          },
+    });
+    const ownedRow = (id: string) => {
+      const row = findRow(id);
+      if (!row) throw new ConnectError("chat not found", Code.NotFound);
+      return row;
+    };
     service(ChatService, {
       listChats: (req) => {
         const wantModel = req.filter.case === "modelChats";
@@ -469,30 +509,11 @@ export function createMockTransport(): Transport {
           groups: HISTORY.map(({ group, rows }) => ({
             group,
             chats: rows
+              .filter((r) => archivedChats.has(r.id) === !!req.archived)
               .filter((r) =>
                 wantModel ? !r.agent : wantAgent ? r.agent === wantAgent : true,
               )
-              .map((r) => ({
-                id: r.id,
-                title: r.title,
-                waitingForApproval: mockApprovals.some(
-                  (a) => a.chatId === r.id && a.state === ApprovalState.PENDING,
-                ),
-                targetLocked: true,
-                target: r.agent
-                  ? {
-                      target: {
-                        case: "agent" as const,
-                        value: { name: r.agent },
-                      },
-                    }
-                  : {
-                      target: {
-                        case: "model" as const,
-                        value: { modelId: "Sonnet 5.5" },
-                      },
-                    },
-              })),
+              .map(chatSummary),
           })).filter((g) => g.chats.length > 0),
         };
       },
@@ -576,6 +597,42 @@ export function createMockTransport(): Transport {
         return { message };
       },
       cancelTurn: () => ({}),
+      renameChat: (req) => {
+        const row = ownedRow(req.chatId);
+        const title = req.title.trim();
+        if (!title || [...title].length > 200)
+          throw new ConnectError("invalid title", Code.InvalidArgument);
+        row.title = title;
+        const f = FIXTURES[req.chatId];
+        if (f) f.chat = { ...f.chat, title };
+        return { chat: chatSummary(row) };
+      },
+      archiveChat: (req) => {
+        const row = ownedRow(req.chatId);
+        archivedChats.add(req.chatId);
+        return { chat: chatSummary(row) };
+      },
+      unarchiveChat: (req) => {
+        const row = ownedRow(req.chatId);
+        archivedChats.delete(req.chatId);
+        return { chat: chatSummary(row) };
+      },
+      deleteChat: (req) => {
+        ownedRow(req.chatId);
+        for (const g of HISTORY)
+          g.rows = g.rows.filter((r) => r.id !== req.chatId);
+        delete FIXTURES[req.chatId];
+        archivedChats.delete(req.chatId);
+        return {};
+      },
+      regenerateChatTitle: (req) => {
+        const row = ownedRow(req.chatId);
+        // Stand-in for #54's asynchronous generator: a fresh title lands at once.
+        row.title = `Regenerated: ${row.title}`.slice(0, 60);
+        const f = FIXTURES[req.chatId];
+        if (f) f.chat = { ...f.chat, title: row.title };
+        return {};
+      },
     });
     service(AgentService, mockAgents);
   });

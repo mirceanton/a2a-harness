@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://k8s-schemas.mirceanton.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
+# Usage from other clients (issue #107). Reference only, **do not apply from this
+# repo**: the tracing policy is gateway-wide and lives in home-ops
+# (apps/ai-system/agentgateway/app/policies/tracing.yaml). This is the owner's
+# change to make there; the harness side ships ready and degrades to
+# harness-only attribution until it lands.
+#
+# Two differences from the deployed policy:
+#   1. `jwt.sub` is no longer removed. It is a default conditional span
+#      attribute (present when JWT authentication ran) and the harness capture
+#      view reads it to attribute gateway model calls made by other clients
+#      (OpenCode, the CLI client, ...) to the calling user. The subject is the
+#      immutable Keycloak user UUID, the same identifier the budgets key on;
+#      spans already reach the collector, and harness_usage already stores
+#      owner UUIDs. Keeping the removal means other-client usage stays
+#      unattributed.
+#   2. `jwt.azp` is added as a custom CEL attribute (it is not a default span
+#      attribute). It names the calling client and feeds the per-client
+#      breakdown. When the expression cannot evaluate (no JWT), the pair is
+#      excluded.
+#
+# Everything else mirrors the deployed policy: the service name the capture
+# views filter on, sampling, and the remaining privacy removals.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: agentgateway-tracing
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: agentgateway
+  frontend:
+    tracing:
+      backendRef:
+        name: telemetry-collector
+        namespace: monitoring-system
+        port: 4318
+      protocol: HTTP
+      randomSampling: "0.1"
+      # Harness usage (T30) reads gateway spans by this service name.
+      resources:
+        - name: service.name
+          expression: '"agentgateway"'
+      attributes:
+        add:
+          - name: jwt.azp
+            expression: "jwt.azp"
+        remove:
+          - url.query
+          - client.address
+          - mcp.session.id
+          - mcp.resource.uri
+          - mcp.error.message
+          - error

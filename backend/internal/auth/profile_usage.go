@@ -17,7 +17,7 @@ func (h profileHandler) GetUsage(ctx context.Context, req *harnessv1.GetUsageReq
 	if err != nil || owner == uuid.Nil {
 		return nil, connect.NewError(connect.CodeInternal, "invalid user identity")
 	}
-	report, err := h.usageReport.Get(ctx, owner, req)
+	report, err := h.usageReport.Get(ctx, owner, user.Subject, req)
 	if err != nil {
 		return nil, err
 	}
