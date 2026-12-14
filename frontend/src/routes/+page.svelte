@@ -15,9 +15,15 @@
   import { history } from "#lib/chat/history.svelte.ts";
   import { messageParts } from "#lib/chat/attachments.ts";
   import { SHARE_PREFIX, takeSharedDraft } from "#lib/pwa/share.ts";
+  import { pickGreetingTemplate, renderGreeting } from "#lib/chat/greeting.ts";
 
   let firstName = $state("");
   let sharedDraft = $state("");
+  /** Template picked once per page visit, before the profile loads. */
+  const greetingTemplate = pickGreetingTemplate();
+  /** Rendered greeting text, stable after the profile arrives. */
+  let greetingText = $state(renderGreeting(greetingTemplate, ""));
+
   /** Agents page "Chat" links land here with ?agent=<name>; preselect it. */
   let initialTarget: Target | undefined = $state();
   onMount(async () => {
@@ -31,6 +37,7 @@
     }
     const profile = await clients.profile.getProfile({});
     firstName = profile.displayName.split(" ")[0];
+    greetingText = renderGreeting(greetingTemplate, firstName);
     const wanted = page.url?.searchParams.get("agent");
     if (wanted) {
       const { agents } = await clients.agent.listAgents({ pageSize: 200 });
@@ -96,7 +103,7 @@
 <svelte:head><title>New chat</title></svelte:head>
 <div class="home">
   <div class="home-content">
-    <h1>How can I help{firstName ? `, ${firstName}` : ""}?</h1>
+    <h1>{greetingText}</h1>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <Composer
       mode="new"
