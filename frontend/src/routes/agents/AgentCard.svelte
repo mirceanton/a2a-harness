@@ -178,6 +178,7 @@
     padding: 3px 0;
   }
   .badge.waiting,
+  .badge.degraded,
   .badge.pr_open,
   .badge.merged {
     color: var(--color-warning);
