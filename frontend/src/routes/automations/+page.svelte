@@ -462,7 +462,8 @@
             <input type="checkbox" bind:checked={notify} /> Notify only on approval
             or failure
           </label>
-        </fieldset><small>Runs use your identity and connected apps.</small><button
+        </fieldset>
+        <small>Runs use your identity and connected apps.</small><button
           class="primary"
           disabled={busy}
         >
