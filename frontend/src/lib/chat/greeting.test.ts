@@ -27,7 +27,10 @@ describe("pickGreetingTemplate", () => {
       results.add(pickGreetingTemplate(7));
     }
     const hasMorning = [...results].some(
-      (t) => t.includes("Rise") || t.includes("coffee") || t.includes("Good morning"),
+      (t) =>
+        t.includes("Rise") ||
+        t.includes("coffee") ||
+        t.includes("Good morning"),
     );
     expect(hasMorning).toBe(true);
   });
@@ -105,7 +108,8 @@ describe("pickGreeting (convenience)", () => {
       results.add(pickGreeting("X", 7));
     }
     const hasMorning = [...results].some(
-      (g) => g.includes("Rise") || g.includes("coffee") || g.includes("morning"),
+      (g) =>
+        g.includes("Rise") || g.includes("coffee") || g.includes("morning"),
     );
     expect(hasMorning).toBe(true);
   });

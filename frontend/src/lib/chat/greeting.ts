@@ -11,7 +11,9 @@
  */
 
 /** Night: 00:00–05:59, Morning: 06:00–11:59, Afternoon: 12:00–16:59, Evening: 17:00–23:59 */
-function timeOfDay(hour: number): "night" | "morning" | "afternoon" | "evening" {
+function timeOfDay(
+  hour: number,
+): "night" | "morning" | "afternoon" | "evening" {
   if (hour < 6) return "night";
   if (hour < 12) return "morning";
   if (hour < 17) return "afternoon";
