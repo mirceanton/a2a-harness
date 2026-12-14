@@ -99,7 +99,8 @@ func All() []app.Module {
 		approvals.WithRuns(automationModule.Runs),
 		approvals.WithHandlerOptions(auth.Interceptor()),
 	)
-	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithChatErrorHook(credentialHook.OnChatError), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
+	attachmentModule := attachments.NewModule()
+	a2aModule = a2a.NewModule(a2a.WithFileWriter(attachmentModule), a2a.WithUserTokens(userTokens), a2a.WithChatErrorHook(credentialHook.OnChatError), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat = generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -119,7 +120,6 @@ func All() []app.Module {
 		catalog.WithTokenSource(auth.AccessToken),
 		catalog.WithHandlerOptions(auth.Interceptor()),
 	)
-	attachmentModule := attachments.NewModule()
 	voiceModule := &voice.Module{}
 	settingsModule := settings.NewModule(
 		settings.WithModels(func(ctx context.Context) []*harnessv1.Model { return genericChat.Models(ctx) }),
@@ -154,10 +154,10 @@ func All() []app.Module {
 		voiceModule,
 		settingsModule,
 		approvalModule,
+		attachmentModule,
 		a2aModule,
 		catalogModule,
 		agentModule,
-		attachmentModule,
 		genericChat,
 		automationModule,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat), chats.WithConnections(func() chats.Connections { return connections }))...),

@@ -367,7 +367,13 @@ func (s *Service) GetChat(ctx context.Context, req *harnessv1.GetChatRequest) (*
 	if err := tx.Commit(ctx); err != nil {
 		return nil, internal(err)
 	}
-	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
+	messages := resp.Messages
+	for _, ev := range resp.Events {
+		if msg := ev.GetMessageCompleted().GetMessage(); msg != nil {
+			messages = append(messages, msg)
+		}
+	}
+	if err := s.refreshAttachments(ctx, id.UserID, tid, messages); err != nil {
 		return nil, internal(err)
 	}
 	return resp, nil
@@ -425,6 +431,7 @@ func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUI
 			}
 			id, err := uuid.Parse(file.GetId())
 			if err != nil {
+				file.DownloadUrl = ""
 				continue
 			}
 			if len(refs[id]) == 0 {
@@ -440,9 +447,9 @@ func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUI
 	if err != nil {
 		return err
 	}
-	for id, gone := range expired {
-		if gone {
-			for _, file := range refs[id] {
+	for id, files := range refs {
+		if gone, owned := expired[id]; gone || !owned {
+			for _, file := range files {
 				file.Expired, file.DownloadUrl = true, ""
 			}
 		}

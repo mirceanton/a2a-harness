@@ -20,6 +20,62 @@ import (
 
 var doctor = AgentRef{Namespace: "ai-agents", Name: "cluster-doctor"}
 
+type generatedWriter struct {
+	owner, thread uuid.UUID
+	calls         int
+}
+
+func (w *generatedWriter) SaveGenerated(_ context.Context, owner, thread uuid.UUID, name, mediaType string, data []byte) (*harnessv1.Attachment, error) {
+	w.calls++
+	if owner != w.owner || thread != w.thread || name != "out.csv" || mediaType != "text/csv" || string(data) != "private-data" {
+		return nil, errors.New("wrong run or file")
+	}
+	return &harnessv1.Attachment{Id: "owned", Name: name, DownloadUrl: "/api/attachments/owned"}, nil
+}
+
+func TestGeneratedArtifact(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	files := &generatedWriter{owner: owner, thread: thread}
+	k.onStream("SendStreamingMessage", func(_ context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		raw := a2a.NewRawPart([]byte("private-data"))
+		raw.MediaType = "text/csv"
+		art := &a2a.Artifact{ID: "output", Name: "out.csv", Parts: a2a.ContentParts{
+			a2a.NewTextPart("Report"), raw, a2a.NewFileURLPart("https://example.org/private", "text/plain"),
+		}}
+		emit(&a2a.TaskArtifactUpdateEvent{TaskID: "task", ContextID: "ctx", Artifact: art, LastChunk: true})
+		emit(&a2a.Task{ID: "task", ContextID: "ctx", Artifacts: []*a2a.Artifact{art}, Status: a2a.TaskStatus{State: a2a.TaskStateCompleted}})
+	})
+	tr := newTracker(t, d, k.gateway(t), func(o *Options) { o.Files = files })
+	ctx := t.Context()
+	run, err := tr.Send(ctx, Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "write", Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = run.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := d.q.ListThreadMessages(ctx, pg(thread))
+	if err != nil || len(msgs) != 1 || files.calls != 1 {
+		t.Fatalf("messages=%v writes=%d err=%v", msgs, files.calls, err)
+	}
+	parts := string(msgs[0].ContentParts)
+	if !strings.Contains(parts, "/api/attachments/owned") || strings.Contains(parts, "private") {
+		t.Fatal(parts)
+	}
+	events, err := d.store.Events(ctx, thread)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range events {
+		if msg := ev.GetMessageCompleted().GetMessage(); msg != nil && len(msg.GetParts()) == 2 && msg.GetParts()[1].GetFile().GetId() == "owned" {
+			return
+		}
+	}
+	t.Fatal("no attachment in streamed completion")
+}
+
 func helloKinds() []string {
 	return []string{"SUBMITTED", "WORKING", "started:cluster-doctor", "delta:ok", "delta:ok!", "completed:ok", "COMPLETED"}
 }
