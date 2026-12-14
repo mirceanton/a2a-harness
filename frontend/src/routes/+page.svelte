@@ -1,4 +1,4 @@
-<!-- Home / new chat: the composer (T15) creates the chat, sends the first message and opens /chat/{id} (T14). -->
+<!-- Home / new chat: the composer creates the chat, navigates immediately, and ChatView sends the first message in the background (T56). -->
 <script lang="ts">
   import Composer from "#lib/composer/Composer.svelte";
   import { clients } from "#lib/api/clients.ts";
@@ -13,7 +13,7 @@
   import { page } from "$app/state";
   import { ConnectError } from "@connectrpc/connect";
   import { history } from "#lib/chat/history.svelte.ts";
-  import { messageParts } from "#lib/chat/attachments.ts";
+  import { setDraft } from "#lib/chat/draft.svelte.ts";
   import { SHARE_PREFIX, takeSharedDraft } from "#lib/pwa/share.ts";
 
   let firstName = $state("");
@@ -56,7 +56,13 @@
   let error = $state("");
   let draftChatId: string | undefined;
 
-  /** Creates the chat, sends the first message (a leading @agent picks the agent) and opens the chat. */
+  /**
+   * Creates the chat (or reuses a draft), navigates to the chat view
+   * immediately, and lets ChatView send the first message in the background
+   * while showing it as pending. This makes the transition feel instant:
+   * the user sees the chat view right away, without waiting for the
+   * sendMessage network round-trip (T56).
+   */
   async function onsubmit(msg: {
     text: string;
     target: Target;
@@ -69,18 +75,18 @@
         if (!chat) throw new Error("no chat returned");
         draftChatId = chat.id;
       }
-      const parts = await messageParts(draftChatId, msg.text, msg.attachments);
-      await clients.chat.sendMessage({
-        chatId: draftChatId,
-        requestId: crypto.randomUUID(),
-        parts,
+      // Hand off to ChatView: it will show the message as pending, send it,
+      // and stream the reply. Navigate before any sendMessage network work.
+      setDraft({
+        text: msg.text.trim(),
         target: msg.target,
+        attachments: msg.attachments,
       });
       history.refreshSoon(0);
       await goto(`/chat/${draftChatId}`);
       draftChatId = undefined;
     } catch (err) {
-      error = `Couldn't send your message: ${ConnectError.from(err).rawMessage}. It was: ${msg.text}`;
+      error = `Couldn't create your chat: ${ConnectError.from(err).rawMessage}. Please try again.`;
       return false;
     }
   }

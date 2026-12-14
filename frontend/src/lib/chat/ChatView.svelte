@@ -33,6 +33,7 @@
   import { messageParts } from "./attachments";
   import { formatSize } from "./format";
   import { renderMarkdown } from "./markdown";
+  import { takeDraft } from "./draft.svelte";
   import { followChat, type ChatClient } from "./stream";
   import { ChatStore, type Item } from "./store.svelte";
 
@@ -116,6 +117,16 @@
       store.load(snapshot);
       void loadAgent(signal);
       void resolveApprovals();
+
+      // T56: If the home page handed off a pending first message, send it now
+      // while the stream starts. The message appears as pending (opacity: 0.7)
+      // and is confirmed once sendMessage returns; if it fails, the message
+      // is marked "Not sent" and an error notice appears.
+      const draft = takeDraft();
+      if (draft && !signal.aborted) {
+        void send(draft);
+      }
+
       await followChat({
         client: chatClient,
         chatId,
