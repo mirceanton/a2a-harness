@@ -111,13 +111,7 @@ export function changePending(change?: AgentChange): boolean {
 }
 
 export type CardState =
-  | "ready"
-  | "degraded"
-  | "waiting"
-  | "pr_open"
-  | "merged"
-  | "failed"
-  | "closed";
+  "ready" | "degraded" | "waiting" | "pr_open" | "merged" | "failed" | "closed";
 
 /** Card badge state: a tracked change wins over the catalog readiness. */
 export function cardState(agent: Agent): CardState {

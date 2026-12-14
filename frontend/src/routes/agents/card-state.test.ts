@@ -1,6 +1,9 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { AgentChangeSchema, AgentSchema } from "#lib/gen/harness/v1/agent_pb.ts";
+import {
+  AgentChangeSchema,
+  AgentSchema,
+} from "#lib/gen/harness/v1/agent_pb.ts";
 import { cardBadge, cardState, changeTooltip } from "./client";
 
 describe("agent card status", () => {
