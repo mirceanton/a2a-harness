@@ -19,7 +19,11 @@
   };
 </script>
 
-<div class="callout" class:warning={kind === "warning"} class:note={kind === "note"}>
+<div
+  class="callout"
+  class:warning={kind === "warning"}
+  class:note={kind === "note"}
+>
   <svg
     aria-hidden="true"
     width="16"
