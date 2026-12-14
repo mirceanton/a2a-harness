@@ -229,7 +229,9 @@
       <p class="state {opened.state}">{stateText}</p>
       {#if opened.message}<p class="detail">{opened.message}</p>{/if}
       {#if opened.state === "ready"}
-        <a class="chat-btn" href={chatHref({ name: opened.agentName })}>Start chat</a>
+        <a class="chat-btn" href={chatHref({ name: opened.agentName })}>
+          Start chat
+        </a>
       {/if}
       <a class="back" href="/agents">Back to agents</a>
     </section>
