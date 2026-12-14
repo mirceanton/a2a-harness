@@ -28,13 +28,16 @@ async function fillNew(name: string, webhook = false) {
   await fireEvent.input(screen.getByLabelText("Name"), {
     target: { value: name },
   });
-  if (webhook)
-    await fireEvent.change(screen.getByLabelText("Trigger"), {
-      target: { value: "webhook" },
-    });
-  await fireEvent.change(screen.getByLabelText("Target agent or team"), {
-    target: { value: "rca-agent" },
-  });
+  if (webhook) {
+    await fireEvent.click(screen.getByLabelText("Trigger"));
+    await fireEvent.click(
+      screen.getByRole("option", { name: "Webhook", selected: false }),
+    );
+  }
+  await fireEvent.click(screen.getByLabelText("Target agent or team"));
+  await fireEvent.click(
+    screen.getByRole("option", { name: /● rca-agent/, selected: false }),
+  );
   await fireEvent.input(screen.getByLabelText("Prompt template"), {
     target: { value: "Investigate" },
   });
@@ -68,7 +71,7 @@ describe("automations", () => {
       await start();
       await fireEvent.click(screen.getByRole("button", { name }));
       expect(
-        (screen.getByLabelText("Trigger") as HTMLSelectElement).disabled,
+        (screen.getByLabelText("Trigger") as HTMLButtonElement).disabled,
       ).toBe(true);
       await fireEvent.input(screen.getByLabelText("Prompt template"), {
         target: { value: "Updated prompt" },
@@ -154,7 +157,7 @@ describe("automations", () => {
       await screen.findByText(/RouterOS config backup.*Failed.*Backup failed/),
     ).toBeTruthy();
     expect(
-      (screen.getByLabelText("Trigger") as HTMLSelectElement).disabled,
+      (screen.getByLabelText("Trigger") as HTMLButtonElement).disabled,
     ).toBe(true);
     await fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
