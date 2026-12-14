@@ -243,7 +243,7 @@
       <p class="state {opened.state}">{stateText}</p>
       {#if opened.message}<p class="detail">{opened.message}</p>{/if}
       {#if opened.state === "ready"}
-        <a href={chatHref({ name: opened.agentName })}>Start chat</a>
+        <a class="chat-btn" href={chatHref({ name: opened.agentName })}>Start chat</a>
       {/if}
       <a class="back" href="/agents">Back to agents</a>
     </section>
@@ -600,6 +600,22 @@
   .back {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+  .chat-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    padding: 0 16px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .chat-btn:hover {
+    border-color: var(--color-accent);
+    background: var(--color-surface-hover);
   }
   @media (max-width: 700px) {
     .page {
