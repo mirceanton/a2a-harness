@@ -452,13 +452,18 @@
               Questions to you cancel the run.
             </Callout>{/if}
         </fieldset>
-        <label class="check">
-          <input type="checkbox" bind:checked={continuity} /> Include previous run
-          summary
-        </label><label class="check">
-          <input type="checkbox" bind:checked={notify} /> Notify only on approval
-          or failure
-        </label>
+        <fieldset>
+          <legend>Context</legend><label class="check">
+            <input type="checkbox" bind:checked={continuity} /> Include previous run
+            summary
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Notifications</legend><label class="check">
+            <input type="checkbox" bind:checked={notify} /> Notify only on approval
+            or failure
+          </label>
+        </fieldset>
         <Callout kind="note">
           Runs use your identity and connected apps.
         </Callout><button class="primary" disabled={busy}> Save </button>
