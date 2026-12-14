@@ -15,6 +15,7 @@
     type Run,
   } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
+  import Callout from "#lib/chat/Callout.svelte";
 
   let rows: Automation[] = $state([]);
   let agents: Agent[] = $state([]);
@@ -443,13 +444,13 @@
               bind:group={policy}
               value={AutomationPolicy.AUTO_APPROVE}
             /> Auto-approve — every approval request is approved automatically.
-          </label>{#if policy === AutomationPolicy.AUTO_APPROVE}<small
-              role="alert"
+          </label>{#if policy === AutomationPolicy.AUTO_APPROVE}<Callout
+              kind="warning"
             >
               Warning: the agent may make changes without asking you. Every
               action it requests will run with your identity and connected apps.
               Questions to you cancel the run.
-            </small>{/if}
+            </Callout>{/if}
         </fieldset>
         <fieldset>
           <legend>Context</legend><label class="check">
@@ -463,12 +464,9 @@
             or failure
           </label>
         </fieldset>
-        <small>Runs use your identity and connected apps.</small><button
-          class="primary"
-          disabled={busy}
-        >
-          Save
-        </button>
+        <Callout kind="note">
+          Runs use your identity and connected apps.
+        </Callout><button class="primary" disabled={busy}> Save </button>
       </form>
       {#if selected}<section>
           <h3>Test with sample payload</h3>

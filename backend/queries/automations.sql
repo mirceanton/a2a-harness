@@ -24,5 +24,8 @@ UPDATE automations SET paused=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 RE
 -- name: SetOwnedWebhookSecret :execrows
 UPDATE automations SET webhook_secret_encrypted=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 AND trigger_kind='WEBHOOK';
 
+-- name: ReencryptWebhookSecret :execrows
+UPDATE automations SET webhook_secret_encrypted=$3 WHERE id=$1 AND webhook_secret_encrypted=$2 AND trigger_kind='WEBHOOK';
+
 -- name: ListScheduledAutomations :many
 SELECT * FROM automations WHERE trigger_kind='CRON' AND NOT paused ORDER BY created_at,id;

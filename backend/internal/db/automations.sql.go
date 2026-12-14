@@ -226,6 +226,24 @@ func (q *Queries) ListScheduledAutomations(ctx context.Context) ([]Automation, e
 	return items, nil
 }
 
+const reencryptWebhookSecret = `-- name: ReencryptWebhookSecret :execrows
+UPDATE automations SET webhook_secret_encrypted=$3 WHERE id=$1 AND webhook_secret_encrypted=$2 AND trigger_kind='WEBHOOK'
+`
+
+type ReencryptWebhookSecretParams struct {
+	ID                       pgtype.UUID `json:"id"`
+	WebhookSecretEncrypted   []byte      `json:"webhook_secret_encrypted"`
+	WebhookSecretEncrypted_2 []byte      `json:"webhook_secret_encrypted_2"`
+}
+
+func (q *Queries) ReencryptWebhookSecret(ctx context.Context, arg ReencryptWebhookSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reencryptWebhookSecret, arg.ID, arg.WebhookSecretEncrypted, arg.WebhookSecretEncrypted_2)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setOwnedAutomationPaused = `-- name: SetOwnedAutomationPaused :one
 UPDATE automations SET paused=$3,updated_at=now() WHERE id=$1 AND owner_id=$2 RETURNING id, owner_id, name, trigger_kind, cron_expression, time_zone, webhook_secret_encrypted, target, prompt_template, policy, notification_settings, continuity, paused, created_at, updated_at
 `

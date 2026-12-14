@@ -111,7 +111,7 @@ export function changePending(change?: AgentChange): boolean {
 }
 
 export type CardState =
-  "ready" | "waiting" | "pr_open" | "merged" | "failed" | "closed";
+  "ready" | "degraded" | "waiting" | "pr_open" | "merged" | "failed" | "closed";
 
 /** Card badge state: a tracked change wins over the catalog readiness. */
 export function cardState(agent: Agent): CardState {
@@ -122,7 +122,9 @@ export function cardState(agent: Agent): CardState {
     if (change.state === CHANGE_CLOSED) return "closed";
     return "pr_open";
   }
-  return agent.status === "ready" ? "ready" : "waiting";
+  if (agent.status === "ready") return "ready";
+  if (agent.status === "degraded") return "degraded";
+  return "waiting";
 }
 
 /** Badge text; the PR number rides along while a change is tracked. */
@@ -140,6 +142,8 @@ export function cardBadge(agent: Agent): string {
       return "PR closed";
     case "waiting":
       return "Waiting";
+    case "degraded":
+      return "Degraded";
     default:
       return agent.kind === AgentKind.TEAM ? "Git" : "Ready";
   }
@@ -153,6 +157,8 @@ export function changeTooltip(agent: Agent): string {
   const state = cardState(agent);
   const lines: Record<CardState, string> = {
     ready: "Ready: Flux applied the bundle and the Agent is Ready.",
+    degraded:
+      "Degraded: the Agent is Ready, but its card could not be fetched through the gateway. Check gateway connectivity and access permissions.",
     waiting: "Waiting: the Agent is not Ready yet.",
     pr_open: "Pull request open: waiting for review, merge and Flux.",
     merged:
