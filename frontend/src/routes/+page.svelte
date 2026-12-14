@@ -1,4 +1,5 @@
-<!-- Home / new chat: the composer (T15) creates the chat, sends the first message and opens /chat/{id} (T14). -->
+<!-- Home / new chat: stores the first message and navigates to /chat/new immediately
+     (zero network calls), which creates the chat and hands off the send to ChatView (T56). -->
 <script lang="ts">
   import Composer from "#lib/composer/Composer.svelte";
   import { clients } from "#lib/api/clients.ts";
@@ -11,9 +12,8 @@
   } from "#lib/gen/harness/v1/common_pb.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ConnectError } from "@connectrpc/connect";
+  import { setDraft } from "#lib/chat/draft.svelte.ts";
   import { history } from "#lib/chat/history.svelte.ts";
-  import { messageParts } from "#lib/chat/attachments.ts";
   import { SHARE_PREFIX, takeSharedDraft } from "#lib/pwa/share.ts";
   import { pickGreetingTemplate, renderGreeting } from "#lib/chat/greeting.ts";
 
@@ -61,35 +61,24 @@
   });
 
   let error = $state("");
-  let draftChatId: string | undefined;
 
-  /** Creates the chat, sends the first message (a leading @agent picks the agent) and opens the chat. */
+  /**
+   * Stores the first message and navigates to /chat/new immediately — zero
+   * network calls.  The /chat/new trampoline creates the chat server-side and
+   * ChatView sends the message in the background while showing it as pending.
+   * This makes the transition feel instant even on slow networks (T56).
+   */
   async function onsubmit(msg: {
     text: string;
     target: Target;
     attachments: File[];
   }) {
-    error = "";
-    try {
-      if (!draftChatId) {
-        const { chat } = await clients.chat.createChat({ target: msg.target });
-        if (!chat) throw new Error("no chat returned");
-        draftChatId = chat.id;
-      }
-      const parts = await messageParts(draftChatId, msg.text, msg.attachments);
-      await clients.chat.sendMessage({
-        chatId: draftChatId,
-        requestId: crypto.randomUUID(),
-        parts,
-        target: msg.target,
-      });
-      history.refreshSoon(0);
-      await goto(`/chat/${draftChatId}`);
-      draftChatId = undefined;
-    } catch (err) {
-      error = `Couldn't send your message: ${ConnectError.from(err).rawMessage}. It was: ${msg.text}`;
-      return false;
-    }
+    setDraft({
+      text: msg.text.trim(),
+      target: msg.target,
+      attachments: msg.attachments,
+    });
+    await goto("/chat/new");
   }
 
   async function createVoiceChat(target: Target, signal: AbortSignal) {

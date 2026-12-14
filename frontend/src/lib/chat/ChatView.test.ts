@@ -24,10 +24,13 @@ import {
   ApprovalState,
   MessageAuthor,
   MessageSchema,
+  ModelTargetSchema,
   TaskState,
+  TargetSchema,
 } from "../gen/harness/v1/common_pb";
 import ChatView from "./ChatView.svelte";
 import { Feed, event, snapshot } from "./testing";
+import { setDraft } from "./draft.svelte";
 
 const text = (t: string) => [{ content: { case: "text" as const, value: t } }];
 
@@ -884,5 +887,126 @@ describe("ChatView", () => {
     expect(log.querySelector("img")).toBeNull();
     expect(log.textContent).toContain("<img src=x onerror=alert(1)>"); // shown as text, not parsed
     expect(log.querySelector("a")?.hasAttribute("href")).toBe(false); // javascript: link stripped
+  });
+
+  it("sends a draft handed off from the home page, shows it as pending, then confirms it", async () => {
+    const feed = new Feed();
+    const { client, sends } = fakeClient(
+      snapshot({
+        chat: {
+          id: "c1",
+          title: "",
+          targetLocked: false,
+          target: {
+            target: {
+              case: "model",
+              value: { modelId: "sonnet", mcpServerIds: [] },
+            },
+          },
+        },
+      }),
+      [feed],
+    );
+    // Simulate the home page handing off a pending first message.
+    setDraft({
+      text: "Hello from home",
+      target: create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: "sonnet",
+            mcpServerIds: [],
+          }),
+        },
+      }),
+      attachments: [],
+    });
+
+    view(client);
+
+    // The pending user bubble appears immediately, before the server answers.
+    const bubble = await screen.findByText("Hello from home");
+    expect(bubble.closest(".user")?.classList.contains("pending")).toBe(true);
+
+    // ChatView called sendMessage exactly once with the draft content.
+    await waitFor(() => expect(sends).toHaveLength(1));
+    expect(sends[0].parts).toEqual([
+      { content: { case: "text", value: "Hello from home" } },
+    ]);
+
+    // Once sendMessage resolved, the message is confirmed (no longer pending).
+    await waitFor(() => {
+      const el = screen.getByText("Hello from home").closest(".user");
+      expect(el?.className).not.toContain("pending");
+    });
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("marks a draft as not sent when sendMessage fails, and shows the error", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    client.sendMessage.mockRejectedValueOnce(
+      new ConnectError("network error", Code.Unavailable),
+    );
+
+    setDraft({
+      text: "Doomed message",
+      target: create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: "sonnet",
+            mcpServerIds: [],
+          }),
+        },
+      }),
+      attachments: [],
+    });
+
+    view(client);
+
+    // The message appears (as pending at first).
+    const bubble = await screen.findByText("Doomed message");
+    await waitFor(() => expect(screen.getByText("Not sent")).toBeTruthy());
+    expect(bubble.closest(".user")?.classList.contains("pending")).toBe(false);
+
+    // An error notice explains why.
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("network error");
+  });
+
+  it("does not send the draft when the component is already tearing down", async () => {
+    const feed = new Feed();
+    const { client, sends } = fakeClient(snapshot(), [feed]);
+
+    setDraft({
+      text: "Too late",
+      target: create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: "sonnet",
+            mcpServerIds: [],
+          }),
+        },
+      }),
+      attachments: [],
+    });
+
+    // cause getChat to reject after a tick so run() has already set up its
+    // AbortSignal before it gets to the draft check.
+    client.getChat.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new ConnectError("gone", Code.Aborted)), 0),
+        ),
+    );
+
+    const { unmount } = view(client);
+    unmount();
+    // Let any pending micro-tasks settle.
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sends).toHaveLength(0);
   });
 });
