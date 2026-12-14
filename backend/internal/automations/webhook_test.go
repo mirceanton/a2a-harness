@@ -2,6 +2,7 @@ package automations
 
 import (
 	"context"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mirceanton/a2a-harness/backend/internal/auth"
 	"github.com/mirceanton/a2a-harness/backend/internal/db"
 )
 
@@ -216,4 +218,45 @@ func TestWebhookSecretIsEncryptedAndRotates(t *testing.T) {
 		t.Errorf("get leaks the secret: %v", err)
 	}
 	_ = db.Run{}
+}
+
+func TestWebhookResealsOnlyAfterAuthentication(t *testing.T) {
+	h, e := newHook(t)
+	ctx := context.Background()
+	id := pg(uuidOf(t, h.id))
+	before, err := e.q.GetAutomation(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("a", 32)))
+	newKey := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("b", 32)))
+	legacy, _ := auth.NewKeyring("active", map[string]string{"active": old})
+	envelope, _ := legacy.Seal([]byte(h.secret))
+	if _, err := e.q.ReencryptWebhookSecret(ctx, db.ReencryptWebhookSecretParams{ID: id, WebhookSecretEncrypted: before.WebhookSecretEncrypted, Column3: []byte(envelope)}); err != nil {
+		t.Fatal(err)
+	}
+	rotated, _ := auth.NewKeyring("new", map[string]string{"new": newKey, "old": old})
+	e.svc.cfg.Sealer = rotated
+	if w := h.post(h.id, `{}`, nil); w.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthorized: %d", w.Code)
+	}
+	row, _ := e.q.GetAutomation(ctx, id)
+	if string(row.WebhookSecretEncrypted) != envelope {
+		t.Fatal("unauthenticated request resealed secret")
+	}
+	if w := h.post(h.id, `{}`, bearer(h)); w.Code != http.StatusAccepted {
+		t.Fatalf("authorized: %d", w.Code)
+	}
+	row, _ = e.q.GetAutomation(ctx, id)
+	if rotated.NeedsReseal(string(row.WebhookSecretEncrypted)) {
+		t.Fatal("secret was not resealed")
+	}
+	plain, err := rotated.Open(string(row.WebhookSecretEncrypted))
+	if err != nil || string(plain) != h.secret {
+		t.Fatalf("resealed secret: %v", err)
+	}
+	n, err := e.q.ReencryptWebhookSecret(ctx, db.ReencryptWebhookSecretParams{ID: id, WebhookSecretEncrypted: []byte(envelope), Column3: []byte("stale")})
+	if err != nil || n != 0 {
+		t.Fatalf("stale update: %d %v", n, err)
+	}
 }

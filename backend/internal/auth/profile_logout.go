@@ -233,13 +233,5 @@ func configuredKeyring() (*Keyring, error) {
 	if err != nil {
 		return nil, err
 	}
-	keys := map[string]string{"active": key}
-	for _, entry := range strings.Fields(old) {
-		id, value, ok := strings.Cut(entry, ":")
-		if !ok {
-			return nil, errors.New("SESSION_KEYS_OLD entries must be id:base64")
-		}
-		keys[id] = value
-	}
-	return NewKeyring("active", keys)
+	return sessionKeyring(key, strings.Fields(old))
 }

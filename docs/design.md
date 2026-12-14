@@ -61,7 +61,7 @@ A native team compiles AgentTemplates into the lead runtime; a handoff keeps the
 
 - **Login:** Keycloak OIDC; the browser gets an opaque session cookie and the API stores encrypted tokens. CSRF uses Fetch Metadata or a matching Origin. The standard refresh threshold is ten minutes, against an eight-minute followed turn cap.
 - **Identity:** API/worker → A2A uses the owner's token. Declarative Kagent agents forward it on model calls; the generic agent uses a Keycloak exchanged token. MCP binds to the published mode: service account, caller passthrough, or upstream key through the fail-closed credential hook.
-- **Connected apps:** users can connect/test/replace/remove catalog credentials and see an expired connection. Keys are encrypted with versioned KEK envelopes. Session/webhook encryption is separate and has a [rotation limitation](architecture/known-limitations.md).
+- **Connected apps:** users can connect/test/replace/remove catalog credentials and see an expired connection. Keys are encrypted with versioned KEK envelopes. Session/webhook encryption uses a separate keyring.
 - **Access:** supported gateway CEL is evaluated against realm and client-role claims separately. The gateway still authorizes actual requests.
 
 See [Identity and authorization](architecture/identity-and-auth.md) and [Credentials](architecture/credentials.md).
