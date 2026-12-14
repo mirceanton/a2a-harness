@@ -82,6 +82,19 @@ describe("ChatView", () => {
     };
   });
 
+  it("refreshes history and the heading for a streamed title without reloading messages", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    const onactivity = vi.fn();
+    view(client, { onactivity });
+    feed.title("Test chat");
+    feed.keepalive();
+    feed.title("Node Health");
+    await screen.findByRole("heading", { name: "Node Health" });
+    expect(onactivity).toHaveBeenCalledOnce();
+    expect(client.getChat).toHaveBeenCalledOnce();
+  });
+
   it("previews uploads as inert text, restores focus and disables expired files", async () => {
     const unsafe = '<img src=x onerror="alert(1)">';
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(unsafe));
@@ -188,6 +201,11 @@ describe("ChatView", () => {
     fetch.mockResolvedValueOnce(new Response("Generated report"));
     await fireEvent.click(screen.getByRole("button", { name: /result.txt/ }));
     expect(await screen.findByText("Generated report")).toBeTruthy();
+    feed.title("Report analysis");
+    await screen.findByRole("heading", { name: "Report analysis" });
+    expect(
+      within(screen.getByRole("dialog")).getByText("Generated report"),
+    ).toBeTruthy();
   });
 
   it("does not fetch active, oversized or untrusted files on replay", async () => {

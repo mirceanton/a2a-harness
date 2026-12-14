@@ -48,6 +48,10 @@ export class Feed {
     this.queue.push(create(StreamChatResponseSchema, {}));
     this.waiter?.();
   }
+  title(title: string) {
+    this.queue.push(create(StreamChatResponseSchema, { title }));
+    this.waiter?.();
+  }
   fail(err: Error) {
     this.queue.push(err);
     this.waiter?.();

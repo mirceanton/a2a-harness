@@ -50,8 +50,7 @@ func WithAttachmentResolver(r AttachmentResolver) Option {
 // credentials module may be disabled.
 func WithConnections(f func() Connections) Option { return func(m *Module) { m.connections = f } }
 
-// WithTitles plugs in automatic title regeneration (issue #54); the function is read per request because the
-// titles module may be disabled. Without it RegenerateChatTitle answers Unimplemented.
+// WithTitles overrides the configured generator for explicit history actions.
 func WithTitles(f func() TitleRegenerator) Option { return func(m *Module) { m.titles = f } }
 
 // NewModule creates the module.
@@ -74,8 +73,13 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 	}
 	h := newHub(d.Config.DatabaseURL, d.Logger)
 	go h.run(ctx)
+	generator, err := loadTitleGenerator()
+	if err != nil {
+		d.Logger.Warn("automatic chat titles disabled", "error", err)
+	}
 	svc := New(Config{
-		Pool: d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments, Connections: m.connections, Titles: m.titles,
+		AutoTitles: newTitles(ctx, d.DB.Queries, generator, d.Logger, m.identity),
+		Pool:       d.DB.Pool, Identity: m.identity, Models: m.models, Attachments: m.attachments, Connections: m.connections, Titles: m.titles,
 		Agents: func() Agents {
 			if c := m.catalog.Catalog(); c != nil {
 				return c

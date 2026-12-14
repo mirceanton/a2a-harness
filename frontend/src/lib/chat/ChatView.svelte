@@ -124,6 +124,11 @@
         chatId,
         store,
         signal,
+        onTitle: (title) => {
+          if (!chat || chat.title === title) return;
+          chat = { ...chat, title };
+          onactivity?.();
+        },
         onActivity: (event) => {
           voiceEvent?.(event);
           onactivity?.();
@@ -218,7 +223,7 @@
       store.confirmUser(requestId, res.message);
       if (store.cursor === cursor) store.markSubmitted();
       onactivity?.();
-      if (!chat?.title) void refreshChat();
+      if (!chat?.targetLocked) void refreshChat();
     } catch (err) {
       if (redirectIfUnauthenticated(err)) return false;
       store.failUser(requestId);
@@ -350,7 +355,9 @@
 
   async function refreshChat() {
     try {
-      chat = (await chatClient.getChat({ chatId })).chat;
+      const current = (await chatClient.getChat({ chatId })).chat;
+      // A newer title may already have arrived over the stream.
+      if (current) chat = { ...current, title: chat?.title || current.title };
     } catch {
       // The old header stays.
     }

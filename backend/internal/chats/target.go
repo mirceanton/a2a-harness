@@ -26,7 +26,7 @@ func parseMention(text string) (agent, rest string, found bool) {
 	return m[1], strings.TrimSpace(text[len(m[0]):]), true
 }
 
-// title is the first message cut to about 60 characters on a word boundary. No model is involved.
+// title normalizes whitespace and cuts to about 60 characters on a word boundary.
 func title(text string) string {
 	text = strings.Join(strings.Fields(text), " ")
 	if utf8.RuneCountInString(text) <= titleLimit {

@@ -12,6 +12,7 @@ export interface FollowOptions {
   signal: AbortSignal;
   /** Called after events were applied (the history list refreshes on it). */
   onActivity?: (event: ChatEvent) => void;
+  onTitle?: (title: string) => void;
   /** Called when the connection is lost (true) or restored (false). */
   onConnection?: (lost: boolean) => void;
   /** Milliseconds to wait before retry n (0-based). */
@@ -38,7 +39,7 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
 /**
  * Follows a chat's events from the store's cursor until the signal aborts. A broken or ended stream is
  * retried with backoff from the last applied event, so nothing repeats and nothing is skipped.
- * Responses without an event are keepalives. Unauthenticated sends the browser to login.
+ * Titles update independently of the cursor. Unauthenticated sends the browser to login.
  */
 export async function followChat(o: FollowOptions): Promise<void> {
   const backoff = o.backoff ?? defaultBackoff;
@@ -53,6 +54,7 @@ export async function followChat(o: FollowOptions): Promise<void> {
       for await (const res of stream) {
         if (attempt > 0) o.onConnection?.(false);
         attempt = 0;
+        if (res.title) o.onTitle?.(res.title);
         if (!res.event) continue;
         if (o.store.apply(res.event)) o.onActivity?.(res.event);
       }

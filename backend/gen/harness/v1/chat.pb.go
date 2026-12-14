@@ -864,11 +864,12 @@ func (x *StreamChatRequest) GetAfterEventId() string {
 	return ""
 }
 
-// StreamChatResponse contains a single durable event. A response with no event is a keepalive sent while the
-// stream is idle (every 20 seconds) and once when the stream opens; clients ignore it.
+// StreamChatResponse carries a durable event or current title. Empty responses are keepalives.
 type StreamChatResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Event         *ChatEvent             `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Event *ChatEvent             `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	// Current metadata on open and after a title change; independent of the event cursor.
+	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -908,6 +909,13 @@ func (x *StreamChatResponse) GetEvent() *ChatEvent {
 		return x.Event
 	}
 	return nil
+}
+
+func (x *StreamChatResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 // CancelTurnRequest cancels the active turn by chat, never by an arbitrary A2A ID.
@@ -2188,9 +2196,10 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\v2\x13.harness.v1.MessageR\amessage\"R\n" +
 	"\x11StreamChatRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12$\n" +
-	"\x0eafter_event_id\x18\x02 \x01(\tR\fafterEventId\"A\n" +
+	"\x0eafter_event_id\x18\x02 \x01(\tR\fafterEventId\"W\n" +
 	"\x12StreamChatResponse\x12+\n" +
-	"\x05event\x18\x01 \x01(\v2\x15.harness.v1.ChatEventR\x05event\",\n" +
+	"\x05event\x18\x01 \x01(\v2\x15.harness.v1.ChatEventR\x05event\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\",\n" +
 	"\x11CancelTurnRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\"\x14\n" +
 	"\x12CancelTurnResponse\"B\n" +

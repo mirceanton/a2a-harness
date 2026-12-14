@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -25,22 +26,22 @@ type hub struct {
 	subs map[uuid.UUID]map[*subscriber]struct{}
 }
 
-type subscriber struct{ wake chan struct{} }
+type subscriber struct{ wake, title chan struct{} }
 
 func newHub(dsn string, log *slog.Logger) *hub {
 	return &hub{dsn: dsn, log: log, subs: map[uuid.UUID]map[*subscriber]struct{}{}}
 }
 
-// subscribe returns a channel that fires when the chat may have new events, and a function that ends the subscription.
-func (h *hub) subscribe(thread uuid.UUID) (<-chan struct{}, func()) {
-	s := &subscriber{wake: make(chan struct{}, 1)}
+// subscribe separates metadata changes from event bursts so only the former require a thread lookup.
+func (h *hub) subscribe(thread uuid.UUID) (*subscriber, func()) {
+	s := &subscriber{wake: make(chan struct{}, 1), title: make(chan struct{}, 1)}
 	h.mu.Lock()
 	if h.subs[thread] == nil {
 		h.subs[thread] = map[*subscriber]struct{}{}
 	}
 	h.subs[thread][s] = struct{}{}
 	h.mu.Unlock()
-	return s.wake, func() {
+	return s, func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		delete(h.subs[thread], s)
@@ -61,12 +62,16 @@ func (h *hub) subscribers() int {
 	return n
 }
 
-func (h *hub) notify(thread uuid.UUID) {
+func (h *hub) notify(thread uuid.UUID, title bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.subs[thread] {
+		ch := s.wake
+		if title {
+			ch = s.title
+		}
 		select {
-		case s.wake <- struct{}{}:
+		case ch <- struct{}{}:
 		default: // a wake-up is already pending
 		}
 	}
@@ -77,6 +82,10 @@ func (h *hub) notifyAll() {
 	defer h.mu.Unlock()
 	for _, set := range h.subs {
 		for s := range set {
+			select {
+			case s.title <- struct{}{}:
+			default:
+			}
 			select {
 			case s.wake <- struct{}{}:
 			default:
@@ -121,8 +130,9 @@ func (h *hub) listen(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if id, err := uuid.Parse(n.Payload); err == nil {
-			h.notify(id)
+		payload, title := strings.CutPrefix(n.Payload, "title:")
+		if id, err := uuid.Parse(payload); err == nil {
+			h.notify(id, title)
 		}
 	}
 }

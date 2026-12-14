@@ -132,6 +132,9 @@ func (s *Service) RegenerateChatTitle(ctx context.Context, req *harnessv1.Regene
 	if s.cfg.Titles != nil {
 		gen = s.cfg.Titles()
 	}
+	if gen == nil && s.cfg.AutoTitles != nil {
+		gen = s.cfg.AutoTitles
+	}
 	if gen == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, "automatic titles are not available yet")
 	}

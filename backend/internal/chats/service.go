@@ -104,14 +104,15 @@ type Config struct {
 	Pool     *pgxpool.Pool
 	Identity IdentityFunc
 	// Agents and Runner are resolved per call because the modules that provide them register earlier but may be disabled.
-	Agents func() Agents
-	Runner func() Runner
-	Models ModelChatSender
+	Agents     func() Agents
+	Runner     func() Runner
+	Models     ModelChatSender
+	AutoTitles *Titles
 	// Attachments resolves and delivers uploaded files (T13).
 	Attachments AttachmentResolver
 	// Connections is the pre-flight "is every app this turn acts through connected?" check; nil skips it.
 	Connections func() Connections
-	// Titles requests automatic title regeneration (issue #54); resolved per call, nil answers Unimplemented.
+	// Titles optionally overrides AutoTitles for explicit history actions.
 	Titles func() TitleRegenerator
 	Now    func() time.Time
 	// Heartbeat is the idle interval of StreamChat keepalives (default 20s).
@@ -558,23 +559,24 @@ func (s *Service) SendMessage(ctx context.Context, req *harnessv1.SendMessageReq
 	}
 	if blocked, err := s.refuseUnconnected(ctx, id.UserID, thread, target); err != nil {
 		return nil, err
-	} else if blocked {
-		// The message stays (the Connect prompt's Retry resends it); no task was started, so the chat is not busy.
-		if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(text)}); err != nil {
-			return nil, internal(err)
+	} else if !blocked {
+		// A blocked message stays for the Connect prompt's Retry, without starting a task.
+		if err = s.dispatch(ctx, id.UserID, thread, target, text, token, files); err != nil {
+			_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
+			return nil, err
 		}
-		return s.messageResponse(msg)
-	}
-	if err = s.dispatch(ctx, id.UserID, thread, target, text, token, files); err != nil {
-		_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
-		return nil, err
 	}
 	titleText := text
 	if titleText == "" && len(attInfos) > 0 {
 		titleText = attInfos[0].Name
 	}
-	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(titleText)}); err != nil {
+	fallback := title(titleText)
+	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: fallback}); err != nil {
 		return nil, internal(err)
+	}
+	if s.cfg.AutoTitles != nil && !thread.TargetLocked && thread.Origin == "CHAT" && !thread.TitleManual && thread.Title == "" && thread.TitleRevision == 0 && text != "" {
+		thread.Title = fallback
+		_ = s.cfg.AutoTitles.start(thread, text, token) // keep the fallback on saturation
 	}
 	return s.messageResponse(msg)
 }
@@ -776,14 +778,20 @@ func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 }
 
 // StreamChat replays the chat's events after the cursor, then tails new ones until the client goes away.
-// It answers at once with an empty response (so the stream opens even when idle) and then, while idle, sends the
-// same keepalive every Heartbeat (20s by default), so proxies do not cut the stream. Delivery is driven by the shared listener plus a read after every wake-up and heartbeat, so
-// no event is skipped or repeated.
+// It opens with the current title, then sends empty keepalives every Heartbeat (20s by default).
+// Metadata updates do not advance the replay cursor.
 func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatRequest, stream harnessv1connect.ChatServiceStreamChatServerStream) error {
 	id, err := s.who(ctx)
 	if err != nil {
 		return err
 	}
+	tid, err := chatID(req.GetChatId())
+	if err != nil {
+		return err
+	}
+	// Subscribe before the first metadata read so concurrent changes wake the loop.
+	sub, cancel := s.hub.subscribe(tid)
+	defer cancel()
 	thread, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
 	if err != nil {
 		return err
@@ -794,11 +802,7 @@ func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatReque
 			return connect.NewError(connect.CodeInvalidArgument, "invalid after_event_id")
 		}
 	}
-	// Subscribe before the first read, so an event committed in between wakes the loop instead of being missed.
-	wake, cancel := s.hub.subscribe(fromPG(thread.ID))
-	defer cancel()
-	// An immediate empty response opens the stream for the client and any proxy even when nothing is pending.
-	if err = stream.Send(&harnessv1.StreamChatResponse{}); err != nil {
+	if err = stream.Send(&harnessv1.StreamChatResponse{Title: thread.Title}); err != nil {
 		return err
 	}
 	beat := time.NewTicker(s.cfg.Heartbeat)
@@ -829,7 +833,18 @@ func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatReque
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-wake:
+		case <-sub.wake:
+		case <-sub.title:
+			current, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
+			if err != nil {
+				return err
+			}
+			if current.Title != thread.Title {
+				thread = current
+				if err = stream.Send(&harnessv1.StreamChatResponse{Title: thread.Title}); err != nil {
+					return err
+				}
+			}
 		case <-beat.C:
 			if err = stream.Send(&harnessv1.StreamChatResponse{}); err != nil {
 				return err
