@@ -46,6 +46,13 @@ func AccessToken(ctx context.Context) (string, error) {
 	return value.token(ctx)
 }
 
+// WithIdentity returns a context carrying the given user and token source, as the session middleware does.
+// Listeners that authenticate callers themselves (the MCP endpoint verifies the caller's Keycloak JWT) use it
+// to serve the same identity-aware services. token may be nil for identities that never call the gateway.
+func WithIdentity(ctx context.Context, user User, token func(context.Context) (string, error)) context.Context {
+	return context.WithValue(ctx, identityKey{}, identity{user: user, token: token})
+}
+
 // NewSessionID returns a cookie-safe random identifier and its database hash.
 func NewSessionID() (string, [32]byte, error) {
 	var raw [32]byte

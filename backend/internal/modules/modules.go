@@ -25,6 +25,7 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/inject"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
+	"github.com/mirceanton/a2a-harness/backend/internal/mcp"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
 	"github.com/mirceanton/a2a-harness/backend/internal/settings"
 	"github.com/mirceanton/a2a-harness/backend/internal/shares"
@@ -134,6 +135,16 @@ func All() []app.Module {
 		}
 		return nil
 	})
+	// The MCP endpoint serves platform management (introspection, agent changes, automations) on its own
+	// listener for AgentGateway's mcp listener, in caller-token passthrough mode: it verifies the caller's
+	// Keycloak token itself and wraps the same services, as the same user.
+	mcpModule := mcp.NewModule(
+		mcp.WithAgents(func() *agents.Service { return agentModule.Service() }),
+		mcp.WithAutomations(func() *automations.Service { return automationModule.Service() }),
+		mcp.WithCatalog(func() *catalog.Catalog { return catalogModule.Catalog() }),
+		mcp.WithPickers(genericChat),
+		mcp.WithAccess(func() *access.Service { return accessService.Service() }),
+	)
 	return []app.Module{
 		auth.NewModuleWithNotifications(userTokens, notifications.Service,
 			auth.WithSettings(func() auth.SettingsService {
@@ -165,6 +176,7 @@ func All() []app.Module {
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		credentialModule,
 		credentialHook,
+		mcpModule,
 		workermodule.Module{},
 	}
 }

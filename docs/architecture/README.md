@@ -39,6 +39,7 @@ flowchart LR
     LLM --> Limit["Envoy ratelimit"] --> DF[("Dragonfly")]
     MCP --> Servers["MCP servers"]
     MCP -->|external auth for user-key routes| API
+    MCP -->|harness management endpoint| API
     Audio --> Speaches["Speaches STT / Kokoro TTS"]
     API --> OTel["OTel collector"]
     Worker --> OTel
@@ -63,6 +64,8 @@ flowchart LR
 ```
 
 The browser uses one origin (for example `https://harness.example.com`). The reference HTTPRoute sends `/api` to Go and `/` to nginx; the browser reaches Keycloak as a redirect during sign-in. API and worker run the same binary in different modes. Postgres backs user-owned state, event streams and jobs; the API serves the browser and the worker runs scheduled work and deliveries. Kagent owns agent task and conversation state. The API does not host inference: even model-picker turns go through A2A to the generic runtime, which calls the LLM listener. Speech is a separate API-to-audio-listener path.
+
+The API also serves a **platform-management MCP endpoint** (`backend/internal/mcp`, S9) on its own listener, exposed through the gateway's mcp listener as `/mcp/harness` in caller-token passthrough mode. It verifies the caller's Keycloak token itself, maps the subject to a harness user and wraps the same services the web app uses — introspection, agent/team changes through the GitOps preview→open flow, and owner-scoped automations — so an external assistant or the dedicated platform assistant can manage the platform as the calling user. Approvals and PR merges are deliberately not exposed. See [Identity and authorization](identity-and-auth.md) and the [operator guide 9.6](../operations.md#96-the-harness-mcp-endpoint).
 
 | Repository                                                                                                       | Owns                                                                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
