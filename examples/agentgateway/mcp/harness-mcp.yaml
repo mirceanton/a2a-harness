@@ -1,0 +1,114 @@
+# The harness platform-management MCP server (S9) in CALLER-TOKEN PASSTHROUGH mode (operations guide 9.2):
+# route /mcp/harness, target `harness`. The gateway validates the user's Keycloak JWT, authorizes the tool call
+# against the user's roles and forwards the token; the harness verifies it again (audience of
+# HARNESS_GATEWAY_CLIENT) and acts as that user. No Secret, no credential hook, no connected-app entry.
+# Needs harness-service.yaml (the Service and NetworkPolicy for the endpoint's own port) and
+# HARNESS_MCP_ADDRESS=:8083 on the API pods. Client-visible tool names are prefixed `harness_`.
+#
+# Roles: mcp.harness grants every tool; tool.harness.<tool> grants one. The read-only tier below grants the six
+# introspection tools. The reference maps mcp.harness to the AI user group (agent changes still need harness-admin
+# server-side and automations are owner-scoped); for read-only users grant only the tool.harness.* roles. The
+# dedicated assistant (home-ops-agents) is fully passthrough and holds no service account: the CALLING USER's
+# mcp.harness role is what authorizes its calls.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: harness-mcp
+  namespace: ai-system
+spec:
+  mcp:
+    failureMode: FailOpen
+    prefixMode: Always
+    targets:
+    - name: harness                                    # the <target> in the role names
+      static: {host: harness-mcp.ai.svc.cluster.local, port: 8083, path: /mcp, protocol: StreamableHTTP}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: harness-mcp
+  namespace: ai-system
+spec:
+  parentRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: agentgateway, namespace: ai-system, sectionName: mcp}
+  rules:
+  - matches:
+    - path: {type: Exact, value: /mcp/harness}
+    backendRefs:
+    - {group: agentgateway.dev, kind: AgentgatewayBackend, name: harness-mcp}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: harness-mcp
+  namespace: ai-system
+spec:
+  targetRefs:
+  - {group: agentgateway.dev, kind: AgentgatewayBackend, name: harness-mcp}
+  backend:
+    auth:
+      passthrough: {}                                  # the validated caller token reaches the harness
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+          - '("mcp." + mcp.tool.target) in jwt.realm_access.roles || ("tool." + mcp.tool.target + "." + mcp.tool.name) in jwt.realm_access.roles'
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: mcp-harness, namespace: ai-system}
+spec:
+  name: mcp.harness
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: All tools of the harness platform-management MCP server}
+---
+# The read-only tier: introspection only. Map these to the ordinary user groups; map mcp.harness to the groups
+# that may also propose agent/team changes and manage automations.
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: tool-harness-list-models, namespace: ai-system}
+spec:
+  name: tool.harness.list_models
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: List the allowlisted models (harness MCP)}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: tool-harness-list-agents, namespace: ai-system}
+spec:
+  name: tool.harness.list_agents
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: List the agent and team catalog (harness MCP)}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: tool-harness-list-mcp-servers, namespace: ai-system}
+spec:
+  name: tool.harness.list_mcp_servers
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: List MCP servers and their tools (harness MCP)}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: tool-harness-get-my-access, namespace: ai-system}
+spec:
+  name: tool.harness.get_my_access
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: Evaluate the calling user's access (harness MCP)}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: tool-harness-get-usage, namespace: ai-system}
+spec:
+  name: tool.harness.get_usage
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: The calling user's usage and cost (harness MCP)}
+---
+apiVersion: keycloak.hostzero.com/v1beta1
+kind: KeycloakRole
+metadata: {name: tool-harness-search-docs, namespace: ai-system}
+spec:
+  name: tool.harness.search_docs
+  clusterRealmRef: {name: homelab-utils}
+  definition: {description: Search the platform knowledge base (harness MCP)}

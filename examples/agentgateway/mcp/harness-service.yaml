@@ -1,0 +1,24 @@
+# The harness MCP endpoint (S9) as the gateway sees it. The endpoint listens on its own port of the API pods
+# (HARNESS_MCP_ADDRESS, for example :8083), not on the public API port, and the public HTTPRoute (`/api/*` ->
+# harness-api:8080) cannot reach it. This Service exposes only that port; the NetworkPolicy lets the gateway pods
+# and nobody else call it. Adapt the namespace (`ai` here) and the pod labels to the harness chart.
+# The gateway wiring itself (backend, route, policy, roles) is harness-mcp.yaml.
+apiVersion: v1
+kind: Service
+metadata: {name: harness-mcp, namespace: ai}
+spec:
+  selector: {app.kubernetes.io/instance: harness, app.kubernetes.io/controller: api}
+  ports: [{name: mcp, port: 8083, targetPort: 8083}]
+---
+# Add to (not replace) the existing harness-web policy, which admits only the public gateway on 8080.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: harness-mcp-endpoint, namespace: ai}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/instance: harness, app.kubernetes.io/controller: api}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ai-system}}
+      podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: agentgateway}}
+    ports: [{port: 8083, protocol: TCP}]

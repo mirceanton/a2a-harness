@@ -334,6 +334,16 @@ Read by the Python agent, not the backend. Set in the Kagent `Harness`, whose en
 | `GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS` | no | `15` | Download timeout. |
 | `GENERIC_AGENT_ATTACHMENT_ORIGINS` | no | built-in Backblaze B2 endpoint (see [`settings.py`](../agents/generic/src/harness_generic_agent/settings.py)) | Comma-separated origins URL parts may be fetched from. **Set it to your S3 origin** (the bucket hostname in virtual-hosted mode); empty allows any http(s) origin (local runs only). |
 
+### 3.15 The platform-management MCP endpoint
+
+Off unless `HARNESS_MCP_ADDRESS` is set. The api only. Setup and gateway wiring in [9.6](#96-the-harness-mcp-endpoint).
+
+| Variable | Req. | Default | Purpose |
+| --- | --- | --- | --- |
+| `HARNESS_MCP_ADDRESS` | enables | off | The endpoint's own listener, for example `:8083`. Separate from the public `:8080` so the public route can never reach it; the process exits if the port is taken. Only AgentGateway's mcp listener should route to it. |
+
+The endpoint reuses the OIDC settings of [3.2](#32-auth-and-sessions) and verifies the caller's Keycloak token itself (audience of `HARNESS_GATEWAY_CLIENT`), so it needs no extra secret. A Keycloak user who has never signed in to the web app is refused.
+
 ---
 
 ## 4. Example `app-template` values
@@ -1253,6 +1263,20 @@ apps:
 ### 9.5 Roles checklist when adding a server
 
 For `<target>`: backend, route and policy applied and `Accepted`/`Attached` (`kubectl get agentgatewaypolicy -A`); realm roles `mcp.<target>` (or `tool.<target>.<tool>`) created and mapped to groups; for agent clients that use their own token, role mappings on their service-account clients; for model chats, the entry in both allowlists; for credential-hook servers, the catalog entry. Check as a user: the server appears in the composer picker and a tool call succeeds. With the credential hook, an unconnected user should get the Connect prompt.
+
+### 9.6 The harness MCP endpoint
+
+The harness serves its own management surface as an MCP server (S9, [`docs/spikes/s9.md`](spikes/s9.md)): models, agents, teams, MCP servers, access, usage, an embedded knowledge base, agent/team changes through the GitOps preview→open flow, and the calling user's automations. It runs in **caller-token passthrough** mode (9.2) on its own listener of the API pods, so every call acts as the calling user with exactly that user's permissions. Approving tool approvals and merging PRs are deliberately not exposed.
+
+**Setup**
+
+1. Set `HARNESS_MCP_ADDRESS=:8083` on the api ([3.15](#315-the-platform-management-mcp-endpoint)) and expose the port: the `harness-mcp` Service and NetworkPolicy in [`mcp/harness-service.yaml`](../examples/agentgateway/mcp/harness-service.yaml) (the credential-hook pattern; the public route cannot reach it).
+2. Apply the backend, route and policy in [`mcp/harness-mcp.yaml`](../examples/agentgateway/mcp/harness-mcp.yaml): route `/mcp/harness` on the mcp listener, target `harness`, `backend.auth.passthrough: {}`, authorization on `mcp.harness` / `tool.harness.<tool>` realm roles. No Secret, no hook, no connected-app entry.
+3. Roles: the example creates `mcp.harness` (every tool) and the six read-only `tool.harness.*` roles. The reference maps `mcp.harness` to the AI user group: agent changes still need `harness-admin` server-side and automations are owner-scoped, so the full surface is safe for ordinary users. For a read-only tier, grant only the `tool.harness.*` roles instead. The gateway hides tools the user has no role for from `tools/list`.
+4. External MCP clients (OpenCode, CLI, ...) follow the S7 F2 recipe: the CLI client needs `standardFlowEnabled`, PKCE S256 and redirectUris. Client-visible tool names are prefixed `harness_`.
+5. The dedicated assistant (`agents/helmsman/` in the agents repository, firefly template): a **fully passthrough** Kagent bundle — the model and every `RemoteMCPServer` (`harness`, `utils`, `exa`) use `tokenPassthrough: true` with `kagent.dev/discovery: disabled`, so it holds **no service account or token of its own** (a service-account subject could not call the endpoint anyway — it has not signed in). The **calling user** needs `mcp.harness` (plus `mcp.utils` / `mcp.exa` and the model role). Mind the same-origin rule (7.5). Being app-managed (`part-of: harness`), it can propose edits to itself — admin-reviewed; but the renderer currently emits static-header MCP bundles, so self-edits must be hand-adapted to keep passthrough (see the spike).
+
+**Behaviour.** Subjects that never signed in to the web app are refused ("sign in once first"). MCP tool calls are not model calls and cost nothing; automation runs they start meter against the owner as usual, and a test run needs the owner's live web session for the gateway token.
 
 ---
 
