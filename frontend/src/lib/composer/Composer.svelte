@@ -272,6 +272,11 @@
     })();
 
     isPhone = window.innerWidth < 640;
+    // Fit the box to its content even before the first input: rows alone can
+    // leave a stray scrollbar when pixel metrics round (browser zoom / UI
+    // scale) or when the webfont swaps in after layout.
+    autoresize();
+    void document.fonts?.ready.then(() => autoresize());
     const onResize = () => {
       isPhone = window.innerWidth < 640;
     };
@@ -463,6 +468,13 @@
     el.style.height = "auto";
     el.style.height = Math.min(el.scrollHeight, 200) + "px";
   }
+
+  // rows follows mode and viewport; refit so a stale height never scrolls.
+  $effect(() => {
+    void mode;
+    void isPhone;
+    void tick().then(() => autoresize());
+  });
 
   // ── Keyboard ─────────────────────────────────────────────────
   function onKeydown(e: KeyboardEvent) {
@@ -1310,6 +1322,9 @@
     outline: none;
     width: 100%;
     box-sizing: border-box;
+    /* Soft-wrapped text never needs horizontal scrolling; hiding it also
+       breaks the scrollbar feedback loop under fractional pixel scaling. */
+    overflow-x: hidden;
   }
   .cmp-input-desktop {
     font-size: var(--text-md);
