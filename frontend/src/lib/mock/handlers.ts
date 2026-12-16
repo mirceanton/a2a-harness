@@ -5,12 +5,14 @@ import {
   type Transport,
 } from "@connectrpc/connect";
 import { AutomationService } from "../gen/harness/v1/automation_pb";
-import { mockAutomation, mockInboxRuns } from "./automations";
+import { mockAutomation } from "./automations";
+import { mockGetRun, mockListRuns } from "./runs";
 import { AgentService } from "../gen/harness/v1/agent_pb";
-import { ChatService } from "../gen/harness/v1/chat_pb";
+import { ArchiveFilter, ChatService } from "../gen/harness/v1/chat_pb";
 import {
   ApprovalState,
   MessageAuthor,
+  Origin,
   PartSchema,
 } from "../gen/harness/v1/common_pb";
 import { create } from "@bufbuild/protobuf";
@@ -83,8 +85,10 @@ export function createMockTransport(): Transport {
       getSettings: () => ({
         settings: {
           theme: "dark",
-          accentColor: "#5EEAD4",
+          accentColor: "#E0A687",
           density: "comfortable",
+          interfaceFont: "system",
+          uiScale: "100",
           defaultModelId: "sonnet-5.5",
           dictationLanguage: "en",
           voice: "alloy",
@@ -431,7 +435,8 @@ export function createMockTransport(): Transport {
       },
     });
     service(InboxService, {
-      listRuns: mockInboxRuns,
+      listRuns: mockListRuns,
+      getRun: mockGetRun,
       listApprovals: (req) => ({
         approvals: mockApprovals.filter(
           (a) =>
@@ -465,12 +470,20 @@ export function createMockTransport(): Transport {
         const wantModel = req.filter.case === "modelChats";
         const wantAgent =
           req.filter.case === "agentName" ? req.filter.value : "";
+        const wantArchived =
+          req.archiveFilter === ArchiveFilter.ALL
+            ? undefined
+            : req.archiveFilter === ArchiveFilter.ARCHIVED;
         return {
           groups: HISTORY.map(({ group, rows }) => ({
             group,
             chats: rows
               .filter((r) =>
                 wantModel ? !r.agent : wantAgent ? r.agent === wantAgent : true,
+              )
+              .filter(
+                (r) =>
+                  wantArchived === undefined || !!r.archived === wantArchived,
               )
               .map((r) => ({
                 id: r.id,
@@ -479,6 +492,13 @@ export function createMockTransport(): Transport {
                   (a) => a.chatId === r.id && a.state === ApprovalState.PENDING,
                 ),
                 targetLocked: true,
+                archived: !!r.archived,
+                updatedAt: {
+                  seconds: BigInt(r.updatedAt ?? Math.floor(Date.now() / 1000)),
+                  nanos: 0,
+                },
+                origin: r.automationId ? Origin.AUTOMATION_RUN : Origin.CHAT,
+                automationId: r.automationId ?? "",
                 target: r.agent
                   ? {
                       target: {
@@ -535,7 +555,45 @@ export function createMockTransport(): Transport {
         };
         return { chat: FIXTURES[id].chat };
       },
+      updateChat: (req) => {
+        const f = FIXTURES[req.chatId];
+        if (!f) throw new ConnectError("chat not found", Code.NotFound);
+        if (req.title === undefined && req.archived === undefined)
+          throw new ConnectError("nothing to update", Code.InvalidArgument);
+        if (req.title !== undefined) {
+          const title = req.title.trim();
+          if (!title || [...title].length > 120)
+            throw new ConnectError(
+              "title must be 1–120 characters",
+              Code.InvalidArgument,
+            );
+          f.chat = { ...f.chat, title };
+          for (const { rows } of HISTORY)
+            for (const r of rows) if (r.id === req.chatId) r.title = title;
+        }
+        if (req.archived !== undefined) {
+          f.chat = { ...f.chat, archived: req.archived };
+          for (const { rows } of HISTORY)
+            for (const r of rows)
+              if (r.id === req.chatId) r.archived = req.archived;
+        }
+        return { chat: f.chat };
+      },
+      deleteChat: (req) => {
+        if (!FIXTURES[req.chatId])
+          throw new ConnectError("chat not found", Code.NotFound);
+        delete FIXTURES[req.chatId];
+        for (const g of HISTORY)
+          g.rows = g.rows.filter((r) => r.id !== req.chatId);
+        return {};
+      },
       sendMessage: (req) => {
+        const archived = FIXTURES[req.chatId]?.chat.archived;
+        if (archived)
+          throw new ConnectError(
+            "restore this chat from All chats to continue it",
+            Code.FailedPrecondition,
+          );
         const parts = req.parts.map((part) => {
           if (part.content.case !== "file") return part;
           const file = mockAttachment(req.chatId, part.content.value.id);

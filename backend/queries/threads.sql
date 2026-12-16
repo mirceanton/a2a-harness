@@ -32,6 +32,7 @@ FROM threads t WHERE t.id=$1 AND t.owner_id=$2;
 
 -- name: ListOwnedChats :many
 -- Started chats only (target locked), newest first, keyset-paginated by (last_activity, id).
+-- archive is 'ACTIVE' (default), 'ARCHIVED' or 'ALL'.
 SELECT t.*,
   EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
   COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
@@ -39,9 +40,24 @@ FROM threads t
 WHERE t.owner_id=sqlc.arg(owner_id) AND t.target_locked
   AND (NOT sqlc.arg(model_only)::bool OR t.target_kind='MODEL')
   AND (sqlc.narg(agent_name)::text IS NULL OR t.agent_name=sqlc.narg(agent_name)::text)
+  AND (sqlc.arg(archive)::text='ALL' OR t.archived=(sqlc.arg(archive)::text='ARCHIVED'))
   AND (sqlc.narg(after_activity)::timestamptz IS NULL OR (t.last_activity,t.id) < (sqlc.narg(after_activity)::timestamptz,sqlc.narg(after_id)::uuid))
 ORDER BY t.last_activity DESC,t.id DESC
 LIMIT sqlc.arg(page_size);
+
+-- name: UpdateOwnedChat :one
+-- Renames and/or archives an owned chat; unset fields keep their current value.
+WITH updated AS (
+  UPDATE threads SET
+    title=COALESCE(sqlc.narg(title)::text,title),
+    archived=COALESCE(sqlc.narg(archived)::boolean,archived)
+  WHERE threads.id=sqlc.arg(chat_id) AND threads.owner_id=sqlc.arg(owner_id)
+  RETURNING *
+)
+SELECT u.*,
+  EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=u.id AND a.state='PENDING') AS waiting_for_approval,
+  COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=u.id),'')::text AS automation_id
+FROM updated u;
 
 -- name: HasOpenTask :one
 SELECT EXISTS(SELECT 1 FROM tasks WHERE thread_id=$1 AND state IN ('SUBMITTED','WORKING','INPUT_REQUIRED','AUTH_REQUIRED'));

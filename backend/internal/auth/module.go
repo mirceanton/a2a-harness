@@ -101,15 +101,7 @@ func (m module) Register(ctx context.Context, d app.Deps, r *app.Registry) error
 	if err != nil {
 		return fmt.Errorf("discover OIDC provider: %w", err)
 	}
-	keys := map[string]string{"active": settings.SessionKey}
-	for _, v := range settings.OldSessionKeys {
-		id, key, ok := strings.Cut(v, ":")
-		if !ok {
-			return errors.New("SESSION_KEYS_OLD entries must be id:base64")
-		}
-		keys[id] = key
-	}
-	keyring, err := NewKeyring("active", keys)
+	keyring, err := sessionKeyring(settings.SessionKey, settings.OldSessionKeys)
 	if err != nil {
 		return err
 	}

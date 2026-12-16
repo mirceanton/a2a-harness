@@ -36,6 +36,10 @@ const (
 	ChatServiceStreamChatProcedure = "/harness.v1.ChatService/StreamChat"
 	// ChatServiceCancelTurnProcedure is the procedure name of the ChatService's CancelTurn RPC.
 	ChatServiceCancelTurnProcedure = "/harness.v1.ChatService/CancelTurn"
+	// ChatServiceUpdateChatProcedure is the procedure name of the ChatService's UpdateChat RPC.
+	ChatServiceUpdateChatProcedure = "/harness.v1.ChatService/UpdateChat"
+	// ChatServiceDeleteChatProcedure is the procedure name of the ChatService's DeleteChat RPC.
+	ChatServiceDeleteChatProcedure = "/harness.v1.ChatService/DeleteChat"
 )
 
 var (
@@ -81,6 +85,20 @@ var (
 			Procedure:  ChatServiceCancelTurnProcedure,
 		}
 	})
+	chatServiceUpdateChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("UpdateChat"),
+			Procedure:  ChatServiceUpdateChatProcedure,
+		}
+	})
+	chatServiceDeleteChatSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_chat_proto.Services().ByName("ChatService").Methods().ByName("DeleteChat"),
+			Procedure:  ChatServiceDeleteChatProcedure,
+		}
+	})
 )
 
 // ChatServiceClient is a client for the harness.v1.ChatService service.
@@ -91,6 +109,10 @@ type ChatServiceClient interface {
 	SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error)
 	StreamChat(context.Context, *v1.StreamChatRequest) (ChatServiceStreamChatClientStream, error)
 	CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error)
+	// UpdateChat renames and/or archives/restores an owned chat.
+	UpdateChat(context.Context, *v1.UpdateChatRequest) (*v1.UpdateChatResponse, error)
+	// DeleteChat permanently removes an owned chat and its messages.
+	DeleteChat(context.Context, *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error)
 }
 
 // NewChatServiceClient constructs a client for the harness.v1.ChatService service. Multiple service
@@ -127,6 +149,10 @@ type ChatServiceHandler interface {
 	SendMessage(context.Context, *v1.SendMessageRequest) (*v1.SendMessageResponse, error)
 	StreamChat(context.Context, *v1.StreamChatRequest, ChatServiceStreamChatServerStream) error
 	CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error)
+	// UpdateChat renames and/or archives/restores an owned chat.
+	UpdateChat(context.Context, *v1.UpdateChatRequest) (*v1.UpdateChatResponse, error)
+	// DeleteChat permanently removes an owned chat and its messages.
+	DeleteChat(context.Context, *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error)
 }
 
 // RegisterChatServiceHandler registers svc as the harness.v1.ChatService implementation on server.
@@ -139,6 +165,8 @@ func RegisterChatServiceHandler(server *connect.Server, svc ChatServiceHandler) 
 		connect.Method{Spec: chatServiceSendMessageSpec(), Handler: adapter.sendMessage},
 		connect.Method{Spec: chatServiceStreamChatSpec(), Handler: adapter.streamChat},
 		connect.Method{Spec: chatServiceCancelTurnSpec(), Handler: adapter.cancelTurn},
+		connect.Method{Spec: chatServiceUpdateChatSpec(), Handler: adapter.updateChat},
+		connect.Method{Spec: chatServiceDeleteChatSpec(), Handler: adapter.deleteChat},
 	)
 }
 
@@ -182,6 +210,14 @@ func (UnimplementedChatServiceHandler) StreamChat(context.Context, *v1.StreamCha
 
 func (UnimplementedChatServiceHandler) CancelTurn(context.Context, *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.CancelTurn is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) UpdateChat(context.Context, *v1.UpdateChatRequest) (*v1.UpdateChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.UpdateChat is not implemented")
+}
+
+func (UnimplementedChatServiceHandler) DeleteChat(context.Context, *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.ChatService.DeleteChat is not implemented")
 }
 
 type chatServiceClient struct {
@@ -231,6 +267,22 @@ func (c *chatServiceClient) StreamChat(ctx context.Context, req *v1.StreamChatRe
 func (c *chatServiceClient) CancelTurn(ctx context.Context, req *v1.CancelTurnRequest) (*v1.CancelTurnResponse, error) {
 	var res v1.CancelTurnResponse
 	if err := c.client.CallUnary(ctx, chatServiceCancelTurnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) UpdateChat(ctx context.Context, req *v1.UpdateChatRequest) (*v1.UpdateChatResponse, error) {
+	var res v1.UpdateChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceUpdateChatSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chatServiceClient) DeleteChat(ctx context.Context, req *v1.DeleteChatRequest) (*v1.DeleteChatResponse, error) {
+	var res v1.DeleteChatResponse
+	if err := c.client.CallUnary(ctx, chatServiceDeleteChatSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -300,6 +352,30 @@ func (h chatServiceHandler) cancelTurn(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.CancelTurn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) updateChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateChat(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chatServiceHandler) deleteChat(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteChatRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteChat(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -2,7 +2,9 @@
   import "#lib/theme/base.css";
   import { page } from "$app/state";
   import { onMount } from "svelte";
+  import { clients } from "#lib/api/clients.ts";
   import { applyBranding } from "#lib/config.ts";
+  import { applyAppearance } from "#lib/theme/appearance.ts";
   import AppShell from "#lib/layout/AppShell.svelte";
   import PwaStatus from "#lib/pwa/PwaStatus.svelte";
   import {
@@ -16,6 +18,10 @@
     if (data.profile) {
       applyBranding(data.config);
       void refreshInboxCount();
+      void clients.profile
+        .getSettings({})
+        .then((res) => res.settings && applyAppearance(res.settings))
+        .catch(() => {});
     }
   });
 </script>

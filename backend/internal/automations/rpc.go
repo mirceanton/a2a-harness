@@ -9,6 +9,8 @@ import (
 	sdk "github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/gen/harness/v1/harnessv1connect"
@@ -227,16 +229,24 @@ func (h *handler) ListAutomationRuns(ctx context.Context, req *harnessv1.ListAut
 	if err != nil {
 		return nil, err
 	}
-	runs, err := h.svc.ListRuns(ctx, who, id, limit, offset)
+	runs, err := h.svc.ListRuns(ctx, who, id, limit, offset, statesFor(req.GetState()), afterOf(req.GetStartedAfter()))
 	if err != nil {
 		return nil, fail(err)
 	}
 	return &harnessv1.ListAutomationRunsResponse{Runs: runs, NextPageToken: nextToken(len(runs), limit, offset)}, nil
 }
 
+// afterOf converts an optional lower-bound timestamp for the run queries.
+func afterOf(ts *timestamppb.Timestamp) pgtype.Timestamptz {
+	if ts == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: ts.AsTime(), Valid: true}
+}
+
 // ---- InboxService: runs ----------------------------------------------------------------------------------
 
-// Runs serves ListRuns and CancelRun for the approvals module's InboxService handler.
+// Runs serves ListRuns, GetRun and CancelRun for the approvals module's InboxService handler.
 type Runs struct {
 	svc      *Service
 	identity IdentityFunc
@@ -257,11 +267,43 @@ func (r *Runs) ListRuns(ctx context.Context, req *harnessv1.ListRunsRequest) (*h
 	if err != nil {
 		return nil, err
 	}
-	runs, err := r.svc.views(ctx, db.ListRunViewsParams{OwnerID: pg(who.UserID), States: statesFor(req.GetState()), PageSize: limit, PageOffset: offset})
+	p := db.ListRunViewsParams{OwnerID: pg(who.UserID), States: statesFor(req.GetState()), StartedAfter: afterOf(req.GetStartedAfter()), PageSize: limit, PageOffset: offset}
+	if chat := req.GetChatId(); chat != "" {
+		id, err := uuid.Parse(chat)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "chat_id must be a UUID")
+		}
+		p.ThreadID = pg(id)
+	}
+	runs, err := r.svc.views(ctx, p)
 	if err != nil {
 		return nil, fail(err)
 	}
 	return &harnessv1.ListRunsResponse{Runs: runs, NextPageToken: nextToken(len(runs), limit, offset)}, nil
+}
+
+// GetRun returns one of the caller's runs; a run that is not theirs is NotFound.
+func (r *Runs) GetRun(ctx context.Context, req *harnessv1.GetRunRequest) (*harnessv1.GetRunResponse, error) {
+	who, err := r.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.GetRunId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "run_id must be a UUID")
+	}
+	run, err := r.svc.q.GetRun(ctx, pg(id))
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && fromPG(run.OwnerID) != who.UserID) {
+		return nil, fail(ErrNotFound)
+	}
+	if err != nil {
+		return nil, fail(err)
+	}
+	proto, err := r.svc.runProto(ctx, id)
+	if err != nil {
+		return nil, fail(err)
+	}
+	return &harnessv1.GetRunResponse{Run: proto}, nil
 }
 
 // CancelRun cancels a run. Its owner or an administrator may.

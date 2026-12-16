@@ -560,8 +560,12 @@ type Settings struct {
 	Channels           []*ChannelSettings     `protobuf:"bytes,8,rep,name=channels,proto3" json:"channels,omitempty"`
 	NotificationRoutes []*NotificationRoute   `protobuf:"bytes,9,rep,name=notification_routes,json=notificationRoutes,proto3" json:"notification_routes,omitempty"`
 	QuietHours         *QuietHours            `protobuf:"bytes,10,opt,name=quiet_hours,json=quietHours,proto3" json:"quiet_hours,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Interface font family: system | humanist | serif | mono (default system).
+	InterfaceFont string `protobuf:"bytes,11,opt,name=interface_font,json=interfaceFont,proto3" json:"interface_font,omitempty"`
+	// UI scale in percent: 90 | 100 | 110 | 125 (default 100).
+	UiScale       string `protobuf:"bytes,12,opt,name=ui_scale,json=uiScale,proto3" json:"ui_scale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Settings) Reset() {
@@ -662,6 +666,20 @@ func (x *Settings) GetQuietHours() *QuietHours {
 		return x.QuietHours
 	}
 	return nil
+}
+
+func (x *Settings) GetInterfaceFont() string {
+	if x != nil {
+		return x.InterfaceFont
+	}
+	return ""
+}
+
+func (x *Settings) GetUiScale() string {
+	if x != nil {
+		return x.UiScale
+	}
+	return ""
 }
 
 // GetSettingsRequest requests the caller's settings.
@@ -1829,7 +1847,7 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x14\n" +
 	"\x05start\x18\x02 \x01(\tR\x05start\x12\x10\n" +
 	"\x03end\x18\x03 \x01(\tR\x03end\x12\x1b\n" +
-	"\ttime_zone\x18\x04 \x01(\tR\btimeZone\"\xad\x03\n" +
+	"\ttime_zone\x18\x04 \x01(\tR\btimeZone\"\xef\x03\n" +
 	"\bSettings\x12\x14\n" +
 	"\x05theme\x18\x01 \x01(\tR\x05theme\x12!\n" +
 	"\faccent_color\x18\x02 \x01(\tR\vaccentColor\x12\x18\n" +
@@ -1843,7 +1861,9 @@ const file_harness_v1_profile_proto_rawDesc = "" +
 	"\x13notification_routes\x18\t \x03(\v2\x1d.harness.v1.NotificationRouteR\x12notificationRoutes\x127\n" +
 	"\vquiet_hours\x18\n" +
 	" \x01(\v2\x16.harness.v1.QuietHoursR\n" +
-	"quietHours\"\x14\n" +
+	"quietHours\x12%\n" +
+	"\x0einterface_font\x18\v \x01(\tR\rinterfaceFont\x12\x19\n" +
+	"\bui_scale\x18\f \x01(\tR\auiScale\"\x14\n" +
 	"\x12GetSettingsRequest\"G\n" +
 	"\x13GetSettingsResponse\x120\n" +
 	"\bsettings\x18\x01 \x01(\v2\x14.harness.v1.SettingsR\bsettings\"I\n" +

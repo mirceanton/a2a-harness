@@ -44,9 +44,18 @@ FROM runs r JOIN automations a ON a.id=r.automation_id LEFT JOIN threads t ON t.
 WHERE (sqlc.narg(owner_id)::uuid IS NULL OR r.owner_id=sqlc.narg(owner_id)::uuid)
   AND (sqlc.narg(automation_id)::uuid IS NULL OR r.automation_id=sqlc.narg(automation_id)::uuid)
   AND (sqlc.narg(id)::uuid IS NULL OR r.id=sqlc.narg(id)::uuid)
+  AND (sqlc.narg(thread_id)::uuid IS NULL OR r.thread_id=sqlc.narg(thread_id)::uuid)
+  AND (sqlc.narg(started_after)::timestamptz IS NULL OR r.started_at>=sqlc.narg(started_after)::timestamptz)
   AND (cardinality(sqlc.arg(states)::text[])=0 OR r.state=ANY(sqlc.arg(states)::text[]))
 ORDER BY r.started_at DESC,r.id
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: ListApprovalWaits :many
+-- Approval wait intervals for the given chats; a still-pending approval waits until now.
+SELECT k.thread_id,a.created_at,COALESCE(a.decided_at,now()) AS decided_at
+FROM approvals a JOIN tasks k ON k.id=a.task_id
+WHERE k.thread_id=ANY(sqlc.arg(thread_ids)::uuid[])
+ORDER BY k.thread_id,a.created_at;
 
 -- name: PreviousRunThread :one
 -- The newest finished, non-test run before this one that has a chat: the source of the continuity summary.

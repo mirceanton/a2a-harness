@@ -186,6 +186,40 @@ func (q *Queries) GetRunByThread(ctx context.Context, threadID pgtype.UUID) (Run
 	return i, err
 }
 
+const listApprovalWaits = `-- name: ListApprovalWaits :many
+SELECT k.thread_id,a.created_at,COALESCE(a.decided_at,now()) AS decided_at
+FROM approvals a JOIN tasks k ON k.id=a.task_id
+WHERE k.thread_id=ANY($1::uuid[])
+ORDER BY k.thread_id,a.created_at
+`
+
+type ListApprovalWaitsRow struct {
+	ThreadID  pgtype.UUID        `json:"thread_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	DecidedAt pgtype.Timestamptz `json:"decided_at"`
+}
+
+// Approval wait intervals for the given chats; a still-pending approval waits until now.
+func (q *Queries) ListApprovalWaits(ctx context.Context, threadIds []pgtype.UUID) ([]ListApprovalWaitsRow, error) {
+	rows, err := q.db.Query(ctx, listApprovalWaits, threadIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListApprovalWaitsRow
+	for rows.Next() {
+		var i ListApprovalWaitsRow
+		if err := rows.Scan(&i.ThreadID, &i.CreatedAt, &i.DecidedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAutomationRuns = `-- name: ListAutomationRuns :many
 SELECT id, automation_id, trigger_key, owner_id, thread_id, state, trigger_description, started_at, finished_at, error FROM runs WHERE automation_id=$1 ORDER BY started_at DESC,id LIMIT $2 OFFSET $3
 `
@@ -284,18 +318,22 @@ FROM runs r JOIN automations a ON a.id=r.automation_id LEFT JOIN threads t ON t.
 WHERE ($1::uuid IS NULL OR r.owner_id=$1::uuid)
   AND ($2::uuid IS NULL OR r.automation_id=$2::uuid)
   AND ($3::uuid IS NULL OR r.id=$3::uuid)
-  AND (cardinality($4::text[])=0 OR r.state=ANY($4::text[]))
+  AND ($4::uuid IS NULL OR r.thread_id=$4::uuid)
+  AND ($5::timestamptz IS NULL OR r.started_at>=$5::timestamptz)
+  AND (cardinality($6::text[])=0 OR r.state=ANY($6::text[]))
 ORDER BY r.started_at DESC,r.id
-LIMIT $6 OFFSET $5
+LIMIT $8 OFFSET $7
 `
 
 type ListRunViewsParams struct {
-	OwnerID      pgtype.UUID `json:"owner_id"`
-	AutomationID pgtype.UUID `json:"automation_id"`
-	ID           pgtype.UUID `json:"id"`
-	States       []string    `json:"states"`
-	PageOffset   int32       `json:"page_offset"`
-	PageSize     int32       `json:"page_size"`
+	OwnerID      pgtype.UUID        `json:"owner_id"`
+	AutomationID pgtype.UUID        `json:"automation_id"`
+	ID           pgtype.UUID        `json:"id"`
+	ThreadID     pgtype.UUID        `json:"thread_id"`
+	StartedAfter pgtype.Timestamptz `json:"started_after"`
+	States       []string           `json:"states"`
+	PageOffset   int32              `json:"page_offset"`
+	PageSize     int32              `json:"page_size"`
 }
 
 type ListRunViewsRow struct {
@@ -318,6 +356,8 @@ func (q *Queries) ListRunViews(ctx context.Context, arg ListRunViewsParams) ([]L
 		arg.OwnerID,
 		arg.AutomationID,
 		arg.ID,
+		arg.ThreadID,
+		arg.StartedAfter,
 		arg.States,
 		arg.PageOffset,
 		arg.PageSize,

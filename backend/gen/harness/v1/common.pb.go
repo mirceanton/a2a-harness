@@ -1170,7 +1170,10 @@ type Run struct {
 	// Unset until the run finishes; elapsed time is finished_at - started_at.
 	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	// Why the run failed; empty otherwise.
-	Error         string `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
+	Error string `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
+	// Output-only active execution time in seconds: elapsed minus approval waits.
+	// Zero until the run finishes or when no timing is available.
+	ActiveSeconds int64 `protobuf:"varint,11,opt,name=active_seconds,json=activeSeconds,proto3" json:"active_seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1275,6 +1278,13 @@ func (x *Run) GetError() string {
 	return ""
 }
 
+func (x *Run) GetActiveSeconds() int64 {
+	if x != nil {
+		return x.ActiveSeconds
+	}
+	return 0
+}
+
 var File_harness_v1_common_proto protoreflect.FileDescriptor
 
 const file_harness_v1_common_proto_rawDesc = "" +
@@ -1349,7 +1359,7 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\x10ApprovalQuestion\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x18\n" +
 	"\achoices\x18\x02 \x03(\tR\achoices\x12\x1a\n" +
-	"\bmultiple\x18\x03 \x01(\bR\bmultiple\"\x86\x03\n" +
+	"\bmultiple\x18\x03 \x01(\bR\bmultiple\"\xad\x03\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rautomation_id\x18\x02 \x01(\tR\fautomationId\x12\x17\n" +
@@ -1363,7 +1373,8 @@ const file_harness_v1_common_proto_rawDesc = "" +
 	"\vfinished_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"finishedAt\x12\x14\n" +
 	"\x05error\x18\n" +
-	" \x01(\tR\x05error*R\n" +
+	" \x01(\tR\x05error\x12%\n" +
+	"\x0eactive_seconds\x18\v \x01(\x03R\ractiveSeconds*R\n" +
 	"\tAgentKind\x12\x1a\n" +
 	"\x16AGENT_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10AGENT_KIND_AGENT\x10\x01\x12\x13\n" +

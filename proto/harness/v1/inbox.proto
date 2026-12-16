@@ -1,6 +1,7 @@
 syntax = "proto3";
 package harness.v1;
 
+import "google/protobuf/timestamp.proto";
 import "harness/v1/common.proto";
 
 option go_package = "github.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1";
@@ -10,6 +11,8 @@ service InboxService {
   rpc Approve(ApproveRequest) returns (ApproveResponse);
   rpc Reject(RejectRequest) returns (RejectResponse);
   rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  // GetRun returns one of the caller's automation runs.
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
   // GetApproval returns one of the caller's approvals, pending or decided.
   rpc GetApproval(GetApprovalRequest) returns (GetApprovalResponse);
   // AnswerApproval answers an ASK_USER approval. Only its owner may answer.
@@ -47,6 +50,10 @@ message ListRunsRequest {
   string page_token = 2;
   // Optional state filter; unspecified returns all runs.
   TaskState state = 3;
+  // Optional lower bound on started_at; unset returns all dates.
+  google.protobuf.Timestamp started_after = 4;
+  // Optional chat ID: only the run attached to that chat.
+  string chat_id = 5;
 }
 
 // ListRunsResponse contains a page; an empty next token means end.
@@ -86,6 +93,16 @@ message CancelRunRequest {
 
 // CancelRunResponse contains the current run state.
 message CancelRunResponse {
+  Run run = 1;
+}
+
+// GetRunRequest identifies one of the caller's runs.
+message GetRunRequest {
+  string run_id = 1;
+}
+
+// GetRunResponse contains the run.
+message GetRunResponse {
   Run run = 1;
 }
 

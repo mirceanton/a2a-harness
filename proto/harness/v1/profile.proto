@@ -91,6 +91,10 @@ message Settings {
   repeated ChannelSettings channels = 8;
   repeated NotificationRoute notification_routes = 9;
   QuietHours quiet_hours = 10;
+  // Interface font family: system | humanist | serif | mono (default system).
+  string interface_font = 11;
+  // UI scale in percent: 90 | 100 | 110 | 125 (default 100).
+  string ui_scale = 12;
 }
 
 // GetSettingsRequest requests the caller's settings.

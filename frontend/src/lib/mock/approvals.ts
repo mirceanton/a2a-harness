@@ -72,6 +72,27 @@ export const mockApprovals = [
     kind: ApprovalKind.TOOL_APPROVAL,
   }),
   create(ApprovalSchema, {
+    isOwn: true,
+    ownerDisplayName: "Mircea Anton",
+    id: "approval-run",
+    chatId: "rc-alert-0",
+    taskId: "t",
+    agentName: "homelab-lead",
+    title: "Restart the collector",
+    description:
+      "Restart the monitoring collector pod in the edge cluster (monitoring/collector-0).",
+    state: ApprovalState.PENDING,
+    kind: ApprovalKind.TOOL_APPROVAL,
+    expiresAt: expires(3600),
+    tools: [
+      {
+        id: "run-tool-1",
+        name: "restart_pod",
+        args: { namespace: "monitoring", pod: "collector-0" },
+      },
+    ],
+  }),
+  create(ApprovalSchema, {
     id: "approval-other",
     chatId: "another-chat",
     taskId: "other-task",

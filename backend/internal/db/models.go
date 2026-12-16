@@ -236,6 +236,7 @@ type Thread struct {
 	TargetLocked bool               `json:"target_locked"`
 	LastActivity pgtype.Timestamptz `json:"last_activity"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	Archived     bool               `json:"archived"`
 }
 
 type User struct {

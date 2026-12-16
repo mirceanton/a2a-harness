@@ -14,6 +14,10 @@ service ChatService {
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
   rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
   rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
+  // UpdateChat renames and/or archives/restores an owned chat.
+  rpc UpdateChat(UpdateChatRequest) returns (UpdateChatResponse);
+  // DeleteChat permanently removes an owned chat and its messages.
+  rpc DeleteChat(DeleteChatRequest) returns (DeleteChatResponse);
 }
 
 // Chat is an output-only summary. The A2A context is private to the backend.
@@ -29,6 +33,8 @@ message Chat {
   Origin origin = 8;
   // Set for an automation run, otherwise empty.
   string automation_id = 9;
+  // Archived chats are hidden from the default list and cannot receive messages.
+  bool archived = 10;
 }
 
 // CreateChatRequest selects the initial target before the first message.
@@ -49,6 +55,14 @@ enum ChatGroup {
   CHAT_GROUP_EARLIER = 4;
 }
 
+// ArchiveFilter selects chats by archive state; unspecified means active only.
+enum ArchiveFilter {
+  ARCHIVE_FILTER_UNSPECIFIED = 0;
+  ARCHIVE_FILTER_ACTIVE = 1;
+  ARCHIVE_FILTER_ARCHIVED = 2;
+  ARCHIVE_FILTER_ALL = 3;
+}
+
 // ListChatsRequest selects a page of the caller's chats.
 message ListChatsRequest {
   // Optional; zero selects the server default.
@@ -62,6 +76,8 @@ message ListChatsRequest {
   }
   // Optional IANA time zone for date grouping; defaults to server policy.
   string time_zone = 5;
+  // Optional archive-state filter; unset lists active chats only.
+  ArchiveFilter archive_filter = 6;
 }
 
 // ChatGroupItems contains chats from one date bucket.
@@ -130,6 +146,30 @@ message CancelTurnRequest {
 
 // CancelTurnResponse acknowledges the cancellation request, not completion.
 message CancelTurnResponse {}
+
+// UpdateChatRequest changes an owned chat's title and/or archive state.
+message UpdateChatRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+  // When set, replaces the title; must be non-empty after trimming.
+  optional string title = 2;
+  // When set, archives (true) or restores (false) the chat.
+  optional bool archived = 3;
+}
+
+// UpdateChatResponse returns the updated chat.
+message UpdateChatResponse {
+  Chat chat = 1;
+}
+
+// DeleteChatRequest identifies an owned chat to permanently remove.
+message DeleteChatRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+}
+
+// DeleteChatResponse acknowledges deletion.
+message DeleteChatResponse {}
 
 // MessageStarted begins a streamed message projection.
 message MessageStarted {

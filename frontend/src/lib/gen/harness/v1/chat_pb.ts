@@ -14,7 +14,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/chat.proto.
  */
 export const file_harness_v1_chat: GenFile = /*@__PURE__*/
-  fileDesc("ChVoYXJuZXNzL3YxL2NoYXQucHJvdG8SCmhhcm5lc3MudjEi9wEKBENoYXQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSIgoGdGFyZ2V0GAMgASgLMhIuaGFybmVzcy52MS5UYXJnZXQSFQoNdGFyZ2V0X2xvY2tlZBgEIAEoCBIcChR3YWl0aW5nX2Zvcl9hcHByb3ZhbBgGIAEoCBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgZvcmlnaW4YCCABKA4yEi5oYXJuZXNzLnYxLk9yaWdpbhIVCg1hdXRvbWF0aW9uX2lkGAkgASgJSgQIBRAGUgpjb250ZXh0X2lkIjcKEUNyZWF0ZUNoYXRSZXF1ZXN0EiIKBnRhcmdldBgBIAEoCzISLmhhcm5lc3MudjEuVGFyZ2V0IjQKEkNyZWF0ZUNoYXRSZXNwb25zZRIeCgRjaGF0GAEgASgLMhAuaGFybmVzcy52MS5DaGF0IoMBChBMaXN0Q2hhdHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEhUKC21vZGVsX2NoYXRzGAMgASgISAASFAoKYWdlbnRfbmFtZRgEIAEoCUgAEhEKCXRpbWVfem9uZRgFIAEoCUIICgZmaWx0ZXIiVwoOQ2hhdEdyb3VwSXRlbXMSJAoFZ3JvdXAYASABKA4yFS5oYXJuZXNzLnYxLkNoYXRHcm91cBIfCgVjaGF0cxgCIAMoCzIQLmhhcm5lc3MudjEuQ2hhdCJYChFMaXN0Q2hhdHNSZXNwb25zZRIqCgZncm91cHMYASADKAsyGi5oYXJuZXNzLnYxLkNoYXRHcm91cEl0ZW1zEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIhCg5HZXRDaGF0UmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJIpYBCg9HZXRDaGF0UmVzcG9uc2USHgoEY2hhdBgBIAEoCzIQLmhhcm5lc3MudjEuQ2hhdBIlCghtZXNzYWdlcxgCIAMoCzITLmhhcm5lc3MudjEuTWVzc2FnZRIlCgZldmVudHMYAyADKAsyFS5oYXJuZXNzLnYxLkNoYXRFdmVudBIVCg1sYXN0X2V2ZW50X2lkGAQgASgJIn4KElNlbmRNZXNzYWdlUmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJEh8KBXBhcnRzGAIgAygLMhAuaGFybmVzcy52MS5QYXJ0EiIKBnRhcmdldBgDIAEoCzISLmhhcm5lc3MudjEuVGFyZ2V0EhIKCnJlcXVlc3RfaWQYBCABKAkiOwoTU2VuZE1lc3NhZ2VSZXNwb25zZRIkCgdtZXNzYWdlGAEgASgLMhMuaGFybmVzcy52MS5NZXNzYWdlIjwKEVN0cmVhbUNoYXRSZXF1ZXN0Eg8KB2NoYXRfaWQYASABKAkSFgoOYWZ0ZXJfZXZlbnRfaWQYAiABKAkiOgoSU3RyZWFtQ2hhdFJlc3BvbnNlEiQKBWV2ZW50GAEgASgLMhUuaGFybmVzcy52MS5DaGF0RXZlbnQiJAoRQ2FuY2VsVHVyblJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCSIUChJDYW5jZWxUdXJuUmVzcG9uc2UiNgoOTWVzc2FnZVN0YXJ0ZWQSJAoHbWVzc2FnZRgBIAEoCzITLmhhcm5lc3MudjEuTWVzc2FnZSJUCgxNZXNzYWdlRGVsdGESEgoKbWVzc2FnZV9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg4KBmFwcGVuZBgDIAEoCBISCgpsYXN0X2NodW5rGAQgASgIIjgKEE1lc3NhZ2VDb21wbGV0ZWQSJAoHbWVzc2FnZRgBIAEoCzITLmhhcm5lc3MudjEuTWVzc2FnZSJGCg9TdWJBZ2VudEZpbmRpbmcSEgoKYWdlbnRfbmFtZRgBIAEoCRIfCgVwYXJ0cxgCIAMoCzIQLmhhcm5lc3MudjEuUGFydCLaAQoIVG9vbENhbGwSCgoCaWQYASABKAkSEgoKYWdlbnRfbmFtZRgCIAEoCRIRCglzZXJ2ZXJfaWQYAyABKAkSEQoJdG9vbF9uYW1lGAQgASgJEioKCWFyZ3VtZW50cxgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGcmVzdWx0GAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIPCgdzdW1tYXJ5GAcgASgJEhMKC2R1cmF0aW9uX21zGAggASgDEg0KBWVycm9yGAkgASgJIkgKD1Rhc2tTdGF0ZUNoYW5nZRIPCgd0YXNrX2lkGAEgASgJEiQKBXN0YXRlGAIgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUifQoJQ2hhdEVycm9yEicKBGNvZGUYASABKA4yGS5oYXJuZXNzLnYxLkNoYXRFcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRIOCgZhcHBfaWQYAyABKAkSEwoLY29ubmVjdF91cmwYBCABKAkSEQoJc2VydmVyX2lkGAUgASgJIt4ECglDaGF0RXZlbnQSCgoCaWQYASABKAkSLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoPbWVzc2FnZV9zdGFydGVkGAMgASgLMhouaGFybmVzcy52MS5NZXNzYWdlU3RhcnRlZEgAEjEKDW1lc3NhZ2VfZGVsdGEYBCABKAsyGC5oYXJuZXNzLnYxLk1lc3NhZ2VEZWx0YUgAEjkKEW1lc3NhZ2VfY29tcGxldGVkGAUgASgLMhwuaGFybmVzcy52MS5NZXNzYWdlQ29tcGxldGVkSAASOAoRc3ViX2FnZW50X2ZpbmRpbmcYBiABKAsyGy5oYXJuZXNzLnYxLlN1YkFnZW50RmluZGluZ0gAEjEKEXRvb2xfY2FsbF9zdGFydGVkGAcgASgLMhQuaGFybmVzcy52MS5Ub29sQ2FsbEgAEjIKEnRvb2xfY2FsbF9maW5pc2hlZBgIIAEoCzIULmhhcm5lc3MudjEuVG9vbENhbGxIABIyChJhcHByb3ZhbF9yZXF1ZXN0ZWQYCSABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsSAASMAoQYXBwcm92YWxfZGVjaWRlZBgKIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWxIABI4ChF0YXNrX3N0YXRlX2NoYW5nZRgLIAEoCzIbLmhhcm5lc3MudjEuVGFza1N0YXRlQ2hhbmdlSAASJgoFZXJyb3IYDCABKAsyFS5oYXJuZXNzLnYxLkNoYXRFcnJvckgAQgcKBWV2ZW50KokBCglDaGF0R3JvdXASGgoWQ0hBVF9HUk9VUF9VTlNQRUNJRklFRBAAEhQKEENIQVRfR1JPVVBfVE9EQVkQARIYChRDSEFUX0dST1VQX1lFU1RFUkRBWRACEhgKFENIQVRfR1JPVVBfVEhJU19XRUVLEAMSFgoSQ0hBVF9HUk9VUF9FQVJMSUVSEAQqpQIKDUNoYXRFcnJvckNvZGUSHwobQ0hBVF9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASGQoVQ0hBVF9FUlJPUl9DT0RFX09USEVSEAESIgoeQ0hBVF9FUlJPUl9DT0RFX0JVREdFVF9SRUFDSEVEEAISIQodQ0hBVF9FUlJPUl9DT0RFX05PVF9DT05ORUNURUQQAxIfChtDSEFUX0VSUk9SX0NPREVfTk9UX0FMTE9XRUQQBBIpCiVDSEFUX0VSUk9SX0NPREVfVVBTVFJFQU1fVU5BVVRIT1JJWkVEEAUSIwofQ0hBVF9FUlJPUl9DT0RFX1NFU1NJT05fRVhQSVJFRBAGEiAKHENIQVRfRVJST1JfQ09ERV9SQVRFX0xJTUlURUQQBzLUAwoLQ2hhdFNlcnZpY2USSwoKQ3JlYXRlQ2hhdBIdLmhhcm5lc3MudjEuQ3JlYXRlQ2hhdFJlcXVlc3QaHi5oYXJuZXNzLnYxLkNyZWF0ZUNoYXRSZXNwb25zZRJICglMaXN0Q2hhdHMSHC5oYXJuZXNzLnYxLkxpc3RDaGF0c1JlcXVlc3QaHS5oYXJuZXNzLnYxLkxpc3RDaGF0c1Jlc3BvbnNlEkIKB0dldENoYXQSGi5oYXJuZXNzLnYxLkdldENoYXRSZXF1ZXN0GhsuaGFybmVzcy52MS5HZXRDaGF0UmVzcG9uc2USTgoLU2VuZE1lc3NhZ2USHi5oYXJuZXNzLnYxLlNlbmRNZXNzYWdlUmVxdWVzdBofLmhhcm5lc3MudjEuU2VuZE1lc3NhZ2VSZXNwb25zZRJNCgpTdHJlYW1DaGF0Eh0uaGFybmVzcy52MS5TdHJlYW1DaGF0UmVxdWVzdBoeLmhhcm5lc3MudjEuU3RyZWFtQ2hhdFJlc3BvbnNlMAESSwoKQ2FuY2VsVHVybhIdLmhhcm5lc3MudjEuQ2FuY2VsVHVyblJlcXVlc3QaHi5oYXJuZXNzLnYxLkNhbmNlbFR1cm5SZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_harness_v1_common]);
+  fileDesc("ChVoYXJuZXNzL3YxL2NoYXQucHJvdG8SCmhhcm5lc3MudjEiiQIKBENoYXQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSIgoGdGFyZ2V0GAMgASgLMhIuaGFybmVzcy52MS5UYXJnZXQSFQoNdGFyZ2V0X2xvY2tlZBgEIAEoCBIcChR3YWl0aW5nX2Zvcl9hcHByb3ZhbBgGIAEoCBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgZvcmlnaW4YCCABKA4yEi5oYXJuZXNzLnYxLk9yaWdpbhIVCg1hdXRvbWF0aW9uX2lkGAkgASgJEhAKCGFyY2hpdmVkGAogASgISgQIBRAGUgpjb250ZXh0X2lkIjcKEUNyZWF0ZUNoYXRSZXF1ZXN0EiIKBnRhcmdldBgBIAEoCzISLmhhcm5lc3MudjEuVGFyZ2V0IjQKEkNyZWF0ZUNoYXRSZXNwb25zZRIeCgRjaGF0GAEgASgLMhAuaGFybmVzcy52MS5DaGF0IrYBChBMaXN0Q2hhdHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEhUKC21vZGVsX2NoYXRzGAMgASgISAASFAoKYWdlbnRfbmFtZRgEIAEoCUgAEhEKCXRpbWVfem9uZRgFIAEoCRIxCg5hcmNoaXZlX2ZpbHRlchgGIAEoDjIZLmhhcm5lc3MudjEuQXJjaGl2ZUZpbHRlckIICgZmaWx0ZXIiVwoOQ2hhdEdyb3VwSXRlbXMSJAoFZ3JvdXAYASABKA4yFS5oYXJuZXNzLnYxLkNoYXRHcm91cBIfCgVjaGF0cxgCIAMoCzIQLmhhcm5lc3MudjEuQ2hhdCJYChFMaXN0Q2hhdHNSZXNwb25zZRIqCgZncm91cHMYASADKAsyGi5oYXJuZXNzLnYxLkNoYXRHcm91cEl0ZW1zEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIhCg5HZXRDaGF0UmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJIpYBCg9HZXRDaGF0UmVzcG9uc2USHgoEY2hhdBgBIAEoCzIQLmhhcm5lc3MudjEuQ2hhdBIlCghtZXNzYWdlcxgCIAMoCzITLmhhcm5lc3MudjEuTWVzc2FnZRIlCgZldmVudHMYAyADKAsyFS5oYXJuZXNzLnYxLkNoYXRFdmVudBIVCg1sYXN0X2V2ZW50X2lkGAQgASgJIn4KElNlbmRNZXNzYWdlUmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJEh8KBXBhcnRzGAIgAygLMhAuaGFybmVzcy52MS5QYXJ0EiIKBnRhcmdldBgDIAEoCzISLmhhcm5lc3MudjEuVGFyZ2V0EhIKCnJlcXVlc3RfaWQYBCABKAkiOwoTU2VuZE1lc3NhZ2VSZXNwb25zZRIkCgdtZXNzYWdlGAEgASgLMhMuaGFybmVzcy52MS5NZXNzYWdlIjwKEVN0cmVhbUNoYXRSZXF1ZXN0Eg8KB2NoYXRfaWQYASABKAkSFgoOYWZ0ZXJfZXZlbnRfaWQYAiABKAkiOgoSU3RyZWFtQ2hhdFJlc3BvbnNlEiQKBWV2ZW50GAEgASgLMhUuaGFybmVzcy52MS5DaGF0RXZlbnQiJAoRQ2FuY2VsVHVyblJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCSIUChJDYW5jZWxUdXJuUmVzcG9uc2UiZgoRVXBkYXRlQ2hhdFJlcXVlc3QSDwoHY2hhdF9pZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEhUKCGFyY2hpdmVkGAMgASgISAGIAQFCCAoGX3RpdGxlQgsKCV9hcmNoaXZlZCI0ChJVcGRhdGVDaGF0UmVzcG9uc2USHgoEY2hhdBgBIAEoCzIQLmhhcm5lc3MudjEuQ2hhdCIkChFEZWxldGVDaGF0UmVxdWVzdBIPCgdjaGF0X2lkGAEgASgJIhQKEkRlbGV0ZUNoYXRSZXNwb25zZSI2Cg5NZXNzYWdlU3RhcnRlZBIkCgdtZXNzYWdlGAEgASgLMhMuaGFybmVzcy52MS5NZXNzYWdlIlQKDE1lc3NhZ2VEZWx0YRISCgptZXNzYWdlX2lkGAEgASgJEgwKBHRleHQYAiABKAkSDgoGYXBwZW5kGAMgASgIEhIKCmxhc3RfY2h1bmsYBCABKAgiOAoQTWVzc2FnZUNvbXBsZXRlZBIkCgdtZXNzYWdlGAEgASgLMhMuaGFybmVzcy52MS5NZXNzYWdlIkYKD1N1YkFnZW50RmluZGluZxISCgphZ2VudF9uYW1lGAEgASgJEh8KBXBhcnRzGAIgAygLMhAuaGFybmVzcy52MS5QYXJ0ItoBCghUb29sQ2FsbBIKCgJpZBgBIAEoCRISCgphZ2VudF9uYW1lGAIgASgJEhEKCXNlcnZlcl9pZBgDIAEoCRIRCgl0b29sX25hbWUYBCABKAkSKgoJYXJndW1lbnRzGAUgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgZyZXN1bHQYBiABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg8KB3N1bW1hcnkYByABKAkSEwoLZHVyYXRpb25fbXMYCCABKAMSDQoFZXJyb3IYCSABKAkiSAoPVGFza1N0YXRlQ2hhbmdlEg8KB3Rhc2tfaWQYASABKAkSJAoFc3RhdGUYAiABKA4yFS5oYXJuZXNzLnYxLlRhc2tTdGF0ZSJ9CglDaGF0RXJyb3ISJwoEY29kZRgBIAEoDjIZLmhhcm5lc3MudjEuQ2hhdEVycm9yQ29kZRIPCgdtZXNzYWdlGAIgASgJEg4KBmFwcF9pZBgDIAEoCRITCgtjb25uZWN0X3VybBgEIAEoCRIRCglzZXJ2ZXJfaWQYBSABKAki3gQKCUNoYXRFdmVudBIKCgJpZBgBIAEoCRIuCgpjcmVhdGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1Cg9tZXNzYWdlX3N0YXJ0ZWQYAyABKAsyGi5oYXJuZXNzLnYxLk1lc3NhZ2VTdGFydGVkSAASMQoNbWVzc2FnZV9kZWx0YRgEIAEoCzIYLmhhcm5lc3MudjEuTWVzc2FnZURlbHRhSAASOQoRbWVzc2FnZV9jb21wbGV0ZWQYBSABKAsyHC5oYXJuZXNzLnYxLk1lc3NhZ2VDb21wbGV0ZWRIABI4ChFzdWJfYWdlbnRfZmluZGluZxgGIAEoCzIbLmhhcm5lc3MudjEuU3ViQWdlbnRGaW5kaW5nSAASMQoRdG9vbF9jYWxsX3N0YXJ0ZWQYByABKAsyFC5oYXJuZXNzLnYxLlRvb2xDYWxsSAASMgoSdG9vbF9jYWxsX2ZpbmlzaGVkGAggASgLMhQuaGFybmVzcy52MS5Ub29sQ2FsbEgAEjIKEmFwcHJvdmFsX3JlcXVlc3RlZBgJIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWxIABIwChBhcHByb3ZhbF9kZWNpZGVkGAogASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbEgAEjgKEXRhc2tfc3RhdGVfY2hhbmdlGAsgASgLMhsuaGFybmVzcy52MS5UYXNrU3RhdGVDaGFuZ2VIABImCgVlcnJvchgMIAEoCzIVLmhhcm5lc3MudjEuQ2hhdEVycm9ySABCBwoFZXZlbnQqiQEKCUNoYXRHcm91cBIaChZDSEFUX0dST1VQX1VOU1BFQ0lGSUVEEAASFAoQQ0hBVF9HUk9VUF9UT0RBWRABEhgKFENIQVRfR1JPVVBfWUVTVEVSREFZEAISGAoUQ0hBVF9HUk9VUF9USElTX1dFRUsQAxIWChJDSEFUX0dST1VQX0VBUkxJRVIQBCp/Cg1BcmNoaXZlRmlsdGVyEh4KGkFSQ0hJVkVfRklMVEVSX1VOU1BFQ0lGSUVEEAASGQoVQVJDSElWRV9GSUxURVJfQUNUSVZFEAESGwoXQVJDSElWRV9GSUxURVJfQVJDSElWRUQQAhIWChJBUkNISVZFX0ZJTFRFUl9BTEwQAyqlAgoNQ2hhdEVycm9yQ29kZRIfChtDSEFUX0VSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIZChVDSEFUX0VSUk9SX0NPREVfT1RIRVIQARIiCh5DSEFUX0VSUk9SX0NPREVfQlVER0VUX1JFQUNIRUQQAhIhCh1DSEFUX0VSUk9SX0NPREVfTk9UX0NPTk5FQ1RFRBADEh8KG0NIQVRfRVJST1JfQ09ERV9OT1RfQUxMT1dFRBAEEikKJUNIQVRfRVJST1JfQ09ERV9VUFNUUkVBTV9VTkFVVEhPUklaRUQQBRIjCh9DSEFUX0VSUk9SX0NPREVfU0VTU0lPTl9FWFBJUkVEEAYSIAocQ0hBVF9FUlJPUl9DT0RFX1JBVEVfTElNSVRFRBAHMu4ECgtDaGF0U2VydmljZRJLCgpDcmVhdGVDaGF0Eh0uaGFybmVzcy52MS5DcmVhdGVDaGF0UmVxdWVzdBoeLmhhcm5lc3MudjEuQ3JlYXRlQ2hhdFJlc3BvbnNlEkgKCUxpc3RDaGF0cxIcLmhhcm5lc3MudjEuTGlzdENoYXRzUmVxdWVzdBodLmhhcm5lc3MudjEuTGlzdENoYXRzUmVzcG9uc2USQgoHR2V0Q2hhdBIaLmhhcm5lc3MudjEuR2V0Q2hhdFJlcXVlc3QaGy5oYXJuZXNzLnYxLkdldENoYXRSZXNwb25zZRJOCgtTZW5kTWVzc2FnZRIeLmhhcm5lc3MudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0Gh8uaGFybmVzcy52MS5TZW5kTWVzc2FnZVJlc3BvbnNlEk0KClN0cmVhbUNoYXQSHS5oYXJuZXNzLnYxLlN0cmVhbUNoYXRSZXF1ZXN0Gh4uaGFybmVzcy52MS5TdHJlYW1DaGF0UmVzcG9uc2UwARJLCgpDYW5jZWxUdXJuEh0uaGFybmVzcy52MS5DYW5jZWxUdXJuUmVxdWVzdBoeLmhhcm5lc3MudjEuQ2FuY2VsVHVyblJlc3BvbnNlEksKClVwZGF0ZUNoYXQSHS5oYXJuZXNzLnYxLlVwZGF0ZUNoYXRSZXF1ZXN0Gh4uaGFybmVzcy52MS5VcGRhdGVDaGF0UmVzcG9uc2USSwoKRGVsZXRlQ2hhdBIdLmhhcm5lc3MudjEuRGVsZXRlQ2hhdFJlcXVlc3QaHi5oYXJuZXNzLnYxLkRlbGV0ZUNoYXRSZXNwb25zZUJEWkJnaXRodWIuY29tL21pcmNlYW50b24vYTJhLWhhcm5lc3MvYmFja2VuZC9nZW4vaGFybmVzcy92MTtoYXJuZXNzdjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_harness_v1_common]);
 
 /**
  * Chat is an output-only summary. The A2A context is private to the backend.
@@ -63,6 +63,13 @@ export type Chat = Message<"harness.v1.Chat"> & {
    * @generated from field: string automation_id = 9;
    */
   automationId: string;
+
+  /**
+   * Archived chats are hidden from the default list and cannot receive messages.
+   *
+   * @generated from field: bool archived = 10;
+   */
+  archived: boolean;
 };
 
 /**
@@ -157,6 +164,13 @@ export type ListChatsRequest = Message<"harness.v1.ListChatsRequest"> & {
    * @generated from field: string time_zone = 5;
    */
   timeZone: string;
+
+  /**
+   * Optional archive-state filter; unset lists active chats only.
+   *
+   * @generated from field: harness.v1.ArchiveFilter archive_filter = 6;
+   */
+  archiveFilter: ArchiveFilter;
 };
 
 /**
@@ -417,6 +431,96 @@ export const CancelTurnResponseSchema: GenMessage<CancelTurnResponse> = /*@__PUR
   messageDesc(file_harness_v1_chat, 13);
 
 /**
+ * UpdateChatRequest changes an owned chat's title and/or archive state.
+ *
+ * @generated from message harness.v1.UpdateChatRequest
+ */
+export type UpdateChatRequest = Message<"harness.v1.UpdateChatRequest"> & {
+  /**
+   * Required server-issued chat ID.
+   *
+   * @generated from field: string chat_id = 1;
+   */
+  chatId: string;
+
+  /**
+   * When set, replaces the title; must be non-empty after trimming.
+   *
+   * @generated from field: optional string title = 2;
+   */
+  title?: string;
+
+  /**
+   * When set, archives (true) or restores (false) the chat.
+   *
+   * @generated from field: optional bool archived = 3;
+   */
+  archived?: boolean;
+};
+
+/**
+ * Describes the message harness.v1.UpdateChatRequest.
+ * Use `create(UpdateChatRequestSchema)` to create a new message.
+ */
+export const UpdateChatRequestSchema: GenMessage<UpdateChatRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_chat, 14);
+
+/**
+ * UpdateChatResponse returns the updated chat.
+ *
+ * @generated from message harness.v1.UpdateChatResponse
+ */
+export type UpdateChatResponse = Message<"harness.v1.UpdateChatResponse"> & {
+  /**
+   * @generated from field: harness.v1.Chat chat = 1;
+   */
+  chat?: Chat;
+};
+
+/**
+ * Describes the message harness.v1.UpdateChatResponse.
+ * Use `create(UpdateChatResponseSchema)` to create a new message.
+ */
+export const UpdateChatResponseSchema: GenMessage<UpdateChatResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_chat, 15);
+
+/**
+ * DeleteChatRequest identifies an owned chat to permanently remove.
+ *
+ * @generated from message harness.v1.DeleteChatRequest
+ */
+export type DeleteChatRequest = Message<"harness.v1.DeleteChatRequest"> & {
+  /**
+   * Required server-issued chat ID.
+   *
+   * @generated from field: string chat_id = 1;
+   */
+  chatId: string;
+};
+
+/**
+ * Describes the message harness.v1.DeleteChatRequest.
+ * Use `create(DeleteChatRequestSchema)` to create a new message.
+ */
+export const DeleteChatRequestSchema: GenMessage<DeleteChatRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_chat, 16);
+
+/**
+ * DeleteChatResponse acknowledges deletion.
+ *
+ * @generated from message harness.v1.DeleteChatResponse
+ */
+export type DeleteChatResponse = Message<"harness.v1.DeleteChatResponse"> & {
+};
+
+/**
+ * Describes the message harness.v1.DeleteChatResponse.
+ * Use `create(DeleteChatResponseSchema)` to create a new message.
+ */
+export const DeleteChatResponseSchema: GenMessage<DeleteChatResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_chat, 17);
+
+/**
  * MessageStarted begins a streamed message projection.
  *
  * @generated from message harness.v1.MessageStarted
@@ -433,7 +537,7 @@ export type MessageStarted = Message<"harness.v1.MessageStarted"> & {
  * Use `create(MessageStartedSchema)` to create a new message.
  */
 export const MessageStartedSchema: GenMessage<MessageStarted> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 14);
+  messageDesc(file_harness_v1_chat, 18);
 
 /**
  * MessageDelta maps an A2A artifact text update to a message.
@@ -471,7 +575,7 @@ export type MessageDelta = Message<"harness.v1.MessageDelta"> & {
  * Use `create(MessageDeltaSchema)` to create a new message.
  */
 export const MessageDeltaSchema: GenMessage<MessageDelta> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 15);
+  messageDesc(file_harness_v1_chat, 19);
 
 /**
  * MessageCompleted supplies the final persisted message.
@@ -490,7 +594,7 @@ export type MessageCompleted = Message<"harness.v1.MessageCompleted"> & {
  * Use `create(MessageCompletedSchema)` to create a new message.
  */
 export const MessageCompletedSchema: GenMessage<MessageCompleted> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 16);
+  messageDesc(file_harness_v1_chat, 20);
 
 /**
  * SubAgentFinding contains a team member's output.
@@ -514,7 +618,7 @@ export type SubAgentFinding = Message<"harness.v1.SubAgentFinding"> & {
  * Use `create(SubAgentFindingSchema)` to create a new message.
  */
 export const SubAgentFindingSchema: GenMessage<SubAgentFinding> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 17);
+  messageDesc(file_harness_v1_chat, 21);
 
 /**
  * ToolCall describes a tool invocation and optional expandable details.
@@ -577,7 +681,7 @@ export type ToolCall = Message<"harness.v1.ToolCall"> & {
  * Use `create(ToolCallSchema)` to create a new message.
  */
 export const ToolCallSchema: GenMessage<ToolCall> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 18);
+  messageDesc(file_harness_v1_chat, 22);
 
 /**
  * TaskStateChange reports a per-turn A2A task state.
@@ -601,7 +705,7 @@ export type TaskStateChange = Message<"harness.v1.TaskStateChange"> & {
  * Use `create(TaskStateChangeSchema)` to create a new message.
  */
 export const TaskStateChangeSchema: GenMessage<TaskStateChange> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 19);
+  messageDesc(file_harness_v1_chat, 23);
 
 /**
  * ChatError describes a streamed failure, including actionable connection errors.
@@ -647,7 +751,7 @@ export type ChatError = Message<"harness.v1.ChatError"> & {
  * Use `create(ChatErrorSchema)` to create a new message.
  */
 export const ChatErrorSchema: GenMessage<ChatError> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 20);
+  messageDesc(file_harness_v1_chat, 24);
 
 /**
  * ChatEvent is a server-issued durable event; exactly one payload is set.
@@ -736,7 +840,7 @@ export type ChatEvent = Message<"harness.v1.ChatEvent"> & {
  * Use `create(ChatEventSchema)` to create a new message.
  */
 export const ChatEventSchema: GenMessage<ChatEvent> = /*@__PURE__*/
-  messageDesc(file_harness_v1_chat, 21);
+  messageDesc(file_harness_v1_chat, 25);
 
 /**
  * @generated from enum harness.v1.ChatGroup
@@ -773,6 +877,39 @@ export enum ChatGroup {
  */
 export const ChatGroupSchema: GenEnum<ChatGroup> = /*@__PURE__*/
   enumDesc(file_harness_v1_chat, 0);
+
+/**
+ * ArchiveFilter selects chats by archive state; unspecified means active only.
+ *
+ * @generated from enum harness.v1.ArchiveFilter
+ */
+export enum ArchiveFilter {
+  /**
+   * @generated from enum value: ARCHIVE_FILTER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ARCHIVE_FILTER_ACTIVE = 1;
+   */
+  ACTIVE = 1,
+
+  /**
+   * @generated from enum value: ARCHIVE_FILTER_ARCHIVED = 2;
+   */
+  ARCHIVED = 2,
+
+  /**
+   * @generated from enum value: ARCHIVE_FILTER_ALL = 3;
+   */
+  ALL = 3,
+}
+
+/**
+ * Describes the enum harness.v1.ArchiveFilter.
+ */
+export const ArchiveFilterSchema: GenEnum<ArchiveFilter> = /*@__PURE__*/
+  enumDesc(file_harness_v1_chat, 1);
 
 /**
  * @generated from enum harness.v1.ChatErrorCode
@@ -831,7 +968,7 @@ export enum ChatErrorCode {
  * Describes the enum harness.v1.ChatErrorCode.
  */
 export const ChatErrorCodeSchema: GenEnum<ChatErrorCode> = /*@__PURE__*/
-  enumDesc(file_harness_v1_chat, 1);
+  enumDesc(file_harness_v1_chat, 2);
 
 /**
  * @generated from service harness.v1.ChatService
@@ -884,6 +1021,26 @@ export const ChatService: GenService<{
     methodKind: "unary";
     input: typeof CancelTurnRequestSchema;
     output: typeof CancelTurnResponseSchema;
+  },
+  /**
+   * UpdateChat renames and/or archives/restores an owned chat.
+   *
+   * @generated from rpc harness.v1.ChatService.UpdateChat
+   */
+  updateChat: {
+    methodKind: "unary";
+    input: typeof UpdateChatRequestSchema;
+    output: typeof UpdateChatResponseSchema;
+  },
+  /**
+   * DeleteChat permanently removes an owned chat and its messages.
+   *
+   * @generated from rpc harness.v1.ChatService.DeleteChat
+   */
+  deleteChat: {
+    methodKind: "unary";
+    input: typeof DeleteChatRequestSchema;
+    output: typeof DeleteChatResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_harness_v1_chat, 0);

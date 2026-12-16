@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	_ "time/tzdata" // IANA zones for ListChats even in images without /usr/share/zoneinfo
 
@@ -275,7 +276,13 @@ func (s *Service) ListChats(ctx context.Context, req *harnessv1.ListChatsRequest
 		size = defaultPageSize
 	}
 	size = min(size, maxPageSize)
-	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats()}
+	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats(), Archive: "ACTIVE"}
+	switch req.GetArchiveFilter() {
+	case harnessv1.ArchiveFilter_ARCHIVE_FILTER_ARCHIVED:
+		p.Archive = "ARCHIVED"
+	case harnessv1.ArchiveFilter_ARCHIVE_FILTER_ALL:
+		p.Archive = "ALL"
+	}
 	if name := req.GetAgentName(); name != "" {
 		p.AgentName = pgtype.Text{String: name, Valid: true}
 	}
@@ -460,6 +467,9 @@ func (s *Service) SendMessage(ctx context.Context, req *harnessv1.SendMessageReq
 	thread, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
 	if err != nil {
 		return nil, err
+	}
+	if thread.Archived {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "restore this chat from All chats to continue it")
 	}
 	text, attIDs, err := textOf(req.GetParts())
 	if err != nil {
@@ -868,4 +878,63 @@ func (s *Service) CancelTurn(ctx context.Context, req *harnessv1.CancelTurnReque
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "no turn is running in this chat")
 	}
 	return nil, sendError(err)
+}
+
+// maxTitleLength bounds a renamed chat title; the first-message title uses the shorter titleLimit.
+const maxTitleLength = 120
+
+// UpdateChat renames and/or archives an owned chat. Unset fields keep their current value.
+func (s *Service) UpdateChat(ctx context.Context, req *harnessv1.UpdateChatRequest) (*harnessv1.UpdateChatResponse, error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := chatID(req.GetChatId()); err != nil {
+		return nil, err
+	}
+	p := db.UpdateOwnedChatParams{ChatID: pg(uuid.MustParse(req.GetChatId())), OwnerID: pg(id.UserID)}
+	if req.Title != nil {
+		trimmed := strings.TrimSpace(req.GetTitle())
+		if trimmed == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the title is empty")
+		}
+		if utf8.RuneCountInString(trimmed) > maxTitleLength {
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "the title is longer than %d characters", maxTitleLength)
+		}
+		p.Title = pgtype.Text{String: trimmed, Valid: true}
+	}
+	if req.Archived != nil {
+		p.Archived = pgtype.Bool{Bool: req.GetArchived(), Valid: true}
+	}
+	if p.Title == (pgtype.Text{}) && p.Archived == (pgtype.Bool{}) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "nothing to update")
+	}
+	row, err := s.q.UpdateOwnedChat(ctx, p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	return &harnessv1.UpdateChatResponse{Chat: protoChat(rowOfUpdate(row))}, nil
+}
+
+// DeleteChat permanently removes an owned chat; messages, events and approvals cascade.
+func (s *Service) DeleteChat(ctx context.Context, req *harnessv1.DeleteChatRequest) (*harnessv1.DeleteChatResponse, error) {
+	id, err := s.who(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tid, err := chatID(req.GetChatId())
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.q.DeleteOwnedThread(ctx, db.DeleteOwnedThreadParams{ID: pg(tid), OwnerID: pg(id.UserID)})
+	if err != nil {
+		return nil, internal(err)
+	}
+	if n == 0 {
+		return nil, errNotFound
+	}
+	return &harnessv1.DeleteChatResponse{}, nil
 }

@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Approval, Run, TaskState } from "./common_pb";
 import { file_harness_v1_common } from "./common_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/inbox.proto.
  */
 export const file_harness_v1_inbox: GenFile = /*@__PURE__*/
-  fileDesc("ChZoYXJuZXNzL3YxL2luYm94LnByb3RvEgpoYXJuZXNzLnYxInoKFExpc3RBcHByb3ZhbHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEg8KB2NoYXRfaWQYAyABKAkSFwoPaW5jbHVkZV9kZWNpZGVkGAQgASgIEhEKCWFsbF91c2VycxgFIAEoCCJwChVMaXN0QXBwcm92YWxzUmVzcG9uc2USJwoJYXBwcm92YWxzGAEgAygLMhQuaGFybmVzcy52MS5BcHByb3ZhbBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSFQoNdG90YWxfcGVuZGluZxgDIAEoBSJeCg9MaXN0UnVuc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSJAoFc3RhdGUYAyABKA4yFS5oYXJuZXNzLnYxLlRhc2tTdGF0ZSJKChBMaXN0UnVuc1Jlc3BvbnNlEh0KBHJ1bnMYASADKAsyDy5oYXJuZXNzLnYxLlJ1bhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiJQoOQXBwcm92ZVJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkiOQoPQXBwcm92ZVJlc3BvbnNlEiYKCGFwcHJvdmFsGAEgASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbCI0Cg1SZWplY3RSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSI4Cg5SZWplY3RSZXNwb25zZRImCghhcHByb3ZhbBgBIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWwiIgoQQ2FuY2VsUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkiMQoRQ2FuY2VsUnVuUmVzcG9uc2USHAoDcnVuGAEgASgLMg8uaGFybmVzcy52MS5SdW4iKQoSR2V0QXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJIj0KE0dldEFwcHJvdmFsUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsIlkKFUFuc3dlckFwcHJvdmFsUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCRIrCgdhbnN3ZXJzGAIgAygLMhouaGFybmVzcy52MS5BcHByb3ZhbEFuc3dlciIgCg5BcHByb3ZhbEFuc3dlchIOCgZ2YWx1ZXMYASADKAkiQAoWQW5zd2VyQXBwcm92YWxSZXNwb25zZRImCghhcHByb3ZhbBgBIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWwiLAoVQ2FuY2VsQXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJIkAKFkNhbmNlbEFwcHJvdmFsUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsMvwECgxJbmJveFNlcnZpY2USVAoNTGlzdEFwcHJvdmFscxIgLmhhcm5lc3MudjEuTGlzdEFwcHJvdmFsc1JlcXVlc3QaIS5oYXJuZXNzLnYxLkxpc3RBcHByb3ZhbHNSZXNwb25zZRJFCghMaXN0UnVucxIbLmhhcm5lc3MudjEuTGlzdFJ1bnNSZXF1ZXN0GhwuaGFybmVzcy52MS5MaXN0UnVuc1Jlc3BvbnNlEkIKB0FwcHJvdmUSGi5oYXJuZXNzLnYxLkFwcHJvdmVSZXF1ZXN0GhsuaGFybmVzcy52MS5BcHByb3ZlUmVzcG9uc2USPwoGUmVqZWN0EhkuaGFybmVzcy52MS5SZWplY3RSZXF1ZXN0GhouaGFybmVzcy52MS5SZWplY3RSZXNwb25zZRJICglDYW5jZWxSdW4SHC5oYXJuZXNzLnYxLkNhbmNlbFJ1blJlcXVlc3QaHS5oYXJuZXNzLnYxLkNhbmNlbFJ1blJlc3BvbnNlEk4KC0dldEFwcHJvdmFsEh4uaGFybmVzcy52MS5HZXRBcHByb3ZhbFJlcXVlc3QaHy5oYXJuZXNzLnYxLkdldEFwcHJvdmFsUmVzcG9uc2USVwoOQW5zd2VyQXBwcm92YWwSIS5oYXJuZXNzLnYxLkFuc3dlckFwcHJvdmFsUmVxdWVzdBoiLmhhcm5lc3MudjEuQW5zd2VyQXBwcm92YWxSZXNwb25zZRJXCg5DYW5jZWxBcHByb3ZhbBIhLmhhcm5lc3MudjEuQ2FuY2VsQXBwcm92YWxSZXF1ZXN0GiIuaGFybmVzcy52MS5DYW5jZWxBcHByb3ZhbFJlc3BvbnNlQkRaQmdpdGh1Yi5jb20vbWlyY2VhbnRvbi9hMmEtaGFybmVzcy9iYWNrZW5kL2dlbi9oYXJuZXNzL3YxO2hhcm5lc3N2MWIGcHJvdG8z", [file_harness_v1_common]);
+  fileDesc("ChZoYXJuZXNzL3YxL2luYm94LnByb3RvEgpoYXJuZXNzLnYxInoKFExpc3RBcHByb3ZhbHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEg8KB2NoYXRfaWQYAyABKAkSFwoPaW5jbHVkZV9kZWNpZGVkGAQgASgIEhEKCWFsbF91c2VycxgFIAEoCCJwChVMaXN0QXBwcm92YWxzUmVzcG9uc2USJwoJYXBwcm92YWxzGAEgAygLMhQuaGFybmVzcy52MS5BcHByb3ZhbBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSFQoNdG90YWxfcGVuZGluZxgDIAEoBSKiAQoPTGlzdFJ1bnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEiQKBXN0YXRlGAMgASgOMhUuaGFybmVzcy52MS5UYXNrU3RhdGUSMQoNc3RhcnRlZF9hZnRlchgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY2hhdF9pZBgFIAEoCSJKChBMaXN0UnVuc1Jlc3BvbnNlEh0KBHJ1bnMYASADKAsyDy5oYXJuZXNzLnYxLlJ1bhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiJQoOQXBwcm92ZVJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkiOQoPQXBwcm92ZVJlc3BvbnNlEiYKCGFwcHJvdmFsGAEgASgLMhQuaGFybmVzcy52MS5BcHByb3ZhbCI0Cg1SZWplY3RSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSI4Cg5SZWplY3RSZXNwb25zZRImCghhcHByb3ZhbBgBIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWwiIgoQQ2FuY2VsUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkiMQoRQ2FuY2VsUnVuUmVzcG9uc2USHAoDcnVuGAEgASgLMg8uaGFybmVzcy52MS5SdW4iHwoNR2V0UnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkiLgoOR2V0UnVuUmVzcG9uc2USHAoDcnVuGAEgASgLMg8uaGFybmVzcy52MS5SdW4iKQoSR2V0QXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJIj0KE0dldEFwcHJvdmFsUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsIlkKFUFuc3dlckFwcHJvdmFsUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCRIrCgdhbnN3ZXJzGAIgAygLMhouaGFybmVzcy52MS5BcHByb3ZhbEFuc3dlciIgCg5BcHByb3ZhbEFuc3dlchIOCgZ2YWx1ZXMYASADKAkiQAoWQW5zd2VyQXBwcm92YWxSZXNwb25zZRImCghhcHByb3ZhbBgBIAEoCzIULmhhcm5lc3MudjEuQXBwcm92YWwiLAoVQ2FuY2VsQXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJIkAKFkNhbmNlbEFwcHJvdmFsUmVzcG9uc2USJgoIYXBwcm92YWwYASABKAsyFC5oYXJuZXNzLnYxLkFwcHJvdmFsMr0FCgxJbmJveFNlcnZpY2USVAoNTGlzdEFwcHJvdmFscxIgLmhhcm5lc3MudjEuTGlzdEFwcHJvdmFsc1JlcXVlc3QaIS5oYXJuZXNzLnYxLkxpc3RBcHByb3ZhbHNSZXNwb25zZRJFCghMaXN0UnVucxIbLmhhcm5lc3MudjEuTGlzdFJ1bnNSZXF1ZXN0GhwuaGFybmVzcy52MS5MaXN0UnVuc1Jlc3BvbnNlEkIKB0FwcHJvdmUSGi5oYXJuZXNzLnYxLkFwcHJvdmVSZXF1ZXN0GhsuaGFybmVzcy52MS5BcHByb3ZlUmVzcG9uc2USPwoGUmVqZWN0EhkuaGFybmVzcy52MS5SZWplY3RSZXF1ZXN0GhouaGFybmVzcy52MS5SZWplY3RSZXNwb25zZRJICglDYW5jZWxSdW4SHC5oYXJuZXNzLnYxLkNhbmNlbFJ1blJlcXVlc3QaHS5oYXJuZXNzLnYxLkNhbmNlbFJ1blJlc3BvbnNlEj8KBkdldFJ1bhIZLmhhcm5lc3MudjEuR2V0UnVuUmVxdWVzdBoaLmhhcm5lc3MudjEuR2V0UnVuUmVzcG9uc2USTgoLR2V0QXBwcm92YWwSHi5oYXJuZXNzLnYxLkdldEFwcHJvdmFsUmVxdWVzdBofLmhhcm5lc3MudjEuR2V0QXBwcm92YWxSZXNwb25zZRJXCg5BbnN3ZXJBcHByb3ZhbBIhLmhhcm5lc3MudjEuQW5zd2VyQXBwcm92YWxSZXF1ZXN0GiIuaGFybmVzcy52MS5BbnN3ZXJBcHByb3ZhbFJlc3BvbnNlElcKDkNhbmNlbEFwcHJvdmFsEiEuaGFybmVzcy52MS5DYW5jZWxBcHByb3ZhbFJlcXVlc3QaIi5oYXJuZXNzLnYxLkNhbmNlbEFwcHJvdmFsUmVzcG9uc2VCRFpCZ2l0aHViLmNvbS9taXJjZWFudG9uL2EyYS1oYXJuZXNzL2JhY2tlbmQvZ2VuL2hhcm5lc3MvdjE7aGFybmVzc3YxYgZwcm90bzM", [file_google_protobuf_timestamp, file_harness_v1_common]);
 
 /**
  * ListApprovalsRequest lists pending approvals owned by the caller.
@@ -118,6 +120,20 @@ export type ListRunsRequest = Message<"harness.v1.ListRunsRequest"> & {
    * @generated from field: harness.v1.TaskState state = 3;
    */
   state: TaskState;
+
+  /**
+   * Optional lower bound on started_at; unset returns all dates.
+   *
+   * @generated from field: google.protobuf.Timestamp started_after = 4;
+   */
+  startedAfter?: Timestamp;
+
+  /**
+   * Optional chat ID: only the run attached to that chat.
+   *
+   * @generated from field: string chat_id = 5;
+   */
+  chatId: string;
 };
 
 /**
@@ -277,6 +293,44 @@ export const CancelRunResponseSchema: GenMessage<CancelRunResponse> = /*@__PURE_
   messageDesc(file_harness_v1_inbox, 9);
 
 /**
+ * GetRunRequest identifies one of the caller's runs.
+ *
+ * @generated from message harness.v1.GetRunRequest
+ */
+export type GetRunRequest = Message<"harness.v1.GetRunRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message harness.v1.GetRunRequest.
+ * Use `create(GetRunRequestSchema)` to create a new message.
+ */
+export const GetRunRequestSchema: GenMessage<GetRunRequest> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 10);
+
+/**
+ * GetRunResponse contains the run.
+ *
+ * @generated from message harness.v1.GetRunResponse
+ */
+export type GetRunResponse = Message<"harness.v1.GetRunResponse"> & {
+  /**
+   * @generated from field: harness.v1.Run run = 1;
+   */
+  run?: Run;
+};
+
+/**
+ * Describes the message harness.v1.GetRunResponse.
+ * Use `create(GetRunResponseSchema)` to create a new message.
+ */
+export const GetRunResponseSchema: GenMessage<GetRunResponse> = /*@__PURE__*/
+  messageDesc(file_harness_v1_inbox, 11);
+
+/**
  * GetApprovalRequest identifies one of the caller's approvals.
  *
  * @generated from message harness.v1.GetApprovalRequest
@@ -293,7 +347,7 @@ export type GetApprovalRequest = Message<"harness.v1.GetApprovalRequest"> & {
  * Use `create(GetApprovalRequestSchema)` to create a new message.
  */
 export const GetApprovalRequestSchema: GenMessage<GetApprovalRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 10);
+  messageDesc(file_harness_v1_inbox, 12);
 
 /**
  * GetApprovalResponse contains the approval.
@@ -312,7 +366,7 @@ export type GetApprovalResponse = Message<"harness.v1.GetApprovalResponse"> & {
  * Use `create(GetApprovalResponseSchema)` to create a new message.
  */
 export const GetApprovalResponseSchema: GenMessage<GetApprovalResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 11);
+  messageDesc(file_harness_v1_inbox, 13);
 
 /**
  * AnswerApprovalRequest answers an ASK_USER approval.
@@ -338,7 +392,7 @@ export type AnswerApprovalRequest = Message<"harness.v1.AnswerApprovalRequest"> 
  * Use `create(AnswerApprovalRequestSchema)` to create a new message.
  */
 export const AnswerApprovalRequestSchema: GenMessage<AnswerApprovalRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 12);
+  messageDesc(file_harness_v1_inbox, 14);
 
 /**
  * ApprovalAnswer is the owner's answer to one question.
@@ -357,7 +411,7 @@ export type ApprovalAnswer = Message<"harness.v1.ApprovalAnswer"> & {
  * Use `create(ApprovalAnswerSchema)` to create a new message.
  */
 export const ApprovalAnswerSchema: GenMessage<ApprovalAnswer> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 13);
+  messageDesc(file_harness_v1_inbox, 15);
 
 /**
  * AnswerApprovalResponse contains the resulting approval state.
@@ -376,7 +430,7 @@ export type AnswerApprovalResponse = Message<"harness.v1.AnswerApprovalResponse"
  * Use `create(AnswerApprovalResponseSchema)` to create a new message.
  */
 export const AnswerApprovalResponseSchema: GenMessage<AnswerApprovalResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 14);
+  messageDesc(file_harness_v1_inbox, 16);
 
 /**
  * CancelApprovalRequest identifies a pending approval to cancel.
@@ -395,7 +449,7 @@ export type CancelApprovalRequest = Message<"harness.v1.CancelApprovalRequest"> 
  * Use `create(CancelApprovalRequestSchema)` to create a new message.
  */
 export const CancelApprovalRequestSchema: GenMessage<CancelApprovalRequest> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 15);
+  messageDesc(file_harness_v1_inbox, 17);
 
 /**
  * CancelApprovalResponse contains the resulting approval state.
@@ -414,7 +468,7 @@ export type CancelApprovalResponse = Message<"harness.v1.CancelApprovalResponse"
  * Use `create(CancelApprovalResponseSchema)` to create a new message.
  */
 export const CancelApprovalResponseSchema: GenMessage<CancelApprovalResponse> = /*@__PURE__*/
-  messageDesc(file_harness_v1_inbox, 16);
+  messageDesc(file_harness_v1_inbox, 18);
 
 /**
  * @generated from service harness.v1.InboxService
@@ -459,6 +513,16 @@ export const InboxService: GenService<{
     methodKind: "unary";
     input: typeof CancelRunRequestSchema;
     output: typeof CancelRunResponseSchema;
+  },
+  /**
+   * GetRun returns one of the caller's automation runs.
+   *
+   * @generated from rpc harness.v1.InboxService.GetRun
+   */
+  getRun: {
+    methodKind: "unary";
+    input: typeof GetRunRequestSchema;
+    output: typeof GetRunResponseSchema;
   },
   /**
    * GetApproval returns one of the caller's approvals, pending or decided.

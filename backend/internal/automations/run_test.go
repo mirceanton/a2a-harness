@@ -10,6 +10,7 @@ import (
 
 	sdk "github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -82,7 +83,7 @@ func TestCRUDIsOwnerScoped(t *testing.T) {
 	if _, err := e.svc.Test(ctx, bob, id, nil); err != ErrNotFound {
 		t.Errorf("bob tested it: %v", err)
 	}
-	if _, err := e.svc.ListRuns(ctx, bob, id, 50, 0); err != ErrNotFound {
+	if _, err := e.svc.ListRuns(ctx, bob, id, 50, 0, []string{}, pgtype.Timestamptz{}); err != ErrNotFound {
 		t.Errorf("bob listed its runs: %v", err)
 	}
 	bobs := proto.Clone(a).(*harnessv1.Automation)
@@ -145,7 +146,7 @@ func TestListShowsTheLastRun(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].LastRun.GetId() != second.Id || first.Id == second.Id {
 		t.Fatalf("list = %v %v", list, err)
 	}
-	runs, err := e.svc.ListRuns(ctx, owner, uuidOf(t, a.Id), 50, 0)
+	runs, err := e.svc.ListRuns(ctx, owner, uuidOf(t, a.Id), 50, 0, []string{}, pgtype.Timestamptz{})
 	if err != nil || len(runs) != 2 || runs[0].Id != second.Id || runs[0].Target.Name != "sre-team" {
 		t.Fatalf("runs = %v %v", runs, err)
 	}

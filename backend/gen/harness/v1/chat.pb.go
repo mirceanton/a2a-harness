@@ -78,6 +78,59 @@ func (ChatGroup) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_chat_proto_rawDescGZIP(), []int{0}
 }
 
+// ArchiveFilter selects chats by archive state; unspecified means active only.
+type ArchiveFilter int32
+
+const (
+	ArchiveFilter_ARCHIVE_FILTER_UNSPECIFIED ArchiveFilter = 0
+	ArchiveFilter_ARCHIVE_FILTER_ACTIVE      ArchiveFilter = 1
+	ArchiveFilter_ARCHIVE_FILTER_ARCHIVED    ArchiveFilter = 2
+	ArchiveFilter_ARCHIVE_FILTER_ALL         ArchiveFilter = 3
+)
+
+// Enum value maps for ArchiveFilter.
+var (
+	ArchiveFilter_name = map[int32]string{
+		0: "ARCHIVE_FILTER_UNSPECIFIED",
+		1: "ARCHIVE_FILTER_ACTIVE",
+		2: "ARCHIVE_FILTER_ARCHIVED",
+		3: "ARCHIVE_FILTER_ALL",
+	}
+	ArchiveFilter_value = map[string]int32{
+		"ARCHIVE_FILTER_UNSPECIFIED": 0,
+		"ARCHIVE_FILTER_ACTIVE":      1,
+		"ARCHIVE_FILTER_ARCHIVED":    2,
+		"ARCHIVE_FILTER_ALL":         3,
+	}
+)
+
+func (x ArchiveFilter) Enum() *ArchiveFilter {
+	p := new(ArchiveFilter)
+	*p = x
+	return p
+}
+
+func (x ArchiveFilter) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ArchiveFilter) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_chat_proto_enumTypes[1].Descriptor()
+}
+
+func (ArchiveFilter) Type() protoreflect.EnumType {
+	return &file_harness_v1_chat_proto_enumTypes[1]
+}
+
+func (x ArchiveFilter) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ArchiveFilter.Descriptor instead.
+func (ArchiveFilter) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{1}
+}
+
 type ChatErrorCode int32
 
 const (
@@ -130,11 +183,11 @@ func (x ChatErrorCode) String() string {
 }
 
 func (ChatErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_chat_proto_enumTypes[1].Descriptor()
+	return file_harness_v1_chat_proto_enumTypes[2].Descriptor()
 }
 
 func (ChatErrorCode) Type() protoreflect.EnumType {
-	return &file_harness_v1_chat_proto_enumTypes[1]
+	return &file_harness_v1_chat_proto_enumTypes[2]
 }
 
 func (x ChatErrorCode) Number() protoreflect.EnumNumber {
@@ -143,7 +196,7 @@ func (x ChatErrorCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ChatErrorCode.Descriptor instead.
 func (ChatErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{1}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{2}
 }
 
 // Chat is an output-only summary. The A2A context is private to the backend.
@@ -157,7 +210,9 @@ type Chat struct {
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Origin             Origin                 `protobuf:"varint,8,opt,name=origin,proto3,enum=harness.v1.Origin" json:"origin,omitempty"`
 	// Set for an automation run, otherwise empty.
-	AutomationId  string `protobuf:"bytes,9,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
+	AutomationId string `protobuf:"bytes,9,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
+	// Archived chats are hidden from the default list and cannot receive messages.
+	Archived      bool `protobuf:"varint,10,opt,name=archived,proto3" json:"archived,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -246,6 +301,13 @@ func (x *Chat) GetAutomationId() string {
 		return x.AutomationId
 	}
 	return ""
+}
+
+func (x *Chat) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
 }
 
 // CreateChatRequest selects the initial target before the first message.
@@ -354,7 +416,9 @@ type ListChatsRequest struct {
 	//	*ListChatsRequest_AgentName
 	Filter isListChatsRequest_Filter `protobuf_oneof:"filter"`
 	// Optional IANA time zone for date grouping; defaults to server policy.
-	TimeZone      string `protobuf:"bytes,5,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	TimeZone string `protobuf:"bytes,5,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// Optional archive-state filter; unset lists active chats only.
+	ArchiveFilter ArchiveFilter `protobuf:"varint,6,opt,name=archive_filter,json=archiveFilter,proto3,enum=harness.v1.ArchiveFilter" json:"archive_filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -433,6 +497,13 @@ func (x *ListChatsRequest) GetTimeZone() string {
 		return x.TimeZone
 	}
 	return ""
+}
+
+func (x *ListChatsRequest) GetArchiveFilter() ArchiveFilter {
+	if x != nil {
+		return x.ArchiveFilter
+	}
+	return ArchiveFilter_ARCHIVE_FILTER_UNSPECIFIED
 }
 
 type isListChatsRequest_Filter interface {
@@ -975,6 +1046,198 @@ func (*CancelTurnResponse) Descriptor() ([]byte, []int) {
 	return file_harness_v1_chat_proto_rawDescGZIP(), []int{13}
 }
 
+// UpdateChatRequest changes an owned chat's title and/or archive state.
+type UpdateChatRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required server-issued chat ID.
+	ChatId string `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// When set, replaces the title; must be non-empty after trimming.
+	Title *string `protobuf:"bytes,2,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	// When set, archives (true) or restores (false) the chat.
+	Archived      *bool `protobuf:"varint,3,opt,name=archived,proto3,oneof" json:"archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChatRequest) Reset() {
+	*x = UpdateChatRequest{}
+	mi := &file_harness_v1_chat_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChatRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChatRequest) ProtoMessage() {}
+
+func (x *UpdateChatRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_chat_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChatRequest.ProtoReflect.Descriptor instead.
+func (*UpdateChatRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UpdateChatRequest) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+func (x *UpdateChatRequest) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *UpdateChatRequest) GetArchived() bool {
+	if x != nil && x.Archived != nil {
+		return *x.Archived
+	}
+	return false
+}
+
+// UpdateChatResponse returns the updated chat.
+type UpdateChatResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Chat          *Chat                  `protobuf:"bytes,1,opt,name=chat,proto3" json:"chat,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChatResponse) Reset() {
+	*x = UpdateChatResponse{}
+	mi := &file_harness_v1_chat_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChatResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChatResponse) ProtoMessage() {}
+
+func (x *UpdateChatResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_chat_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChatResponse.ProtoReflect.Descriptor instead.
+func (*UpdateChatResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UpdateChatResponse) GetChat() *Chat {
+	if x != nil {
+		return x.Chat
+	}
+	return nil
+}
+
+// DeleteChatRequest identifies an owned chat to permanently remove.
+type DeleteChatRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required server-issued chat ID.
+	ChatId        string `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteChatRequest) Reset() {
+	*x = DeleteChatRequest{}
+	mi := &file_harness_v1_chat_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteChatRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteChatRequest) ProtoMessage() {}
+
+func (x *DeleteChatRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_chat_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteChatRequest.ProtoReflect.Descriptor instead.
+func (*DeleteChatRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DeleteChatRequest) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+// DeleteChatResponse acknowledges deletion.
+type DeleteChatResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteChatResponse) Reset() {
+	*x = DeleteChatResponse{}
+	mi := &file_harness_v1_chat_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteChatResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteChatResponse) ProtoMessage() {}
+
+func (x *DeleteChatResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_chat_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteChatResponse.ProtoReflect.Descriptor instead.
+func (*DeleteChatResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{17}
+}
+
 // MessageStarted begins a streamed message projection.
 type MessageStarted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -985,7 +1248,7 @@ type MessageStarted struct {
 
 func (x *MessageStarted) Reset() {
 	*x = MessageStarted{}
-	mi := &file_harness_v1_chat_proto_msgTypes[14]
+	mi := &file_harness_v1_chat_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -997,7 +1260,7 @@ func (x *MessageStarted) String() string {
 func (*MessageStarted) ProtoMessage() {}
 
 func (x *MessageStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[14]
+	mi := &file_harness_v1_chat_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1010,7 +1273,7 @@ func (x *MessageStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageStarted.ProtoReflect.Descriptor instead.
 func (*MessageStarted) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{14}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MessageStarted) GetMessage() *Message {
@@ -1035,7 +1298,7 @@ type MessageDelta struct {
 
 func (x *MessageDelta) Reset() {
 	*x = MessageDelta{}
-	mi := &file_harness_v1_chat_proto_msgTypes[15]
+	mi := &file_harness_v1_chat_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +1310,7 @@ func (x *MessageDelta) String() string {
 func (*MessageDelta) ProtoMessage() {}
 
 func (x *MessageDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[15]
+	mi := &file_harness_v1_chat_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +1323,7 @@ func (x *MessageDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageDelta.ProtoReflect.Descriptor instead.
 func (*MessageDelta) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{15}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MessageDelta) GetMessageId() string {
@@ -1101,7 +1364,7 @@ type MessageCompleted struct {
 
 func (x *MessageCompleted) Reset() {
 	*x = MessageCompleted{}
-	mi := &file_harness_v1_chat_proto_msgTypes[16]
+	mi := &file_harness_v1_chat_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1113,7 +1376,7 @@ func (x *MessageCompleted) String() string {
 func (*MessageCompleted) ProtoMessage() {}
 
 func (x *MessageCompleted) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[16]
+	mi := &file_harness_v1_chat_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1126,7 +1389,7 @@ func (x *MessageCompleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageCompleted.ProtoReflect.Descriptor instead.
 func (*MessageCompleted) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{16}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MessageCompleted) GetMessage() *Message {
@@ -1147,7 +1410,7 @@ type SubAgentFinding struct {
 
 func (x *SubAgentFinding) Reset() {
 	*x = SubAgentFinding{}
-	mi := &file_harness_v1_chat_proto_msgTypes[17]
+	mi := &file_harness_v1_chat_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1159,7 +1422,7 @@ func (x *SubAgentFinding) String() string {
 func (*SubAgentFinding) ProtoMessage() {}
 
 func (x *SubAgentFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[17]
+	mi := &file_harness_v1_chat_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1172,7 +1435,7 @@ func (x *SubAgentFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubAgentFinding.ProtoReflect.Descriptor instead.
 func (*SubAgentFinding) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{17}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SubAgentFinding) GetAgentName() string {
@@ -1209,7 +1472,7 @@ type ToolCall struct {
 
 func (x *ToolCall) Reset() {
 	*x = ToolCall{}
-	mi := &file_harness_v1_chat_proto_msgTypes[18]
+	mi := &file_harness_v1_chat_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1221,7 +1484,7 @@ func (x *ToolCall) String() string {
 func (*ToolCall) ProtoMessage() {}
 
 func (x *ToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[18]
+	mi := &file_harness_v1_chat_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1234,7 +1497,7 @@ func (x *ToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCall.ProtoReflect.Descriptor instead.
 func (*ToolCall) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{18}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ToolCall) GetId() string {
@@ -1311,7 +1574,7 @@ type TaskStateChange struct {
 
 func (x *TaskStateChange) Reset() {
 	*x = TaskStateChange{}
-	mi := &file_harness_v1_chat_proto_msgTypes[19]
+	mi := &file_harness_v1_chat_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1323,7 +1586,7 @@ func (x *TaskStateChange) String() string {
 func (*TaskStateChange) ProtoMessage() {}
 
 func (x *TaskStateChange) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[19]
+	mi := &file_harness_v1_chat_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1336,7 +1599,7 @@ func (x *TaskStateChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskStateChange.ProtoReflect.Descriptor instead.
 func (*TaskStateChange) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{19}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TaskStateChange) GetTaskId() string {
@@ -1371,7 +1634,7 @@ type ChatError struct {
 
 func (x *ChatError) Reset() {
 	*x = ChatError{}
-	mi := &file_harness_v1_chat_proto_msgTypes[20]
+	mi := &file_harness_v1_chat_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1646,7 @@ func (x *ChatError) String() string {
 func (*ChatError) ProtoMessage() {}
 
 func (x *ChatError) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[20]
+	mi := &file_harness_v1_chat_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1659,7 @@ func (x *ChatError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatError.ProtoReflect.Descriptor instead.
 func (*ChatError) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{20}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ChatError) GetCode() ChatErrorCode {
@@ -1458,7 +1721,7 @@ type ChatEvent struct {
 
 func (x *ChatEvent) Reset() {
 	*x = ChatEvent{}
-	mi := &file_harness_v1_chat_proto_msgTypes[21]
+	mi := &file_harness_v1_chat_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1470,7 +1733,7 @@ func (x *ChatEvent) String() string {
 func (*ChatEvent) ProtoMessage() {}
 
 func (x *ChatEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_chat_proto_msgTypes[21]
+	mi := &file_harness_v1_chat_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1483,7 +1746,7 @@ func (x *ChatEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatEvent.ProtoReflect.Descriptor instead.
 func (*ChatEvent) Descriptor() ([]byte, []int) {
-	return file_harness_v1_chat_proto_rawDescGZIP(), []int{21}
+	return file_harness_v1_chat_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ChatEvent) GetId() string {
@@ -1666,7 +1929,7 @@ var File_harness_v1_chat_proto protoreflect.FileDescriptor
 const file_harness_v1_chat_proto_rawDesc = "" +
 	"\n" +
 	"\x15harness/v1/chat.proto\x12\n" +
-	"harness.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17harness/v1/common.proto\"\xcd\x02\n" +
+	"harness.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17harness/v1/common.proto\"\xe9\x02\n" +
 	"\x04Chat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12*\n" +
@@ -1676,12 +1939,14 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12*\n" +
 	"\x06origin\x18\b \x01(\x0e2\x12.harness.v1.OriginR\x06origin\x12#\n" +
-	"\rautomation_id\x18\t \x01(\tR\fautomationIdJ\x04\b\x05\x10\x06R\n" +
+	"\rautomation_id\x18\t \x01(\tR\fautomationId\x12\x1a\n" +
+	"\barchived\x18\n" +
+	" \x01(\bR\barchivedJ\x04\b\x05\x10\x06R\n" +
 	"context_id\"?\n" +
 	"\x11CreateChatRequest\x12*\n" +
 	"\x06target\x18\x01 \x01(\v2\x12.harness.v1.TargetR\x06target\":\n" +
 	"\x12CreateChatResponse\x12$\n" +
-	"\x04chat\x18\x01 \x01(\v2\x10.harness.v1.ChatR\x04chat\"\xb9\x01\n" +
+	"\x04chat\x18\x01 \x01(\v2\x10.harness.v1.ChatR\x04chat\"\xfb\x01\n" +
 	"\x10ListChatsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1690,7 +1955,8 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"modelChats\x12\x1f\n" +
 	"\n" +
 	"agent_name\x18\x04 \x01(\tH\x00R\tagentName\x12\x1b\n" +
-	"\ttime_zone\x18\x05 \x01(\tR\btimeZoneB\b\n" +
+	"\ttime_zone\x18\x05 \x01(\tR\btimeZone\x12@\n" +
+	"\x0earchive_filter\x18\x06 \x01(\x0e2\x19.harness.v1.ArchiveFilterR\rarchiveFilterB\b\n" +
 	"\x06filter\"e\n" +
 	"\x0eChatGroupItems\x12+\n" +
 	"\x05group\x18\x01 \x01(\x0e2\x15.harness.v1.ChatGroupR\x05group\x12&\n" +
@@ -1720,7 +1986,18 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x05event\x18\x01 \x01(\v2\x15.harness.v1.ChatEventR\x05event\",\n" +
 	"\x11CancelTurnRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\"\x14\n" +
-	"\x12CancelTurnResponse\"?\n" +
+	"\x12CancelTurnResponse\"\x7f\n" +
+	"\x11UpdateChatRequest\x12\x17\n" +
+	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x19\n" +
+	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1f\n" +
+	"\barchived\x18\x03 \x01(\bH\x01R\barchived\x88\x01\x01B\b\n" +
+	"\x06_titleB\v\n" +
+	"\t_archived\":\n" +
+	"\x12UpdateChatResponse\x12$\n" +
+	"\x04chat\x18\x01 \x01(\v2\x10.harness.v1.ChatR\x04chat\",\n" +
+	"\x11DeleteChatRequest\x12\x17\n" +
+	"\achat_id\x18\x01 \x01(\tR\x06chatId\"\x14\n" +
+	"\x12DeleteChatResponse\"?\n" +
 	"\x0eMessageStarted\x12-\n" +
 	"\amessage\x18\x01 \x01(\v2\x13.harness.v1.MessageR\amessage\"x\n" +
 	"\fMessageDelta\x12\x1d\n" +
@@ -1779,7 +2056,12 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x10CHAT_GROUP_TODAY\x10\x01\x12\x18\n" +
 	"\x14CHAT_GROUP_YESTERDAY\x10\x02\x12\x18\n" +
 	"\x14CHAT_GROUP_THIS_WEEK\x10\x03\x12\x16\n" +
-	"\x12CHAT_GROUP_EARLIER\x10\x04*\xa5\x02\n" +
+	"\x12CHAT_GROUP_EARLIER\x10\x04*\x7f\n" +
+	"\rArchiveFilter\x12\x1e\n" +
+	"\x1aARCHIVE_FILTER_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15ARCHIVE_FILTER_ACTIVE\x10\x01\x12\x1b\n" +
+	"\x17ARCHIVE_FILTER_ARCHIVED\x10\x02\x12\x16\n" +
+	"\x12ARCHIVE_FILTER_ALL\x10\x03*\xa5\x02\n" +
 	"\rChatErrorCode\x12\x1f\n" +
 	"\x1bCHAT_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CHAT_ERROR_CODE_OTHER\x10\x01\x12\"\n" +
@@ -1788,7 +2070,7 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\x1bCHAT_ERROR_CODE_NOT_ALLOWED\x10\x04\x12)\n" +
 	"%CHAT_ERROR_CODE_UPSTREAM_UNAUTHORIZED\x10\x05\x12#\n" +
 	"\x1fCHAT_ERROR_CODE_SESSION_EXPIRED\x10\x06\x12 \n" +
-	"\x1cCHAT_ERROR_CODE_RATE_LIMITED\x10\a2\xd4\x03\n" +
+	"\x1cCHAT_ERROR_CODE_RATE_LIMITED\x10\a2\xee\x04\n" +
 	"\vChatService\x12K\n" +
 	"\n" +
 	"CreateChat\x12\x1d.harness.v1.CreateChatRequest\x1a\x1e.harness.v1.CreateChatResponse\x12H\n" +
@@ -1798,7 +2080,11 @@ const file_harness_v1_chat_proto_rawDesc = "" +
 	"\n" +
 	"StreamChat\x12\x1d.harness.v1.StreamChatRequest\x1a\x1e.harness.v1.StreamChatResponse0\x01\x12K\n" +
 	"\n" +
-	"CancelTurn\x12\x1d.harness.v1.CancelTurnRequest\x1a\x1e.harness.v1.CancelTurnResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
+	"CancelTurn\x12\x1d.harness.v1.CancelTurnRequest\x1a\x1e.harness.v1.CancelTurnResponse\x12K\n" +
+	"\n" +
+	"UpdateChat\x12\x1d.harness.v1.UpdateChatRequest\x1a\x1e.harness.v1.UpdateChatResponse\x12K\n" +
+	"\n" +
+	"DeleteChat\x12\x1d.harness.v1.DeleteChatRequest\x1a\x1e.harness.v1.DeleteChatResponseBDZBgithub.com/mirceanton/a2a-harness/backend/gen/harness/v1;harnessv1b\x06proto3"
 
 var (
 	file_harness_v1_chat_proto_rawDescOnce sync.Once
@@ -1812,93 +2098,104 @@ func file_harness_v1_chat_proto_rawDescGZIP() []byte {
 	return file_harness_v1_chat_proto_rawDescData
 }
 
-var file_harness_v1_chat_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_harness_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_harness_v1_chat_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_harness_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_harness_v1_chat_proto_goTypes = []any{
 	(ChatGroup)(0),                // 0: harness.v1.ChatGroup
-	(ChatErrorCode)(0),            // 1: harness.v1.ChatErrorCode
-	(*Chat)(nil),                  // 2: harness.v1.Chat
-	(*CreateChatRequest)(nil),     // 3: harness.v1.CreateChatRequest
-	(*CreateChatResponse)(nil),    // 4: harness.v1.CreateChatResponse
-	(*ListChatsRequest)(nil),      // 5: harness.v1.ListChatsRequest
-	(*ChatGroupItems)(nil),        // 6: harness.v1.ChatGroupItems
-	(*ListChatsResponse)(nil),     // 7: harness.v1.ListChatsResponse
-	(*GetChatRequest)(nil),        // 8: harness.v1.GetChatRequest
-	(*GetChatResponse)(nil),       // 9: harness.v1.GetChatResponse
-	(*SendMessageRequest)(nil),    // 10: harness.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),   // 11: harness.v1.SendMessageResponse
-	(*StreamChatRequest)(nil),     // 12: harness.v1.StreamChatRequest
-	(*StreamChatResponse)(nil),    // 13: harness.v1.StreamChatResponse
-	(*CancelTurnRequest)(nil),     // 14: harness.v1.CancelTurnRequest
-	(*CancelTurnResponse)(nil),    // 15: harness.v1.CancelTurnResponse
-	(*MessageStarted)(nil),        // 16: harness.v1.MessageStarted
-	(*MessageDelta)(nil),          // 17: harness.v1.MessageDelta
-	(*MessageCompleted)(nil),      // 18: harness.v1.MessageCompleted
-	(*SubAgentFinding)(nil),       // 19: harness.v1.SubAgentFinding
-	(*ToolCall)(nil),              // 20: harness.v1.ToolCall
-	(*TaskStateChange)(nil),       // 21: harness.v1.TaskStateChange
-	(*ChatError)(nil),             // 22: harness.v1.ChatError
-	(*ChatEvent)(nil),             // 23: harness.v1.ChatEvent
-	(*Target)(nil),                // 24: harness.v1.Target
-	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
-	(Origin)(0),                   // 26: harness.v1.Origin
-	(*Message)(nil),               // 27: harness.v1.Message
-	(*Part)(nil),                  // 28: harness.v1.Part
-	(*structpb.Struct)(nil),       // 29: google.protobuf.Struct
-	(TaskState)(0),                // 30: harness.v1.TaskState
-	(*Approval)(nil),              // 31: harness.v1.Approval
+	(ArchiveFilter)(0),            // 1: harness.v1.ArchiveFilter
+	(ChatErrorCode)(0),            // 2: harness.v1.ChatErrorCode
+	(*Chat)(nil),                  // 3: harness.v1.Chat
+	(*CreateChatRequest)(nil),     // 4: harness.v1.CreateChatRequest
+	(*CreateChatResponse)(nil),    // 5: harness.v1.CreateChatResponse
+	(*ListChatsRequest)(nil),      // 6: harness.v1.ListChatsRequest
+	(*ChatGroupItems)(nil),        // 7: harness.v1.ChatGroupItems
+	(*ListChatsResponse)(nil),     // 8: harness.v1.ListChatsResponse
+	(*GetChatRequest)(nil),        // 9: harness.v1.GetChatRequest
+	(*GetChatResponse)(nil),       // 10: harness.v1.GetChatResponse
+	(*SendMessageRequest)(nil),    // 11: harness.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),   // 12: harness.v1.SendMessageResponse
+	(*StreamChatRequest)(nil),     // 13: harness.v1.StreamChatRequest
+	(*StreamChatResponse)(nil),    // 14: harness.v1.StreamChatResponse
+	(*CancelTurnRequest)(nil),     // 15: harness.v1.CancelTurnRequest
+	(*CancelTurnResponse)(nil),    // 16: harness.v1.CancelTurnResponse
+	(*UpdateChatRequest)(nil),     // 17: harness.v1.UpdateChatRequest
+	(*UpdateChatResponse)(nil),    // 18: harness.v1.UpdateChatResponse
+	(*DeleteChatRequest)(nil),     // 19: harness.v1.DeleteChatRequest
+	(*DeleteChatResponse)(nil),    // 20: harness.v1.DeleteChatResponse
+	(*MessageStarted)(nil),        // 21: harness.v1.MessageStarted
+	(*MessageDelta)(nil),          // 22: harness.v1.MessageDelta
+	(*MessageCompleted)(nil),      // 23: harness.v1.MessageCompleted
+	(*SubAgentFinding)(nil),       // 24: harness.v1.SubAgentFinding
+	(*ToolCall)(nil),              // 25: harness.v1.ToolCall
+	(*TaskStateChange)(nil),       // 26: harness.v1.TaskStateChange
+	(*ChatError)(nil),             // 27: harness.v1.ChatError
+	(*ChatEvent)(nil),             // 28: harness.v1.ChatEvent
+	(*Target)(nil),                // 29: harness.v1.Target
+	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
+	(Origin)(0),                   // 31: harness.v1.Origin
+	(*Message)(nil),               // 32: harness.v1.Message
+	(*Part)(nil),                  // 33: harness.v1.Part
+	(*structpb.Struct)(nil),       // 34: google.protobuf.Struct
+	(TaskState)(0),                // 35: harness.v1.TaskState
+	(*Approval)(nil),              // 36: harness.v1.Approval
 }
 var file_harness_v1_chat_proto_depIdxs = []int32{
-	24, // 0: harness.v1.Chat.target:type_name -> harness.v1.Target
-	25, // 1: harness.v1.Chat.updated_at:type_name -> google.protobuf.Timestamp
-	26, // 2: harness.v1.Chat.origin:type_name -> harness.v1.Origin
-	24, // 3: harness.v1.CreateChatRequest.target:type_name -> harness.v1.Target
-	2,  // 4: harness.v1.CreateChatResponse.chat:type_name -> harness.v1.Chat
-	0,  // 5: harness.v1.ChatGroupItems.group:type_name -> harness.v1.ChatGroup
-	2,  // 6: harness.v1.ChatGroupItems.chats:type_name -> harness.v1.Chat
-	6,  // 7: harness.v1.ListChatsResponse.groups:type_name -> harness.v1.ChatGroupItems
-	2,  // 8: harness.v1.GetChatResponse.chat:type_name -> harness.v1.Chat
-	27, // 9: harness.v1.GetChatResponse.messages:type_name -> harness.v1.Message
-	23, // 10: harness.v1.GetChatResponse.events:type_name -> harness.v1.ChatEvent
-	28, // 11: harness.v1.SendMessageRequest.parts:type_name -> harness.v1.Part
-	24, // 12: harness.v1.SendMessageRequest.target:type_name -> harness.v1.Target
-	27, // 13: harness.v1.SendMessageResponse.message:type_name -> harness.v1.Message
-	23, // 14: harness.v1.StreamChatResponse.event:type_name -> harness.v1.ChatEvent
-	27, // 15: harness.v1.MessageStarted.message:type_name -> harness.v1.Message
-	27, // 16: harness.v1.MessageCompleted.message:type_name -> harness.v1.Message
-	28, // 17: harness.v1.SubAgentFinding.parts:type_name -> harness.v1.Part
-	29, // 18: harness.v1.ToolCall.arguments:type_name -> google.protobuf.Struct
-	29, // 19: harness.v1.ToolCall.result:type_name -> google.protobuf.Struct
-	30, // 20: harness.v1.TaskStateChange.state:type_name -> harness.v1.TaskState
-	1,  // 21: harness.v1.ChatError.code:type_name -> harness.v1.ChatErrorCode
-	25, // 22: harness.v1.ChatEvent.created_at:type_name -> google.protobuf.Timestamp
-	16, // 23: harness.v1.ChatEvent.message_started:type_name -> harness.v1.MessageStarted
-	17, // 24: harness.v1.ChatEvent.message_delta:type_name -> harness.v1.MessageDelta
-	18, // 25: harness.v1.ChatEvent.message_completed:type_name -> harness.v1.MessageCompleted
-	19, // 26: harness.v1.ChatEvent.sub_agent_finding:type_name -> harness.v1.SubAgentFinding
-	20, // 27: harness.v1.ChatEvent.tool_call_started:type_name -> harness.v1.ToolCall
-	20, // 28: harness.v1.ChatEvent.tool_call_finished:type_name -> harness.v1.ToolCall
-	31, // 29: harness.v1.ChatEvent.approval_requested:type_name -> harness.v1.Approval
-	31, // 30: harness.v1.ChatEvent.approval_decided:type_name -> harness.v1.Approval
-	21, // 31: harness.v1.ChatEvent.task_state_change:type_name -> harness.v1.TaskStateChange
-	22, // 32: harness.v1.ChatEvent.error:type_name -> harness.v1.ChatError
-	3,  // 33: harness.v1.ChatService.CreateChat:input_type -> harness.v1.CreateChatRequest
-	5,  // 34: harness.v1.ChatService.ListChats:input_type -> harness.v1.ListChatsRequest
-	8,  // 35: harness.v1.ChatService.GetChat:input_type -> harness.v1.GetChatRequest
-	10, // 36: harness.v1.ChatService.SendMessage:input_type -> harness.v1.SendMessageRequest
-	12, // 37: harness.v1.ChatService.StreamChat:input_type -> harness.v1.StreamChatRequest
-	14, // 38: harness.v1.ChatService.CancelTurn:input_type -> harness.v1.CancelTurnRequest
-	4,  // 39: harness.v1.ChatService.CreateChat:output_type -> harness.v1.CreateChatResponse
-	7,  // 40: harness.v1.ChatService.ListChats:output_type -> harness.v1.ListChatsResponse
-	9,  // 41: harness.v1.ChatService.GetChat:output_type -> harness.v1.GetChatResponse
-	11, // 42: harness.v1.ChatService.SendMessage:output_type -> harness.v1.SendMessageResponse
-	13, // 43: harness.v1.ChatService.StreamChat:output_type -> harness.v1.StreamChatResponse
-	15, // 44: harness.v1.ChatService.CancelTurn:output_type -> harness.v1.CancelTurnResponse
-	39, // [39:45] is the sub-list for method output_type
-	33, // [33:39] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	29, // 0: harness.v1.Chat.target:type_name -> harness.v1.Target
+	30, // 1: harness.v1.Chat.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 2: harness.v1.Chat.origin:type_name -> harness.v1.Origin
+	29, // 3: harness.v1.CreateChatRequest.target:type_name -> harness.v1.Target
+	3,  // 4: harness.v1.CreateChatResponse.chat:type_name -> harness.v1.Chat
+	1,  // 5: harness.v1.ListChatsRequest.archive_filter:type_name -> harness.v1.ArchiveFilter
+	0,  // 6: harness.v1.ChatGroupItems.group:type_name -> harness.v1.ChatGroup
+	3,  // 7: harness.v1.ChatGroupItems.chats:type_name -> harness.v1.Chat
+	7,  // 8: harness.v1.ListChatsResponse.groups:type_name -> harness.v1.ChatGroupItems
+	3,  // 9: harness.v1.GetChatResponse.chat:type_name -> harness.v1.Chat
+	32, // 10: harness.v1.GetChatResponse.messages:type_name -> harness.v1.Message
+	28, // 11: harness.v1.GetChatResponse.events:type_name -> harness.v1.ChatEvent
+	33, // 12: harness.v1.SendMessageRequest.parts:type_name -> harness.v1.Part
+	29, // 13: harness.v1.SendMessageRequest.target:type_name -> harness.v1.Target
+	32, // 14: harness.v1.SendMessageResponse.message:type_name -> harness.v1.Message
+	28, // 15: harness.v1.StreamChatResponse.event:type_name -> harness.v1.ChatEvent
+	3,  // 16: harness.v1.UpdateChatResponse.chat:type_name -> harness.v1.Chat
+	32, // 17: harness.v1.MessageStarted.message:type_name -> harness.v1.Message
+	32, // 18: harness.v1.MessageCompleted.message:type_name -> harness.v1.Message
+	33, // 19: harness.v1.SubAgentFinding.parts:type_name -> harness.v1.Part
+	34, // 20: harness.v1.ToolCall.arguments:type_name -> google.protobuf.Struct
+	34, // 21: harness.v1.ToolCall.result:type_name -> google.protobuf.Struct
+	35, // 22: harness.v1.TaskStateChange.state:type_name -> harness.v1.TaskState
+	2,  // 23: harness.v1.ChatError.code:type_name -> harness.v1.ChatErrorCode
+	30, // 24: harness.v1.ChatEvent.created_at:type_name -> google.protobuf.Timestamp
+	21, // 25: harness.v1.ChatEvent.message_started:type_name -> harness.v1.MessageStarted
+	22, // 26: harness.v1.ChatEvent.message_delta:type_name -> harness.v1.MessageDelta
+	23, // 27: harness.v1.ChatEvent.message_completed:type_name -> harness.v1.MessageCompleted
+	24, // 28: harness.v1.ChatEvent.sub_agent_finding:type_name -> harness.v1.SubAgentFinding
+	25, // 29: harness.v1.ChatEvent.tool_call_started:type_name -> harness.v1.ToolCall
+	25, // 30: harness.v1.ChatEvent.tool_call_finished:type_name -> harness.v1.ToolCall
+	36, // 31: harness.v1.ChatEvent.approval_requested:type_name -> harness.v1.Approval
+	36, // 32: harness.v1.ChatEvent.approval_decided:type_name -> harness.v1.Approval
+	26, // 33: harness.v1.ChatEvent.task_state_change:type_name -> harness.v1.TaskStateChange
+	27, // 34: harness.v1.ChatEvent.error:type_name -> harness.v1.ChatError
+	4,  // 35: harness.v1.ChatService.CreateChat:input_type -> harness.v1.CreateChatRequest
+	6,  // 36: harness.v1.ChatService.ListChats:input_type -> harness.v1.ListChatsRequest
+	9,  // 37: harness.v1.ChatService.GetChat:input_type -> harness.v1.GetChatRequest
+	11, // 38: harness.v1.ChatService.SendMessage:input_type -> harness.v1.SendMessageRequest
+	13, // 39: harness.v1.ChatService.StreamChat:input_type -> harness.v1.StreamChatRequest
+	15, // 40: harness.v1.ChatService.CancelTurn:input_type -> harness.v1.CancelTurnRequest
+	17, // 41: harness.v1.ChatService.UpdateChat:input_type -> harness.v1.UpdateChatRequest
+	19, // 42: harness.v1.ChatService.DeleteChat:input_type -> harness.v1.DeleteChatRequest
+	5,  // 43: harness.v1.ChatService.CreateChat:output_type -> harness.v1.CreateChatResponse
+	8,  // 44: harness.v1.ChatService.ListChats:output_type -> harness.v1.ListChatsResponse
+	10, // 45: harness.v1.ChatService.GetChat:output_type -> harness.v1.GetChatResponse
+	12, // 46: harness.v1.ChatService.SendMessage:output_type -> harness.v1.SendMessageResponse
+	14, // 47: harness.v1.ChatService.StreamChat:output_type -> harness.v1.StreamChatResponse
+	16, // 48: harness.v1.ChatService.CancelTurn:output_type -> harness.v1.CancelTurnResponse
+	18, // 49: harness.v1.ChatService.UpdateChat:output_type -> harness.v1.UpdateChatResponse
+	20, // 50: harness.v1.ChatService.DeleteChat:output_type -> harness.v1.DeleteChatResponse
+	43, // [43:51] is the sub-list for method output_type
+	35, // [35:43] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_chat_proto_init() }
@@ -1911,7 +2208,8 @@ func file_harness_v1_chat_proto_init() {
 		(*ListChatsRequest_ModelChats)(nil),
 		(*ListChatsRequest_AgentName)(nil),
 	}
-	file_harness_v1_chat_proto_msgTypes[21].OneofWrappers = []any{
+	file_harness_v1_chat_proto_msgTypes[14].OneofWrappers = []any{}
+	file_harness_v1_chat_proto_msgTypes[25].OneofWrappers = []any{
 		(*ChatEvent_MessageStarted)(nil),
 		(*ChatEvent_MessageDelta)(nil),
 		(*ChatEvent_MessageCompleted)(nil),
@@ -1928,8 +2226,8 @@ func file_harness_v1_chat_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_chat_proto_rawDesc), len(file_harness_v1_chat_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   22,
+			NumEnums:      3,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -463,14 +463,14 @@ func (s *Service) Test(ctx context.Context, who Identity, id uuid.UUID, sample [
 	return runOf(run, a).proto(), nil
 }
 
-// ListRuns returns a page of an owned automation's runs, newest first.
-func (s *Service) ListRuns(ctx context.Context, who Identity, id uuid.UUID, limit, offset int32) ([]*harnessv1.Run, error) {
+// ListRuns returns a page of an owned automation's runs, newest first, optionally filtered by state and start time.
+func (s *Service) ListRuns(ctx context.Context, who Identity, id uuid.UUID, limit, offset int32, states []string, after pgtype.Timestamptz) ([]*harnessv1.Run, error) {
 	if _, err := s.q.GetOwnedAutomation(ctx, db.GetOwnedAutomationParams{ID: pg(id), OwnerID: pg(who.UserID)}); errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	} else if err != nil {
 		return nil, err
 	}
-	return s.views(ctx, db.ListRunViewsParams{AutomationID: pg(id), States: []string{}, PageSize: limit, PageOffset: offset})
+	return s.views(ctx, db.ListRunViewsParams{AutomationID: pg(id), States: states, StartedAfter: after, PageSize: limit, PageOffset: offset})
 }
 
 func (s *Service) views(ctx context.Context, p db.ListRunViewsParams) ([]*harnessv1.Run, error) {
@@ -478,9 +478,26 @@ func (s *Service) views(ctx context.Context, p db.ListRunViewsParams) ([]*harnes
 	if err != nil {
 		return nil, err
 	}
+	// Active time excludes approval waits; one batched read covers the page's finished runs.
+	var threads []pgtype.UUID
+	for _, r := range rows {
+		if finalState(r.State) && r.ThreadID.Valid {
+			threads = append(threads, r.ThreadID)
+		}
+	}
+	var waits map[uuid.UUID][]waitInterval
+	if len(threads) > 0 {
+		if waits, err = s.approvalWaits(ctx, threads); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]*harnessv1.Run, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, viewRow(r).proto())
+		row := viewRow(r)
+		if finalState(r.State) && r.ThreadID.Valid && r.FinishedAt.Valid {
+			row.ActiveSeconds = activeSeconds(r.StartedAt.Time, r.FinishedAt.Time, waits[fromPG(r.ThreadID)])
+		}
+		out = append(out, row.proto())
 	}
 	return out, nil
 }

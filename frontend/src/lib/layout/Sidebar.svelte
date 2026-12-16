@@ -1,7 +1,8 @@
 <script lang="ts">
   import ChatHistory from "./ChatHistory.svelte";
   import Icon from "./Icon.svelte";
-  import { NAV_ITEMS, isActive } from "./nav";
+  import { NAV_ITEMS, isActive, navActive } from "./nav";
+  import { openSearch } from "#lib/search/search.svelte.ts";
 
   interface Props {
     appName: string;
@@ -52,14 +53,22 @@
 
   <a class="new-chat" href="/"><Icon name="plus" />New chat</a>
 
+  <button type="button" class="nav search" onclick={openSearch}>
+    <span class="nav-label"><Icon name="search" />Search chats</span>
+    <kbd>⌘K</kbd>
+  </button>
+
   {#each NAV_ITEMS as item (item.href)}
     <a
       class="nav"
-      class:on={isActive(pathname, item.href)}
+      class:on={navActive(pathname, item.href)}
       href={item.href}
-      aria-current={isActive(pathname, item.href) ? "page" : undefined}
+      aria-current={navActive(pathname, item.href) ? "page" : undefined}
     >
-      {item.label}
+      <span class="nav-label">
+        {#if item.icon}<Icon name={item.icon} />{/if}
+        {item.label}
+      </span>
       {#if item.href === "/inbox" && inboxCount > 0}
         <span class="badge" aria-label="{inboxCount} waiting">
           {inboxCount}
@@ -128,31 +137,53 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 38px;
-    padding: 0 12px;
-    margin-bottom: 10px;
+    min-height: var(--nav-row);
+    padding: 6px 12px;
+    margin-bottom: 6px;
     border-radius: var(--radius-sm);
-    background: var(--color-accent);
-    color: var(--color-on-accent);
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
     font-size: var(--text-base);
     font-weight: 600;
     text-decoration: none;
   }
   .new-chat:hover {
-    background: var(--color-accent-hover);
-    color: var(--color-on-accent);
+    background: var(--color-surface-hover);
+    color: var(--color-text);
   }
   .nav,
   .profile {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 12px;
+    gap: var(--space-2);
+    min-height: var(--nav-row);
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     color: var(--color-text-nav);
     text-decoration: none;
     font-size: var(--text-base);
     font-weight: 500;
+  }
+  .nav-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .nav.on .nav-label > :global(svg) {
+    color: var(--color-accent);
+  }
+  button.nav {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 500;
+    text-align: left;
   }
   .nav:hover,
   .profile:hover {

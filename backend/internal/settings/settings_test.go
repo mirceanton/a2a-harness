@@ -69,6 +69,7 @@ func newService(t *testing.T) (*Service, uuid.UUID, *db.Queries) {
 func full() *harnessv1.Settings {
 	return &harnessv1.Settings{
 		Theme: "light", AccentColor: "#ff8800", Density: "compact", DefaultModelId: "claude-b",
+		InterfaceFont: "serif", UiScale: "110",
 		DictationLanguage: "ro", Voice: "af_bella", ReadAloud: true,
 		Channels: []*harnessv1.ChannelSettings{
 			{Channel: harnessv1.NotificationChannel_NOTIFICATION_CHANNEL_NTFY, Enabled: true, Destination: "my-topic"},
@@ -91,6 +92,9 @@ func TestDefaultsBeforeAnySave(t *testing.T) {
 	}
 	if got.Theme != "dark" || got.Density != "comfortable" || got.Voice != "af_heart" || got.ReadAloud || got.DefaultModelId != "" {
 		t.Fatalf("defaults: %+v", got)
+	}
+	if got.InterfaceFont != "system" || got.UiScale != "100" {
+		t.Fatalf("appearance defaults: %+v", got)
 	}
 	if len(got.Channels) != 4 || !got.Channels[0].Enabled || !got.Channels[0].Connected || got.Channels[1].Enabled {
 		t.Fatalf("channels: %v", got.Channels)
@@ -147,6 +151,9 @@ func TestSaveAndLoadEverySetting(t *testing.T) {
 	for name, got := range map[string]*harnessv1.Settings{"update": saved, "get": loaded} {
 		if got.Theme != "light" || got.AccentColor != "#ff8800" || got.Density != "compact" {
 			t.Errorf("%s appearance: %+v", name, got)
+		}
+		if got.InterfaceFont != "serif" || got.UiScale != "110" {
+			t.Errorf("%s font/scale: %+v", name, got)
 		}
 		if got.DefaultModelId != "claude-b" || got.DictationLanguage != "ro" || got.Voice != "af_bella" || !got.ReadAloud {
 			t.Errorf("%s model/voice: %+v", name, got)
@@ -235,6 +242,8 @@ func TestInvalidUpdatesAreRejectedAndNothingIsSaved(t *testing.T) {
 	for name, mutate := range map[string]func(*harnessv1.Settings){
 		"theme":                 func(s *harnessv1.Settings) { s.Theme = "neon" },
 		"density":               func(s *harnessv1.Settings) { s.Density = "tiny" },
+		"interface font":        func(s *harnessv1.Settings) { s.InterfaceFont = "comic-sans" },
+		"ui scale":              func(s *harnessv1.Settings) { s.UiScale = "150" },
 		"accent":                func(s *harnessv1.Settings) { s.AccentColor = "teal" },
 		"model":                 func(s *harnessv1.Settings) { s.DefaultModelId = "not-allowed" },
 		"language":              func(s *harnessv1.Settings) { s.DictationLanguage = "xx" },

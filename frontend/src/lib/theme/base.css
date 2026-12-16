@@ -41,6 +41,331 @@ textarea {
   font-family: var(--font-mono);
 }
 
+button {
+  cursor: pointer;
+}
+button:disabled,
+input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+button,
+input,
+textarea,
+select {
+  accent-color: var(--color-accent);
+}
+::selection {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-accent) 35%, var(--color-bg));
+}
+
+/* Shared page scaffolding (mockups/workspace): centered column, eyebrow +
+   serif title + lead. Pages compose these; component styles stay local. */
+.page {
+  width: min(100%, 1024px);
+  margin: 0 auto;
+  padding: clamp(30px, 6vw, 68px) clamp(22px, 5vw, 62px) 60px;
+}
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px;
+  margin-bottom: 34px;
+}
+.eyebrow {
+  color: var(--color-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.page-title {
+  margin: 7px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.lead {
+  color: var(--color-text-muted);
+  margin-top: 12px;
+  font-size: var(--text-md);
+}
+
+/* ---- Shared controls (ported from mockups/workspace) ---- */
+.button,
+.small-button,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  white-space: nowrap;
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-weight: 550;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+.button:hover,
+.small-button:hover,
+.quiet:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+.button.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.button.primary:hover {
+  background: var(--color-accent-hover);
+  border-color: transparent;
+  color: var(--color-on-accent);
+}
+.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+.small-button {
+  min-height: 30px;
+  padding: 3px 8px;
+  background: transparent;
+  border-color: transparent;
+}
+.button.danger,
+.small-button.danger {
+  color: var(--color-danger);
+}
+.button.destructive {
+  color: var(--color-bg);
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+}
+.button.destructive:hover {
+  background: color-mix(in srgb, var(--color-danger) 88%, var(--color-text));
+  border-color: transparent;
+  color: var(--color-bg);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  font: 11px/1.2 var(--font-sans);
+  white-space: nowrap;
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
+.tag {
+  display: inline-block;
+  width: fit-content;
+  align-self: center;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.tag.state {
+  min-width: 70px;
+  text-align: center;
+}
+.tag.state.waiting {
+  color: var(--color-warning);
+}
+.tag.state.succeeded,
+.tag.state.resumed {
+  color: var(--color-success);
+}
+.tag.state.failed,
+.tag.state.rejected {
+  color: var(--color-danger);
+}
+
+.segments {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--color-surface);
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.segments button {
+  padding: 4px 11px;
+  min-height: 28px;
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 0;
+  border-radius: 5px;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.segments button:hover {
+  color: var(--color-text);
+}
+.segments button[aria-pressed="true"] {
+  background: var(--color-surface-active);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.13);
+}
+
+.empty {
+  padding: 20px;
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  margin-top: 10px;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-muted);
+  margin-bottom: 23px;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.back-link:hover {
+  color: var(--color-accent);
+}
+
+.history-section {
+  margin-top: 28px;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+.section-title.with-actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.section-title h2,
+.detail-block h2 {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  margin: 0;
+}
+.detail-block h3 {
+  font-size: var(--text-sm);
+  font-weight: 650;
+  margin: 15px 0 7px;
+}
+.detail-block {
+  padding: var(--unit);
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.prompt {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  color: var(--color-text-muted);
+  margin-top: 9px;
+}
+
+/* Bordered row lists (conversations, runs). */
+.history {
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.history a {
+  display: flex;
+  align-items: center;
+  min-height: var(--row);
+  gap: 10px;
+  padding: 7px 13px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.history > * + * {
+  border-top: 1px solid var(--color-border);
+}
+.history a:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+.history a:focus-visible {
+  outline-offset: -3px;
+}
+.history time {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+}
+.history strong {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Dialogs ---- */
+dialog {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-modal);
+  border-radius: var(--radius-lg);
+  width: min(580px, calc(100vw - 28px));
+  max-height: 85dvh;
+  padding: 0;
+}
+dialog::backdrop {
+  background: var(--color-overlay);
+}
+.form-dialog {
+  padding: 20px;
+}
+.form-dialog h2 {
+  font: 27px/1.1 var(--font-serif);
+  margin: 0;
+}
+.form-dialog p {
+  margin: 8px 0 15px;
+  color: var(--color-text-muted);
+}
+.form-dialog input,
+.form-dialog textarea {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  padding: 8px;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-base);
+}
+.dialog-actions {
+  margin-top: 15px;
+  display: flex;
+  gap: 7px;
+  justify-content: flex-end;
+}
+
 .sr-only {
   position: absolute;
   left: -9999px;
@@ -66,6 +391,13 @@ html[data-keyboard] {
   }
   :where(button) {
     min-width: var(--tap-target);
+  }
+  /* Links styled as buttons carry the same minimum. */
+  a.button,
+  a.small-button,
+  button.small-button,
+  .segments button {
+    min-height: var(--tap-target);
   }
   /* Rows that wrap a checkbox or radio: the whole row is the target. */
   :where(

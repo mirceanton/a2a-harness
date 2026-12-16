@@ -27,13 +27,19 @@ type chatRow struct {
 func rowOfList(r db.ListOwnedChatsRow) chatRow {
 	return chatRow{thread: db.Thread{ID: r.ID, OwnerID: r.OwnerID, TargetKind: r.TargetKind, AgentName: r.AgentName, Target: r.Target,
 		ModelID: r.ModelID, McpServerIds: r.McpServerIds, Title: r.Title, Origin: r.Origin, TargetLocked: r.TargetLocked,
-		LastActivity: r.LastActivity, CreatedAt: r.CreatedAt}, waiting: r.WaitingForApproval, automationID: r.AutomationID}
+		LastActivity: r.LastActivity, CreatedAt: r.CreatedAt, Archived: r.Archived}, waiting: r.WaitingForApproval, automationID: r.AutomationID}
 }
 
 func rowOfGet(r db.GetOwnedChatRow) chatRow {
 	return chatRow{thread: db.Thread{ID: r.ID, OwnerID: r.OwnerID, TargetKind: r.TargetKind, AgentName: r.AgentName, Target: r.Target,
 		ModelID: r.ModelID, McpServerIds: r.McpServerIds, Title: r.Title, Origin: r.Origin, TargetLocked: r.TargetLocked,
-		LastActivity: r.LastActivity, CreatedAt: r.CreatedAt}, waiting: r.WaitingForApproval, automationID: r.AutomationID}
+		LastActivity: r.LastActivity, CreatedAt: r.CreatedAt, Archived: r.Archived}, waiting: r.WaitingForApproval, automationID: r.AutomationID}
+}
+
+func rowOfUpdate(r db.UpdateOwnedChatRow) chatRow {
+	return chatRow{thread: db.Thread{ID: r.ID, OwnerID: r.OwnerID, TargetKind: r.TargetKind, AgentName: r.AgentName, Target: r.Target,
+		ModelID: r.ModelID, McpServerIds: r.McpServerIds, Title: r.Title, Origin: r.Origin, TargetLocked: r.TargetLocked,
+		LastActivity: r.LastActivity, CreatedAt: r.CreatedAt, Archived: r.Archived}, waiting: r.WaitingForApproval, automationID: r.AutomationID}
 }
 
 // protoChat is the API summary of a chat. The A2A context stays private to the backend.
@@ -45,6 +51,7 @@ func protoChat(r chatRow) *harnessv1.Chat {
 	return &harnessv1.Chat{
 		Id: fromPG(r.thread.ID).String(), Title: r.thread.Title, Target: threadTarget(r.thread), TargetLocked: r.thread.TargetLocked,
 		WaitingForApproval: r.waiting, UpdatedAt: timestamppb.New(r.thread.LastActivity.Time), Origin: origin, AutomationId: r.automationID,
+		Archived: r.thread.Archived,
 	}
 }
 

@@ -34,6 +34,8 @@ const (
 	InboxServiceRejectProcedure = "/harness.v1.InboxService/Reject"
 	// InboxServiceCancelRunProcedure is the procedure name of the InboxService's CancelRun RPC.
 	InboxServiceCancelRunProcedure = "/harness.v1.InboxService/CancelRun"
+	// InboxServiceGetRunProcedure is the procedure name of the InboxService's GetRun RPC.
+	InboxServiceGetRunProcedure = "/harness.v1.InboxService/GetRun"
 	// InboxServiceGetApprovalProcedure is the procedure name of the InboxService's GetApproval RPC.
 	InboxServiceGetApprovalProcedure = "/harness.v1.InboxService/GetApproval"
 	// InboxServiceAnswerApprovalProcedure is the procedure name of the InboxService's AnswerApproval
@@ -80,6 +82,13 @@ var (
 			Procedure:  InboxServiceCancelRunProcedure,
 		}
 	})
+	inboxServiceGetRunSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_harness_v1_inbox_proto.Services().ByName("InboxService").Methods().ByName("GetRun"),
+			Procedure:  InboxServiceGetRunProcedure,
+		}
+	})
 	inboxServiceGetApprovalSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -110,6 +119,8 @@ type InboxServiceClient interface {
 	Approve(context.Context, *v1.ApproveRequest) (*v1.ApproveResponse, error)
 	Reject(context.Context, *v1.RejectRequest) (*v1.RejectResponse, error)
 	CancelRun(context.Context, *v1.CancelRunRequest) (*v1.CancelRunResponse, error)
+	// GetRun returns one of the caller's automation runs.
+	GetRun(context.Context, *v1.GetRunRequest) (*v1.GetRunResponse, error)
 	// GetApproval returns one of the caller's approvals, pending or decided.
 	GetApproval(context.Context, *v1.GetApprovalRequest) (*v1.GetApprovalResponse, error)
 	// AnswerApproval answers an ASK_USER approval. Only its owner may answer.
@@ -131,6 +142,8 @@ type InboxServiceHandler interface {
 	Approve(context.Context, *v1.ApproveRequest) (*v1.ApproveResponse, error)
 	Reject(context.Context, *v1.RejectRequest) (*v1.RejectResponse, error)
 	CancelRun(context.Context, *v1.CancelRunRequest) (*v1.CancelRunResponse, error)
+	// GetRun returns one of the caller's automation runs.
+	GetRun(context.Context, *v1.GetRunRequest) (*v1.GetRunResponse, error)
 	// GetApproval returns one of the caller's approvals, pending or decided.
 	GetApproval(context.Context, *v1.GetApprovalRequest) (*v1.GetApprovalResponse, error)
 	// AnswerApproval answers an ASK_USER approval. Only its owner may answer.
@@ -149,6 +162,7 @@ func RegisterInboxServiceHandler(server *connect.Server, svc InboxServiceHandler
 		connect.Method{Spec: inboxServiceApproveSpec(), Handler: adapter.approve},
 		connect.Method{Spec: inboxServiceRejectSpec(), Handler: adapter.reject},
 		connect.Method{Spec: inboxServiceCancelRunSpec(), Handler: adapter.cancelRun},
+		connect.Method{Spec: inboxServiceGetRunSpec(), Handler: adapter.getRun},
 		connect.Method{Spec: inboxServiceGetApprovalSpec(), Handler: adapter.getApproval},
 		connect.Method{Spec: inboxServiceAnswerApprovalSpec(), Handler: adapter.answerApproval},
 		connect.Method{Spec: inboxServiceCancelApprovalSpec(), Handler: adapter.cancelApproval},
@@ -176,6 +190,10 @@ func (UnimplementedInboxServiceHandler) Reject(context.Context, *v1.RejectReques
 
 func (UnimplementedInboxServiceHandler) CancelRun(context.Context, *v1.CancelRunRequest) (*v1.CancelRunResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.InboxService.CancelRun is not implemented")
+}
+
+func (UnimplementedInboxServiceHandler) GetRun(context.Context, *v1.GetRunRequest) (*v1.GetRunResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "harness.v1.InboxService.GetRun is not implemented")
 }
 
 func (UnimplementedInboxServiceHandler) GetApproval(context.Context, *v1.GetApprovalRequest) (*v1.GetApprovalResponse, error) {
@@ -229,6 +247,14 @@ func (c *inboxServiceClient) Reject(ctx context.Context, req *v1.RejectRequest) 
 func (c *inboxServiceClient) CancelRun(ctx context.Context, req *v1.CancelRunRequest) (*v1.CancelRunResponse, error) {
 	var res v1.CancelRunResponse
 	if err := c.client.CallUnary(ctx, inboxServiceCancelRunSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *inboxServiceClient) GetRun(ctx context.Context, req *v1.GetRunRequest) (*v1.GetRunResponse, error) {
+	var res v1.GetRunResponse
+	if err := c.client.CallUnary(ctx, inboxServiceGetRunSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -314,6 +340,18 @@ func (h inboxServiceHandler) cancelRun(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.CancelRun(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h inboxServiceHandler) getRun(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRunRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRun(ctx, &req)
 	if err != nil {
 		return err
 	}

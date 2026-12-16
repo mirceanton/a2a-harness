@@ -2,16 +2,21 @@
 export interface NavItem {
   href: string;
   label: string;
+  icon?: "chat" | "inbox" | "clock" | "agents";
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/inbox", label: "Inbox" },
-  { href: "/automations", label: "Automations" },
-  { href: "/agents", label: "Agents" },
+  { href: "/chats", label: "All chats", icon: "chat" },
+  { href: "/inbox", label: "Inbox", icon: "inbox" },
+  { href: "/automations", label: "Automations", icon: "clock" },
+  { href: "/agents", label: "Agents", icon: "agents" },
 ];
 
 const TITLES: [prefix: string, title: string][] = [
   ["/inbox", "Inbox"],
+  ["/chats", "All chats"],
+  ["/runs", "Run history"],
+  ["/automations/new", "New automation"],
   ["/automations", "Automations"],
   ["/agents/new", "New agent"],
   ["/teams/new", "New team"],
@@ -30,4 +35,10 @@ export function pageTitle(pathname: string, appName: string): string {
 
 export function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(href + "/");
+}
+
+/** Runs belong to Automations in the sidebar, whichever scope they are viewed in. */
+export function navActive(pathname: string, href: string): boolean {
+  if (href === "/automations" && pathname.startsWith("/runs")) return true;
+  return isActive(pathname, href);
 }
