@@ -43,6 +43,16 @@
         )
       : undefined,
   );
+  /** Agents often repeat the questions in the hint; don't show it twice. */
+  const redundantDescription = $derived(
+    approval.kind === ApprovalKind.ASK_USER &&
+      approval.description ===
+        approval.questions.map((q) => q.question).join("; "),
+  );
+  const isAnswered = (i: number) => !!answers[i]?.some((v) => v.trim());
+  const answeredCount = $derived(
+    approval.questions.filter((_, i) => isAnswered(i)).length,
+  );
   onMount(() => {
     const timer = setInterval(() => (now = Date.now()), 1000);
     return () => clearInterval(timer);
@@ -100,37 +110,80 @@
     </span><span class="state">{stateLabel}</span>
   </div>
   {#if adminOnly}<p>Owner: {approval.ownerDisplayName || "Unknown"}</p>{/if}
-  {#if approval.description}<p>{approval.description}</p>{/if}
+  {#if approval.description && !redundantDescription}<p class="description">
+      {approval.description}
+    </p>{/if}
   {#if !pending && approval.decisionReason}<small class="decision">
       {approval.decisionReason}
     </small>{/if}
   {#if approval.kind === ApprovalKind.ASK_USER}
-    {#each approval.questions as question, i (i)}
-      <fieldset disabled={!pending || busy || adminOnly}>
-        <legend>{question.question}</legend>
-        {#if question.choices.length}
-          {#each question.choices as choice (choice)}<label>
-              <input
-                type={question.multiple ? "checkbox" : "radio"}
-                name={`question-${approval.id}-${i}`}
-                value={choice}
-                onchange={(e) =>
-                  setAnswer(
-                    i,
-                    choice,
-                    question.multiple,
-                    e.currentTarget.checked,
-                  )}
-              />
-              {choice}
-            </label>{/each}
-        {:else}<input
-            aria-label={question.question}
-            type="text"
-            oninput={(e) => setAnswer(i, e.currentTarget.value, false, true)}
-          />{/if}
-      </fieldset>
-    {/each}
+    {#if pending}
+      <div class="questions">
+        {#each approval.questions as question, i (i)}
+          <div class="qblock">
+            <fieldset class="question" disabled={busy || adminOnly}>
+              <legend>
+                <span
+                  class="step"
+                  class:answered={isAnswered(i)}
+                  aria-hidden="true"
+                >
+                  {isAnswered(i) ? "✓" : i + 1}
+                </span>
+                <span>{question.question}</span>
+              </legend>
+              {#if question.multiple}<p class="hint">
+                  Select all that apply
+                </p>{/if}
+              {#if question.choices.length}
+                <div class="options">
+                  {#each question.choices as choice (choice)}
+                    <label class="option" class:square={question.multiple}>
+                      <input
+                        type={question.multiple ? "checkbox" : "radio"}
+                        name={`question-${approval.id}-${i}`}
+                        value={choice}
+                        checked={answers[i]?.includes(choice) ?? false}
+                        onchange={(e) =>
+                          setAnswer(
+                            i,
+                            choice,
+                            question.multiple,
+                            e.currentTarget.checked,
+                          )}
+                      />
+                      <span class="mark" aria-hidden="true"></span>
+                      <span class="option-text">{choice}</span>
+                    </label>
+                  {/each}
+                </div>
+              {:else}<input
+                  class="free"
+                  aria-label={question.question}
+                  type="text"
+                  placeholder="Type your answer…"
+                  value={answers[i]?.[0] ?? ""}
+                  oninput={(e) =>
+                    setAnswer(i, e.currentTarget.value, false, true)}
+                />{/if}
+            </fieldset>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="settled">
+        {#each approval.questions as question, i (i)}
+          <div>
+            <p class="settled-q">{question.question}</p>
+            {#each answers[i] ?? [] as value (value)}
+              <p class="settled-a">
+                <span class="tick" aria-hidden="true">✓</span>{value}
+              </p>
+            {/each}
+          </div>
+        {/each}
+      </div>
+    {/if}
   {:else}
     {#each approval.tools as tool (tool.id)}<div>
         Run <strong class="mono">{tool.name}</strong>
@@ -150,7 +203,10 @@
   {#if rejecting && pending}<label>
       Reason (optional)<textarea bind:value={reason}></textarea>
     </label>{/if}
-  {#if pending}<div class="actions">
+  {#if pending}<div
+      class="actions"
+      class:submit={approval.kind === ApprovalKind.ASK_USER && !adminOnly}
+    >
       {#if adminOnly}<button
           class="reject"
           disabled={busy || !approval.id}
@@ -158,13 +214,18 @@
         >
           Cancel
         </button>
-      {:else if approval.kind === ApprovalKind.ASK_USER}<button
+      {:else if approval.kind === ApprovalKind.ASK_USER}
+        {#if approval.questions.length > 1}<span
+            class="progress"
+            aria-live="polite"
+          >
+            {answeredCount} of {approval.questions.length} answered
+          </span>{/if}
+        <button
           class="approve"
           disabled={busy ||
             !approval.id ||
-            approval.questions.some(
-              (_, i) => !answers[i]?.some((v) => v.trim()),
-            )}
+            answeredCount < approval.questions.length}
           onclick={() => act("answer")}
         >
           Submit answer
@@ -239,6 +300,9 @@
   p {
     margin: 0;
   }
+  .description {
+    color: var(--color-text-secondary);
+  }
   pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -280,12 +344,155 @@
     color: var(--color-text);
     border: 1px solid var(--color-border-hover);
   }
-  fieldset {
+
+  /* ---- Questions (ask_user) ---- */
+  .questions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .question {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     border: 0;
     padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  .qblock + .qblock {
+    border-top: 1px solid var(--color-warning-border);
+    padding-top: var(--space-4);
+  }
+  .question legend {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-size: var(--text-md);
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .step {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-warning-border);
+    color: var(--color-warning);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+  .step.answered {
+    background: color-mix(
+      in srgb,
+      var(--color-success) 22%,
+      var(--color-surface)
+    );
+    color: var(--color-success);
+  }
+  .hint {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  /* The whole row is the tap target; the native input stays for keyboard
+     and screen-reader semantics but is painted by .mark instead. */
+  .option {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-input);
+    cursor: pointer;
+    transition:
+      border-color 0.12s ease,
+      background 0.12s ease;
+  }
+  .option:hover {
+    border-color: var(--color-border-hover);
+    background: var(--color-surface-hover);
+  }
+  .option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .option:has(input:focus-visible) {
+    box-shadow: var(--shadow-focus);
+  }
+  .option:has(input:checked) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+  .option-text {
+    font-size: var(--text-base);
+    line-height: 1.45;
+  }
+  .mark {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--color-border-hover);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-input);
+    transition:
+      border-color 0.12s ease,
+      background 0.12s ease;
+  }
+  .square .mark {
+    border-radius: var(--radius-xs);
+  }
+  .option:has(input:checked) .mark {
+    border-color: var(--color-accent);
+  }
+  .option:not(.square):has(input:checked) .mark::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-accent);
+  }
+  .square:has(input:checked) .mark {
+    background: var(--color-accent);
+  }
+  .square:has(input:checked) .mark::after {
+    content: "";
+    width: 5px;
+    height: 9px;
+    margin-top: -2px;
+    border: solid var(--color-on-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  fieldset:disabled .option {
+    cursor: default;
+  }
+  fieldset:disabled .option:not(:has(input:checked)) {
+    opacity: 0.65;
+  }
+  fieldset:disabled .option:not(:has(input:checked)):hover {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-input);
+  }
+  .free {
+    min-height: var(--tap-target);
   }
   input[type="text"],
   textarea {
@@ -293,10 +500,43 @@
     color: var(--color-text);
     border: 1px solid var(--color-border-hover);
     border-radius: var(--radius-sm);
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-3);
     width: 100%;
     box-sizing: border-box;
   }
+  .submit {
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .progress {
+    margin-right: auto;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+
+  /* Decided ask_user cards collapse to the answers that were given. */
+  .settled {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .settled-q {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .settled-a {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-top: 4px;
+    font-size: var(--text-base);
+    font-weight: 550;
+  }
+  .tick {
+    color: var(--color-success);
+    font-weight: 700;
+  }
+
   .overlay {
     position: fixed;
     inset: 0;
@@ -327,6 +567,10 @@
     }
     .approve {
       grid-column: 1 / -1;
+    }
+    .submit .progress {
+      grid-column: 1 / -1;
+      text-align: center;
     }
     button {
       min-height: var(--tap-target);

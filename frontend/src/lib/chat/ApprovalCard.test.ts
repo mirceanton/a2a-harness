@@ -93,6 +93,75 @@ describe("ApprovalCard", () => {
     );
     expect(action).toHaveBeenCalledWith("q", [["here"]]);
   });
+  it("answers choice questions through the option rows", async () => {
+    const a = create(ApprovalSchema, {
+      id: "q",
+      state: ApprovalState.PENDING,
+      kind: ApprovalKind.ASK_USER,
+      questions: [
+        { question: "Where?", choices: ["Here", "There"], multiple: false },
+        {
+          question: "Which checks?",
+          choices: ["Smoke", "Full"],
+          multiple: true,
+        },
+      ],
+    });
+    const action = vi
+      .spyOn(approvals, "answer")
+      .mockResolvedValue({ ...a, state: ApprovalState.APPROVED });
+    render(ApprovalCard, { approval: a });
+    const submit = screen.getByRole("button", { name: "Submit answer" });
+    expect(submit.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("0 of 2 answered")).toBeTruthy();
+    await fireEvent.click(screen.getByLabelText("Here"));
+    expect(screen.getByText("1 of 2 answered")).toBeTruthy();
+    expect(submit.hasAttribute("disabled")).toBe(true);
+    await fireEvent.click(screen.getByLabelText("Smoke"));
+    await fireEvent.click(screen.getByLabelText("Full"));
+    expect(screen.getByText("2 of 2 answered")).toBeTruthy();
+    await fireEvent.click(submit);
+    expect(action).toHaveBeenCalledWith("q", [["Here"], ["Smoke", "Full"]]);
+  });
+  it("summarizes the chosen answers once decided", async () => {
+    const a = create(ApprovalSchema, {
+      id: "q",
+      state: ApprovalState.PENDING,
+      kind: ApprovalKind.ASK_USER,
+      questions: [
+        { question: "Where?", choices: ["Here", "There"], multiple: false },
+      ],
+    });
+    vi.spyOn(approvals, "answer").mockResolvedValue({
+      ...a,
+      state: ApprovalState.APPROVED,
+    });
+    const view = render(ApprovalCard, { approval: a });
+    await fireEvent.click(screen.getByLabelText("Here"));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Submit answer" }),
+    );
+    await view.rerender({ approval: { ...a, state: ApprovalState.APPROVED } });
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText("Here")).toBeTruthy();
+    expect(screen.queryByText("There")).toBeNull();
+  });
+  it("hides a hint that only repeats the questions", () => {
+    render(ApprovalCard, {
+      approval: create(ApprovalSchema, {
+        id: "q",
+        state: ApprovalState.PENDING,
+        kind: ApprovalKind.ASK_USER,
+        description: "Where?; When?",
+        questions: [
+          { question: "Where?", choices: ["Here"], multiple: false },
+          { question: "When?", choices: ["Now"], multiple: false },
+        ],
+      }),
+    });
+    expect(screen.queryByText("Where?; When?")).toBeNull();
+    expect(screen.getAllByText("Where?").length).toBe(1);
+  });
   it("offers only cancel for an administrator of another approval", async () => {
     const a = item();
     const action = vi

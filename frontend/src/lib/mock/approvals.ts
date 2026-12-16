@@ -51,6 +51,20 @@ export const mockApprovals = [
         choices: ["Production", "Staging"],
         multiple: false,
       },
+      {
+        question: "Which checks should run before the deploy?",
+        choices: [
+          "Smoke tests (fast, covers the critical paths)",
+          "Full integration suite (slow, ~20 min)",
+          "Manual canary review",
+        ],
+        multiple: true,
+      },
+      {
+        question: "Anything else the deploy should know?",
+        choices: [],
+        multiple: false,
+      },
     ],
   }),
   create(ApprovalSchema, {
