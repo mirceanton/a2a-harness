@@ -126,6 +126,9 @@
 
   /* Layout */
   --sidebar-width: 248px;
+  --sidebar-collapsed-width: 56px;
+  --sidebar-max-width: 420px;
+  --sidebar-min-width: 220px;
   --tap-target: 44px; /* minimum tap target on touch layouts */
   --breakpoint-sidebar: 1024px; /* sidebar docked at and above this width */
 }

@@ -13,6 +13,10 @@
     isAdmin?: boolean;
     /** Set in the drawer layout: shows a close button. */
     onclose?: () => void;
+    /** Collapsed to icon-only mode (dock on desktop). */
+    collapsed?: boolean;
+    /** Toggle collapse (only passed in dock mode). */
+    onToggleCollapse?: () => void;
   }
   let {
     appName,
@@ -22,6 +26,8 @@
     inboxCount,
     isAdmin = false,
     onclose,
+    collapsed = false,
+    onToggleCollapse,
   }: Props = $props();
   // A branding icon that fails to load (missing file, blocked) falls back to the letter tile.
   let iconFailed = $state(false);
@@ -32,7 +38,7 @@
   const initial = $derived((displayName || "?").charAt(0).toUpperCase());
 </script>
 
-<nav class="sidebar" aria-label="Primary">
+<nav class="sidebar" class:collapsed aria-label="Primary">
   <div class="brand">
     {#if iconUrl && !iconFailed}
       <img
@@ -95,7 +101,21 @@
     </a>
   {/if}
 
+  {#if !collapsed}
   <ChatHistory />
+{/if}
+
+  {#if onToggleCollapse}
+    <button
+      type="button"
+      class="toggle"
+      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      onclick={onToggleCollapse}
+    >
+      <Icon name={collapsed ? "right" : "left"} size={16} />
+      {#if !collapsed}<span class="toggle-label">Collapse</span>{/if}
+    </button>
+  {/if}
 
   <a class="profile" class:on={isActive(pathname, "/profile")} href="/profile">
     <span class="avatar" aria-hidden="true">{initial}</span>
@@ -150,6 +170,32 @@
     background: transparent;
     color: var(--color-text-nav);
     cursor: pointer;
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--nav-row);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 0;
+    background: transparent;
+    color: var(--color-text-nav);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 500;
+    width: 100%;
+    margin-top: auto;
+  }
+  .toggle:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+  .toggle-label {
+    flex: 1;
+    text-align: left;
   }
   .new-chat {
     display: flex;
@@ -238,6 +284,42 @@
     justify-content: center;
     font-size: var(--text-xs);
     font-weight: 600;
+  }
+
+  /* Collapsed sidebar — icon-only mode. */
+  .sidebar.collapsed {
+    align-items: center;
+    gap: 4px;
+    padding: var(--space-5) var(--space-2);
+    overflow: hidden;
+  }
+  .sidebar.collapsed .name,
+  .sidebar.collapsed kbd,
+  .sidebar.collapsed .badge,
+  .sidebar.collapsed .toggle-label {
+    display: none;
+  }
+  .sidebar.collapsed .new-chat,
+  .sidebar.collapsed .nav,
+  .sidebar.collapsed .profile,
+  .sidebar.collapsed .toggle {
+    justify-content: center;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 0;
+    gap: 0;
+  }
+  .sidebar.collapsed .nav-label {
+    gap: 0;
+    font-size: 0;
+  }
+  .sidebar.collapsed .profile > span:not(.avatar) {
+    display: none;
+  }
+  .sidebar.collapsed .brand {
+    justify-content: center;
+    padding: 4px 0 18px;
+    gap: 0;
   }
 
   /* Touch layouts (drawer): 44px tap targets. */

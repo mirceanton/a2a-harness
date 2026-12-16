@@ -36,6 +36,50 @@
     return (open = false);
   });
 
+  // ── Sidebar collapse ──
+  let collapsed = $state(false);
+  let sidebarWidth = $state(248);
+  let preCollapseWidth = $state(248);
+
+  function toggleCollapse() {
+    if (collapsed) {
+      collapsed = false;
+      sidebarWidth = preCollapseWidth;
+    } else {
+      preCollapseWidth = sidebarWidth;
+      collapsed = true;
+    }
+  }
+
+  const dockWidth = $derived(
+    collapsed ? "var(--sidebar-collapsed-width)" : `${sidebarWidth}px`,
+  );
+
+  // ── Sidebar resize ──
+  let resizing = $state(false);
+  let resizeStartX = $state(0);
+  let resizeStartWidth = $state(0);
+
+  function onResizeStart(e: MouseEvent) {
+    if (collapsed) return;
+    resizing = true;
+    resizeStartX = e.clientX;
+    resizeStartWidth = sidebarWidth;
+    e.preventDefault();
+  }
+
+  function onResizeMove(e: MouseEvent) {
+    if (!resizing) return;
+    const delta = e.clientX - resizeStartX;
+    const min = 220;
+    const max = 420;
+    sidebarWidth = Math.min(max, Math.max(min, resizeStartWidth + delta));
+  }
+
+  function onResizeEnd() {
+    resizing = false;
+  }
+
   let drawerEl = $state<HTMLElement>();
   let menuButton = $state<HTMLButtonElement>();
   onMount(() => {
@@ -68,10 +112,19 @@
   });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && (open = false)} />
+<svelte:window
+  onkeydown={(e) => e.key === "Escape" && (open = false)}
+  onmousemove={onResizeMove}
+  onmouseup={onResizeEnd}
+/>
 
 <div class="shell">
-  <aside class="dock">
+  <aside
+    class="dock"
+    class:collapsed
+    class:resizing
+    style:width={dockWidth}
+  >
     <Sidebar
       {appName}
       {iconUrl}
@@ -79,7 +132,19 @@
       {pathname}
       {inboxCount}
       {isAdmin}
+      {collapsed}
+      onToggleCollapse={toggleCollapse}
     />
+    {#if !collapsed}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="resize-handle"
+        onmousedown={onResizeStart}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+      ></div>
+    {/if}
   </aside>
 
   <div class="column" inert={open}>
@@ -146,8 +211,33 @@
   }
   .dock {
     display: none;
-    width: var(--sidebar-width);
     flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    transition: width 0.25s ease;
+  }
+  .dock.resizing {
+    transition: none;
+  }
+  .resize-handle {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 4px;
+    cursor: col-resize;
+    z-index: 10;
+    transition: background 0.15s;
+  }
+  .resize-handle:hover,
+  .dock.resizing .resize-handle {
+    background: var(--color-accent);
+    opacity: 0.5;
+  }
+  /*
+   * Prevent text selection while resizing the sidebar.
+   * Applying it on .shell avoids a global :global selector.
+   */
+  .dock.resizing ~ .column {
+    user-select: none;
   }
   .column {
     flex: 1;
@@ -243,6 +333,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .drawer {
+      transition: none;
+    }
+    .dock {
       transition: none;
     }
   }
