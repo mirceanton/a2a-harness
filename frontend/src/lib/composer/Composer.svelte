@@ -580,8 +580,9 @@
           }}
         >
           <PickerAvatar name={a.name} iconUrl={a.iconUrl} />
-          <span class="item-name">@{a.name}</span>
-          <span class="item-desc">{a.description || a.displayName}</span>
+          <span class="item-name" title={a.description}>
+            @{a.name}
+          </span>
         </button>
       {/each}
     </div>
@@ -1163,8 +1164,9 @@
           >
             <PickerAvatar name={a.name} iconUrl={a.iconUrl} size={34} />
             <span class="sheet-text">
-              <span class="sheet-name">@{a.name}</span>
-              <span class="sheet-desc">{a.description || a.displayName}</span>
+              <span class="sheet-name" title={a.description}>
+                @{a.name}
+              </span>
             </span>
           </button>
         {/each}
