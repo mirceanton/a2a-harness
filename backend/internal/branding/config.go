@@ -8,8 +8,10 @@ package branding
 import (
 	"crypto/sha256"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,6 +37,8 @@ type AppConfig struct {
 	CustomCSSURL string          `json:"customCssUrl,omitempty"`
 	OIDC         *OIDCInfo       `json:"oidc,omitempty"`
 	Features     map[string]bool `json:"features,omitempty"`
+	// ImageOrigins are the origins whose images the chat renders inline (agent renders).
+	ImageOrigins []string `json:"imageOrigins,omitempty"`
 }
 
 // OIDCInfo contains non-secret OIDC details for the frontend.
@@ -152,10 +156,57 @@ func (s *Store) AppConfig() (AppConfig, error) {
 		realm, _ := config.String("OIDC_REALM")
 		cfg.OIDC = &OIDCInfo{Issuer: issuer, Realm: realm}
 	}
+	if cfg.ImageOrigins, err = imageOrigins(); err != nil {
+		return AppConfig{}, err
+	}
 	if cfg.Features == nil {
 		cfg.Features = map[string]bool{}
 	}
 	return cfg, nil
+}
+
+// defaultImageOrigin is the reference deployment's attachments store (Backblaze B2), so presigned
+// render URLs render inline out of the box.
+const defaultImageOrigin = "https://s3.eu-central-003.backblazeb2.com"
+
+// imageOrigins reads HARNESS_IMAGE_ORIGINS (comma-separated HTTP(S) origins). Unset, it defaults to
+// the reference B2 origin plus the origin of HARNESS_S3_ENDPOINT when attachments are configured, so
+// presigned render URLs always render. Setting the variable replaces the default: the operator then
+// owns the whole list and must include their attachments origin. Entries must be bare origins; a
+// malformed entry is an error rather than a silently widened or narrowed allowlist.
+func imageOrigins() ([]string, error) {
+	raw, err := config.String("IMAGE_ORIGINS")
+	if err != nil {
+		return nil, err
+	}
+	var entries []string
+	if strings.TrimSpace(raw) == "" {
+		entries = []string{defaultImageOrigin}
+		if endpoint, err := config.String("S3_ENDPOINT"); err == nil && endpoint != "" {
+			entries = append(entries, endpoint)
+		}
+	} else {
+		entries = strings.Split(raw, ",")
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		u, err := url.Parse(entry)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" ||
+			(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			return nil, fmt.Errorf("HARNESS_IMAGE_ORIGINS entries must be HTTP(S) origins, got %q", entry)
+		}
+		origin := u.Scheme + "://" + u.Host
+		if !seen[origin] {
+			seen[origin] = true
+			out = append(out, origin)
+		}
+	}
+	return out, nil
 }
 
 // CSS returns custom.css content, its ETag, and whether it exists.

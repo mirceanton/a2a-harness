@@ -17,6 +17,10 @@ func (Module) Register(ctx context.Context, d app.Deps, r *app.Registry) error {
 	if d.Mode != "api" {
 		return nil // branding is api-only, no worker concerns
 	}
+	// Fail fast on a malformed image origin allowlist instead of serving a broken /api/config.
+	if _, err := imageOrigins(); err != nil {
+		return err
+	}
 	handler := newHandler("", d.Logger) // dir read from HARNESS_BRANDING_DIR env
 	handler.attachmentsAvailable = func() bool { return r.AttachmentsAvailable }
 	r.Route("/api/config", handler, false)
