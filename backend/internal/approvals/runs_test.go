@@ -19,6 +19,10 @@ func (fakeRuns) ListRuns(context.Context, *harnessv1.ListRunsRequest) (*harnessv
 	return &harnessv1.ListRunsResponse{Runs: []*harnessv1.Run{{Id: "r1"}}}, nil
 }
 
+func (fakeRuns) GetRun(_ context.Context, req *harnessv1.GetRunRequest) (*harnessv1.GetRunResponse, error) {
+	return &harnessv1.GetRunResponse{Run: &harnessv1.Run{Id: req.GetRunId()}}, nil
+}
+
 func (fakeRuns) CancelRun(_ context.Context, req *harnessv1.CancelRunRequest) (*harnessv1.CancelRunResponse, error) {
 	return &harnessv1.CancelRunResponse{Run: &harnessv1.Run{Id: req.GetRunId()}}, nil
 }
@@ -42,6 +46,10 @@ func TestRunRPCsAreDelegated(t *testing.T) {
 	if err != nil || len(list.Runs) != 1 || list.Runs[0].Id != "r1" {
 		t.Fatalf("ListRuns = %v %v", list, err)
 	}
+	get, err := with.GetRun(ctx, &harnessv1.GetRunRequest{RunId: "r3"})
+	if err != nil || get.Run.Id != "r3" {
+		t.Fatalf("GetRun = %v %v", get, err)
+	}
 	cancel, err := with.CancelRun(ctx, &harnessv1.CancelRunRequest{RunId: "r2"})
 	if err != nil || cancel.Run.Id != "r2" {
 		t.Fatalf("CancelRun = %v %v", cancel, err)
@@ -51,6 +59,9 @@ func TestRunRPCsAreDelegated(t *testing.T) {
 		without := serve(runs)
 		if _, err := without.ListRuns(ctx, &harnessv1.ListRunsRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Errorf("%s: ListRuns = %v", name, err)
+		}
+		if _, err := without.GetRun(ctx, &harnessv1.GetRunRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
+			t.Errorf("%s: GetRun = %v", name, err)
 		}
 	}
 }

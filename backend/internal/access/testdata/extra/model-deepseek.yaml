@@ -1,4 +1,4 @@
-# Second model, same shape as examples/agentgateway/models/example-model.yaml
+# Second model, same shape as the example-model fixture.
 # (the deployed deepseek model the gitops role mappings grant).
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayModel

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // T39: phone and tablet layouts. Structure assertions (drawer vs dock, sheet vs popover, composer
-// pinned to the bottom, 44px tap targets) plus screenshots of the key screens under
-// tests/screenshots/mobile/<viewport>/ to compare against the Phone* and Tablet* mockups.
+// pinned to the bottom, 44px tap targets) plus local screenshot artifacts under
+// tests/screenshots/mobile/<viewport>/ (gitignored).
 
 const VIEWPORTS = [
   { name: "phone", width: 390, height: 844, docked: false, phone: true },
@@ -97,14 +97,14 @@ for (const vp of VIEWPORTS) {
           }
         }
         if (name === "inbox") {
-          const approvals = page.locator(".inbox .cards > div");
-          await expect(approvals).toHaveCount(2);
+          const approvals = page.locator(".cards > .request");
+          await expect(approvals).toHaveCount(3);
           await expect(
-            page.getByRole("link", { name: /Nightly cluster health/ }),
+            page.getByRole("link", { name: /View run/ }).first(),
           ).toBeVisible();
-          // Read both boxes in the same layout pass; the admin controls can still be loading.
+          // Read both boxes in the same layout pass; the run links can still be loading.
           const [first, second] = await approvals.evaluateAll((cards) =>
-            cards.map((card) => {
+            cards.slice(0, 2).map((card) => {
               const { x, y } = card.getBoundingClientRect();
               return { x, y };
             }),

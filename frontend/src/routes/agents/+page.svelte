@@ -1,5 +1,5 @@
 <!--
-  Agents catalogue (mockups/screenshots/Agents.png): teams first, then the
+  Agents catalogue: teams first, then the
   specialized agents they are built from. Every card shows its rollout state;
   pending changes (PR open, merged waiting for Flux) poll GetAgentChange until
   the Agent is Ready. Edit and Delete are admin-only in the UI (the backend

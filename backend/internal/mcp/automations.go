@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 	"github.com/mirceanton/a2a-harness/backend/internal/automations"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -366,7 +367,7 @@ func (t *toolset) listAutomationRuns(ctx context.Context, _ *mcp.CallToolRequest
 	if err != nil {
 		return nil, nil, err
 	}
-	runs, err := s.ListRuns(ctx, who, id, pageLimit(in.Limit), max(in.Offset, 0))
+	runs, err := s.ListRuns(ctx, who, id, pageLimit(in.Limit), max(in.Offset, 0), []string{}, pgtype.Timestamptz{})
 	if err != nil {
 		return nil, nil, t.automationFail(err)
 	}

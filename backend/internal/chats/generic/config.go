@@ -32,7 +32,7 @@ type Config struct {
 	SystemPrompt string // optional; the agent's default applies when empty
 }
 
-// DefaultAgent is where the Kagent BYO agent of examples/agentgateway/generic-agent lives.
+// DefaultAgent is where the generic Kagent BYO agent lives.
 var DefaultAgent = a2a.AgentRef{Namespace: "ai-agents", Name: "generic-agent"}
 
 // LoadConfig reads HARNESS_GENERIC_* settings (each also accepts a _FILE variant):

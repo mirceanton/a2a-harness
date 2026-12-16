@@ -57,7 +57,11 @@
 <article class="card" class:team class:pending>
   <div class="head">
     <AgentAvatar name={agent.name} size={34} />
-    <h3>{agent.displayName || agent.name}</h3>
+    <h3>
+      <a class="name-link" href="/agents/{agent.name}">
+        {agent.displayName || agent.name}
+      </a>
+    </h3>
     <span class="badge {state}" title={changeTooltip(agent)}>
       {#if state === "ready" && !team}<span class="dot">•</span>{/if}
       {#if state === "waiting"}<span class="dot">•</span>{/if}
@@ -163,6 +167,13 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .name-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .name-link:hover {
+    color: var(--color-accent);
   }
   .badge {
     font-size: var(--text-xs);
@@ -304,6 +315,11 @@
     color: var(--color-danger);
   }
   @media (max-width: 1023.98px), (pointer: coarse) {
+    .name-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap-target);
+    }
     .admin {
       min-height: var(--tap-target);
       padding: 10px 14px;

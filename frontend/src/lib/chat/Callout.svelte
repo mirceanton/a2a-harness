@@ -51,12 +51,12 @@
     margin-top: 1px;
   }
   .note {
-    background: #0f1f2e;
-    border: 1px solid #1e3a5f;
-    color: #93c5fd;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
   }
   .note svg {
-    color: #93c5fd;
+    color: var(--color-accent);
     opacity: 0.8;
   }
   .warning {

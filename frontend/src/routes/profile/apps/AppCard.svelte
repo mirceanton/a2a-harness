@@ -1,5 +1,5 @@
 <!--
-  One connected app row (mockups/screenshots/ProfileApps.png): icon, name,
+  One connected app row: icon, name,
   credential chip, state badge, usage subtitle and the actions for that state.
   The token form is write-only: a saved token is never displayed again.
 -->

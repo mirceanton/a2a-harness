@@ -5,12 +5,14 @@ import {
   type Transport,
 } from "@connectrpc/connect";
 import { AutomationService } from "../gen/harness/v1/automation_pb";
-import { mockAutomation, mockInboxRuns } from "./automations";
+import { mockAutomation } from "./automations";
+import { mockGetRun, mockListRuns } from "./runs";
 import { AgentService } from "../gen/harness/v1/agent_pb";
 import { ChatService } from "../gen/harness/v1/chat_pb";
 import {
   ApprovalState,
   MessageAuthor,
+  Origin,
   PartSchema,
 } from "../gen/harness/v1/common_pb";
 import { create } from "@bufbuild/protobuf";
@@ -90,6 +92,8 @@ export function createMockTransport(): Transport {
           theme: "dark",
           accentColor: "#5EEAD4",
           density: "comfortable",
+          interfaceFont: "system",
+          uiScale: "100",
           defaultModelId: "sonnet-5.5",
           dictationLanguage: "en",
           voice: "alloy",
@@ -436,7 +440,8 @@ export function createMockTransport(): Transport {
       },
     });
     service(InboxService, {
-      listRuns: mockInboxRuns,
+      listRuns: mockListRuns,
+      getRun: mockGetRun,
       listApprovals: (req) => ({
         approvals: mockApprovals.filter(
           (a) =>
@@ -465,7 +470,9 @@ export function createMockTransport(): Transport {
       cancelApproval: (req) =>
         mockDecide(req.approvalId, ApprovalState.CANCELED),
     });
-    const archivedChats = new Set<string>();
+    const archivedChats = new Set<string>(
+      HISTORY.flatMap((g) => g.rows.filter((r) => r.archived).map((r) => r.id)),
+    );
     const findRow = (id: string) => {
       for (const g of HISTORY) {
         const row = g.rows.find((r) => r.id === id);
@@ -481,6 +488,12 @@ export function createMockTransport(): Transport {
         (a) => a.chatId === r.id && a.state === ApprovalState.PENDING,
       ),
       targetLocked: true,
+      updatedAt: {
+        seconds: BigInt(r.updatedAt ?? Math.floor(Date.now() / 1000)),
+        nanos: 0,
+      },
+      origin: r.automationId ? Origin.AUTOMATION_RUN : Origin.CHAT,
+      automationId: r.automationId ?? "",
       target: r.agent
         ? {
             target: {
@@ -610,11 +623,13 @@ export function createMockTransport(): Transport {
       archiveChat: (req) => {
         const row = ownedRow(req.chatId);
         archivedChats.add(req.chatId);
+        row.archived = true;
         return { chat: chatSummary(row) };
       },
       unarchiveChat: (req) => {
         const row = ownedRow(req.chatId);
         archivedChats.delete(req.chatId);
+        row.archived = false;
         return { chat: chatSummary(row) };
       },
       deleteChat: (req) => {

@@ -29,7 +29,7 @@ import {
 } from "../../routes/agents/template-input";
 
 /**
- * In-memory AgentService for VITE_MOCK_API=1: the mockups' catalog, the Git
+ * In-memory AgentService for VITE_MOCK_API=1: the sample catalog, the Git
  * credential references, and the PR lifecycle (pr_open → merged → ready, or
  * failed/closed). Preview renders the T27 input shape through routes/agents/
  * template-input.ts, the same mapping T28 does server-side; the YAML here is
@@ -381,7 +381,7 @@ function newChange(
   });
 }
 
-/** The mockups' pending team: PR #142, still open when the page loads. */
+/** The sample pending team: PR #142, still open when the page loads. */
 changes.set("chg-142", {
   change: newChange({
     id: "chg-142",

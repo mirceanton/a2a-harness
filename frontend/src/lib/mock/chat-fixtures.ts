@@ -9,12 +9,13 @@ import {
   ApprovalKind,
   ApprovalState,
   MessageAuthor,
+  Origin,
   TaskState,
   type MessageSchema,
   type PartSchema,
 } from "../gen/harness/v1/common_pb";
 
-/** Sample conversations for VITE_MOCK_API=1, mirroring mockups/source/Chat and Threads. */
+/** Sample conversations for VITE_MOCK_API=1. */
 
 type Ev = MessageInitShape<typeof ChatEventSchema>;
 type Part = MessageInitShape<typeof PartSchema>;
@@ -269,22 +270,244 @@ export const FIXTURES: Record<string, Fixture> = {
   c3: flux,
 };
 
+/** Archived conversations, restorable from All chats. */
+function archivedChat(
+  id: string,
+  title: string,
+  question: string,
+  answer: string,
+  agentName?: string,
+): Fixture {
+  return {
+    chat: {
+      id,
+      title,
+      targetLocked: true,
+      archived: true,
+      target: {
+        target: agentName
+          ? { case: "agent", value: { name: agentName } }
+          : model,
+      },
+    },
+    messages: [
+      {
+        id: `${id}-u`,
+        author: MessageAuthor.USER,
+        parts: text(question),
+        createdAt: { seconds: T0, nanos: 0 },
+      },
+      {
+        id: `${id}-a`,
+        author: MessageAuthor.AGENT,
+        agentName: agentName ?? "",
+        parts: text(answer),
+        createdAt: { seconds: T0 + 60n, nanos: 0 },
+      },
+    ],
+    events: [],
+  };
+}
+FIXTURES.c9 = archivedChat(
+  "c9",
+  "Old VLAN draft for guest Wi-Fi",
+  "Draft a VLAN plan for the guest Wi-Fi network.",
+  "Guest VLAN 40 on 10.0.40.0/24, isolated from the management and storage VLANs, with client isolation enabled on the APs.",
+);
+FIXTURES.c10 = archivedChat(
+  "c10",
+  "Q3 capacity review",
+  "Summarize the Q3 capacity trends for the cluster.",
+  "CPU utilization averaged 41% and memory 63%. Storage grew 12% quarter over quarter; the media pool is the main driver.",
+  "rca-agent",
+);
+
+export interface RunChatSpec {
+  id: string;
+  automationId: string;
+  title: string;
+  agentName: string;
+  agentKind?: AgentKind;
+  prompt: string;
+  tool?: { server: string; name: string; args: string; result: string };
+  answer: string;
+  state: TaskState;
+  startSeconds: number;
+  approval?: { id: string; description: string; toolName: string };
+}
+
+/**
+ * A chat produced by an automation run: the prompt as the user turn, one tool
+ * call, and the agent's answer. Run detail derives its transcript and activity
+ * from this snapshot, exactly as it does from a real GetChat.
+ */
+export function addRunChat(spec: RunChatSpec): void {
+  const at = (offset: number) => ({
+    seconds: BigInt(spec.startSeconds + offset),
+    nanos: 0,
+  });
+  let n = 0;
+  const events: Ev[] = [];
+  const push = (event: EventInit, offset: number) => {
+    const e = ev(++n, event);
+    e.createdAt = at(offset);
+    events.push(e);
+  };
+  push(
+    {
+      case: "taskStateChange",
+      value: { taskId: "t", state: TaskState.WORKING },
+    },
+    1,
+  );
+  if (spec.tool) {
+    const call = {
+      id: `${spec.id}-tool`,
+      serverId: spec.tool.server,
+      toolName: spec.tool.name,
+      arguments: { input: spec.tool.args },
+    };
+    push({ case: "toolCallStarted", value: call }, 2);
+    push(
+      {
+        case: "toolCallFinished",
+        value: {
+          ...call,
+          result: { output: spec.tool.result },
+          summary: spec.tool.result,
+          durationMs: 900n,
+        },
+      },
+      20,
+    );
+  }
+  push(
+    {
+      case: "messageStarted",
+      value: {
+        message: {
+          id: `${spec.id}-a`,
+          author: MessageAuthor.AGENT,
+          agentName: spec.agentName,
+          parts: [],
+          taskId: "t",
+        },
+      },
+    },
+    25,
+  );
+  push(
+    {
+      case: "messageCompleted",
+      value: {
+        message: {
+          id: `${spec.id}-a`,
+          author: MessageAuthor.AGENT,
+          agentName: spec.agentName,
+          parts: text(spec.answer),
+          taskId: "t",
+        },
+      },
+    },
+    40,
+  );
+  if (spec.approval) {
+    push(
+      {
+        case: "approvalRequested",
+        value: {
+          id: spec.approval.id,
+          chatId: spec.id,
+          taskId: "t",
+          agentName: spec.agentName,
+          title: spec.approval.toolName,
+          description: spec.approval.description,
+          state: ApprovalState.PENDING,
+          kind: ApprovalKind.TOOL_APPROVAL,
+          isOwn: true,
+          tools: [
+            { id: `${spec.id}-t`, name: spec.approval.toolName, args: {} },
+          ],
+        },
+      },
+      45,
+    );
+    push(
+      {
+        case: "taskStateChange",
+        value: { taskId: "t", state: TaskState.INPUT_REQUIRED },
+      },
+      46,
+    );
+  } else {
+    push(
+      {
+        case: "taskStateChange",
+        value: { taskId: "t", state: spec.state },
+      },
+      47,
+    );
+  }
+  FIXTURES[spec.id] = {
+    chat: {
+      id: spec.id,
+      title: spec.title,
+      targetLocked: true,
+      origin: Origin.AUTOMATION_RUN,
+      automationId: spec.automationId,
+      updatedAt: at(50),
+      target: {
+        target: {
+          case: "agent",
+          value: {
+            name: spec.agentName,
+            kind: spec.agentKind ?? AgentKind.AGENT,
+          },
+        },
+      },
+    },
+    messages: [
+      {
+        id: `${spec.id}-u`,
+        author: MessageAuthor.USER,
+        parts: text(spec.prompt),
+        createdAt: at(0),
+      },
+      {
+        id: `${spec.id}-a`,
+        author: MessageAuthor.AGENT,
+        agentName: spec.agentName,
+        parts: text(spec.answer),
+        createdAt: at(40),
+      },
+    ],
+    events,
+  };
+}
+
 export interface HistoryRow {
   id: string;
   title: string;
   agent?: string;
   waiting?: boolean;
+  archived?: boolean;
+  /** Unix seconds; defaults to "now" at load for rows without a value. */
+  updatedAt?: number;
+  automationId?: string;
 }
+const now = Math.floor(Date.now() / 1000);
+const days = (n: number) => now - n * 86400;
 export const HISTORY: { group: ChatGroup; rows: HistoryRow[] }[] = [
   {
     group: ChatGroup.TODAY,
     rows: [
-      { id: "c1", title: "Pods restarting the most" },
+      { id: "c1", title: "Pods restarting the most", updatedAt: now - 7200 },
       {
         id: "c2",
         title: "NFS mounts failing in media ns",
         agent: "homelab-team",
         waiting: true,
+        updatedAt: now - 10800,
       },
     ],
   },
@@ -295,22 +518,46 @@ export const HISTORY: { group: ChatGroup; rows: HistoryRow[] }[] = [
         id: "c4",
         title: "Why is sfp-plus3 flapping?",
         agent: "mikrotik-agent",
+        updatedAt: days(1),
       },
-      { id: "c3", title: "Explain this Flux error" },
+      { id: "c3", title: "Explain this Flux error", updatedAt: days(1.2) },
     ],
   },
   {
     group: ChatGroup.THIS_WEEK,
     rows: [
-      { id: "c5", title: "Bump Jellyfin chart", agent: "gitops-fixer" },
-      { id: "c6", title: "Draft VLAN plan for IoT" },
+      {
+        id: "c5",
+        title: "Bump Jellyfin chart",
+        agent: "gitops-fixer",
+        updatedAt: days(3),
+      },
+      { id: "c6", title: "Draft VLAN plan for IoT", updatedAt: days(4) },
     ],
   },
   {
     group: ChatGroup.EARLIER,
     rows: [
-      { id: "c7", title: "ZFS recordsize for media" },
-      { id: "c8", title: "Replication to backup NAS", agent: "truenas-agent" },
+      { id: "c7", title: "ZFS recordsize for media", updatedAt: days(12) },
+      {
+        id: "c8",
+        title: "Replication to backup NAS",
+        agent: "truenas-agent",
+        updatedAt: days(15),
+      },
+      {
+        id: "c9",
+        title: "Old VLAN draft for guest Wi-Fi",
+        archived: true,
+        updatedAt: days(30),
+      },
+      {
+        id: "c10",
+        title: "Q3 capacity review",
+        agent: "rca-agent",
+        archived: true,
+        updatedAt: days(45),
+      },
     ],
   },
 ];

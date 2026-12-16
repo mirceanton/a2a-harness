@@ -1,6 +1,6 @@
 # Implementation tasks
 
-Each task is sized for one subagent. Before starting, every agent reads [design.md](design.md) and the screens in [mockups/](../mockups/README.md) that its task names. Tasks list what they depend on; a task can start once all of its dependencies are merged. Work is grouped into checkpoints, each a deployable proof of concept that is validated live before the next one starts.
+Each task is sized for one subagent. Before starting, every agent reads [design.md](design.md). Tasks list what they depend on; a task can start once all of its dependencies are merged. Work is grouped into checkpoints, each a deployable proof of concept that is validated live before the next one starts.
 
 ## Rules for every task
 

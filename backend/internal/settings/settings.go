@@ -25,8 +25,10 @@ import (
 )
 
 var (
-	themes    = []string{"dark", "light", "system"}
-	densities = []string{"comfortable", "compact"}
+	themes         = []string{"dark", "light", "system"}
+	densities      = []string{"comfortable", "compact"}
+	interfaceFonts = []string{"system", "humanist", "serif", "mono"}
+	uiScales       = []string{"90", "100", "110", "125"}
 
 	accentPattern    = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	languagePattern  = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
@@ -37,8 +39,10 @@ var (
 
 // Defaults apply until the user saves.
 const (
-	defaultTheme   = "dark"
-	defaultDensity = "comfortable"
+	defaultTheme         = "dark"
+	defaultDensity       = "comfortable"
+	defaultInterfaceFont = "system"
+	defaultUIScale       = "100"
 )
 
 var channelOrder = []harnessv1.NotificationChannel{
@@ -74,13 +78,15 @@ type Service struct {
 
 // prefs is the users.preferences keys this package owns; any other key is kept.
 type prefs struct {
-	Theme        string `json:"theme"`
-	Accent       string `json:"accent_color"`
-	Density      string `json:"density"`
-	DefaultModel string `json:"default_model_id"`
-	Language     string `json:"dictation_language"`
-	Voice        string `json:"voice"`
-	ReadAloud    bool   `json:"read_aloud"`
+	Theme         string `json:"theme"`
+	Accent        string `json:"accent_color"`
+	Density       string `json:"density"`
+	InterfaceFont string `json:"interface_font"`
+	UIScale       string `json:"ui_scale"`
+	DefaultModel  string `json:"default_model_id"`
+	Language      string `json:"dictation_language"`
+	Voice         string `json:"voice"`
+	ReadAloud     bool   `json:"read_aloud"`
 }
 
 // Get returns the user's settings, with defaults for what was never saved.
@@ -90,7 +96,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID) (*harnessv1.Setting
 	if err != nil {
 		return nil, fmt.Errorf("load user: %w", err)
 	}
-	p := prefs{Theme: defaultTheme, Density: defaultDensity}
+	p := prefs{Theme: defaultTheme, Density: defaultDensity, InterfaceFont: defaultInterfaceFont, UIScale: defaultUIScale}
 	if len(user.Preferences) > 0 {
 		if err := json.Unmarshal(user.Preferences, &p); err != nil {
 			return nil, fmt.Errorf("decode preferences: %w", err)
@@ -204,6 +210,7 @@ func (s *Service) Update(ctx context.Context, userID uuid.UUID, in *harnessv1.Se
 func (s *Service) validatePrefs(ctx context.Context, in *harnessv1.Settings) (prefs, error) {
 	p := prefs{
 		Theme: in.Theme, Accent: in.AccentColor, Density: in.Density, DefaultModel: in.DefaultModelId,
+		InterfaceFont: in.InterfaceFont, UIScale: in.UiScale,
 		Language: in.DictationLanguage, Voice: in.Voice, ReadAloud: in.ReadAloud,
 	}
 	if p.Theme == "" {
@@ -212,11 +219,23 @@ func (s *Service) validatePrefs(ctx context.Context, in *harnessv1.Settings) (pr
 	if p.Density == "" {
 		p.Density = defaultDensity
 	}
+	if p.InterfaceFont == "" {
+		p.InterfaceFont = defaultInterfaceFont
+	}
+	if p.UIScale == "" {
+		p.UIScale = defaultUIScale
+	}
 	if !slices.Contains(themes, p.Theme) {
 		return p, invalid("theme must be one of %v", themes)
 	}
 	if !slices.Contains(densities, p.Density) {
 		return p, invalid("density must be one of %v", densities)
+	}
+	if !slices.Contains(interfaceFonts, p.InterfaceFont) {
+		return p, invalid("interface font must be one of %v", interfaceFonts)
+	}
+	if !slices.Contains(uiScales, p.UIScale) {
+		return p, invalid("UI scale must be one of %v", uiScales)
 	}
 	if p.Accent != "" && !accentPattern.MatchString(p.Accent) {
 		return p, invalid("accent color must be #RRGGBB")
@@ -341,6 +360,7 @@ func validateDestination(name string, c *harnessv1.ChannelSettings) error {
 func toProto(p prefs, n notify.Settings, connected []string) *harnessv1.Settings {
 	out := &harnessv1.Settings{
 		Theme: p.Theme, AccentColor: p.Accent, Density: p.Density, DefaultModelId: p.DefaultModel,
+		InterfaceFont: p.InterfaceFont, UiScale: p.UIScale,
 		DictationLanguage: p.Language, Voice: p.Voice, ReadAloud: p.ReadAloud,
 		QuietHours: &harnessv1.QuietHours{Enabled: n.Quiet.Enabled, Start: n.Quiet.Start, End: n.Quiet.End, TimeZone: n.Quiet.TimeZone},
 	}

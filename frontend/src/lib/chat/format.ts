@@ -3,7 +3,7 @@ import type { Json } from "./store.svelte";
 const PALETTES = ["teal", "orange", "green", "purple", "blue"] as const;
 export type Palette = (typeof PALETTES)[number];
 
-/** A stable colour for an agent name (the mockups use five palettes). */
+/** A stable colour for an agent name (five palettes). */
 export function paletteFor(name: string): Palette {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

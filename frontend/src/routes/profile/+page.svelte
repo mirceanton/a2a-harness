@@ -1,5 +1,5 @@
 <!--
-  Profile Usage tab (mockups/screenshots/Profile.png): KPIs, yearly activity
+  Profile Usage tab: KPIs, yearly activity
   grid (GitHub-style), by model, by agent and most used agent. Data comes from
   ProfileService.GetUsage.
 -->

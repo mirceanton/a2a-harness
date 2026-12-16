@@ -1,5 +1,5 @@
 <!--
-  Profile modal frame (mockups/screenshots/Profile*.png): identity header, Sign out,
+  Profile modal frame: identity header, Sign out,
   close, and the Usage / Settings / Connected apps / Access tabs. The tab bodies
   are the child routes. Sign out assumes `GET /api/auth/logout` (T05).
 -->

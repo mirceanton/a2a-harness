@@ -1,11 +1,14 @@
 # Checkpoint 1 deploy guide · Talk to an agent
 
+> Historical record: the `examples/` directory referenced in these checkpoint
+> guides was removed once the app shipped; its manifests remain in git history.
+
 Deploy the harness (frontend + api + worker) into the home cluster with Flux,
 bjw-s `app-template`, CNPG Postgres and a Keycloak login client, so that
 **Checkpoint 1** ([tasks.md](../tasks.md)) passes: log in, pick an agent or
 team, chat with live streaming, and have runs survive closed tabs and reloads.
 
-Reference manifests live in [`examples/deploy/`](../../examples/deploy/) and
+Reference manifests live in `examples/deploy/` and
 are written against the conventions of `github.com/mirceanton/home-ops`
 (app-template **5.4.0**, the version used across that repo). **Nothing in this
 repo is ever applied to the cluster by CI or by this guide's author** — you
@@ -102,7 +105,7 @@ Supporting objects:
 
 The gateway itself (`agentgateway` in `ai-system`, listeners `llm`/`mcp`/`a2a`,
 Gateway-wide Strict JWT policy requiring `aud: agentgateway`) is already
-running. The following objects from [`examples/agentgateway/`](../../examples/agentgateway/)
+running. The following objects from `examples/agentgateway/`
 are **not applied yet** (verified live while writing this guide) and must land
 before the harness can talk to any agent. Follow that folder's README for the
 full apply order; the Checkpoint-1-relevant subset is:
@@ -217,7 +220,7 @@ curl -sN -H "Authorization: Bearer $TOKEN" -H 'A2A-Version: 1.0' \
 
 ## 4. The reference manifests
 
-Copy [`examples/deploy/`](../../examples/deploy/) into home-ops as
+Copy `examples/deploy/` into home-ops as
 `apps/ai/harness/` and add `- ./harness` to `apps/ai/kustomization.yaml`:
 
 ```
@@ -334,7 +337,7 @@ hides the generic chat agent), `harness.mirceanton.com/display-name`,
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `HARNESS_BRANDING_DIR` | no | `/config/branding` | Folder with `branding.yaml`, `custom.css`, `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`. Re-read with a 5 s cache (icons 60 s) — hot-swap by editing the ConfigMap. Format: [`examples/branding/`](../../examples/branding/). |
+| `HARNESS_BRANDING_DIR` | no | `/config/branding` | Folder with `branding.yaml`, `custom.css`, `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`. Re-read with a 5 s cache (icons 60 s) — hot-swap by editing the ConfigMap. Format: `examples/branding/`. |
 
 ### Telemetry (`internal/telemetry`, api + worker)
 

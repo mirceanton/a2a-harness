@@ -372,7 +372,7 @@ helm install harness oci://ghcr.io/bjw-s-labs/helm/app-template --version 5.4.0 
   --namespace harness -f values.yaml
 ```
 
-With Flux, the same `values:` go into a `HelmRelease` that points at an `OCIRepository` for the chart. The deployment this was written against does exactly that: [`examples/deploy/`](../examples/deploy/) holds its manifests (HelmRelease, ExternalSecret, NetworkPolicy, Keycloak objects, CNPG patch), and [`docs/deploy/`](deploy/) the checkpoint-by-checkpoint notes it grew out of. They are one example, not a requirement.
+With Flux, the same `values:` go into a `HelmRelease` that points at an `OCIRepository` for the chart. The deployment this was written against does exactly that; [`docs/deploy/`](deploy/) holds the checkpoint-by-checkpoint notes it grew out of. One example, not a requirement.
 
 ### 4.1 `values.yaml`
 
@@ -702,7 +702,7 @@ CNPG then creates the Secret `harness-postgres-app` with key `uri` (the DSN) tha
 
 The harness uses Keycloak for four things: the user's login (OIDC), the user's roles (what they may call), token exchange by agents (so every hop carries the user's identity) and service-account tokens for agents that act as themselves.
 
-The steps are given as console actions with the Keycloak setting names. The example deployment declares the same objects with the hostzero Keycloak operator; ready-made manifests are in [`examples/agentgateway/keycloak/`](../examples/agentgateway/keycloak/) and [`examples/agentgateway/generic-agent/keycloak.yaml`](../examples/agentgateway/generic-agent/keycloak.yaml). Any other way of creating the same objects (Terraform, `kcadm`, realm import) is equivalent.
+The steps are given as console actions with the Keycloak setting names. The example deployment declares the same objects with the hostzero Keycloak operator. Any other way of creating the same objects (Terraform, `kcadm`, realm import) is equivalent.
 
 ### 5.1 Realm settings
 
@@ -723,8 +723,8 @@ Use an existing realm or create one; users, groups and every object below live i
 | Client | Type | Settings |
 | --- | --- | --- |
 | `harness` | Confidential, standard flow only | Valid redirect URI `https://harness.example.com/api/auth/callback`; valid post-logout redirect URI `https://harness.example.com/`; web origin `https://harness.example.com`; direct access grants **off**; service accounts off. Default scopes: `basic`, `profile`, `email`, `roles`, `web-origins`, `acr`, `agentgateway-audience`. Its secret is `HARNESS_OIDC_CLIENT_SECRET`. |
-| `harness` audience mappers | on the `harness` client | One *Audience* mapper per agent client that exchanges the user's token (today: `harness-generic-agent`), *Included Client Audience* = that client id. An agent can only exchange a token whose `aud` contains its own client id; otherwise model chats fail with `token_exchange_failed: Client is not within the token audience`. Users sign in again afterwards. [Example](../examples/agentgateway/keycloak/login-client-audience.yaml). |
-| `harness-generic-agent` | Confidential, service account on, standard flow off, direct grants off | Attribute `standard.token.exchange.enabled=true`; default scopes `basic`, `profile`, `roles`, `agentgateway-audience`; **Access Token Lifespan at least 20 minutes** (a turn may last 8 minutes and the agent reuses an exchanged token only with 10 minutes left); the mapper below. [Example](../examples/agentgateway/generic-agent/keycloak.yaml). |
+| `harness` audience mappers | on the `harness` client | One *Audience* mapper per agent client that exchanges the user's token (today: `harness-generic-agent`), *Included Client Audience* = that client id. An agent can only exchange a token whose `aud` contains its own client id; otherwise model chats fail with `token_exchange_failed: Client is not within the token audience`. Users sign in again afterwards. |
+| `harness-generic-agent` | Confidential, service account on, standard flow off, direct grants off | Attribute `standard.token.exchange.enabled=true`; default scopes `basic`, `profile`, `roles`, `agentgateway-audience`; **Access Token Lifespan at least 20 minutes** (a turn may last 8 minutes and the agent reuses an exchanged token only with 10 minutes left); the mapper below. |
 | `kagent-<name>` (one per Kagent agent) | Confidential, service account on, standard flow off, direct grants off | Default scopes `roles` and `agentgateway-audience` (add `basic`); **Access Token Lifespan 86400** (24 h); the agent's own role mappings (5.5). |
 | `kagent-<team>-team` (one per team) | as above | A team shares **one** MCP identity; see [7.5](#75-teams-and-the-one-credential-per-origin-constraint). |
 | `agentgateway-cli` (optional) | Public, device flow | For `curl` testing only. Enable *OAuth 2.0 Device Authorization Grant*, with `basic` and `roles` as default scopes and `agentgateway-audience` as an optional scope. |
@@ -741,7 +741,7 @@ The gateway authorizes on role names, matched exactly (there are no wildcards). 
 | `model.<alias>` | client role on `agentgateway` | May use that model; `<alias>` is the `AgentgatewayModel` name. |
 | `mcp.<target>` | realm | All tools of an MCP server (`<target>` is the target name in the gateway backend). |
 | `tool.<target>.<tool>` | realm | One tool. |
-| `audio.transcribe`, `audio.speak` | realm | Optional speech-to-text / text-to-speech authorization, enforced only if you apply the optional policy in [`examples/agentgateway/speech/`](../examples/agentgateway/speech/). The homelab's `audio` listener currently accepts any valid user token ([section 13](#13-voice)). |
+| `audio.transcribe`, `audio.speak` | realm | Optional speech-to-text / text-to-speech authorization, enforced only if you apply an optional per-path authorization policy. The homelab's `audio` listener currently accepts any valid user token ([section 13](#13-voice)). |
 | `harness-admin` | realm (`HARNESS_ADMIN_ROLE`) | Administrator: cancel any run or approval, edit and delete app-managed agents. Admins never approve for someone else. Assign it to individuals; mapping it to the whole user group makes everyone an admin. |
 | `access` | client role on `harness` (optional) | A browser flow that denies login without it keeps strangers out of the app entirely. |
 
@@ -759,7 +759,7 @@ A Kagent agent that acts as itself (model call with its own key, MCP calls with 
 
 ## 6. AgentGateway
 
-AgentGateway (v1.8.1, `agentgateway.dev/v1alpha1`) is the single control point: JWT validation, authorization by role, user-credential injection for MCP, per-user token budgets and traces. The reference manifests, validated against a test cluster, are in [`examples/agentgateway/`](../examples/agentgateway/) (its [README](../examples/agentgateway/README.md) has the file map, the apply order and `curl` recipes to try each route type). This section is what you need to know to adapt them.
+AgentGateway (v1.8.1, `agentgateway.dev/v1alpha1`) is the single control point: JWT validation, authorization by role, user-credential injection for MCP, per-user token budgets and traces. This section is what you need to know to write the manifests.
 
 ### 6.1 The Gateway and its three listeners
 
@@ -849,7 +849,7 @@ spec:
 
 ### 6.3 A2A routes to Kagent
 
-One backend, one route and three policies serve every agent and team, so a new agent needs no gateway change. Files: [`a2a/`](../examples/agentgateway/a2a/).
+One backend, one route and three policies serve every agent and team, so a new agent needs no gateway change.
 
 | Object | What it does |
 | --- | --- |
@@ -859,11 +859,11 @@ One backend, one route and three policies serve every agent and team, so a new a
 | route policy | `traffic.timeouts`: `request: 30m`, `responseIdle: 10m`. `responseIdle` is what cuts a stalled stream. Keep it above your longest silent tool call. |
 | authz policy | CEL: the user needs realm role `agent.<ns>.<name>` for `/agents/<ns>/<name>/…`, including the card. |
 
-**NetworkPolicy.** The gateway data-plane pods must be allowed to reach `kagent-controller:8083`. Kagent's own ingress policy usually does not admit them; without an additive policy every A2A call returns `503 connection timed out` ([`networkpolicy/`](../examples/agentgateway/networkpolicy/)).
+**NetworkPolicy.** The gateway data-plane pods must be allowed to reach `kagent-controller:8083`. Kagent's own ingress policy usually does not admit them; without an additive policy every A2A call returns `503 connection timed out`.
 
 ### 6.4 Models
 
-Each model is an `AgentgatewayModel` **in the Gateway's namespace**, with the provider key held in a Secret that never reaches clients, and a per-model authorization on the user's `model.<alias>` client role ([`models/example-model.yaml`](../examples/agentgateway/models/example-model.yaml)). Create the Secret `example-token` with key `EXAMPLE_API_KEY` in `gateway-ns` and replace `baseURL` with your provider's OpenAI-compatible endpoint:
+Each model is an `AgentgatewayModel` **in the Gateway's namespace**, with the provider key held in a Secret that never reaches clients, and a per-model authorization on the user's `model.<alias>` client role. Create the Secret `example-token` with key `EXAMPLE_API_KEY` in `gateway-ns` and replace `baseURL` with your provider's OpenAI-compatible endpoint:
 
 ```yaml
 apiVersion: agentgateway.dev/v1alpha1
@@ -897,7 +897,7 @@ Who the server acts as is chosen **per server, in Git**, by what that server's p
 - **Token passthrough** (`backend.auth.passthrough: {}`) puts the validated caller token back on the call. A2A needs it (6.3). An MCP server that reads the token itself (a fixture that echoes claims, a server that verifies the caller) needs it too. Agent-mode servers (static key) and user-mode servers (credential hook) do not.
 - **`backend.auth.secretRef`** adds a static credential to every call.
 - **`backend.extAuth.http`** asks the harness credential hook for the calling user's own token first.
-- **On-behalf-of rule** ([`auth/on-behalf-of.yaml`](../examples/agentgateway/auth/on-behalf-of.yaml)): a route-level `traffic.authorization` such as `has(jwt.act) && jwt.azp == jwt.act.sub && jwt.azp in ["harness-generic-agent", …]` makes a server callable only by listed agents acting for a user, never by a user token directly.
+- **On-behalf-of rule**: a route-level `traffic.authorization` such as `has(jwt.act) && jwt.azp == jwt.act.sub && jwt.azp in ["harness-generic-agent", …]` makes a server callable only by listed agents acting for a user, never by a user token directly.
 
 Token passthrough from agents works because the exchanged token (generic agent) or the caller's token (Kagent `tokenPassthrough` agents) is what reaches the gateway; the gateway authorizes on the **user's** roles.
 
@@ -1070,7 +1070,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://audio-gw.example.com/v1/models 
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://audio-gw.example.com/v1/models   # 200
 ```
 
-Authorization beyond "any valid user token" is optional, and in the homelab today it is not applied: the Gateway-wide JWT policy is the only gate on the `audio` listener, so **any signed-in user can use speech**. [`examples/agentgateway/speech/`](../examples/agentgateway/speech/) shows a stricter variant (on the `a2a` listener) that requires the realm roles `audio.transcribe` and `audio.speak` per path; it is not applied to the audio routes. If voice should be limited to specific users, apply such a policy to the audio listener or backend in home-ops and grant those roles through groups — a possible follow-up, not a requirement. The harness adds no role check of its own: it forwards the user's token and surfaces the gateway's answer (a 403 becomes `NOT_ALLOWED` in the UI). Keep the request timeout at the gateway long enough for inference (the harness waits up to five minutes). Passthrough audio routes do not emit LLM token counts, so speech does not use chat token budgets and does not appear in the Usage tab. When the gateway answers 429, the harness tells a budget denial from upstream throttling with the same classification as chat.
+Authorization beyond "any valid user token" is optional, and in the homelab today it is not applied: the Gateway-wide JWT policy is the only gate on the `audio` listener, so **any signed-in user can use speech**. A stricter variant (on the `a2a` listener) requires the realm roles `audio.transcribe` and `audio.speak` per path; it is not applied to the audio routes. If voice should be limited to specific users, apply such a policy to the audio listener or backend in home-ops and grant those roles through groups — a possible follow-up, not a requirement. The harness adds no role check of its own: it forwards the user's token and surfaces the gateway's answer (a 403 becomes `NOT_ALLOWED` in the UI). Keep the request timeout at the gateway long enough for inference (the harness waits up to five minutes). Passthrough audio routes do not emit LLM token counts, so speech does not use chat token budgets and does not appear in the Usage tab. When the gateway answers 429, the harness tells a budget denial from upstream throttling with the same classification as chat.
 
 
 ---
@@ -1162,16 +1162,16 @@ Agent definitions change **only** through Git. The harness never writes to the c
 
 ## 8. The generic chat agent
 
-Model chats run on one Kagent BYO agent (Google ADK, Python) that builds the model client and MCP toolsets for each message and calls the gateway **as the signed-in user**. Its contract with the backend, error codes and attachment handling are in [`agents/generic/README.md`](../agents/generic/README.md). Manifests: [`examples/agentgateway/generic-agent/`](../examples/agentgateway/generic-agent/) (copy it into your agents namespace and adapt).
+Model chats run on one Kagent BYO agent (Google ADK, Python) that builds the model client and MCP toolsets for each message and calls the gateway **as the signed-in user**. Its contract with the backend, error codes and attachment handling are in [`agents/generic/README.md`](../agents/generic/README.md).
 
 **How it holds identity.** For each turn the agent takes the user's bearer token from the A2A request, checks it carries no `act` claim, and exchanges it at Keycloak (RFC 8693) as its own confidential client `harness-generic-agent` with `audience=agentgateway`. The exchanged token (`sub` = user, `azp` = agent, `act.sub` = agent) is sent on every model and MCP call of the turn, so the gateway authorizes the user's roles and budgets count against the user. The client secret is **not** in the pod: a Kagent `Harness` accepts only literal env values, so the agent sends `Authorization: Basic kagent-credential-injected` to the token endpoint and the sandbox's **egress gateway** replaces the placeholder with the real credential from a Secret.
 
 **What to create** (all in the agents namespace unless noted):
 
 1. **Keycloak** ([5.3](#53-clients)): client `harness-generic-agent` with exchange enabled, the `act` mapper, a generated secret; the audience mapper on the `harness` login client; realm role `agent.<ns>.generic-agent` mapped to the groups that may use model chats. Apply this first and wait until the client is ready.
-2. **Secret** `harness-generic-agent-oidc` with `client-id`, `client-secret` from Keycloak and `basic` (= `printf '%s:%s' harness-generic-agent "$CLIENT_SECRET" | openssl base64 -A`). With a manually created Keycloak client and Secret, skip `keycloak.yaml` in the reference kustomization; it is for the hostzero and External Secrets operators.
-3. **`EgressPolicy` and credential-provider RBAC** for the sandbox ([`egress-policy.yaml`](../examples/agentgateway/generic-agent/egress-policy.yaml)): allow the Keycloak origin (injecting the `basic` credential on token requests), the `llm-gw` and `mcp-gw` origins, **and your S3 origin with no credential** if using attachments. Update the RoleBinding subject to the Substrate credential provider's service account and namespace, so it can read the Secret. Without the S3 origin, fetching presigned attachments fails.
-4. **Worker `ServiceAccount`, `WorkerPool`, `Harness` and `Agent`** from [`kagent.yaml`](../examples/agentgateway/generic-agent/kagent.yaml). The WorkerPool and Harness in the reference are named `harness-generic-agent`; the Agent is `generic-agent` and its `harnessRef` points to the Harness. Replace the image digest (find it with `docker buildx imagetools inspect ghcr.io/mirceanton/a2a-harness/generic-agent:<tag>`; use the top-level digest), worker image and sandbox class as needed, and set `snapshotPolicy.location` to the snapshot storage configured for your Substrate install. Set the env of [3.14](#314-the-generic-agents-variables), for example `GENERIC_AGENT_ALLOWED_MODELS=example-model` for the first model. `GENERIC_AGENT_MCP_BASE_URL` is still required with no MCP servers. Keep the hide-from-catalog label and annotation. Check `kubectl get agent generic-agent -n ai-agents -o yaml` for `Ready=True` and `EgressPoliciesApplied=True`.
+2. **Secret** `harness-generic-agent-oidc` with `client-id`, `client-secret` from Keycloak and `basic` (= `printf '%s:%s' harness-generic-agent "$CLIENT_SECRET" | openssl base64 -A`). A manifest-driven setup (hostzero Keycloak operator + External Secrets) can create the client and Secret instead.
+3. **`EgressPolicy` and credential-provider RBAC** for the sandbox: allow the Keycloak origin (injecting the `basic` credential on token requests), the `llm-gw` and `mcp-gw` origins, **and your S3 origin with no credential** if using attachments. Update the RoleBinding subject to the Substrate credential provider's service account and namespace, so it can read the Secret. Without the S3 origin, fetching presigned attachments fails.
+4. **Worker `ServiceAccount`, `WorkerPool`, `Harness` and `Agent`**. Name the WorkerPool and Harness `harness-generic-agent`; the Agent is `generic-agent` and its `harnessRef` points to the Harness. Replace the image digest (find it with `docker buildx imagetools inspect ghcr.io/mirceanton/a2a-harness/generic-agent:<tag>`; use the top-level digest), worker image and sandbox class as needed, and set `snapshotPolicy.location` to the snapshot storage configured for your Substrate install. Set the env of [3.14](#314-the-generic-agents-variables), for example `GENERIC_AGENT_ALLOWED_MODELS=example-model` for the first model. `GENERIC_AGENT_MCP_BASE_URL` is still required with no MCP servers. Keep the hide-from-catalog label and annotation. Check `kubectl get agent generic-agent -n ai-agents -o yaml` for `Ready=True` and `EgressPoliciesApplied=True`.
 5. **Roles for what the agent calls.** The exchanged token carries the user's roles, so the gateway's normal checks apply: `model.<alias>` for each model in `HARNESS_GENERIC_MODELS`, `mcp.<server>` / `tool.<server>.<tool>` for each MCP server. Map them to the right groups.
 6. **Gateway policy.** The generic agent needs no additional A2A route; the existing route handles `agent.<ns>.generic-agent` when the harness calls it. Do **not** require `azp == "harness"` on model or MCP routes: calls from the generic agent have `azp` = `act.sub` = `harness-generic-agent`. If you enable the optional on-behalf-of policy for a server the generic agent calls, include `harness-generic-agent`.
 7. **The same allowlists in the backend and the agent** (3.5).
@@ -1196,7 +1196,7 @@ All three also authorize on the user's roles: `mcp.<target>` (all tools) or `too
 
 1. Deploy the MCP server (anything that speaks streamable HTTP MCP).
 2. Store its credential in a Secret in the gateway namespace (`example-agent-mcp-secret`, key `api_key`).
-3. Apply an `AgentgatewayBackend` (`mcp.targets[].name` is the `<target>` of the role names, `prefixMode: Always`), an `HTTPRoute` on the `mcp` listener (`/mcp/<target>`) and a policy with `backend.auth.secretRef` plus `backend.mcp.authorization` matching `mcp.<target>` or `tool.<target>.<tool>`. Template: [`mcp/agent-credential.yaml`](../examples/agentgateway/mcp/agent-credential.yaml).
+3. Apply an `AgentgatewayBackend` (`mcp.targets[].name` is the `<target>` of the role names, `prefixMode: Always`), an `HTTPRoute` on the `mcp` listener (`/mcp/<target>`) and a policy with `backend.auth.secretRef` plus `backend.mcp.authorization` matching `mcp.<target>` or `tool.<target>.<tool>`.
 4. Create the Keycloak roles and map them to the groups that may use it.
 5. Offer it to model chats: add `{"id":"<target>","name":"…","credentialMode":"agent"}` to `HARNESS_GENERIC_MCP_SERVERS` and the target to `GENERIC_AGENT_ALLOWED_MCP_SERVERS`.
 6. Offer it to a Kagent agent: a `RemoteMCPServer` for `https://mcp-gw.example.com/mcp/<target>`. Mind the same-origin rule in [7.5](#75-teams-and-the-one-credential-per-origin-constraint).
@@ -1212,12 +1212,12 @@ Each user connects their own account on **Profile → Connected apps**. The harn
 **One-time setup**
 
 1. `HARNESS_CREDENTIALS_KEY` (api and worker) and `HARNESS_EXTAUTH_SECRET` (api): [3.8](#38-credential-store-and-connected-apps), secrets in [4.2](#42-secrets-to-create-first).
-2. The hook's Service `harness-credentials` (port 8082, selecting the **api** pods only) and a NetworkPolicy admitting only the gateway pods ([values](#41-valuesyaml) and [`mcp/credential-service.yaml`](../examples/agentgateway/mcp/credential-service.yaml)).
-3. A `ReferenceGrant` in the harness namespace letting each namespace that holds a user-mode policy reference that Service ([`mcp/referencegrant-credentials.yaml`](../examples/agentgateway/mcp/referencegrant-credentials.yaml)). Add a `from` entry for every such namespace.
+2. The hook's Service `harness-credentials` (port 8082, selecting the **api** pods only) and a NetworkPolicy admitting only the gateway pods ([values](#41-valuesyaml)).
+3. A `ReferenceGrant` in the harness namespace letting each namespace that holds a user-mode policy reference that Service. Add a `from` entry for every such namespace.
 4. The connected-apps catalog (9.4).
 5. For each OAuth app, its client id and secret as `HARNESS_CONNECTED_APP_<ID>_CLIENT_ID` / `…_CLIENT_SECRET`, and the redirect URI `https://harness.example.com/api/connected-apps/oauth/callback` registered at the provider.
 
-**Per server** ([`mcp/user-credential.yaml`](../examples/agentgateway/mcp/user-credential.yaml))
+**Per server**
 
 1. The backend, route and policy as in agent mode, but with `backend.extAuth` instead of `secretRef`:
    - `backendRef` the `harness-credentials` Service on 8082, `failureMode: FailClosed` (**never** `FailOpen`: the call would reach the server with no user credential);
@@ -1270,7 +1270,7 @@ apps:
     test: { url: https://api.github.com/user, accountField: login, scopesHeader: X-OAuth-Scopes }
 ```
 
-- **OAuth** (GitHub): create a GitHub App (or OAuth App), register `https://harness.example.com/api/connected-apps/oauth/callback`, enable *Expire user authorization tokens* (an access token then lasts 8 h with a rotating refresh token valid 6 months; the store refreshes a minute before expiry and marks the app Expired if the provider refuses). Do not switch an **existing** GitHub MCP route to user mode: that changes who the server acts as for every caller. Add a second route (`/mcp/github-user`, target `github-user`, role `mcp.github-user`) on the same server instead ([`mcp/user-credential-github.yaml`](../examples/agentgateway/mcp/user-credential-github.yaml)).
+- **OAuth** (GitHub): create a GitHub App (or OAuth App), register `https://harness.example.com/api/connected-apps/oauth/callback`, enable *Expire user authorization tokens* (an access token then lasts 8 h with a rotating refresh token valid 6 months; the store refreshes a minute before expiry and marks the app Expired if the provider refuses). Do not switch an **existing** GitHub MCP route to user mode: that changes who the server acts as for every caller. Add a second route (`/mcp/github-user`, target `github-user`, role `mcp.github-user`) on the same server instead.
 - **Paste a token** (Firefly III personal access token, Navidrome player API key): the app's `test.url` must answer 2xx to a valid token and 401 to a bad one. An MCP server that only runs with one fixed account (Navidrome's own MCP server does) cannot be used per user; put a small adapter in front that takes the user's key from the `Authorization` header and forwards it to the app (the Navidrome example in the reference deployment does).
 - Tokens are write-only: you can replace a token but never read it back; no API response, log, trace attribute or job argument contains one. Removing a connection deletes the credential.
 - Startup logs a warning for each mismatch between the catalog and the gateway's credential modes (a catalog server that does not exist or is not in user mode; a user-mode server no app serves).
@@ -1363,7 +1363,7 @@ data:
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0e1116"/></svg>
 ```
 
-Binary icons do not fit a text ConfigMap's `data`; put them under `binaryData` (base64) or mount a volume that holds them. `features` entries other than `attachments` (set by the backend from the S3 configuration, ignoring your value) are exposed but not read by the current UI. Format and endpoint listing: [`examples/branding/README.md`](../examples/branding/README.md). The manifest, icons and `/api/config` are public (no session) so a signed-out visitor and the installed PWA can render.
+Binary icons do not fit a text ConfigMap's `data`; put them under `binaryData` (base64) or mount a volume that holds them. `features` entries other than `attachments` (set by the backend from the S3 configuration, ignoring your value) are exposed but not read by the current UI. The manifest, icons and `/api/config` are public (no session) so a signed-out visitor and the installed PWA can render.
 
 ---
 
@@ -1554,7 +1554,6 @@ Run these in order after the first deploy. Replace the host.
      https://a2a-gw.example.com/agents/ai-agents/generic-agent/.well-known/agent-card.json | jq .name
    ```
    Expect 200 (`503`: check the A2A NetworkPolicy; `401`: the audience scope; `403`: the agent role).
-   More recipes (streaming turn, model, MCP, speech) are in the [AgentGateway README](../examples/agentgateway/README.md#try-each-route-type).
 5. **Model chat.** Needs [section 8](#8-the-generic-chat-agent). Pick a model, send "hello": the reply streams. A `token_exchange_failed` error with "not within the token audience" means the audience mapper is missing.
 6. **Agent chat** (if you deployed a catalog agent). Pick the agent, send "hello", close the tab mid-run and reopen to check that the run completed.
 7. **Approval** (if the agent has an approval-gated tool). Ask it to call that tool: the approval card appears and only the chat's owner can answer.

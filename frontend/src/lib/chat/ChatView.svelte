@@ -396,7 +396,7 @@
     | { kind: "user"; item: Extract<Item, { kind: "user" }> }
     | { kind: "agent"; id: string; name: string; items: Item[] };
 
-  /** Consecutive non-user items form one agent turn, as in the mockups. */
+  /** Consecutive non-user items form one agent turn. */
   const turns = $derived.by(() => {
     const out: Turn[] = [];
     for (const item of store.items) {
@@ -479,6 +479,7 @@
             {#if subtitle}<div class="sub">{subtitle}</div>{/if}
           </div>
         </div>
+        {#if chat.archived}<span class="tag">Archived</span>{/if}
         {#if meta}<span class="meta">{meta}</span>{/if}
         <ShareDialog {chatId} />
       </div>
@@ -640,18 +641,25 @@
             Waiting for your approval before this chat continues.
           </p>
         {/if}
-        <Composer
-          mode="chat"
-          target={chat.target}
-          locked={chat.targetLocked}
-          disabled={blocked}
-          {attachmentsAvailable}
-          {voiceCaps}
-          voiceChatId={chatId}
-          onvoiceturn={sendVoice}
-          onvoiceactive={onVoiceActive}
-          onsubmit={send}
-        />
+        {#if chat.archived}
+          <p class="archived-note" role="status">
+            This chat is archived.
+            <a href="/chats">Restore it from All chats</a> to continue.
+          </p>
+        {:else}
+          <Composer
+            mode="chat"
+            target={chat.target}
+            locked={chat.targetLocked}
+            disabled={blocked}
+            {attachmentsAvailable}
+            {voiceCaps}
+            voiceChatId={chatId}
+            onvoiceturn={sendVoice}
+            onvoiceactive={onVoiceActive}
+            onsubmit={send}
+          />
+        {/if}
       </div>
     </div>
   {:else}
@@ -862,6 +870,16 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--color-warning);
+  }
+  .archived-note {
+    margin: 0;
+    padding: 16px 0 20px;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .archived-note a {
+    color: var(--color-accent);
   }
   .load-error,
   .loading {

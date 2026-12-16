@@ -1,70 +1,92 @@
 /*
- * Design tokens, extracted from mockups/source/*.dc.html.
- * Every component uses these variables only; a deployment overrides them in
- * /branding/custom.css, which is loaded after the app's CSS (see lib/config.ts).
- * The mockups define the dark theme only (the Light option in Profile > Settings
- * has no mockup), so [data-theme="light"] is not shipped yet.
+ * Design tokens (warm "Claude Desktop" palette). Every component uses these variables only; a deployment overrides
+ * them in /branding/custom.css, which is loaded after the app's CSS (see
+ * lib/config.ts).
+ *
+ * Appearance settings (Profile > Settings) are applied as data attributes on
+ * <html> by lib/theme/appearance.ts:
+ *   data-theme   = dark | light        (system resolves to one of them)
+ *   data-accent  = copper | teal | blue | amber | pink | violet
+ *   data-density = comfortable | compact
+ *   data-font    = system | humanist | serif | mono
+ * The UI scale is applied as a root zoom (inline style), not a data attribute.
+ * The default (no attributes) is the warm dark theme with the copper accent.
  */
 :root {
   color-scheme: dark;
 
   /* Surfaces */
-  --color-bg: #0e1116; /* app background */
-  --color-surface: #12151b; /* sidebar, table heads, raised panels */
-  --color-surface-raised: #171c25; /* modals, popovers */
-  --color-surface-input: #141820; /* composer, inputs */
-  --color-surface-hover: #1a1f28; /* nav hover */
-  --color-surface-active: #1c222c; /* selected nav, icon chips */
-  --color-surface-strong: #1f2530;
-  --color-overlay: rgba(5, 7, 10, 0.72); /* modal / drawer scrim */
+  --color-bg: #141311; /* app background (canvas) */
+  --color-surface: #1b1917; /* sidebar, table heads (rail) */
+  --color-surface-raised: #25221e; /* modals, popovers */
+  --color-surface-input: #1d1b18; /* composer, inputs, cards (panel) */
+  --color-surface-hover: #2a2723; /* nav hover */
+  --color-surface-active: #302c27; /* selected nav, icon chips */
+  --color-surface-strong: #3a352f;
+  --color-overlay: rgba(12, 10, 8, 0.72); /* modal / drawer scrim */
 
   /* Borders */
-  --color-border: #242a35;
-  --color-border-strong: #2a3140; /* inputs, pickers */
-  --color-border-hover: #3a4150;
+  --color-border: #34302b;
+  --color-border-strong: #474039; /* inputs, pickers */
+  --color-border-hover: #575049;
 
   /* Text */
-  --color-text: #e7e9ee;
-  --color-text-secondary: #c9ced7;
-  --color-text-nav: #aeb6c4;
-  --color-text-muted: #9aa3b2;
-  --color-text-subtle: #8a93a3;
+  --color-text: #f0e9df;
+  --color-text-secondary: #d9d0c4;
+  --color-text-nav: #b0a599;
+  --color-text-muted: #b0a599;
+  --color-text-subtle: #968b80;
 
-  /* Accent (teal) */
-  --color-accent: #5eead4;
-  --color-accent-hover: #99f6e4;
-  --color-accent-ring: #2dd4bf;
-  --color-accent-strong: #2db3a3;
-  --color-on-accent: #0b0d11;
-  --color-accent-soft: #134e4a;
+  /* Accent (copper by default). Hover/strong/soft derive from --color-accent
+     so accent variants only need to set that one variable. */
+  --color-accent: #e0a687;
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 72%, #fff);
+  --color-accent-ring: var(--color-accent);
+  --color-accent-strong: color-mix(in srgb, var(--color-accent) 82%, #000);
+  --color-on-accent: #291a13;
+  --color-accent-soft: color-mix(
+    in srgb,
+    var(--color-accent) 16%,
+    var(--color-surface)
+  );
 
   /* Attention (approvals, badges) */
-  --color-warning: #fbbf24;
-  --color-on-warning: #1a1305;
-  --color-warning-surface: #1f1a0c;
-  --color-warning-border: #5c4710;
+  --color-warning: #d7b780;
+  --color-on-warning: #241a08;
+  --color-warning-surface: color-mix(
+    in srgb,
+    var(--color-warning) 12%,
+    var(--color-surface)
+  );
+  --color-warning-border: color-mix(
+    in srgb,
+    var(--color-warning) 38%,
+    var(--color-bg)
+  );
 
   /* Status */
-  --color-success: #4ade80;
-  --color-danger: #f87171;
-  --color-info: #93c5fd;
+  --color-success: #9dc5a8;
+  --color-danger: #f0a298;
+  --color-info: #c9b8e4;
 
   /* Agent avatar palettes (background / foreground) */
-  --avatar-teal-bg: #134e4a;
-  --avatar-teal-fg: #5eead4;
-  --avatar-orange-bg: #5a2e0e;
-  --avatar-orange-fg: #fdba74;
-  --avatar-green-bg: #14532d;
-  --avatar-green-fg: #86efac;
-  --avatar-purple-bg: #3b2a66;
-  --avatar-purple-fg: #c4b5fd;
-  --avatar-blue-bg: #1e3a5f;
-  --avatar-blue-fg: #93c5fd;
+  --avatar-teal-bg: #24352b;
+  --avatar-teal-fg: #9dc5a8;
+  --avatar-orange-bg: #46281d;
+  --avatar-orange-fg: #e2a38d;
+  --avatar-green-bg: #2c3a22;
+  --avatar-green-fg: #b5cf9a;
+  --avatar-purple-bg: #332a44;
+  --avatar-purple-fg: #c9b8e4;
+  --avatar-blue-bg: #243344;
+  --avatar-blue-fg: #a3c9f2;
 
   /* Typography */
   --font-sans:
     Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     sans-serif;
+  --font-serif:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --font-mono:
     "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --text-xs: 12px;
@@ -72,7 +94,7 @@
   --text-base: 14px;
   --text-md: 15px;
   --text-lg: 16px;
-  --text-title: 26px;
+  --text-title: 30px;
 
   /* Radii */
   --radius-xs: 6px;
@@ -90,6 +112,12 @@
   --space-5: 20px;
   --space-6: 24px;
 
+  /* Density (comfortable defaults; compact overrides below) */
+  --row: 54px; /* table/list rows */
+  --nav-row: 37px; /* sidebar nav rows */
+  --recent-row: 32px; /* sidebar recent chats */
+  --unit: 16px; /* card/metric padding unit */
+
   /* Elevation */
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -97,7 +125,112 @@
     0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent-ring);
 
   /* Layout */
-  --sidebar-width: 260px;
+  --sidebar-width: 248px;
   --tap-target: 44px; /* minimum tap target on touch layouts */
   --breakpoint-sidebar: 1024px; /* sidebar docked at and above this width */
+}
+
+/* ---- Accent variants (dark) ---- */
+:root[data-accent="teal"] {
+  --color-accent: #91d4bf;
+}
+:root[data-accent="blue"] {
+  --color-accent: #a3c9f2;
+}
+:root[data-accent="amber"] {
+  --color-accent: #e9be73;
+}
+:root[data-accent="pink"] {
+  --color-accent: #edaecc;
+}
+:root[data-accent="violet"] {
+  --color-accent: #c9b6f1;
+}
+
+/* ---- Light theme ---- */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f8f5ef;
+  --color-surface: #f0ebe3;
+  --color-surface-raised: #fffdf9;
+  --color-surface-input: #fbf8f3;
+  --color-surface-hover: #eee8df;
+  --color-surface-active: #e9e1d6;
+  --color-surface-strong: #e0d6c8;
+  --color-overlay: rgba(73, 55, 38, 0.35);
+
+  --color-border: #ded5c9;
+  --color-border-strong: #bcae9f;
+  --color-border-hover: #a8988a;
+
+  --color-text: #26211c;
+  --color-text-secondary: #4a4239;
+  --color-text-nav: #655b51;
+  --color-text-muted: #655b51;
+  --color-text-subtle: #6f6358;
+
+  --color-accent: #914c32;
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 80%, #000);
+  --color-on-accent: #fff;
+
+  --color-warning: #78571d;
+  --color-on-warning: #fff;
+
+  --color-success: #39684c;
+  --color-danger: #a1382e;
+  --color-info: #6b498c;
+
+  --avatar-teal-bg: #dde9e0;
+  --avatar-teal-fg: #2f5c40;
+  --avatar-orange-bg: #f3ddd2;
+  --avatar-orange-fg: #9a4f3d;
+  --avatar-green-bg: #e2ead4;
+  --avatar-green-fg: #4c6228;
+  --avatar-purple-bg: #e6dff2;
+  --avatar-purple-fg: #6b498c;
+  --avatar-blue-bg: #dde6f2;
+  --avatar-blue-fg: #325f97;
+
+  --shadow-popover: 0 16px 40px rgba(73, 55, 38, 0.18);
+  --shadow-modal: 0 24px 64px rgba(73, 55, 38, 0.24);
+}
+:root[data-theme="light"][data-accent="teal"] {
+  --color-accent: #276654;
+}
+:root[data-theme="light"][data-accent="blue"] {
+  --color-accent: #325f97;
+}
+:root[data-theme="light"][data-accent="amber"] {
+  --color-accent: #805309;
+}
+:root[data-theme="light"][data-accent="pink"] {
+  --color-accent: #943d68;
+}
+:root[data-theme="light"][data-accent="violet"] {
+  --color-accent: #6c4a9e;
+}
+
+/* ---- Compact density ---- */
+:root[data-density="compact"] {
+  --row: 42px;
+  --nav-row: 31px;
+  --recent-row: 26px;
+  --unit: 11px;
+}
+
+/* ---- Interface font variants (local stacks; system is the default) ---- */
+:root[data-font="humanist"] {
+  --font-sans:
+    Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", source-sans-pro,
+    sans-serif;
+}
+:root[data-font="serif"] {
+  --font-sans:
+    ui-serif, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia,
+    serif;
+}
+:root[data-font="mono"] {
+  --font-sans:
+    ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
 }

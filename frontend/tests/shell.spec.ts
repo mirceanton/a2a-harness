@@ -39,7 +39,7 @@ for (const vp of VIEWPORTS) {
             page.getByRole("button", { name: "Open menu" }),
           ).toBeHidden();
           await expect(nav.getByRole("link", { name: "Inbox" })).toContainText(
-            "2",
+            "3",
           );
         } else {
           await expect(nav).toBeHidden();

@@ -1,5 +1,5 @@
 <!--
-  Profile Access tab — Agents and teams sub-tab (mockups/screenshots/ProfileAccessAgents.png).
+  Profile Access tab — Agents and teams sub-tab.
   Data from ProfileService.ListAccess filtered to ACCESS_KIND_AGENT.
 -->
 <script lang="ts">

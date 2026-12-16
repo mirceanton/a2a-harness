@@ -19,9 +19,9 @@ import (
 )
 
 // loadTestdata reads every YAML document under the given testdata roots and
-// keeps the four kinds the ClusterReader lists. The fixtures are the actual
-// reference manifests from examples/agentgateway plus the gitops identity
-// bundle and extra cases (second model, broken policies, deny-wins server).
+// keeps the four kinds the ClusterReader lists. The fixtures are reference
+// AgentGateway manifests plus the gitops identity bundle and extra cases
+// (second model, broken policies, deny-wins server).
 func loadTestdata(t *testing.T, roots ...string) []unstructured.Unstructured {
 	t.Helper()
 	var out []unstructured.Unstructured

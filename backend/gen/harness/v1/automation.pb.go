@@ -10,6 +10,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -1084,10 +1085,14 @@ func (x *TestAutomationResponse) GetRun() *Run {
 
 // ListAutomationRunsRequest requests a page of an owned automation's runs.
 type ListAutomationRunsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AutomationId  string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	AutomationId string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
+	PageSize     int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken    string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Optional lower bound on started_at; unset returns all dates.
+	StartedAfter *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=started_after,json=startedAfter,proto3" json:"started_after,omitempty"`
+	// Optional state filter; unspecified returns all runs.
+	State         TaskState `protobuf:"varint,5,opt,name=state,proto3,enum=harness.v1.TaskState" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1141,6 +1146,20 @@ func (x *ListAutomationRunsRequest) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *ListAutomationRunsRequest) GetStartedAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAfter
+	}
+	return nil
+}
+
+func (x *ListAutomationRunsRequest) GetState() TaskState {
+	if x != nil {
+		return x.State
+	}
+	return TaskState_TASK_STATE_UNSPECIFIED
 }
 
 // ListAutomationRunsResponse returns a page of runs.
@@ -1201,7 +1220,7 @@ var File_harness_v1_automation_proto protoreflect.FileDescriptor
 const file_harness_v1_automation_proto_rawDesc = "" +
 	"\n" +
 	"\x1bharness/v1/automation.proto\x12\n" +
-	"harness.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x17harness/v1/common.proto\"B\n" +
+	"harness.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17harness/v1/common.proto\"B\n" +
 	"\x0fScheduleTrigger\x12\x12\n" +
 	"\x04cron\x18\x01 \x01(\tR\x04cron\x12\x1b\n" +
 	"\ttime_zone\x18\x02 \x01(\tR\btimeZone\"\"\n" +
@@ -1272,12 +1291,14 @@ const file_harness_v1_automation_proto_rawDesc = "" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12>\n" +
 	"\x0esample_payload\x18\x02 \x01(\v2\x17.google.protobuf.StructR\rsamplePayload\";\n" +
 	"\x16TestAutomationResponse\x12!\n" +
-	"\x03run\x18\x01 \x01(\v2\x0f.harness.v1.RunR\x03run\"|\n" +
+	"\x03run\x18\x01 \x01(\v2\x0f.harness.v1.RunR\x03run\"\xea\x01\n" +
 	"\x19ListAutomationRunsRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\"i\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\x12?\n" +
+	"\rstarted_after\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fstartedAfter\x12+\n" +
+	"\x05state\x18\x05 \x01(\x0e2\x15.harness.v1.TaskStateR\x05state\"i\n" +
 	"\x1aListAutomationRunsResponse\x12#\n" +
 	"\x04runs\x18\x01 \x03(\v2\x0f.harness.v1.RunR\x04runs\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xa3\x01\n" +
@@ -1337,6 +1358,8 @@ var file_harness_v1_automation_proto_goTypes = []any{
 	(*AgentTarget)(nil),                 // 22: harness.v1.AgentTarget
 	(*Run)(nil),                         // 23: harness.v1.Run
 	(*structpb.Struct)(nil),             // 24: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),       // 25: google.protobuf.Timestamp
+	(TaskState)(0),                      // 26: harness.v1.TaskState
 }
 var file_harness_v1_automation_proto_depIdxs = []int32{
 	1,  // 0: harness.v1.Automation.schedule:type_name -> harness.v1.ScheduleTrigger
@@ -1353,30 +1376,32 @@ var file_harness_v1_automation_proto_depIdxs = []int32{
 	3,  // 11: harness.v1.PauseAutomationResponse.automation:type_name -> harness.v1.Automation
 	24, // 12: harness.v1.TestAutomationRequest.sample_payload:type_name -> google.protobuf.Struct
 	23, // 13: harness.v1.TestAutomationResponse.run:type_name -> harness.v1.Run
-	23, // 14: harness.v1.ListAutomationRunsResponse.runs:type_name -> harness.v1.Run
-	4,  // 15: harness.v1.AutomationService.CreateAutomation:input_type -> harness.v1.CreateAutomationRequest
-	6,  // 16: harness.v1.AutomationService.ListAutomations:input_type -> harness.v1.ListAutomationsRequest
-	8,  // 17: harness.v1.AutomationService.GetAutomation:input_type -> harness.v1.GetAutomationRequest
-	10, // 18: harness.v1.AutomationService.UpdateAutomation:input_type -> harness.v1.UpdateAutomationRequest
-	12, // 19: harness.v1.AutomationService.DeleteAutomation:input_type -> harness.v1.DeleteAutomationRequest
-	14, // 20: harness.v1.AutomationService.PauseAutomation:input_type -> harness.v1.PauseAutomationRequest
-	16, // 21: harness.v1.AutomationService.RotateWebhookSecret:input_type -> harness.v1.RotateWebhookSecretRequest
-	18, // 22: harness.v1.AutomationService.TestAutomation:input_type -> harness.v1.TestAutomationRequest
-	20, // 23: harness.v1.AutomationService.ListAutomationRuns:input_type -> harness.v1.ListAutomationRunsRequest
-	5,  // 24: harness.v1.AutomationService.CreateAutomation:output_type -> harness.v1.CreateAutomationResponse
-	7,  // 25: harness.v1.AutomationService.ListAutomations:output_type -> harness.v1.ListAutomationsResponse
-	9,  // 26: harness.v1.AutomationService.GetAutomation:output_type -> harness.v1.GetAutomationResponse
-	11, // 27: harness.v1.AutomationService.UpdateAutomation:output_type -> harness.v1.UpdateAutomationResponse
-	13, // 28: harness.v1.AutomationService.DeleteAutomation:output_type -> harness.v1.DeleteAutomationResponse
-	15, // 29: harness.v1.AutomationService.PauseAutomation:output_type -> harness.v1.PauseAutomationResponse
-	17, // 30: harness.v1.AutomationService.RotateWebhookSecret:output_type -> harness.v1.RotateWebhookSecretResponse
-	19, // 31: harness.v1.AutomationService.TestAutomation:output_type -> harness.v1.TestAutomationResponse
-	21, // 32: harness.v1.AutomationService.ListAutomationRuns:output_type -> harness.v1.ListAutomationRunsResponse
-	24, // [24:33] is the sub-list for method output_type
-	15, // [15:24] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	25, // 14: harness.v1.ListAutomationRunsRequest.started_after:type_name -> google.protobuf.Timestamp
+	26, // 15: harness.v1.ListAutomationRunsRequest.state:type_name -> harness.v1.TaskState
+	23, // 16: harness.v1.ListAutomationRunsResponse.runs:type_name -> harness.v1.Run
+	4,  // 17: harness.v1.AutomationService.CreateAutomation:input_type -> harness.v1.CreateAutomationRequest
+	6,  // 18: harness.v1.AutomationService.ListAutomations:input_type -> harness.v1.ListAutomationsRequest
+	8,  // 19: harness.v1.AutomationService.GetAutomation:input_type -> harness.v1.GetAutomationRequest
+	10, // 20: harness.v1.AutomationService.UpdateAutomation:input_type -> harness.v1.UpdateAutomationRequest
+	12, // 21: harness.v1.AutomationService.DeleteAutomation:input_type -> harness.v1.DeleteAutomationRequest
+	14, // 22: harness.v1.AutomationService.PauseAutomation:input_type -> harness.v1.PauseAutomationRequest
+	16, // 23: harness.v1.AutomationService.RotateWebhookSecret:input_type -> harness.v1.RotateWebhookSecretRequest
+	18, // 24: harness.v1.AutomationService.TestAutomation:input_type -> harness.v1.TestAutomationRequest
+	20, // 25: harness.v1.AutomationService.ListAutomationRuns:input_type -> harness.v1.ListAutomationRunsRequest
+	5,  // 26: harness.v1.AutomationService.CreateAutomation:output_type -> harness.v1.CreateAutomationResponse
+	7,  // 27: harness.v1.AutomationService.ListAutomations:output_type -> harness.v1.ListAutomationsResponse
+	9,  // 28: harness.v1.AutomationService.GetAutomation:output_type -> harness.v1.GetAutomationResponse
+	11, // 29: harness.v1.AutomationService.UpdateAutomation:output_type -> harness.v1.UpdateAutomationResponse
+	13, // 30: harness.v1.AutomationService.DeleteAutomation:output_type -> harness.v1.DeleteAutomationResponse
+	15, // 31: harness.v1.AutomationService.PauseAutomation:output_type -> harness.v1.PauseAutomationResponse
+	17, // 32: harness.v1.AutomationService.RotateWebhookSecret:output_type -> harness.v1.RotateWebhookSecretResponse
+	19, // 33: harness.v1.AutomationService.TestAutomation:output_type -> harness.v1.TestAutomationResponse
+	21, // 34: harness.v1.AutomationService.ListAutomationRuns:output_type -> harness.v1.ListAutomationRunsResponse
+	26, // [26:35] is the sub-list for method output_type
+	17, // [17:26] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_automation_proto_init() }

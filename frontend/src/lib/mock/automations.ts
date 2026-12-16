@@ -5,19 +5,9 @@ import {
   AutomationSchema,
   type Automation,
 } from "../gen/harness/v1/automation_pb";
-import { AgentKind, RunSchema, TaskState } from "../gen/harness/v1/common_pb";
-const run = (id: string, state: TaskState) =>
-  create(RunSchema, {
-    id: `run-${id}`,
-    automationId: id,
-    chatId: "c2",
-    state,
-    error: state === TaskState.FAILED ? "Backup failed" : "",
-    startedAt: {
-      seconds: BigInt(Math.floor(Date.now() / 1000) - 120),
-      nanos: 0,
-    },
-  });
+import { AgentKind } from "../gen/harness/v1/common_pb";
+import type { ListAutomationRunsRequest } from "../gen/harness/v1/automation_pb";
+import { addTestRun, filterRuns, latestRun, runsForAutomation } from "./runs";
 const rows = [
   create(AutomationSchema, {
     id: "alert",
@@ -26,7 +16,7 @@ const rows = [
     target: { name: "homelab-team", kind: AgentKind.TEAM },
     promptTemplate: "Investigate the alert",
     policy: AutomationPolicy.APPROVAL_REQUIRED,
-    lastRun: run("alert", TaskState.INPUT_REQUIRED),
+    lastRun: latestRun("alert"),
   }),
   create(AutomationSchema, {
     id: "nightly",
@@ -38,7 +28,7 @@ const rows = [
     target: { name: "rca-agent", kind: AgentKind.AGENT },
     promptTemplate: "Check cluster health",
     policy: AutomationPolicy.READ_ONLY,
-    lastRun: run("nightly", TaskState.COMPLETED),
+    lastRun: latestRun("nightly"),
   }),
   create(AutomationSchema, {
     id: "backup",
@@ -51,7 +41,7 @@ const rows = [
     target: { name: "mikrotik-agent", kind: AgentKind.AGENT },
     promptTemplate: "Check backup",
     policy: AutomationPolicy.READ_ONLY,
-    lastRun: run("backup", TaskState.FAILED),
+    lastRun: latestRun("backup"),
   }),
 ];
 let counter = 0;
@@ -109,32 +99,17 @@ export const mockAutomation = {
   },
   testAutomation: (req: { automationId: string }) => {
     const a = get(req.automationId);
-    a.lastRun = run(a.id, TaskState.SUBMITTED);
+    a.lastRun = addTestRun(a);
     return { run: a.lastRun };
   },
-  listAutomationRuns: (req: { automationId: string }) => {
-    const a = get(req.automationId);
-    return { runs: a.lastRun ? [a.lastRun] : [] };
+  listAutomationRuns: (req: ListAutomationRunsRequest) => {
+    get(req.automationId);
+    const runs = filterRuns(runsForAutomation(req.automationId), req);
+    const size = req.pageSize > 0 ? req.pageSize : 50;
+    const offset = req.pageToken ? Number(req.pageToken) : 0;
+    return {
+      runs: runs.slice(offset, offset + size),
+      nextPageToken: offset + size < runs.length ? String(offset + size) : "",
+    };
   },
 };
-
-// Use the same runs in the Inbox and automation detail views.
-export function mockInboxRuns() {
-  return {
-    runs: rows.flatMap(({ name, lastRun, target, trigger }) =>
-      lastRun
-        ? [
-            {
-              ...lastRun,
-              title: name,
-              target,
-              triggerDescription:
-                trigger.case === "schedule"
-                  ? `Cron · ${trigger.value.cron}`
-                  : "Webhook · Alertmanager",
-            },
-          ]
-        : [],
-    ),
-  };
-}

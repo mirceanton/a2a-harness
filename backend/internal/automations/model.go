@@ -156,13 +156,15 @@ type runRow struct {
 	Title, AutomationName      string
 	Target                     []byte
 	StartedAt, FinishedAt      pgtype.Timestamptz
+	// ActiveSeconds is elapsed minus merged approval waits; zero until the run finishes.
+	ActiveSeconds int64
 }
 
 func (r runRow) proto() *harnessv1.Run {
 	run := &harnessv1.Run{
 		Id: fromPG(r.ID).String(), AutomationId: fromPG(r.AutomationID).String(), State: stateOf(r.State),
 		TriggerDescription: r.Description, Error: r.Error, Title: r.Title, Target: targetOf(r.Target),
-		StartedAt: timestamppb.New(r.StartedAt.Time),
+		StartedAt: timestamppb.New(r.StartedAt.Time), ActiveSeconds: r.ActiveSeconds,
 	}
 	if run.Title == "" {
 		run.Title = r.AutomationName

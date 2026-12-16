@@ -37,7 +37,7 @@ type Users interface {
 // Modes reads each MCP server's credential mode ("agent" or "user") from the gateway config (access module).
 type Modes func(ctx context.Context) (map[string]string, error)
 
-// Request headers the gateway policy builds (examples/agentgateway/mcp/user-credential-github.yaml).
+// Request headers the gateway's user-credential policy builds.
 const (
 	headerSecret = "X-Secret"
 	headerSub    = "X-Sub"

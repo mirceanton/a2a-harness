@@ -1,4 +1,4 @@
-/** Date wording for the connected-app subtitles (mockups/ProfileApps.png). */
+/** Date wording for the connected-app subtitles. */
 
 const date = (ts: { seconds: bigint }) => new Date(Number(ts.seconds) * 1000);
 

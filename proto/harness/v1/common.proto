@@ -177,4 +177,7 @@ message Run {
   google.protobuf.Timestamp finished_at = 9;
   // Why the run failed; empty otherwise.
   string error = 10;
+  // Output-only active execution time in seconds: elapsed minus approval waits.
+  // Zero until the run finishes or when no timing is available.
+  int64 active_seconds = 11;
 }

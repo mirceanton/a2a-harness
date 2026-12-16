@@ -1,5 +1,11 @@
 import { create } from "@bufbuild/protobuf";
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clients } from "#lib/api/clients.ts";
 import * as voice from "#lib/voice/api.ts";
@@ -433,8 +439,10 @@ describe("Settings tab", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Light" }));
     expect(updateSpy).toHaveBeenCalledTimes(1);
 
-    // Click System — triggers fast save (seq 2).
-    await fireEvent.click(screen.getByRole("button", { name: "System" }));
+    // Click System — triggers fast save (seq 2). Scoped to the Theme group:
+    // the interface font picker also has a "System" pill.
+    const themeGroup = within(screen.getByRole("group", { name: "Theme" }));
+    await fireEvent.click(themeGroup.getByRole("button", { name: "System" }));
     expect(updateSpy).toHaveBeenCalledTimes(2);
 
     // Wait for second save to settle.
@@ -452,7 +460,7 @@ describe("Settings tab", () => {
     await new Promise((r) => setTimeout(r, 0));
 
     // The stale response must have been discarded — System pill remains active.
-    const systemPill = screen.getByRole("button", { name: "System" });
+    const systemPill = themeGroup.getByRole("button", { name: "System" });
     expect(systemPill.getAttribute("aria-pressed")).toBe("true");
 
     const lightPill = screen.getByRole("button", { name: "Light" });

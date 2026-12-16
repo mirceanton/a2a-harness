@@ -1,5 +1,6 @@
 import { clients } from "../api/clients";
 import { redirectIfUnauthenticated } from "../auth/guard";
+import type { Chat } from "../gen/harness/v1/chat_pb";
 import { mergeGroups, request, type Filter, type Group } from "./groups";
 import type { ChatClient } from "./stream";
 
@@ -11,6 +12,37 @@ export function browserTimeZone(): string {
   } catch {
     return "UTC";
   }
+}
+
+/**
+ * Paginates ListChats to the end and returns a flat newest-first list.
+ * ListChats filters one archive state at a time, so an undefined `archived`
+ * makes two passes (active, then archived) and merges them.
+ */
+export async function listAllChats(
+  opts: { archived?: boolean; agentName?: string } = {},
+): Promise<Chat[]> {
+  const states = opts.archived === undefined ? [false, true] : [opts.archived];
+  const out: Chat[] = [];
+  for (const archived of states) {
+    let pageToken = "";
+    do {
+      const page = await clients.chat.listChats({
+        pageSize: 100,
+        pageToken,
+        timeZone: browserTimeZone(),
+        archived,
+        ...(opts.agentName
+          ? { filter: { case: "agentName" as const, value: opts.agentName } }
+          : {}),
+      });
+      for (const group of page.groups) out.push(...group.chats);
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+  }
+  return out.sort((a, b) =>
+    Number((b.updatedAt?.seconds ?? 0n) - (a.updatedAt?.seconds ?? 0n)),
+  );
 }
 
 /** The sidebar's chat list: grouped, filterable, paged, and refreshed when chats have activity. */

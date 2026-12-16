@@ -2,7 +2,7 @@
 
 The render package (`gitops/render`, CLI `gitops/cmd/render`) takes one JSON
 document per agent or team — the exact payload of the **New agent** / **New
-team** forms (design.md §GitOps, mockups `NewAgent` / `NewTeam`). T28 builds
+team** forms (design.md §GitOps). T28 builds
 these payloads from the forms and the cluster catalog; the examples live in
 [`gitops/examples/inputs/`](../examples/inputs/).
 

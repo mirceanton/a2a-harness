@@ -38,7 +38,7 @@ test("outside click and Escape close pickers and restore focus", async ({
   await expect(
     page.getByRole("menu", { name: "Model or agent" }),
   ).toBeVisible();
-  await page.locator("h1").click();
+  await page.getByRole("heading", { level: 1 }).click();
   await expect(page.getByRole("menu", { name: "Model or agent" })).toBeHidden();
   await expect(target).toBeFocused();
   const mcp = page.getByRole("button", { name: /no tools/i });

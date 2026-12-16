@@ -3,6 +3,7 @@
   import { afterNavigate } from "$app/navigation";
   import Icon from "./Icon.svelte";
   import Sidebar from "./Sidebar.svelte";
+  import SearchDialog from "#lib/search/SearchDialog.svelte";
   import { focusTrap } from "./focus-trap";
   import { trackKeyboard } from "./viewport";
   import { pageTitle } from "./nav";
@@ -131,6 +132,8 @@
       onclose={() => (open = false)}
     />
   </div>
+
+  <SearchDialog />
 </div>
 
 <style>

@@ -1,11 +1,12 @@
 <!--
-  Profile Settings tab (mockups/screenshots/ProfileSettings.png).
+  Profile Settings tab.
   Appearance, Chat and voice, Notifications with channel cards, event×channel
   matrix and quiet hours. Data from ProfileService.GetSettings/UpdateSettings/
   TestNotification.
 
   Backend validation: theme=dark|light|system (default dark);
-  density=comfortable|compact; accent is #RRGGBB; voices and dictation
+  density=comfortable|compact; interface font=system|humanist|serif|mono;
+  UI scale=90|100|110|125 (percent); accent is #RRGGBB; voices and dictation
   languages come from the deployment's speech configuration; default model
   must be in the allowlist (get it from listModels); quiet hours are HH:MM
   with an IANA zone; UpdateSettings is full replace — always send every field.
@@ -29,6 +30,13 @@
 
   import { NO_VOICE, voiceCapabilities } from "#lib/voice/api.ts";
   import { playFromGesture } from "#lib/voice/playback.ts";
+  import {
+    ACCENTS,
+    accentKey,
+    applyAppearance,
+    FONTS,
+    UI_SCALES,
+  } from "#lib/theme/appearance.ts";
   const LANG_LABELS: Record<string, string> = {
     ar: "العربية",
     bg: "Български",
@@ -67,14 +75,7 @@
     vi: "Tiếng Việt",
     zh: "中文",
   };
-  // Accent color dots → hex values.
-  const ACCENT_COLORS: { name: string; hex: string; cssVar: string }[] = [
-    { name: "Teal", hex: "#5EEAD4", cssVar: "var(--avatar-teal-fg)" },
-    { name: "Blue", hex: "#93C5FD", cssVar: "var(--avatar-blue-fg)" },
-    { name: "Amber", hex: "#FBBF24", cssVar: "var(--color-warning)" },
-    { name: "Pink", hex: "#F9A8D4", cssVar: "pink" },
-    { name: "Violet", hex: "#C4B5FD", cssVar: "var(--avatar-purple-fg)" },
-  ];
+  // Accent color dots come from the shared appearance presets (Copper default).
 
   const CHANNELS: NotificationChannel[] = [
     NotificationChannel.NTFY,
@@ -133,7 +134,10 @@
         clients.profile.getNotificationCapabilities({}).catch(() => undefined),
         voiceCapabilities(),
       ]);
-      if (res.settings) s = res.settings;
+      if (res.settings) {
+        s = res.settings;
+        applyAppearance(s);
+      }
       models = modelList.models;
       audio = voice;
       availableChannels = capabilities?.availableChannels ?? [];
@@ -157,7 +161,10 @@
       const res = await clients.profile.updateSettings({ settings: s });
       // Only apply if no newer save has started.
       if (mySeq === saveSeq) {
-        if (res.settings) s = res.settings;
+        if (res.settings) {
+          s = res.settings;
+          applyAppearance(s);
+        }
         saved = true;
       }
     } catch (e) {
@@ -176,16 +183,31 @@
   }
 
   // ---- Appearance helpers ----
+  // Changes preview immediately; save() persists them (full replace).
+  const activeAccent = $derived(accentKey(s.accentColor) || "copper");
   function setTheme(t: string) {
     s = create(SettingsSchema, { ...s, theme: t });
+    applyAppearance(s);
     void save();
   }
   function setAccent(hex: string) {
     s = create(SettingsSchema, { ...s, accentColor: hex });
+    applyAppearance(s);
     void save();
   }
   function setDensity(d: string) {
     s = create(SettingsSchema, { ...s, density: d });
+    applyAppearance(s);
+    void save();
+  }
+  function setFont(f: string) {
+    s = create(SettingsSchema, { ...s, interfaceFont: f });
+    applyAppearance(s);
+    void save();
+  }
+  function setScale(scale: string) {
+    s = create(SettingsSchema, { ...s, uiScale: scale });
+    applyAppearance(s);
     void save();
   }
 
@@ -456,13 +478,13 @@
       <div class="row">
         <div><div class="label">Accent color</div></div>
         <div class="accent-dots">
-          {#each ACCENT_COLORS as c (c.hex)}
+          {#each ACCENTS as c (c.key)}
             <button
               type="button"
               aria-label="{c.name} accent"
-              aria-pressed={s.accentColor === c.hex}
+              aria-pressed={activeAccent === c.key}
               class="adot"
-              class:adot-on={s.accentColor === c.hex}
+              class:adot-on={activeAccent === c.key}
               style="background: {c.hex}"
               onclick={() => setAccent(c.hex)}
             ></button>
@@ -481,6 +503,38 @@
               onclick={() => setDensity(d)}
             >
               {d.charAt(0).toUpperCase() + d.slice(1)}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <div><div class="label">Interface font</div></div>
+        <div class="pill-group" role="group" aria-label="Interface font">
+          {#each FONTS as f (f.key)}
+            <button
+              type="button"
+              class="pill"
+              class:pill-on={(s.interfaceFont || "system") === f.key}
+              aria-pressed={(s.interfaceFont || "system") === f.key}
+              onclick={() => setFont(f.key)}
+            >
+              {f.name}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <div><div class="label">UI scale</div></div>
+        <div class="pill-group" role="group" aria-label="UI scale">
+          {#each UI_SCALES as scale (scale)}
+            <button
+              type="button"
+              class="pill"
+              class:pill-on={(s.uiScale || "100") === scale}
+              aria-pressed={(s.uiScale || "100") === scale}
+              onclick={() => setScale(scale)}
+            >
+              {scale}%
             </button>
           {/each}
         </div>

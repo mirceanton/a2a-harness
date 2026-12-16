@@ -85,7 +85,7 @@
 </script>
 
 <!--
-  Connected apps tab (mockups/screenshots/ProfileApps.png). Lists the apps an
+  Connected apps tab. Lists the apps an
   MCP server in Git runs with each user's own credentials, in every state, and
   handles the OAuth return: the T24 callback (/api/connected-apps/oauth/callback)
   lands here with ?connected=<id> or ?error=<code>, which becomes a one-shot

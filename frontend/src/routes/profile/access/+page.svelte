@@ -1,5 +1,5 @@
 <!--
-  Profile Access tab — Models sub-tab (mockups/screenshots/ProfileAccess.png).
+  Profile Access tab — Models sub-tab.
   Data from ProfileService.ListAccess filtered to ACCESS_KIND_MODEL.
 -->
 <script lang="ts">

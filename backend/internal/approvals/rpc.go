@@ -20,9 +20,10 @@ const (
 )
 
 // Runs serves the run half of InboxService (automations, T22). A service can be registered only once, so
-// the approvals handler delegates ListRuns and CancelRun to it.
+// the approvals handler delegates ListRuns, GetRun and CancelRun to it.
 type Runs interface {
 	ListRuns(context.Context, *harnessv1.ListRunsRequest) (*harnessv1.ListRunsResponse, error)
+	GetRun(context.Context, *harnessv1.GetRunRequest) (*harnessv1.GetRunResponse, error)
 	CancelRun(context.Context, *harnessv1.CancelRunRequest) (*harnessv1.CancelRunResponse, error)
 }
 
@@ -41,6 +42,15 @@ func (h *handler) ListRuns(ctx context.Context, req *harnessv1.ListRunsRequest) 
 		}
 	}
 	return h.UnimplementedInboxServiceHandler.ListRuns(ctx, req)
+}
+
+func (h *handler) GetRun(ctx context.Context, req *harnessv1.GetRunRequest) (*harnessv1.GetRunResponse, error) {
+	if h.runs != nil {
+		if r := h.runs(); r != nil {
+			return r.GetRun(ctx, req)
+		}
+	}
+	return h.UnimplementedInboxServiceHandler.GetRun(ctx, req)
 }
 
 func (h *handler) CancelRun(ctx context.Context, req *harnessv1.CancelRunRequest) (*harnessv1.CancelRunResponse, error) {

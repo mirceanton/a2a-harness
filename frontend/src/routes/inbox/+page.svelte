@@ -1,28 +1,49 @@
+<!--
+  Personal Inbox: approvals waiting on you, each with a
+  View run link when it came from an automation run, plus recent runs filtered
+  by state. Admin oversight of other users' approvals is intentionally absent.
+-->
 <script lang="ts">
   import { onMount } from "svelte";
   import { Code, ConnectError } from "@connectrpc/connect";
   import { clients } from "#lib/api/clients.ts";
   import { approvals } from "#lib/approvals/client.ts";
   import ApprovalCard from "#lib/chat/ApprovalCard.svelte";
-  import { inboxCount } from "#lib/layout/inbox-count.svelte.ts";
   import {
     ApprovalState,
     TaskState,
     type Approval,
     type Run,
   } from "#lib/gen/harness/v1/common_pb.ts";
-  let items = $state<Approval[]>([]),
-    runs = $state<Run[]>([]),
-    filter = $state("All"),
-    error = $state(""),
-    loading = $state(true),
-    isAdmin = $state(false),
-    showAllUsers = $state(false),
-    otherItems = $state<Approval[]>([]),
-    otherLoading = $state(false),
-    otherError = $state("");
-  const filtered = $derived(
+  import { inboxCount } from "#lib/layout/inbox-count.svelte.ts";
+  import Icon from "#lib/layout/Icon.svelte";
+  import {
+    fetchAllRuns,
+    runDate,
+    runStateClass,
+    runStateLabel,
+  } from "#lib/runs/client.ts";
+
+  let items = $state<Approval[]>([]);
+  let runs = $state<Run[]>([]);
+  let filter = $state("All");
+  let error = $state("");
+  let loading = $state(true);
+  /** chatId → newest run id, for the View run links on automation approvals. */
+  let runByChat = $state<Record<string, string>>({});
+
+  const pending = $derived(
+    items.filter((a) => a.state === ApprovalState.PENDING),
+  );
+  const recent = $derived(
     runs.filter(
+      (r) =>
+        r.startedAt &&
+        Number(r.startedAt.seconds) * 1000 > Date.now() - 7 * 86400000,
+    ),
+  );
+  const filtered = $derived(
+    recent.filter(
       (r) =>
         filter === "All" ||
         (filter === "Waiting" && r.state === TaskState.INPUT_REQUIRED) ||
@@ -31,40 +52,11 @@
         (filter === "Failed" && r.state === TaskState.FAILED),
     ),
   );
+
   onMount(() => {
     void load();
-    void loadProfile();
   });
-  async function loadProfile() {
-    try {
-      isAdmin = (await clients.profile.getProfile({})).isAdmin;
-    } catch {
-      /* Personal inbox remains available. */
-    }
-  }
-  async function toggleAllUsers() {
-    showAllUsers = !showAllUsers;
-    if (!showAllUsers) return;
-    otherLoading = true;
-    otherError = "";
-    try {
-      let token = "";
-      const all: Approval[] = [];
-      do {
-        const page = await approvals.list("", false, token, true);
-        all.push(...page.approvals.filter((a) => !a.isOwn));
-        token = page.nextPageToken;
-      } while (token);
-      otherItems = all;
-    } catch {
-      otherError = "Other users' approvals could not be loaded.";
-    } finally {
-      otherLoading = false;
-    }
-  }
-  function updateOther(a: Approval) {
-    otherItems = otherItems.map((item) => (item.id === a.id ? a : item));
-  }
+
   async function load() {
     try {
       let token = "";
@@ -76,200 +68,154 @@
         token = page.nextPageToken;
       } while (token);
       items = all;
+      void resolveRuns(all);
     } catch {
       error = "Approvals could not be loaded.";
     }
     try {
-      runs = (await clients.inbox.listRuns({})).runs;
+      runs = await fetchAllRuns();
     } catch (e) {
       if (ConnectError.from(e).code !== Code.Unimplemented)
         error = error || "Runs could not be loaded.";
     }
     loading = false;
   }
+
+  /** Resolve each approval's chat to its newest run, when one exists. */
+  async function resolveRuns(list: Approval[]) {
+    const chatIds = [...new Set(list.map((a) => a.chatId).filter(Boolean))];
+    const resolved: Record<string, string> = {};
+    await Promise.allSettled(
+      chatIds.map(async (chatId) => {
+        try {
+          const page = await clients.inbox.listRuns({ chatId, pageSize: 1 });
+          if (page.runs[0]) resolved[chatId] = page.runs[0].id;
+        } catch {
+          /* No run (plain chat) or runs unavailable: fall back to Open chat. */
+        }
+      }),
+    );
+    runByChat = resolved;
+  }
+
   function update(a: Approval) {
     items = items.map((i) => (i.id === a.id ? a : i));
   }
 </script>
 
 <svelte:head><title>Inbox</title></svelte:head>
-<div class="inbox">
-  <header>
+<div class="page">
+  <header class="page-heading">
     <div>
-      <h1>Inbox</h1>
-      <p>Runs started by schedules, webhooks and approvals waiting on you</p>
+      <p class="eyebrow">Personal queue</p>
+      <h1 class="page-title">Inbox</h1>
+      <p class="lead">Handle requests from your chats and automations.</p>
     </div>
-    <nav aria-label="Filter runs">
-      {#each ["All", "Waiting", "Running", "Failed"] as option (option)}<button
-          class:active={filter === option}
-          onclick={() => (filter = option)}
-        >
-          {option}
-        </button>{/each}
-    </nav>
   </header>
-  {#if error}<p role="alert">{error}</p>{/if}
-  {#if loading}<p>Loading…</p>{:else}
-    {#if filter === "All" || filter === "Waiting"}<section>
-        <h2>
-          Waiting for approval · {items.filter(
-            (a) => a.state === ApprovalState.PENDING,
-          ).length}
-        </h2>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if loading}
+    <p class="muted">Loading…</p>
+  {:else}
+    <section class="history-section">
+      <div class="section-title">
+        <h2>Needs your attention</h2>
+        <span class="tag">{pending.length}</span>
+      </div>
+      {#if items.length}
         <div class="cards">
-          {#each items as item (item.id)}<div>
-              <ApprovalCard
-                approval={item}
-                onchange={update}
-              />{#if item.chatId}<a class="open" href="/chat/{item.chatId}">
-                  Open chat
-                </a>{/if}
-            </div>{:else}<p>Nothing waiting for approval.</p>{/each}
-        </div>
-      </section>{/if}
-    {#if isAdmin && (filter === "All" || filter === "Waiting")}
-      <section aria-label="All users approvals">
-        <button aria-expanded={showAllUsers} onclick={toggleAllUsers}>
-          All users
-        </button>
-        {#if showAllUsers}
-          <h2>Other users' pending approvals</h2>
-          {#if otherError}<p role="alert">{otherError}</p>{/if}
-          {#if otherLoading}<p>Loading…</p>{:else}
-            <div class="cards">
-              {#each otherItems as item (item.id)}<ApprovalCard
-                  approval={item}
-                  adminOnly={!item.isOwn}
-                  onchange={updateOther}
-                />{:else}<p>No other users' pending approvals.</p>{/each}
+          {#each items as item (item.id)}
+            <div class="request">
+              <ApprovalCard approval={item} onchange={update} />
+              {#if item.chatId}
+                <div class="request-links">
+                  {#if runByChat[item.chatId]}
+                    <a
+                      class="button"
+                      href="/inbox/runs/{runByChat[item.chatId]}"
+                    >
+                      View run <Icon name="arrow" size={15} />
+                    </a>
+                  {:else}
+                    <a class="button" href="/chat/{item.chatId}">Open chat</a>
+                  {/if}
+                </div>
+              {/if}
             </div>
-          {/if}
-        {/if}
-      </section>
-    {/if}
-    <section>
-      <h2>Recent runs</h2>
-      {#if filtered.length}<div class="runs">
-          {#each filtered as run (run.id)}<a
-              class="run"
-              href="/chat/{run.chatId}"
+          {/each}
+        </div>
+      {:else}
+        <p class="empty">You’re caught up. No requests are waiting.</p>
+      {/if}
+    </section>
+
+    <section class="history-section">
+      <div class="section-title with-actions">
+        <h2>Recent runs</h2>
+        <div class="segments" role="group" aria-label="Filter runs">
+          {#each ["All", "Waiting", "Running", "Failed"] as option (option)}
+            <button
+              type="button"
+              aria-pressed={filter === option}
+              onclick={() => (filter = option)}
             >
-              <strong>{run.title || "Run"}</strong><span>
-                {run.triggerDescription}
-              </span><span>{run.target?.name}</span><span>
-                {TaskState[run.state]?.toLowerCase().replaceAll("_", " ")}
+              {option}
+            </button>
+          {/each}
+        </div>
+      </div>
+      {#if filtered.length}
+        <div class="history runs">
+          {#each filtered as run (run.id)}
+            <a href="/inbox/runs/{run.id}">
+              <strong>{run.title || "Run"}</strong>
+              <span class="run-trigger">{run.triggerDescription}</span>
+              <time>{runDate(run)}</time>
+              <span class="tag state {runStateClass(run.state)}">
+                {runStateLabel(run.state)}
               </span>
-            </a>{/each}
-        </div>{:else}<p>No recent runs.</p>{/if}
+            </a>
+          {/each}
+        </div>
+      {:else}
+        <p class="empty">
+          {filter === "All"
+            ? "No runs in the last 7 days."
+            : `No ${filter.toLowerCase()} runs in the last 7 days.`}
+        </p>
+      {/if}
     </section>
   {/if}
 </div>
 
 <style>
-  .inbox {
-    padding: 28px 32px;
-    overflow: auto;
-    height: 100%;
-    box-sizing: border-box;
-    max-width: 1100px;
-    margin: 0 auto;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
-  h1 {
-    font-size: 24px;
-    margin: 0;
-  }
-  header p {
-    color: var(--color-text-muted);
-    margin: 6px 0 0;
-  }
-  nav {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  button,
-  .open {
-    background: transparent;
-    color: var(--color-text);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    padding: 10px 14px;
-    cursor: pointer;
-    font-size: var(--text-sm);
-  }
-  button.active {
-    background: var(--color-surface-active);
-  }
-  section {
-    margin-top: 28px;
-  }
-  h2 {
-    font-size: var(--text-xs);
-    text-transform: uppercase;
-    color: var(--color-text-muted);
-    letter-spacing: 0.05em;
-  }
-  section:first-of-type h2 {
-    color: var(--color-warning);
+  .error {
+    color: var(--color-danger);
   }
   .cards {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
+    align-items: start;
   }
-  .open {
-    display: inline-block;
-    text-decoration: none;
-    margin-top: var(--space-2);
-  }
-  .runs {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-  }
-  .run {
+  .request {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr 1fr;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    color: var(--color-text);
-    text-decoration: none;
-    border-bottom: 1px solid var(--color-border);
+    gap: var(--space-2);
+    min-width: 0;
   }
-  .run:last-child {
-    border: 0;
+  .request-links {
+    display: flex;
+    gap: 6px;
   }
-  @media (max-width: 1023.98px), (pointer: coarse) {
-    .open {
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--tap-target);
-    }
-    .run {
-      min-height: var(--tap-target);
-    }
+  .runs .run-trigger {
+    color: var(--color-text-subtle);
+    font-size: var(--text-xs);
   }
   @media (max-width: 700px) {
-    .inbox {
-      padding: var(--space-4);
-    }
-    header {
-      display: block;
-    }
-    h1,
-    header p {
-      display: none;
-    }
     .cards {
       grid-template-columns: 1fr;
     }
-    .run {
-      grid-template-columns: 1fr auto;
+    .runs .run-trigger {
+      display: none;
     }
   }
 </style>
