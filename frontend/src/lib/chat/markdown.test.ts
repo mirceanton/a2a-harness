@@ -1,5 +1,5 @@
 import DOMPurify from "dompurify";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderInline, renderMarkdown, setImageOrigins } from "./markdown";
 
 function dom(md: string): HTMLElement {
@@ -146,6 +146,17 @@ describe("renderMarkdown images", () => {
       "",
     ]);
     const el = dom(`![chart](${url})`);
+    expect(el.querySelector("img")).not.toBeNull();
+  });
+
+  // The bundler inlines this module into several chunks (layout vs chat). A fresh module instance
+  // must still see origins set through another instance, or the setter never reaches the renderer.
+  it("shares the allowlist across duplicated module instances", async () => {
+    setImageOrigins([ORIGIN]);
+    vi.resetModules();
+    const fresh = await import("./markdown");
+    const el = document.createElement("div");
+    el.innerHTML = fresh.renderMarkdown(`![chart](${url})`);
     expect(el.querySelector("img")).not.toBeNull();
   });
 
