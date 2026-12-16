@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { clientsClaim } from "workbox-core";
 import { createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 import { SHARE_PATH, SHARE_PREFIX, SHARE_FIELDS } from "./lib/pwa/share";
@@ -9,6 +10,7 @@ declare const self: ServiceWorkerGlobalScope & {
 };
 
 precacheAndRoute(self.__WB_MANIFEST);
+clientsClaim();
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("/"), {
     // Only known SPA screens get the offline shell. API, auth and Keycloak
@@ -60,6 +62,10 @@ function notificationPath(value: unknown): string {
   }
   return "/inbox";
 }
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") void self.skipWaiting();
+});
 
 self.addEventListener("push", (event) => {
   let payload: { title?: unknown; path?: unknown; approvalId?: unknown } = {};
