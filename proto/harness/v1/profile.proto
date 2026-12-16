@@ -170,11 +170,21 @@ message UsageDay {
   UsageTotals totals = 2;
 }
 
-// UsageBreakdown aggregates usage for a model or agent.
+// UsageBreakdown aggregates usage for a model, agent or client.
 message UsageBreakdown {
   string id = 1;
   string display_name = 2;
   UsageTotals totals = 3;
+}
+
+// UsageSources splits the interval totals by where the traffic originated:
+// interactive chats, automation runs, and other clients calling the gateway
+// directly (attributed by the caller's validated subject, per client id).
+// Dispatches recorded before the source marker existed count as chats.
+message UsageSources {
+  UsageTotals chats = 1;
+  UsageTotals automations = 2;
+  UsageTotals other_clients = 3;
 }
 
 // GetUsageRequest selects a reporting interval and activity grid year.
@@ -191,6 +201,11 @@ message GetUsageResponse {
   repeated UsageBreakdown by_model = 3;
   repeated UsageBreakdown by_agent = 4;
   UsageBreakdown most_used_agent = 5;
+  // Other clients (e.g. OpenCode via the CLI client) calling the gateway with
+  // the user's identity, per client id. Empty when the gateway spans carry no
+  // subject or no such traffic exists.
+  repeated UsageBreakdown by_client = 6;
+  UsageSources sources = 7;
 }
 enum AccessKind {
   ACCESS_KIND_UNSPECIFIED = 0;

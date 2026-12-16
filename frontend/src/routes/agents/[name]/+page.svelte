@@ -6,11 +6,10 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { Code, ConnectError } from "@connectrpc/connect";
-  import { clients } from "#lib/api/clients.ts";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
-  import { browserTimeZone } from "#lib/chat/history.svelte.ts";
-  import { ArchiveFilter, type Chat } from "#lib/gen/harness/v1/chat_pb.ts";
+  import { listAllChats } from "#lib/chat/history.svelte.ts";
+  import type { Chat } from "#lib/gen/harness/v1/chat_pb.ts";
   import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent, AgentDefinition } from "#lib/gen/harness/v1/agent_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
@@ -57,20 +56,7 @@
           if (ConnectError.from(e).code === Code.FailedPrecondition)
             promptUnavailable = true;
         });
-      const conversations: Chat[] = [];
-      let pageToken = "";
-      do {
-        const res = await clients.chat.listChats({
-          pageSize: 100,
-          pageToken,
-          timeZone: browserTimeZone(),
-          archiveFilter: ArchiveFilter.ALL,
-          filter: { case: "agentName", value: current },
-        });
-        for (const group of res.groups) conversations.push(...group.chats);
-        pageToken = res.nextPageToken;
-      } while (pageToken);
-      chats = conversations;
+      chats = await listAllChats({ agentName: current });
     } catch (e) {
       if (!redirectIfUnauthenticated(e))
         error = "This agent couldn’t be loaded.";

@@ -485,7 +485,7 @@ export function addRunChat(spec: RunChatSpec): void {
   };
 }
 
-interface HistoryRow {
+export interface HistoryRow {
   id: string;
   title: string;
   agent?: string;

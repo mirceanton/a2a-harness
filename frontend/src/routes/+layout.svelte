@@ -5,6 +5,7 @@
   import { clients } from "#lib/api/clients.ts";
   import { applyBranding } from "#lib/config.ts";
   import { applyAppearance } from "#lib/theme/appearance.ts";
+  import { setImageOrigins } from "#lib/chat/markdown.ts";
   import AppShell from "#lib/layout/AppShell.svelte";
   import PwaStatus from "#lib/pwa/PwaStatus.svelte";
   import {
@@ -15,6 +16,8 @@
   let { data, children } = $props();
 
   onMount(() => {
+    // Applies to signed-out shared chats too, so it sits outside the profile gate.
+    setImageOrigins(data.config.imageOrigins);
     if (data.profile) {
       applyBranding(data.config);
       void refreshInboxCount();
@@ -40,6 +43,7 @@
     appName={data.config.appName}
     iconUrl={data.config.iconUrl}
     displayName={data.profile.displayName || data.profile.username}
+    isAdmin={data.profile.isAdmin}
     pathname={page.url.pathname}
     inboxCount={inboxCount.value}
   >

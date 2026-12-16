@@ -47,7 +47,7 @@ Sources: [`modules.go`](../backend/internal/modules/modules.go) and [repository 
 
 ## Chats and targets
 
-The picker or initial `@agent` selects a target. The target kind locks when the first turn starts. A model chat sends a fresh model/MCP selection to the hidden generic agent; an agent chat uses the selected agent's runtime config. Each chat binds one A2A context, and new turns create tasks. The tracker persists normalized artifact, status and tool events, so the browser can tail by cursor or reopen after disconnect. A later API/worker replica can recover with task snapshot and subscription. The history shows started chats, grouped by recency, with an approval indicator. Agent icons come from a CRD annotation or generated fallback.
+The picker or initial `@agent` selects a target. The target kind locks when the first turn starts. A model chat sends a fresh model/MCP selection to the hidden generic agent; an agent chat uses the selected agent's runtime config. Each chat binds one A2A context, and new turns create tasks. The tracker persists normalized artifact, status and tool events, so the browser can tail by cursor or reopen after disconnect. A later API/worker replica can recover with task snapshot and subscription. The history shows started chats, grouped by recency, with an approval indicator. Row actions rename (a manual title that generation must keep), archive and restore through an Archived filter, delete after a permanent-removal warning, and request a regenerated title from #54's generator; all are owner-scoped on the backend. Agent icons come from a CRD annotation or generated fallback.
 
 See [Chat and agents](architecture/chat-and-agents.md), [`chats/service.go`](../backend/internal/chats/service.go) and [`a2a/tracker.go`](../backend/internal/a2a/tracker.go).
 
@@ -80,7 +80,7 @@ See [Approvals and automations](architecture/approvals-and-automations.md) and [
 
 ## Usage, spend limits and observability
 
-The `llm` listener enforces per-user UTC day/calendar-month token budgets using `jwt.sub`, a `sid` guard and the `llm.unmetered` client role. Dragonfly stores ratelimit counters. Harness distinguishes a budget `429` from provider throttling, primarily by error body. OTel traces carry server-owned chat attribution through propagation; model/token facts and daily aggregates in ClickHouse feed the profile Usage page, with a price table applied at query time. Calls without matching ownership spans are unattributed.
+The `llm` listener enforces per-user UTC day/calendar-month token budgets using `jwt.sub`, a `sid` guard and the `llm.unmetered` client role. Dragonfly stores ratelimit counters. Harness distinguishes a budget `429` from provider throttling, primarily by error body. OTel traces carry server-owned chat attribution through propagation; model/token facts and daily aggregates in ClickHouse feed the profile Usage page, with a price table applied at query time. Calls without matching ownership spans are attributed by the gateway span's validated `jwt.sub` when a subject mapping exists (other clients, per-client breakdown), and are unattributed otherwise; the live gateway must keep `jwt.sub` and add `jwt.azp` on spans for that path.
 
 See [Usage and budgets](architecture/usage-and-budgets.md), [`backend/clickhouse`](../backend/clickhouse/README.md) and [operator configuration](operations.md#6-agentgateway).
 

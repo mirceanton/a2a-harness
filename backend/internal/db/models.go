@@ -224,19 +224,21 @@ type Task struct {
 }
 
 type Thread struct {
-	ID           pgtype.UUID        `json:"id"`
-	OwnerID      pgtype.UUID        `json:"owner_id"`
-	TargetKind   string             `json:"target_kind"`
-	AgentName    pgtype.Text        `json:"agent_name"`
-	Target       []byte             `json:"target"`
-	ModelID      pgtype.Text        `json:"model_id"`
-	McpServerIds []byte             `json:"mcp_server_ids"`
-	Title        string             `json:"title"`
-	Origin       string             `json:"origin"`
-	TargetLocked bool               `json:"target_locked"`
-	LastActivity pgtype.Timestamptz `json:"last_activity"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	Archived     bool               `json:"archived"`
+	ID            pgtype.UUID        `json:"id"`
+	OwnerID       pgtype.UUID        `json:"owner_id"`
+	TargetKind    string             `json:"target_kind"`
+	AgentName     pgtype.Text        `json:"agent_name"`
+	Target        []byte             `json:"target"`
+	ModelID       pgtype.Text        `json:"model_id"`
+	McpServerIds  []byte             `json:"mcp_server_ids"`
+	Title         string             `json:"title"`
+	Origin        string             `json:"origin"`
+	TargetLocked  bool               `json:"target_locked"`
+	LastActivity  pgtype.Timestamptz `json:"last_activity"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ArchivedAt    pgtype.Timestamptz `json:"archived_at"`
+	TitleManual   bool               `json:"title_manual"`
+	TitleRevision int64              `json:"title_revision"`
 }
 
 type User struct {

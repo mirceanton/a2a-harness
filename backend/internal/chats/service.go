@@ -1,5 +1,6 @@
 // Package chats implements ChatService: creating and listing chats, reading a consistent snapshot, sending
-// messages and streaming a chat's durable events.
+// messages, streaming a chat's durable events, and the history actions (rename, archive, delete, title
+// regeneration).
 //
 // Agent chats are served by the A2A tracker (T10); model chats are handed to a ModelChatSender that T17
 // implements. Every lookup is scoped by owner and a chat that is not yours is NotFound, never PermissionDenied,
@@ -14,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	_ "time/tzdata" // IANA zones for ListChats even in images without /usr/share/zoneinfo
 
@@ -104,14 +104,17 @@ type Config struct {
 	Pool     *pgxpool.Pool
 	Identity IdentityFunc
 	// Agents and Runner are resolved per call because the modules that provide them register earlier but may be disabled.
-	Agents func() Agents
-	Runner func() Runner
-	Models ModelChatSender
+	Agents     func() Agents
+	Runner     func() Runner
+	Models     ModelChatSender
+	AutoTitles *Titles
 	// Attachments resolves and delivers uploaded files (T13).
 	Attachments AttachmentResolver
 	// Connections is the pre-flight "is every app this turn acts through connected?" check; nil skips it.
 	Connections func() Connections
-	Now         func() time.Time
+	// Titles optionally overrides AutoTitles for explicit history actions.
+	Titles func() TitleRegenerator
+	Now    func() time.Time
 	// Heartbeat is the idle interval of StreamChat keepalives (default 20s).
 	Heartbeat time.Duration
 }
@@ -276,13 +279,7 @@ func (s *Service) ListChats(ctx context.Context, req *harnessv1.ListChatsRequest
 		size = defaultPageSize
 	}
 	size = min(size, maxPageSize)
-	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats(), Archive: "ACTIVE"}
-	switch req.GetArchiveFilter() {
-	case harnessv1.ArchiveFilter_ARCHIVE_FILTER_ARCHIVED:
-		p.Archive = "ARCHIVED"
-	case harnessv1.ArchiveFilter_ARCHIVE_FILTER_ALL:
-		p.Archive = "ALL"
-	}
+	p := db.ListOwnedChatsParams{OwnerID: pg(id.UserID), PageSize: int32(size + 1), ModelOnly: req.GetModelChats(), Archived: req.GetArchived()}
 	if name := req.GetAgentName(); name != "" {
 		p.AgentName = pgtype.Text{String: name, Valid: true}
 	}
@@ -374,7 +371,13 @@ func (s *Service) GetChat(ctx context.Context, req *harnessv1.GetChatRequest) (*
 	if err := tx.Commit(ctx); err != nil {
 		return nil, internal(err)
 	}
-	if err := s.refreshAttachments(ctx, id.UserID, tid, resp.Messages); err != nil {
+	messages := resp.Messages
+	for _, ev := range resp.Events {
+		if msg := ev.GetMessageCompleted().GetMessage(); msg != nil {
+			messages = append(messages, msg)
+		}
+	}
+	if err := s.refreshAttachments(ctx, id.UserID, tid, messages); err != nil {
 		return nil, internal(err)
 	}
 	return resp, nil
@@ -432,6 +435,7 @@ func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUI
 			}
 			id, err := uuid.Parse(file.GetId())
 			if err != nil {
+				file.DownloadUrl = ""
 				continue
 			}
 			if len(refs[id]) == 0 {
@@ -447,9 +451,9 @@ func (s *Service) refreshAttachments(ctx context.Context, owner, thread uuid.UUI
 	if err != nil {
 		return err
 	}
-	for id, gone := range expired {
-		if gone {
-			for _, file := range refs[id] {
+	for id, files := range refs {
+		if gone, owned := expired[id]; gone || !owned {
+			for _, file := range files {
 				file.Expired, file.DownloadUrl = true, ""
 			}
 		}
@@ -467,9 +471,6 @@ func (s *Service) SendMessage(ctx context.Context, req *harnessv1.SendMessageReq
 	thread, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
 	if err != nil {
 		return nil, err
-	}
-	if thread.Archived {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "restore this chat from All chats to continue it")
 	}
 	text, attIDs, err := textOf(req.GetParts())
 	if err != nil {
@@ -558,23 +559,24 @@ func (s *Service) SendMessage(ctx context.Context, req *harnessv1.SendMessageReq
 	}
 	if blocked, err := s.refuseUnconnected(ctx, id.UserID, thread, target); err != nil {
 		return nil, err
-	} else if blocked {
-		// The message stays (the Connect prompt's Retry resends it); no task was started, so the chat is not busy.
-		if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(text)}); err != nil {
-			return nil, internal(err)
+	} else if !blocked {
+		// A blocked message stays for the Connect prompt's Retry, without starting a task.
+		if err = s.dispatch(ctx, id.UserID, thread, target, text, token, files); err != nil {
+			_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
+			return nil, err
 		}
-		return s.messageResponse(msg)
-	}
-	if err = s.dispatch(ctx, id.UserID, thread, target, text, token, files); err != nil {
-		_ = s.q.DeleteMessage(context.WithoutCancel(ctx), msg.ID) // nothing was started, so the message must not linger
-		return nil, err
 	}
 	titleText := text
 	if titleText == "" && len(attInfos) > 0 {
 		titleText = attInfos[0].Name
 	}
-	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: title(titleText)}); err != nil {
+	fallback := title(titleText)
+	if err = s.q.LockThreadTarget(ctx, db.LockThreadTargetParams{ID: thread.ID, Title: fallback}); err != nil {
 		return nil, internal(err)
+	}
+	if s.cfg.AutoTitles != nil && !thread.TargetLocked && thread.Origin == "CHAT" && !thread.TitleManual && thread.Title == "" && thread.TitleRevision == 0 && text != "" {
+		thread.Title = fallback
+		_ = s.cfg.AutoTitles.start(thread, text, token) // keep the fallback on saturation
 	}
 	return s.messageResponse(msg)
 }
@@ -776,14 +778,20 @@ func textOf(parts []*harnessv1.Part) (string, []uuid.UUID, error) {
 }
 
 // StreamChat replays the chat's events after the cursor, then tails new ones until the client goes away.
-// It answers at once with an empty response (so the stream opens even when idle) and then, while idle, sends the
-// same keepalive every Heartbeat (20s by default), so proxies do not cut the stream. Delivery is driven by the shared listener plus a read after every wake-up and heartbeat, so
-// no event is skipped or repeated.
+// It opens with the current title, then sends empty keepalives every Heartbeat (20s by default).
+// Metadata updates do not advance the replay cursor.
 func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatRequest, stream harnessv1connect.ChatServiceStreamChatServerStream) error {
 	id, err := s.who(ctx)
 	if err != nil {
 		return err
 	}
+	tid, err := chatID(req.GetChatId())
+	if err != nil {
+		return err
+	}
+	// Subscribe before the first metadata read so concurrent changes wake the loop.
+	sub, cancel := s.hub.subscribe(tid)
+	defer cancel()
 	thread, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
 	if err != nil {
 		return err
@@ -794,11 +802,7 @@ func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatReque
 			return connect.NewError(connect.CodeInvalidArgument, "invalid after_event_id")
 		}
 	}
-	// Subscribe before the first read, so an event committed in between wakes the loop instead of being missed.
-	wake, cancel := s.hub.subscribe(fromPG(thread.ID))
-	defer cancel()
-	// An immediate empty response opens the stream for the client and any proxy even when nothing is pending.
-	if err = stream.Send(&harnessv1.StreamChatResponse{}); err != nil {
+	if err = stream.Send(&harnessv1.StreamChatResponse{Title: thread.Title}); err != nil {
 		return err
 	}
 	beat := time.NewTicker(s.cfg.Heartbeat)
@@ -829,7 +833,18 @@ func (s *Service) StreamChat(ctx context.Context, req *harnessv1.StreamChatReque
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-wake:
+		case <-sub.wake:
+		case <-sub.title:
+			current, err := s.owned(ctx, s.q, id.UserID, req.GetChatId())
+			if err != nil {
+				return err
+			}
+			if current.Title != thread.Title {
+				thread = current
+				if err = stream.Send(&harnessv1.StreamChatResponse{Title: thread.Title}); err != nil {
+					return err
+				}
+			}
 		case <-beat.C:
 			if err = stream.Send(&harnessv1.StreamChatResponse{}); err != nil {
 				return err
@@ -878,63 +893,4 @@ func (s *Service) CancelTurn(ctx context.Context, req *harnessv1.CancelTurnReque
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "no turn is running in this chat")
 	}
 	return nil, sendError(err)
-}
-
-// maxTitleLength bounds a renamed chat title; the first-message title uses the shorter titleLimit.
-const maxTitleLength = 120
-
-// UpdateChat renames and/or archives an owned chat. Unset fields keep their current value.
-func (s *Service) UpdateChat(ctx context.Context, req *harnessv1.UpdateChatRequest) (*harnessv1.UpdateChatResponse, error) {
-	id, err := s.who(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := chatID(req.GetChatId()); err != nil {
-		return nil, err
-	}
-	p := db.UpdateOwnedChatParams{ChatID: pg(uuid.MustParse(req.GetChatId())), OwnerID: pg(id.UserID)}
-	if req.Title != nil {
-		trimmed := strings.TrimSpace(req.GetTitle())
-		if trimmed == "" {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "the title is empty")
-		}
-		if utf8.RuneCountInString(trimmed) > maxTitleLength {
-			return nil, connect.Errorf(connect.CodeInvalidArgument, "the title is longer than %d characters", maxTitleLength)
-		}
-		p.Title = pgtype.Text{String: trimmed, Valid: true}
-	}
-	if req.Archived != nil {
-		p.Archived = pgtype.Bool{Bool: req.GetArchived(), Valid: true}
-	}
-	if p.Title == (pgtype.Text{}) && p.Archived == (pgtype.Bool{}) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "nothing to update")
-	}
-	row, err := s.q.UpdateOwnedChat(ctx, p)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, errNotFound
-	}
-	if err != nil {
-		return nil, internal(err)
-	}
-	return &harnessv1.UpdateChatResponse{Chat: protoChat(rowOfUpdate(row))}, nil
-}
-
-// DeleteChat permanently removes an owned chat; messages, events and approvals cascade.
-func (s *Service) DeleteChat(ctx context.Context, req *harnessv1.DeleteChatRequest) (*harnessv1.DeleteChatResponse, error) {
-	id, err := s.who(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tid, err := chatID(req.GetChatId())
-	if err != nil {
-		return nil, err
-	}
-	n, err := s.q.DeleteOwnedThread(ctx, db.DeleteOwnedThreadParams{ID: pg(tid), OwnerID: pg(id.UserID)})
-	if err != nil {
-		return nil, internal(err)
-	}
-	if n == 0 {
-		return nil, errNotFound
-	}
-	return &harnessv1.DeleteChatResponse{}, nil
 }

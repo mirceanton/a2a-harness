@@ -14,10 +14,18 @@
     displayName: string;
     pathname: string;
     inboxCount: number;
+    isAdmin?: boolean;
     children: Snippet;
   }
-  let { appName, iconUrl, displayName, pathname, inboxCount, children }: Props =
-    $props();
+  let {
+    appName,
+    iconUrl,
+    displayName,
+    pathname,
+    inboxCount,
+    isAdmin = false,
+    children,
+  }: Props = $props();
 
   let open = $state(false);
   const title = $derived(pageTitle(pathname, appName));
@@ -64,7 +72,14 @@
 
 <div class="shell">
   <aside class="dock">
-    <Sidebar {appName} {iconUrl} {displayName} {pathname} {inboxCount} />
+    <Sidebar
+      {appName}
+      {iconUrl}
+      {displayName}
+      {pathname}
+      {inboxCount}
+      {isAdmin}
+    />
   </aside>
 
   <div class="column" inert={open}>
@@ -113,6 +128,7 @@
       {displayName}
       {pathname}
       {inboxCount}
+      {isAdmin}
       onclose={() => (open = false)}
     />
   </div>

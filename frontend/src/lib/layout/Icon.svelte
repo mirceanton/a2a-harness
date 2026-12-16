@@ -15,7 +15,8 @@
     | "archive"
     | "trash"
     | "spark"
-    | "check";
+    | "check"
+    | "more";
   let { name, size = 16 }: { name: Name; size?: number } = $props();
   const paths: Record<Name, string> = {
     plus: "M12 5v14M5 12h14",
@@ -34,6 +35,7 @@
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7",
     spark: "M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10Z",
     check: "m5 12 5 5L19 8",
+    more: "M12 5h.01M12 12h.01M12 19h.01",
   };
 </script>
 

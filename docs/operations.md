@@ -180,12 +180,18 @@ Catalog conventions read off the Agent objects: annotation `harness.mirceanton.c
 | `HARNESS_GENERIC_MODELS` | both (used by api) | no | empty = **model chats off** | Models offered: comma-separated ids, or a JSON array `[{"id":"…","name":"…","description":"…"}]`. |
 | `HARNESS_GENERIC_MCP_SERVERS` | both (used by api) | no | empty = no MCP servers | MCP servers offered: same format plus `"credentialMode":"agent"` or `"user"` per entry. |
 | `HARNESS_GENERIC_SYSTEM_PROMPT` | both (used by api) | no | the agent's own default | System prompt sent with every turn. |
+| `HARNESS_TITLE_MODEL` | api | no | disabled | Small gateway model alias for automatic titles in both agent and model chats, e.g. `gpt-4.1-nano`. |
+| `HARNESS_GATEWAY_LLM_URL` | api | for automatic titles | empty | Trusted HTTPS OpenAI-compatible base URL including `/v1`, e.g. `https://llm-gw.example.com/v1`. |
+
+**Automatic titles.** Set both variables to enable. The API sends up to 2,048 characters of the first accepted message's text (no files) to `/chat/completions` with the caller's bearer token. Grant users `model.<alias>` at AgentGateway; the extra request uses their normal gateway permissions and budget. The title model need not appear in the chat picker. The first-message excerpt or attachment name appears immediately. It stays for file-only starts, missing or invalid configuration, unavailable models, denied requests, timeouts (10 seconds), saturation (eight background calls per replica) or restarts. There is no automatic retry. A manual rename takes precedence over any pending title.
 
 **One allowlist, two places.** What you list here is what users see and what the backend accepts. The agent keeps its own copy (`GENERIC_AGENT_ALLOWED_MODELS`, `GENERIC_AGENT_ALLOWED_MCP_SERVERS`, [section 8](#8-the-generic-chat-agent)); every entry here must also be there or the turn fails with `model_not_allowed` / `mcp_server_not_allowed`. Change both in the same commit. A listed model or server still needs the user's Keycloak role (`model.<name>` on the `agentgateway` client, `mcp.<server>` realm role) or the turn fails with `upstream_forbidden`.
 
 ### 3.6 Attachments (S3)
 
-Off unless both `HARNESS_S3_ENDPOINT` and `HARNESS_S3_BUCKET` are set; then the composer's Attach button is enabled. Any S3-compatible store works (AWS, MinIO, Garage, Backblaze B2). The api only; the worker does not touch attachments.
+Off unless both `HARNESS_S3_ENDPOINT` and `HARNESS_S3_BUCKET` are set; then the composer's Attach button is enabled. Any S3-compatible store works (AWS, MinIO, Garage, Backblaze B2). Configure the same store for the API and worker so either can save inline agent files when following a task.
+
+The harness stores raw A2A file parts under the chat owner (up to 32 files and 32 MiB buffered per task at a time, subject to the per-file upload limit). It does not retrieve agent-supplied URLs. The chat previews UTF-8 text, Markdown, CSV, TSV and JSON as plain text up to 512 KiB, and PNG, JPEG, GIF and WebP images up to 10 MiB. Other files are download-only.
 
 | Variable | Req. | Default | Purpose |
 | --- | --- | --- | --- |
@@ -200,6 +206,20 @@ Off unless both `HARNESS_S3_ENDPOINT` and `HARNESS_S3_BUCKET` are set; then the 
 | `HARNESS_S3_PRESIGN_TTL` | no | `15m` | Lifetime of presigned URLs (1 s to 168 h). Unrelated to object retention. |
 
 The generic agent downloads presigned URLs itself, from the origin(s) in `GENERIC_AGENT_ATTACHMENT_ORIGINS`, **and its sandbox needs egress to that origin** ([section 8](#8-the-generic-chat-agent)). Agent targets accept files only when their card advertises an input mode other than `text`; Kagent v1alpha3 cards advertise only `text`, so attachments are in practice for model chats.
+
+**Agent renders (inline images).** `POST /api/renders` lets an agent's sandbox upload an image and get back a presigned GET URL it embeds in its reply as `![caption](url)`. The chat renders such images inline only when their origin is allowlisted (`HARNESS_IMAGE_ORIGINS`, below); images from any other origin stay stripped from agent markdown.
+
+- **Auth:** `Authorization: Bearer <Keycloak token>` — the agent's service-account token from the same OIDC realm, verified with the gateway client's audience (`agentgateway`, from the `agentgateway-audience` scope every agent client already has), exactly like the MCP endpoint's caller tokens. The token must carry the realm role **`harness.render-upload`** (`realm_access.roles`); grant it to the agent's service account in GitOps (a `KeycloakRoleMapping` with `serviceAccountRef`). No harness session is involved, and the route is CSRF-exempt because machine callers send no `Origin`.
+- **Input:** `multipart/form-data` with one `file` field (the image) and an optional `caption` text field (at most 1 KiB). The caption is accepted but not stored — put the caption in the message text next to the image markdown.
+- **Limits:** PNG, JPEG, WebP or GIF only, decided by sniffing the bytes; a declared `Content-Type` that disagrees with the sniffed type is rejected (SVG is never accepted). 10 MiB per file. 20 uploads per minute per identity (burst 5), then HTTP 429.
+- **Storage:** the same S3 store as attachments, under `renders/<uuid>` keys with no chat ownership row. Object retention is the bucket lifecycle's job, as for attachments. Without the S3 store configured the endpoint answers 503.
+- **Response (201):** `{"url": "<presigned GET URL>", "content_type": "image/png", "bytes": 12345, "expires_at": "2026-01-01T12:00:00Z"}`. The URL expires after `HARNESS_S3_PRESIGN_TTL`, so the agent should embed it in the same turn. Errors are plain text: 401 (missing/invalid token), 403 (missing role), 413 (too large), 415 (not an accepted image), 429 (rate limit), 503 (storage unavailable).
+
+| Variable | Req. | Default | Purpose |
+| --- | --- | --- | --- |
+| `HARNESS_IMAGE_ORIGINS` | no | `https://s3.eu-central-003.backblazeb2.com` plus the origin of `HARNESS_S3_ENDPOINT` when set | Comma-separated HTTP(S) **origins** (no path) whose images the chat renders inline. Surfaced to the frontend as `imageOrigins` in `/api/config`. Setting it replaces the default, so include your attachments storage origin or presigned renders will not display. A malformed entry is a startup error. |
+
+The sandbox needs egress to the harness API origin to POST renders (the bearer is the agent's own token; no credential injection on that request), and the reader's browser needs egress to the storage origin to fetch the presigned URL.
 
 ### 3.7 Agents and teams from the app (GitHub App)
 
@@ -328,6 +348,16 @@ Read by the Python agent, not the backend. Set in the Kagent `Harness`, whose en
 | `GENERIC_AGENT_ATTACHMENT_FETCH_TIMEOUT_SECONDS` | no | `15` | Download timeout. |
 | `GENERIC_AGENT_ATTACHMENT_ORIGINS` | no | built-in Backblaze B2 endpoint (see [`settings.py`](../agents/generic/src/harness_generic_agent/settings.py)) | Comma-separated origins URL parts may be fetched from. **Set it to your S3 origin** (the bucket hostname in virtual-hosted mode); empty allows any http(s) origin (local runs only). |
 
+### 3.15 The platform-management MCP endpoint
+
+Off unless `HARNESS_MCP_ADDRESS` is set. The api only. Setup and gateway wiring in [9.6](#96-the-harness-mcp-endpoint).
+
+| Variable | Req. | Default | Purpose |
+| --- | --- | --- | --- |
+| `HARNESS_MCP_ADDRESS` | enables | off | The endpoint's own listener, for example `:8083`. Separate from the public `:8080` so the public route can never reach it; the process exits if the port is taken. Only AgentGateway's mcp listener should route to it. |
+
+The endpoint reuses the OIDC settings of [3.2](#32-auth-and-sessions) and verifies the caller's Keycloak token itself (audience of `HARNESS_GATEWAY_CLIENT`), so it needs no extra secret. A Keycloak user who has never signed in to the web app is refused.
+
 ---
 
 ## 4. Example `app-template` values
@@ -444,6 +474,7 @@ controllers:
             valueFrom: { secretKeyRef: { name: harness-attachments, key: access-key } }
           HARNESS_S3_SECRET_KEY:
             valueFrom: { secretKeyRef: { name: harness-attachments, key: secret-key } }
+          # HARNESS_IMAGE_ORIGINS: https://s3.example.com   # inline agent renders (3.6); defaults to the B2 origin plus HARNESS_S3_ENDPOINT's origin
           # --- agents and teams from PRs (3.7): remove this block to switch off ---
           HARNESS_GITOPS_REPO: example-org/agents-gitops
           HARNESS_GITHUB_APP_ID: "123456"
@@ -1248,13 +1279,29 @@ apps:
 
 For `<target>`: backend, route and policy applied and `Accepted`/`Attached` (`kubectl get agentgatewaypolicy -A`); realm roles `mcp.<target>` (or `tool.<target>.<tool>`) created and mapped to groups; for agent clients that use their own token, role mappings on their service-account clients; for model chats, the entry in both allowlists; for credential-hook servers, the catalog entry. Check as a user: the server appears in the composer picker and a tool call succeeds. With the credential hook, an unconnected user should get the Connect prompt.
 
+### 9.6 The harness MCP endpoint
+
+The harness serves its own management surface as an MCP server (S9, [`docs/spikes/s9.md`](spikes/s9.md)): models, agents, teams, MCP servers, access, usage, an embedded knowledge base, agent/team changes through the GitOps preview→open flow, and the calling user's automations. It runs in **caller-token passthrough** mode (9.2) on its own listener of the API pods, so every call acts as the calling user with exactly that user's permissions. Approving tool approvals and merging PRs are deliberately not exposed.
+
+**Setup**
+
+1. Set `HARNESS_MCP_ADDRESS=:8083` on the api ([3.15](#315-the-platform-management-mcp-endpoint)) and expose the port: the `harness-mcp` Service and NetworkPolicy in [`mcp/harness-service.yaml`](../examples/agentgateway/mcp/harness-service.yaml) (the credential-hook pattern; the public route cannot reach it).
+2. Apply the backend, route and policy in [`mcp/harness-mcp.yaml`](../examples/agentgateway/mcp/harness-mcp.yaml): route `/mcp/harness` on the mcp listener, target `harness`, `backend.auth.passthrough: {}`, authorization on `mcp.harness` / `tool.harness.<tool>` realm roles. No Secret, no hook, no connected-app entry.
+3. Roles: the example creates `mcp.harness` (every tool) and the six read-only `tool.harness.*` roles. The reference maps `mcp.harness` to the AI user group: agent changes still need `harness-admin` server-side and automations are owner-scoped, so the full surface is safe for ordinary users. For a read-only tier, grant only the `tool.harness.*` roles instead. The gateway hides tools the user has no role for from `tools/list`.
+4. External MCP clients (OpenCode, CLI, ...) follow the S7 F2 recipe: the CLI client needs `standardFlowEnabled`, PKCE S256 and redirectUris. Client-visible tool names are prefixed `harness_`.
+5. The dedicated assistant (`agents/helmsman/` in the agents repository, firefly template): a **fully passthrough** Kagent bundle — the model and every `RemoteMCPServer` (`harness`, `utils`, `exa`) use `tokenPassthrough: true` with `kagent.dev/discovery: disabled`, so it holds **no service account or token of its own** (a service-account subject could not call the endpoint anyway — it has not signed in). The **calling user** needs `mcp.harness` (plus `mcp.utils` / `mcp.exa` and the model role). Mind the same-origin rule (7.5). Being app-managed (`part-of: harness`), it can propose edits to itself — admin-reviewed; but the renderer currently emits static-header MCP bundles, so self-edits must be hand-adapted to keep passthrough (see the spike).
+
+**Behaviour.** Subjects that never signed in to the web app are refused ("sign in once first"). MCP tool calls are not model calls and cost nothing; automation runs they start meter against the owner as usual, and a test run needs the owner's live web session for the gateway token.
+
 ---
 
 ## 10. Usage: ClickHouse
 
-The Profile's Usage tab (totals, activity grid, by model, by agent, most used agent) and the price table read ClickHouse. The app counts nothing itself.
+The Profile's Usage tab (totals, activity grid, by model, by agent, most used agent, source split and by client) and the price table read ClickHouse. The app counts nothing itself.
 
-**How it works.** The harness api/worker open a `harness.a2a` span for each call of a chat, carrying the owner and chat. AgentGateway records a span for every model call with the token counts. Two materialized views in the `harness_usage` database copy just those fields out of `telemetry.otel_traces`, a view joins them by trace id and a refreshable materialized view rolls them up by UTC day, user, model and agent every 5 minutes. A model call counts for the user who started the chat and the chat's team, however deep the delegation; a call whose trace context was lost is recorded but unattributed. Only successful (`2xx`) gateway model calls count. Usage begins at instrumentation: older traces cannot be assigned to chat owners.
+**How it works.** The harness api/worker open a `harness.a2a` span for each call of a chat, carrying the owner, chat and dispatch kind (chat or automation). AgentGateway records a span for every model call with the token counts. Two materialized views in the `harness_usage` database copy just those fields out of `telemetry.otel_traces`, a view joins them by trace id and a refreshable materialized view rolls them up by UTC day, user, model and agent every 5 minutes. A model call counts for the user who started the chat and the chat's team, however deep the delegation. Calls from other clients (OpenCode, the CLI client, ...) are attributed by the gateway span's validated `jwt.sub` instead, mapped to the owner through a table the API writes from the signed-in session; trace-owned calls are excluded from that path, so nothing counts twice. Only successful (`2xx`) gateway model calls count. Usage begins at instrumentation: older traces cannot be assigned to chat owners.
+
+**Gateway dependency for other clients.** The live tracing policy removes `jwt.sub` from spans and emits no client (`azp`) attribute, so other-client usage stays unattributed until the gateway owner keeps `jwt.sub` and adds `jwt.azp` (reference: [`examples/agentgateway/observability/tracing-usage.yaml`](../examples/agentgateway/observability/tracing-usage.yaml), a home-ops change). The harness side is ready either way: without the attributes the report simply shows harness traffic only. Budget-exempt (`llm.unmetered`) users are reported like everyone else; the exemption only drops the limiter descriptors.
 
 **Set it up**
 
@@ -1273,12 +1320,13 @@ The Profile's Usage tab (totals, activity grid, by model, by agent, most used ag
 
 **Lazy migration.** The api applies the embedded SQL in [`backend/clickhouse/`](../backend/clickhouse/) on the **first usage request**, not at start, when ClickHouse is configured and automatic migrations are enabled (the same `HARNESS_AUTO_MIGRATE` as Postgres). If ClickHouse is down, or `telemetry.otel_traces` does not exist yet (the collector creates it on its first export), that request answers "unavailable" and the next one retries. A slow or absent ClickHouse never stops the API from starting. The statements are idempotent; new schema changes arrive as new numbered files.
 
-**Check attribution** (should stay near zero for traffic that comes from chats; scheduled agents and other clients legitimately appear):
+**Check attribution** (should stay near zero once the gateway keeps `jwt.sub` on spans; calls with a subject but no owner mapping — service accounts, users who never opened Usage — are expected):
 
 ```sql
 SELECT toDate(called_at) AS day, count() AS unattributed
 FROM harness_usage.model_calls FINAL
 WHERE trace_id NOT IN (SELECT trace_id FROM harness_usage.trace_owners)
+  AND (trace_id, span_id) NOT IN (SELECT trace_id, span_id FROM harness_usage.call_subjects)
   AND called_at < now() - INTERVAL 10 MINUTE
 GROUP BY day ORDER BY day DESC
 ```
@@ -1467,7 +1515,7 @@ Nothing prunes conversation data automatically, so plan for growth:
 | Sessions | The worker removes expired sessions every 15 minutes (idle 7 d, absolute 30 d by default). |
 | Approvals | A pending approval is rejected after `HARNESS_APPROVAL_TTL` (24 h); the record stays. |
 | Credentials | A re-wrap job (every 6 h) only re-encrypts; rows stay until the user removes them. |
-| Attachments (S3) | **Set a lifecycle rule on the bucket.** The harness stores no expiry; when S3 has removed an object the chat shows the file as **Expired**, and the Postgres metadata stays. The example bucket hides objects after 30 days and deletes them a day later. Presigned URL expiry (`HARNESS_S3_PRESIGN_TTL`) is unrelated to object retention. Also add a rule that aborts incomplete multipart uploads. |
+| Attachments (S3) | **Set a lifecycle rule on the bucket.** The harness stores no expiry; when S3 has removed an object the chat shows the file as **Expired**, and the Postgres metadata stays. Agent renders (§3.6) share the bucket under `renders/` keys with no Postgres metadata; an expired render simply stops loading in the chat. The example bucket hides objects after 30 days and deletes them a day later. Presigned URL expiry (`HARNESS_S3_PRESIGN_TTL`) is unrelated to object retention. Also add a rule that aborts incomplete multipart uploads. |
 | ClickHouse raw spans (`telemetry.otel_traces`) | `ttl: 168h` (7 days) set by the collector's exporter. |
 | ClickHouse usage facts (`harness_usage.model_calls`, `trace_owners`) | **400 days**, a `TTL` in the table definitions. The daily rollup is rebuilt from them every 5 minutes, so it ages out the same way. To keep usage longer, change the TTL in a new numbered SQL file or back up the database; to drop history sooner, use `ALTER TABLE … MODIFY TTL`. |
 | ClickHouse data itself | A volume with a retain reclaim policy; snapshot it (or use ClickHouse `BACKUP`) if you want to keep usage history beyond a lost node. Usage is derived, so losing it loses reporting history, not the app. |

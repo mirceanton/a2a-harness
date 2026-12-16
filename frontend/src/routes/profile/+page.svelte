@@ -10,6 +10,7 @@
     type GetUsageResponse,
     type UsageDay,
     type UsageBreakdown,
+    type UsageTotals,
   } from "#lib/gen/harness/v1/profile_pb.ts";
 
   let resp: GetUsageResponse | undefined = $state();
@@ -63,7 +64,42 @@
   const activity = $derived(resp?.activity ?? []);
   const byModel = $derived(resp?.byModel ?? []);
   const byAgent = $derived(resp?.byAgent ?? []);
+  const byClient = $derived(resp?.byClient ?? []);
+  const sources = $derived(resp?.sources);
   const mostUsed = $derived(resp?.mostUsedAgent);
+
+  /** Interval token total, the base for the source split. */
+  const totalTokens = $derived(
+    (totals?.inputTokens ?? 0n) + (totals?.outputTokens ?? 0n),
+  );
+
+  function srcTokens(t?: UsageTotals): bigint {
+    return (t?.inputTokens ?? 0n) + (t?.outputTokens ?? 0n);
+  }
+
+  /** Exact share for bar widths; the legend rounds. */
+  function srcShare(t?: UsageTotals): number {
+    if (totalTokens === 0n) return 0;
+    return (Number(srcTokens(t)) / Number(totalTokens)) * 100;
+  }
+
+  function srcPct(t?: UsageTotals): number {
+    return Math.round(srcShare(t));
+  }
+
+  /** Max value across all by-client entries for bar scaling. */
+  const maxClientTokens = $derived(
+    byClient.reduce((m, b) => {
+      const t = (b.totals?.inputTokens ?? 0n) + (b.totals?.outputTokens ?? 0n);
+      return t > m ? t : m;
+    }, 0n),
+  );
+
+  function clientPct(b: UsageBreakdown): number {
+    if (maxClientTokens === 0n) return 0;
+    const t = (b.totals?.inputTokens ?? 0n) + (b.totals?.outputTokens ?? 0n);
+    return Math.round((Number(t) / Number(maxClientTokens)) * 100);
+  }
 
   /** Max value across all by-model entries for bar scaling. */
   const maxModelTokens = $derived(
@@ -232,6 +268,45 @@
       </div>
     {/if}
 
+    {#if sources && totalTokens > 0n}
+      <div class="sources">
+        <div class="row-space">
+          <span class="fw500">Where tokens went</span>
+          <span class="subtle">share of {fmtTokens(totalTokens)} tokens</span>
+        </div>
+        <div
+          class="src-bar"
+          role="img"
+          aria-label="Token share by source: chats {srcPct(
+            sources.chats,
+          )}%, automations {srcPct(
+            sources.automations,
+          )}%, other clients {srcPct(sources.otherClients)}%"
+        >
+          <i class="src-chat" style="width: {srcShare(sources.chats)}%"></i>
+          <i class="src-auto" style="width: {srcShare(sources.automations)}%"
+          ></i>
+          <i class="src-other" style="width: {srcShare(sources.otherClients)}%"
+          ></i>
+        </div>
+        <div class="src-legend">
+          <span>
+            <i class="dot src-chat"></i>Chats {srcPct(sources.chats)}%
+          </span>
+          <span>
+            <i class="dot src-auto"></i>Automations {srcPct(
+              sources.automations,
+            )}%
+          </span>
+          <span>
+            <i class="dot src-other"></i>Other clients {srcPct(
+              sources.otherClients,
+            )}%
+          </span>
+        </div>
+      </div>
+    {/if}
+
     {#if activity.length}
       <div class="activity-section">
         <div class="row-space">
@@ -345,6 +420,33 @@
         {/if}
       </div>
     </div>
+
+    {#if byClient.length}
+      <div class="col">
+        <h3 class="sec">By client</h3>
+        <p class="subtle client-note">
+          Gateway model calls from other apps using your identity.
+        </p>
+        <div class="bars">
+          {#each byClient as b (b.id)}
+            <div class="bar-row">
+              <div class="bar-label">
+                <span>{b.displayName}</span>
+                <span class="subtle">
+                  {fmtTokens(
+                    (b.totals?.inputTokens ?? 0n) +
+                      (b.totals?.outputTokens ?? 0n),
+                  )} tokens · {fmtCost(b.totals?.cost ?? 0)}
+                </span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: {clientPct(b)}%"></div>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     {#if mostUsed}
       <div class="most-used">
@@ -505,6 +607,53 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 20px;
+  }
+
+  .sources {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .src-bar {
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--color-surface-active);
+  }
+  .src-bar i {
+    display: block;
+    height: 8px;
+  }
+  .src-chat {
+    background: var(--color-accent);
+  }
+  .src-auto {
+    background: var(--avatar-purple-fg);
+  }
+  .src-other {
+    background: var(--avatar-orange-fg);
+  }
+  .src-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .src-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .client-note {
+    margin: 0;
   }
   .col {
     display: flex;

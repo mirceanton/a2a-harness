@@ -13,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 const TITLES: [prefix: string, title: string][] = [
+  ["/admin", "Administration"],
   ["/inbox", "Inbox"],
   ["/chats", "All chats"],
   ["/runs", "Run history"],

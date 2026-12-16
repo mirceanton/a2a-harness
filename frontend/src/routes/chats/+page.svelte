@@ -1,8 +1,8 @@
 <!--
   Chat library ("All chats"): every conversation, active and
   archived, with bulk rename / archive / restore / delete. Mutations go through
-  ChatService.UpdateChat / DeleteChat; the sidebar list and search index are
-  refreshed afterwards.
+  ChatService.RenameChat / ArchiveChat / UnarchiveChat / DeleteChat; the sidebar
+  list and search index are refreshed afterwards.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -10,20 +10,14 @@
   import { clients } from "#lib/api/clients.ts";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
-  import { history } from "#lib/chat/history.svelte.ts";
-  import { browserTimeZone } from "#lib/chat/history.svelte.ts";
-  import { ArchiveFilter, type Chat } from "#lib/gen/harness/v1/chat_pb.ts";
+  import { history, listAllChats } from "#lib/chat/history.svelte.ts";
+  import type { Chat } from "#lib/gen/harness/v1/chat_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
   import { openSearch } from "#lib/search/search.svelte.ts";
   import { invalidateIndex } from "#lib/search/engine.ts";
 
   type LibraryFilter = "Active" | "Archived" | "All";
   const FILTER_NAMES = ["Active", "Archived", "All"] as const;
-  const FILTERS: Record<LibraryFilter, ArchiveFilter> = {
-    Active: ArchiveFilter.ACTIVE,
-    Archived: ArchiveFilter.ARCHIVED,
-    All: ArchiveFilter.ALL,
-  };
 
   let chats = $state<Chat[]>([]);
   let filter = $state<LibraryFilter>("Active");
@@ -73,18 +67,9 @@
     error = "";
     const generation = ++loadGeneration;
     try {
-      const all: Chat[] = [];
-      let pageToken = "";
-      do {
-        const page = await clients.chat.listChats({
-          pageSize: 100,
-          pageToken,
-          timeZone: browserTimeZone(),
-          archiveFilter: FILTERS[filter],
-        });
-        for (const group of page.groups) all.push(...group.chats);
-        pageToken = page.nextPageToken;
-      } while (pageToken);
+      const all = await listAllChats({
+        archived: filter === "All" ? undefined : filter === "Archived",
+      });
       if (generation !== loadGeneration) return;
       chats = all;
       selected.clear();
@@ -137,8 +122,8 @@
       id,
       title: title.trim(),
     }));
-    if (entries.some((e) => !e.title || [...e.title].length > 120)) {
-      dialogError = "Titles must be 1–120 characters.";
+    if (entries.some((e) => !e.title || [...e.title].length > 200)) {
+      dialogError = "Titles must be 1–200 characters.";
       return;
     }
     busy = true;
@@ -146,7 +131,7 @@
     try {
       const results = await Promise.allSettled(
         entries.map((e) =>
-          clients.chat.updateChat({ chatId: e.id, title: e.title }),
+          clients.chat.renameChat({ chatId: e.id, title: e.title }),
         ),
       );
       const failed = results.filter((r) => r.status === "rejected").length;
@@ -167,7 +152,11 @@
     busy = true;
     try {
       const results = await Promise.allSettled(
-        targets.map((c) => clients.chat.updateChat({ chatId: c.id, archived })),
+        targets.map((c) =>
+          archived
+            ? clients.chat.archiveChat({ chatId: c.id })
+            : clients.chat.unarchiveChat({ chatId: c.id }),
+        ),
       );
       const failed = results.filter((r) => r.status === "rejected").length;
       const done = targets.length - failed;
@@ -372,7 +361,7 @@
             {chat.title || "New chat"}
             <input
               bind:value={renameTitles[chat.id]}
-              maxlength={120}
+              maxlength={200}
               required
             />
           </label>

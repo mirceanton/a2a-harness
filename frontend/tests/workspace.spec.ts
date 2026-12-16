@@ -181,9 +181,11 @@ test.describe("automations", () => {
 
   test("creates a schedule automation", async ({ page }) => {
     await page.goto("/automations/new");
-    await page.getByLabel("Name").fill("Morning inventory");
-    await page.getByLabel("Target agent or team").selectOption("rca-agent");
-    await page.getByLabel(/Prompt template/).fill("List anything new");
+    // Scope to <main>: the sidebar's rename dialogs also label an input "Name".
+    const form = page.getByRole("main");
+    await form.getByLabel("Name").fill("Morning inventory");
+    await form.getByLabel("Target agent or team").selectOption("rca-agent");
+    await form.getByLabel(/Prompt template/).fill("List anything new");
     await page.getByRole("button", { name: "Create automation" }).click();
     await expect(page).toHaveURL(/\/automations\/new-/);
     await expect(

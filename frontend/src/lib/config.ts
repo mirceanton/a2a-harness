@@ -19,6 +19,11 @@ export interface AppConfig {
   oidc?: { issuer?: string; realm?: string };
   /** Feature flags by name. */
   features?: Record<string, boolean>;
+  /**
+   * Origins whose images agent markdown renders inline (HARNESS_IMAGE_ORIGINS).
+   * Missing or empty: all images stay stripped.
+   */
+  imageOrigins?: string[];
 }
 
 export const DEFAULT_CONFIG: AppConfig = {

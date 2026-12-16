@@ -92,6 +92,9 @@ func NewModule(opts ...Option) *Module {
 
 func (*Module) Name() string { return "automations" }
 
+// Service returns the automations service after Register (nil before). The MCP module serves tools on it.
+func (m *Module) Service() *Service { return m.svc }
+
 // Runs serves InboxService's ListRuns and CancelRun; nil before Register. Pass it to approvals.WithRuns.
 func (m *Module) Runs() approvals.Runs {
 	if m.svc == nil {

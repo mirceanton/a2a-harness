@@ -10,11 +10,19 @@
     displayName: string;
     pathname: string;
     inboxCount: number;
+    isAdmin?: boolean;
     /** Set in the drawer layout: shows a close button. */
     onclose?: () => void;
   }
-  let { appName, iconUrl, displayName, pathname, inboxCount, onclose }: Props =
-    $props();
+  let {
+    appName,
+    iconUrl,
+    displayName,
+    pathname,
+    inboxCount,
+    isAdmin = false,
+    onclose,
+  }: Props = $props();
   // A branding icon that fails to load (missing file, blocked) falls back to the letter tile.
   let iconFailed = $state(false);
   $effect(() => {
@@ -76,6 +84,16 @@
       {/if}
     </a>
   {/each}
+  {#if isAdmin}
+    <a
+      class="nav"
+      class:on={isActive(pathname, "/admin")}
+      href="/admin"
+      aria-current={isActive(pathname, "/admin") ? "page" : undefined}
+    >
+      Administration
+    </a>
+  {/if}
 
   <ChatHistory />
 

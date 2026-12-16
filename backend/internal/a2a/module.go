@@ -25,6 +25,7 @@ import (
 //	A2A_LEASE               heartbeat lease for followed tasks (default 30s)
 //	A2A_RECONCILE_INTERVAL  safety-net re-read of push-tracked and paused tasks (default 5m)
 type Module struct {
+	files       FileWriter
 	onRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
 	onChatError func(context.Context, uuid.UUID, *harnessv1.ChatError)
 	tokens      UserTokens
@@ -35,6 +36,8 @@ type Module struct {
 
 // Option customises the module.
 type Option func(*Module)
+
+func WithFileWriter(files FileWriter) Option { return func(m *Module) { m.files = files } }
 
 // WithUserTokens supplies per-user tokens for background work (T05's session store).
 func WithUserTokens(t UserTokens) Option { return func(m *Module) { m.tokens = t } }
@@ -110,6 +113,7 @@ func (m *Module) Register(ctx context.Context, d app.Deps, r *app.Registry) erro
 		return err
 	}
 	o.Gateway, o.Store = m.gateway, NewStore(d.DB.Pool, d.DB.Queries)
+	o.Files = m.files
 	m.tracker = NewTracker(ctx, o)
 	for _, ob := range m.observers {
 		m.tracker.AddObserver(ob)

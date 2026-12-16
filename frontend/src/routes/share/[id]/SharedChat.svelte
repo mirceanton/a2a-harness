@@ -3,6 +3,9 @@
   import { clients } from "#lib/api/clients.ts";
   import { isUnauthenticated } from "#lib/auth/guard.ts";
   import Markdown from "#lib/chat/Markdown.svelte";
+  import FileChip from "#lib/chat/FileChip.svelte";
+  import FilePreview from "#lib/chat/FilePreview.svelte";
+  import type { Selection } from "#lib/chat/preview.ts";
   import ToolCallRow from "#lib/chat/ToolCallRow.svelte";
   import { partsText, type ToolItem } from "#lib/chat/store.svelte.ts";
   import {
@@ -20,6 +23,7 @@
   }: { shareId: string; client?: Pick<typeof clients.share, "getSharedView"> } =
     $props();
   let snapshot = $state<GetSharedViewResponse>();
+  let preview = $state<Selection>();
   let error = $state("");
   let revision = $state(0);
 
@@ -32,6 +36,7 @@
 
   async function load(id: string, signal: AbortSignal) {
     snapshot = undefined;
+    preview = undefined;
     error = "";
     try {
       const view = await client.getSharedView({ shareId: id }, { signal });
@@ -145,17 +150,22 @@
     {#if part.content.case === "file"}
       {@const file = part.content.value}
       <div class="file">
-        {#if !file.expired && file.downloadUrl}
-          <a href={file.downloadUrl} download={file.name}>{file.name}</a>
-        {:else}
-          {file.name} · Expired
-        {/if}
+        <FileChip
+          {file}
+          {shareId}
+          onpreview={(selection) => (preview = selection)}
+        />
       </div>
     {/if}
   {/each}
 {/snippet}
 
-<div class="shared">
+{#key preview}
+  {#if preview}
+    <FilePreview selection={preview} onclose={() => (preview = undefined)} />
+  {/if}
+{/key}
+<div class="shared" class:preview={!!preview}>
   <header>
     <h1>{snapshot?.chat?.title || "Shared chat"}</h1>
     <p>Read-only snapshot</p>
@@ -266,10 +276,10 @@
   .file {
     margin-bottom: var(--space-2);
   }
-  .file a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
+  @media (min-width: 1100px) {
+    .shared.preview {
+      margin-right: min(38vw, 36rem);
+    }
   }
   .approval {
     padding: var(--space-3);

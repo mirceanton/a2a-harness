@@ -25,7 +25,9 @@ import (
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/inject"
 	"github.com/mirceanton/a2a-harness/backend/internal/credentials/preflight"
+	"github.com/mirceanton/a2a-harness/backend/internal/mcp"
 	"github.com/mirceanton/a2a-harness/backend/internal/notify"
+	"github.com/mirceanton/a2a-harness/backend/internal/renders"
 	"github.com/mirceanton/a2a-harness/backend/internal/settings"
 	"github.com/mirceanton/a2a-harness/backend/internal/shares"
 	"github.com/mirceanton/a2a-harness/backend/internal/voice"
@@ -99,7 +101,8 @@ func All() []app.Module {
 		approvals.WithRuns(automationModule.Runs),
 		approvals.WithHandlerOptions(auth.Interceptor()),
 	)
-	a2aModule = a2a.NewModule(a2a.WithUserTokens(userTokens), a2a.WithChatErrorHook(credentialHook.OnChatError), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
+	attachmentModule := attachments.NewModule()
+	a2aModule = a2a.NewModule(a2a.WithFileWriter(attachmentModule), a2a.WithUserTokens(userTokens), a2a.WithChatErrorHook(credentialHook.OnChatError), a2a.WithObserver(approvalModule), a2a.WithRunFailed(notifications.Service.RunFailed))
 	genericChat = generic.New(func() generic.Runner {
 		if t := a2aModule.Tracker(); t != nil {
 			return t
@@ -119,7 +122,6 @@ func All() []app.Module {
 		catalog.WithTokenSource(auth.AccessToken),
 		catalog.WithHandlerOptions(auth.Interceptor()),
 	)
-	attachmentModule := attachments.NewModule()
 	voiceModule := &voice.Module{}
 	settingsModule := settings.NewModule(
 		settings.WithModels(func(ctx context.Context) []*harnessv1.Model { return genericChat.Models(ctx) }),
@@ -134,6 +136,16 @@ func All() []app.Module {
 		}
 		return nil
 	})
+	// The MCP endpoint serves platform management (introspection, agent changes, automations) on its own
+	// listener for AgentGateway's mcp listener, in caller-token passthrough mode: it verifies the caller's
+	// Keycloak token itself and wraps the same services, as the same user.
+	mcpModule := mcp.NewModule(
+		mcp.WithAgents(func() *agents.Service { return agentModule.Service() }),
+		mcp.WithAutomations(func() *automations.Service { return automationModule.Service() }),
+		mcp.WithCatalog(func() *catalog.Catalog { return catalogModule.Catalog() }),
+		mcp.WithPickers(genericChat),
+		mcp.WithAccess(func() *access.Service { return accessService.Service() }),
+	)
 	return []app.Module{
 		auth.NewModuleWithNotifications(userTokens, notifications.Service,
 			auth.WithSettings(func() auth.SettingsService {
@@ -154,17 +166,19 @@ func All() []app.Module {
 		voiceModule,
 		settingsModule,
 		approvalModule,
+		attachmentModule,
 		a2aModule,
 		catalogModule,
 		agentModule,
-		attachmentModule,
 		genericChat,
 		automationModule,
 		chats.NewModule(a2aModule, catalogModule, append(chatAuth(), chats.WithAttachmentResolver(attachmentModule), chats.WithModelChatSender(genericChat), chats.WithConnections(func() chats.Connections { return connections }))...),
 		shares.Module{Attachments: attachmentModule},
+		&renders.Module{Attachments: attachmentModule},
 		icons.NewModule(icons.WithTokenSource(auth.AccessToken), icons.WithMiddleware(auth.Require)),
 		credentialModule,
 		credentialHook,
+		mcpModule,
 		workermodule.Module{},
 	}
 }

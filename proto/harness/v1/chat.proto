@@ -14,10 +14,12 @@ service ChatService {
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
   rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
   rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
-  // UpdateChat renames and/or archives/restores an owned chat.
-  rpc UpdateChat(UpdateChatRequest) returns (UpdateChatResponse);
-  // DeleteChat permanently removes an owned chat and its messages.
+  // History management actions; owner only, like every chat lookup.
+  rpc RenameChat(RenameChatRequest) returns (RenameChatResponse);
+  rpc ArchiveChat(ArchiveChatRequest) returns (ArchiveChatResponse);
+  rpc UnarchiveChat(UnarchiveChatRequest) returns (UnarchiveChatResponse);
   rpc DeleteChat(DeleteChatRequest) returns (DeleteChatResponse);
+  rpc RegenerateChatTitle(RegenerateChatTitleRequest) returns (RegenerateChatTitleResponse);
 }
 
 // Chat is an output-only summary. The A2A context is private to the backend.
@@ -33,7 +35,7 @@ message Chat {
   Origin origin = 8;
   // Set for an automation run, otherwise empty.
   string automation_id = 9;
-  // Archived chats are hidden from the default list and cannot receive messages.
+  // True when the chat is archived: hidden from the default history, listed by ListChats with archived=true.
   bool archived = 10;
 }
 
@@ -55,14 +57,6 @@ enum ChatGroup {
   CHAT_GROUP_EARLIER = 4;
 }
 
-// ArchiveFilter selects chats by archive state; unspecified means active only.
-enum ArchiveFilter {
-  ARCHIVE_FILTER_UNSPECIFIED = 0;
-  ARCHIVE_FILTER_ACTIVE = 1;
-  ARCHIVE_FILTER_ARCHIVED = 2;
-  ARCHIVE_FILTER_ALL = 3;
-}
-
 // ListChatsRequest selects a page of the caller's chats.
 message ListChatsRequest {
   // Optional; zero selects the server default.
@@ -76,8 +70,8 @@ message ListChatsRequest {
   }
   // Optional IANA time zone for date grouping; defaults to server policy.
   string time_zone = 5;
-  // Optional archive-state filter; unset lists active chats only.
-  ArchiveFilter archive_filter = 6;
+  // True lists only archived chats; false (the default) lists only active ones.
+  bool archived = 6;
 }
 
 // ChatGroupItems contains chats from one date bucket.
@@ -132,10 +126,11 @@ message StreamChatRequest {
   string after_event_id = 2;
 }
 
-// StreamChatResponse contains a single durable event. A response with no event is a keepalive sent while the
-// stream is idle (every 20 seconds) and once when the stream opens; clients ignore it.
+// StreamChatResponse carries a durable event or current title. Empty responses are keepalives.
 message StreamChatResponse {
   ChatEvent event = 1;
+  // Current metadata on open and after a title change; independent of the event cursor.
+  string title = 2;
 }
 
 // CancelTurnRequest cancels the active turn by chat, never by an arbitrary A2A ID.
@@ -147,29 +142,62 @@ message CancelTurnRequest {
 // CancelTurnResponse acknowledges the cancellation request, not completion.
 message CancelTurnResponse {}
 
-// UpdateChatRequest changes an owned chat's title and/or archive state.
-message UpdateChatRequest {
+// RenameChatRequest sets a manual title on an owned chat.
+message RenameChatRequest {
   // Required server-issued chat ID.
   string chat_id = 1;
-  // When set, replaces the title; must be non-empty after trimming.
-  optional string title = 2;
-  // When set, archives (true) or restores (false) the chat.
-  optional bool archived = 3;
+  // Required; trimmed, 1 to 200 characters. The title is marked manual so automatic
+  // title generation does not overwrite it.
+  string title = 2;
 }
 
-// UpdateChatResponse returns the updated chat.
-message UpdateChatResponse {
+// RenameChatResponse returns the updated chat.
+message RenameChatResponse {
   Chat chat = 1;
 }
 
-// DeleteChatRequest identifies an owned chat to permanently remove.
+// ArchiveChatRequest hides an owned chat from the active history without deleting it.
+message ArchiveChatRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+}
+
+// ArchiveChatResponse returns the updated chat.
+message ArchiveChatResponse {
+  Chat chat = 1;
+}
+
+// UnarchiveChatRequest restores an archived chat to the active history.
+message UnarchiveChatRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+}
+
+// UnarchiveChatResponse returns the updated chat.
+message UnarchiveChatResponse {
+  Chat chat = 1;
+}
+
+// DeleteChatRequest permanently removes an owned chat and its messages. A chat with
+// a running turn is refused with FailedPrecondition; cancel the turn first.
 message DeleteChatRequest {
   // Required server-issued chat ID.
   string chat_id = 1;
 }
 
-// DeleteChatResponse acknowledges deletion.
+// DeleteChatResponse acknowledges the deletion.
 message DeleteChatResponse {}
+
+// RegenerateChatTitleRequest explicitly asks for a new automatic title (issue #54's
+// generator). It overrides a manually chosen title. The chat must have started.
+message RegenerateChatTitleRequest {
+  // Required server-issued chat ID.
+  string chat_id = 1;
+}
+
+// RegenerateChatTitleResponse acknowledges the request, not the new title: generation
+// is asynchronous and the title appears in ListChats once written.
+message RegenerateChatTitleResponse {}
 
 // MessageStarted begins a streamed message projection.
 message MessageStarted {

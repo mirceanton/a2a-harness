@@ -21,8 +21,19 @@ UPDATE threads SET target_kind=$3,agent_name=$4,target=$5,model_id=$6,mcp_server
 WHERE id=$1 AND owner_id=$2 RETURNING *;
 
 -- name: LockThreadTarget :exec
--- Called once the first message was accepted: the target stops changing and the title is the first message.
-UPDATE threads SET target_locked=true,title=CASE WHEN title='' THEN $2 ELSE title END,last_activity=now() WHERE id=$1;
+-- Called once the first message was accepted: the target stops changing and the title is the first message
+-- (a title the user already set is kept). Sending also restores an archived chat to the active history.
+UPDATE threads SET target_locked=true,title=CASE WHEN title='' THEN $2 ELSE title END,last_activity=now(),archived_at=NULL WHERE id=$1;
+
+-- name: RenameOwnedThread :one
+-- A manual rename marks the title so automatic generation (issue #54) leaves it alone, and bumps
+-- title_revision so a generation already in flight cannot overwrite the newer manual title.
+UPDATE threads SET title=$3,title_manual=true,title_revision=title_revision+1 WHERE id=$1 AND owner_id=$2 RETURNING *;
+
+-- name: SetThreadArchived :one
+-- Archiving keeps the first archive time; unarchiving clears it.
+UPDATE threads SET archived_at=CASE WHEN sqlc.arg(archived)::bool THEN COALESCE(archived_at,now()) ELSE NULL END
+WHERE id=$1 AND owner_id=$2 RETURNING *;
 
 -- name: GetOwnedChat :one
 SELECT t.*,
@@ -32,32 +43,18 @@ FROM threads t WHERE t.id=$1 AND t.owner_id=$2;
 
 -- name: ListOwnedChats :many
 -- Started chats only (target locked), newest first, keyset-paginated by (last_activity, id).
--- archive is 'ACTIVE' (default), 'ARCHIVED' or 'ALL'.
+-- archived=false (the default) lists active chats; archived=true lists only archived ones.
 SELECT t.*,
   EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=t.id AND a.state='PENDING') AS waiting_for_approval,
   COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=t.id),'')::text AS automation_id
 FROM threads t
 WHERE t.owner_id=sqlc.arg(owner_id) AND t.target_locked
+  AND (t.archived_at IS NOT NULL)=sqlc.arg(archived)::bool
   AND (NOT sqlc.arg(model_only)::bool OR t.target_kind='MODEL')
   AND (sqlc.narg(agent_name)::text IS NULL OR t.agent_name=sqlc.narg(agent_name)::text)
-  AND (sqlc.arg(archive)::text='ALL' OR t.archived=(sqlc.arg(archive)::text='ARCHIVED'))
   AND (sqlc.narg(after_activity)::timestamptz IS NULL OR (t.last_activity,t.id) < (sqlc.narg(after_activity)::timestamptz,sqlc.narg(after_id)::uuid))
 ORDER BY t.last_activity DESC,t.id DESC
 LIMIT sqlc.arg(page_size);
-
--- name: UpdateOwnedChat :one
--- Renames and/or archives an owned chat; unset fields keep their current value.
-WITH updated AS (
-  UPDATE threads SET
-    title=COALESCE(sqlc.narg(title)::text,title),
-    archived=COALESCE(sqlc.narg(archived)::boolean,archived)
-  WHERE threads.id=sqlc.arg(chat_id) AND threads.owner_id=sqlc.arg(owner_id)
-  RETURNING *
-)
-SELECT u.*,
-  EXISTS(SELECT 1 FROM approvals a JOIN tasks k ON k.id=a.task_id WHERE k.thread_id=u.id AND a.state='PENDING') AS waiting_for_approval,
-  COALESCE((SELECT r.automation_id::text FROM runs r WHERE r.thread_id=u.id),'')::text AS automation_id
-FROM updated u;
 
 -- name: HasOpenTask :one
 SELECT EXISTS(SELECT 1 FROM tasks WHERE thread_id=$1 AND state IN ('SUBMITTED','WORKING','INPUT_REQUIRED','AUTH_REQUIRED'));

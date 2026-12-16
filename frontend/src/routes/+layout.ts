@@ -2,6 +2,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { MOCK_API, clients } from "#lib/api/clients.ts";
 import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
 import { DEFAULT_CONFIG, loadConfig } from "#lib/config.ts";
+import { setImageOrigins } from "#lib/chat/markdown.ts";
 import { voiceCapabilities } from "#lib/voice/api.ts";
 import type { LayoutLoad } from "./$types";
 
@@ -21,13 +22,15 @@ export const prerender = false;
  * (see lib/auth/guard.ts for the contract) and the shell stays blank meanwhile.
  */
 export const load: LayoutLoad = async ({ fetch, url }) => {
-  if (!navigator.onLine)
+  if (!navigator.onLine) {
+    setImageOrigins(DEFAULT_CONFIG.imageOrigins);
     return {
       config: DEFAULT_CONFIG,
       profile: null,
       redirecting: false,
       offline: true,
     };
+  }
 
   const config = MOCK_API
     ? {
@@ -37,6 +40,9 @@ export const load: LayoutLoad = async ({ fetch, url }) => {
         features: { attachments: true },
       }
     : await loadConfig(fetch);
+  // Apply during load, before any component renders: onMount fires after the first render, so
+  // history markdown rendered on load would otherwise see an empty allowlist and strip its images.
+  setImageOrigins(config.imageOrigins);
   try {
     const profile = await clients.profile.getProfile({});
     return {

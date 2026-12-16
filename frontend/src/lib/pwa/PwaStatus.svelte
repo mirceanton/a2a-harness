@@ -5,7 +5,9 @@
   const dismissKey = "harness:ios-install-dismissed";
   let online = $state(true);
   let updateReady = $state(false);
+  let updating = $state(false);
   let showInstallHint = $state(false);
+  let registration: ServiceWorkerRegistration | undefined;
 
   onMount(() => {
     const ua = navigator.userAgent;
@@ -25,31 +27,67 @@
       const { signal } = listeners;
       void navigator.serviceWorker
         .register("/sw.js")
-        .then((registration) => {
+        .then((reg) => {
           if (signal.aborted) return;
+          registration = reg;
           const checkWaiting = () => {
-            updateReady =
-              !!registration.waiting && !!navigator.serviceWorker.controller;
+            updateReady = !!reg.waiting && !!navigator.serviceWorker.controller;
           };
           const watchInstall = () => {
-            registration.installing?.addEventListener(
-              "statechange",
-              checkWaiting,
-              { signal },
-            );
+            reg.installing?.addEventListener("statechange", checkWaiting, {
+              signal,
+            });
           };
           checkWaiting();
           watchInstall();
-          registration.addEventListener("updatefound", watchInstall, {
-            signal,
-          });
+          reg.addEventListener("updatefound", watchInstall, { signal });
         })
         .catch((error) =>
           console.warn("Could not register the app worker", error),
         );
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (document.visibilityState === "visible") {
+            registration?.update().catch(() => {});
+          }
+        },
+        { signal },
+      );
     }
     return () => listeners.abort();
   });
+
+  function updateAndReload() {
+    if (updating) return;
+    updating = true;
+    let done = false;
+    const safetyTimer = setTimeout(() => {
+      if (!done) {
+        done = true;
+        updating = false;
+      }
+    }, 10_000);
+    const controllerChange = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(safetyTimer);
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      controllerChange,
+      {
+        once: true,
+      },
+    );
+    if (registration?.waiting) {
+      registration.waiting.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      // Another tab already promoted the worker; just reload.
+      controllerChange();
+    }
+  }
 
   function dismiss() {
     showInstallHint = false;
@@ -71,10 +109,15 @@
       </p>
     {/if}
     {#if updateReady}
-      <p role="status">
-        An update is ready. When you’re done, close all Harness tabs and app
-        windows, then reopen Harness to update.
-      </p>
+      <p role="status">A new version of Harness is ready.</p>
+      <button
+        type="button"
+        class="update-button"
+        disabled={updating}
+        onclick={updateAndReload}
+      >
+        {updating ? "Updating…" : "Update and reload"}
+      </button>
     {/if}
     {#if showInstallHint}
       <div>
@@ -110,5 +153,21 @@
   button {
     min-height: 44px;
     text-decoration: underline;
+  }
+  .update-button {
+    text-decoration: none;
+    background: var(--color-warning);
+    color: var(--color-on-warning);
+    border: 0;
+    border-radius: var(--radius-sm);
+    padding: 0 var(--space-4);
+    font-weight: 600;
+    cursor: pointer;
+    font-size: var(--text-sm);
+    min-height: 44px;
+  }
+  .update-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 </style>

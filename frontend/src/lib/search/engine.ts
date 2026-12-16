@@ -5,8 +5,7 @@
  * anywhere for semantic search — the model runs in this browser.
  */
 import { clients } from "#lib/api/clients.ts";
-import { ArchiveFilter } from "#lib/gen/harness/v1/chat_pb.ts";
-import { browserTimeZone } from "#lib/chat/history.svelte.ts";
+import { listAllChats } from "#lib/chat/history.svelte.ts";
 
 export interface IndexedChat {
   id: string;
@@ -42,29 +41,15 @@ export function messageText(message: {
 }
 
 async function buildIndex(): Promise<IndexedChat[]> {
-  const chats: IndexedChat[] = [];
-  let pageToken = "";
-  do {
-    const page = await clients.chat.listChats({
-      pageSize: 100,
-      pageToken,
-      timeZone: browserTimeZone(),
-      archiveFilter: ArchiveFilter.ALL,
-    });
-    for (const group of page.groups) {
-      for (const chat of group.chats) {
-        chats.push({
-          id: chat.id,
-          title: chat.title || "New chat",
-          agentName: chatAgentName(chat),
-          archived: chat.archived,
-          updatedAt: Number(chat.updatedAt?.seconds ?? 0n),
-          messages: [],
-        });
-      }
-    }
-    pageToken = page.nextPageToken;
-  } while (pageToken);
+  const all = await listAllChats();
+  const chats: IndexedChat[] = all.map((chat) => ({
+    id: chat.id,
+    title: chat.title || "New chat",
+    agentName: chatAgentName(chat),
+    archived: chat.archived,
+    updatedAt: Number(chat.updatedAt?.seconds ?? 0n),
+    messages: [],
+  }));
 
   // Fetch message text in small concurrent batches; a chat that fails to
   // load stays searchable by title and agent.

@@ -21,7 +21,7 @@ func TestStartA2AUsesAnOwnedTrace(t *testing.T) {
 	req.Header.Set("Traceparent", "00-0123456789abcdef0123456789abcdef-0123456789abcdef-00")
 	ctx := propagation.TraceContext{}.Extract(req.Context(), propagation.HeaderCarrier(req.Header))
 	out, span := StartA2A(req.WithContext(ctx), Attribution{
-		Owner: "owner", Chat: "chat", Agent: "coordinator", Model: "requested-model",
+		Owner: "owner", Chat: "chat", Agent: "coordinator", Model: "requested-model", Source: "automation",
 	})
 	span.End()
 	wire := propagation.TraceContext{}.Extract(req.Context(), propagation.HeaderCarrier(out.Header))
@@ -42,7 +42,24 @@ func TestStartA2AUsesAnOwnedTrace(t *testing.T) {
 		attrs[string(attr.Key)] = attr.Value.AsString()
 	}
 	if attrs["harness.owner_id"] != "owner" || attrs["harness.chat_id"] != "chat" ||
-		attrs["harness.agent"] != "coordinator" || attrs["harness.model"] != "requested-model" {
+		attrs["harness.agent"] != "coordinator" || attrs["harness.model"] != "requested-model" ||
+		attrs["harness.source"] != "automation" {
 		t.Fatalf("unexpected attribution: %v", attrs)
+	}
+}
+
+func TestStartA2ALeavesUnmarkedDispatchesUnmarked(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(provider)
+	t.Cleanup(func() { otel.SetTracerProvider(previous) })
+	req := httptest.NewRequest("POST", "/agents/ai-agents/coordinator", nil)
+	_, span := StartA2A(req, Attribution{Owner: "owner", Chat: "chat", Agent: "coordinator"})
+	span.End()
+	for _, attr := range recorder.Ended()[0].Attributes() {
+		if string(attr.Key) == "harness.source" {
+			t.Fatal("an empty source must not emit a marker")
+		}
 	}
 }

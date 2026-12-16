@@ -13,6 +13,23 @@ import (
 	harnessv1 "github.com/mirceanton/a2a-harness/backend/gen/harness/v1"
 )
 
+func TestFileOnlyMessages(t *testing.T) {
+	n := NewNormalizer("agent", "")
+	u := n.Normalize(&a2a.Message{ID: "inline", Parts: a2a.ContentParts{a2a.NewRawPart([]byte("secret"))}})
+	if len(u.files) != 1 || string(u.files[0].data) != "secret" || len(u.Events) != 2 || u.Events[1].GetMessageCompleted().GetMessage() != u.files[0].message {
+		t.Fatal("file-only message did not reach completion")
+	}
+	tr := &Tracker{}
+	tr.saveFiles(t.Context(), &runState{}, u.files)
+	if !strings.Contains(partsText(u.files[0].message.GetParts()), "could not be saved") {
+		t.Fatal("missing storage failure notice")
+	}
+	remote := n.Normalize(&a2a.Message{ID: "remote", Parts: a2a.ContentParts{a2a.NewFileURLPart("https://example.org/secret", "text/plain")}})
+	if len(remote.files) != 0 || len(remote.Events) != 3 || strings.Contains(remote.Events[2].String(), "secret") {
+		t.Fatal("unexpected remote file handling")
+	}
+}
+
 // loadEvents reads a captured Kagent stream (.sse, one JSON-RPC response per data line) or a captured
 // single JSON-RPC response carrying a task (.json) from testdata.
 func loadEvents(t *testing.T, name string) []a2a.Event {

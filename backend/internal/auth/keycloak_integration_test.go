@@ -76,6 +76,11 @@ func TestKeycloakBrowserLoginRefreshLogout(t *testing.T) {
 
 	apiURL, cleanupAPI := integrationAPI(t, ctx, databaseConn, issuer)
 	defer cleanupAPI()
+	// Read and update the API's fingerprinted envelopes with the same configured keyring.
+	store.keyring, err = configuredKeyring()
+	if err != nil {
+		t.Fatal(err)
+	}
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)

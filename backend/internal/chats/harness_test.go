@@ -231,7 +231,8 @@ type env struct {
 	client  harnessv1connect.ChatServiceClient
 	now     time.Time
 	admins  map[uuid.UUID]bool
-	conn    Connections // the pre-flight check; nil leaves it off
+	conn    Connections      // the pre-flight check; nil leaves it off
+	titles  TitleRegenerator // the #54 regeneration seam; nil leaves it off
 }
 
 type userKey struct{}
@@ -267,6 +268,7 @@ func newEnv(t *testing.T, models ModelChatSender) *env {
 		Agents:      func() Agents { return agents },
 		Runner:      func() Runner { return e.tracker },
 		Connections: func() Connections { return e.conn },
+		Titles:      func() TitleRegenerator { return e.titles },
 		Identity: func(ctx context.Context) (Identity, error) {
 			id, ok := ctx.Value(userKey{}).(uuid.UUID)
 			if !ok {

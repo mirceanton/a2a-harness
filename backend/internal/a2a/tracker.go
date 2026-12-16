@@ -55,8 +55,13 @@ type Observer interface {
 	TaskUpdated(ctx context.Context, info TaskInfo)
 }
 
+type FileWriter interface {
+	SaveGenerated(ctx context.Context, owner, thread uuid.UUID, name, mediaType string, data []byte) (*harnessv1.Attachment, error)
+}
+
 // Options configure a Tracker. Gateway and Store are required.
 type Options struct {
+	Files       FileWriter
 	OnRunFailed func(context.Context, uuid.UUID, uuid.UUID, string, string) error
 	// OnChatError sees every chat error event stored for a run, with the run's owner (T25 turns an upstream
 	// 401 into an Expired check). It must return quickly; start slow work in a goroutine.
@@ -206,13 +211,21 @@ func (t *Tracker) tokens(owner uuid.UUID, initial string) TokenSource {
 	}
 }
 
-func (t *Tracker) newState(owner, thread uuid.UUID, agentName, model string, ref AgentRef, token string) *runState {
+func (t *Tracker) newState(owner, thread uuid.UUID, agentName, model string, ref AgentRef, token, source string) *runState {
 	n := NewNormalizer(agentName, "")
 	n.Now = t.o.Now
 	return &runState{owner: owner, thread: thread, agentName: agentName, ref: ref, norm: n,
 		agent: t.o.Gateway.agent(ref, t.tokens(owner, token), usage.Attribution{
-			Owner: owner.String(), Chat: thread.String(), Agent: ref.Name, Model: model,
+			Owner: owner.String(), Chat: thread.String(), Agent: ref.Name, Model: model, Source: source,
 		})}
+}
+
+// usageSource maps the thread origin to the usage breakdown marker.
+func usageSource(origin string) string {
+	if origin == "AUTOMATION_RUN" {
+		return "automation"
+	}
+	return "chat"
 }
 
 func (t *Tracker) agentThread(ctx context.Context, owner, thread uuid.UUID, turn Turn) (db.Thread, error) {
@@ -261,14 +274,15 @@ func (t *Tracker) running(thread uuid.UUID) bool {
 // or the send was refused; refusals (budget, sign-in, access) are also stored as chat error events and
 // returned. The returned Run ends when the task finishes or pauses.
 func (t *Tracker) Send(ctx context.Context, turn Turn) (*Run, error) {
-	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn); err != nil {
+	th, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn)
+	if err != nil {
 		return nil, err
 	}
 	contextID, err := t.o.Store.ContextID(ctx, turn.Owner, turn.Thread)
 	if err != nil {
 		return nil, err
 	}
-	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token)
+	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token, usageSource(th.Origin))
 	return t.start(ctx, rs, func(ctx context.Context) iter.Seq2[a2a.Event, error] {
 		return rs.agent.Stream(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata})
 	})
@@ -366,6 +380,11 @@ func (t *Tracker) apply(ctx context.Context, rs *runState, u Update) error {
 		state = DBState(u.State)
 		rs.state = u.State
 	}
+	if len(u.files) > 0 {
+		writeCtx, cancel := context.WithTimeout(sctx, 30*time.Second)
+		defer cancel()
+		t.saveFiles(writeCtx, rs, u.files)
+	}
 	if err := t.o.Store.Commit(sctx, rs.thread, rs.task, state, u.Events); err != nil {
 		return fmt.Errorf("store events: %w", err)
 	}
@@ -385,6 +404,21 @@ func (t *Tracker) apply(ctx context.Context, rs *runState, u Update) error {
 		t.notify(sctx, rs, u)
 	}
 	return nil
+}
+
+func (t *Tracker) saveFiles(ctx context.Context, rs *runState, files []generatedFile) {
+	for _, file := range files {
+		part := &harnessv1.Part{Content: &harnessv1.Part_Text{Text: "\nAn agent file could not be saved."}}
+		if t.o.Files != nil {
+			att, err := t.o.Files.SaveGenerated(ctx, rs.owner, rs.thread, file.name, file.mediaType, file.data)
+			if err == nil {
+				part.Content = &harnessv1.Part_File{File: att}
+			} else {
+				t.o.Logger.Warn("could not save generated attachment", "thread", rs.thread, "error", err)
+			}
+		}
+		file.message.Parts = append(file.message.Parts, part)
+	}
 }
 
 func (t *Tracker) register(ctx context.Context, rs *runState, u Update) error {
@@ -520,7 +554,11 @@ func (t *Tracker) unrecoverable(ctx context.Context, rs *runState, err error) bo
 		t.needsUserAction(ctx, rs)
 		return true
 	case errors.Is(err, a2a.ErrTaskNotFound), errors.Is(err, a2a.ErrUnauthorized):
-		t.recordFailure(context.WithoutCancel(ctx), rs, fmt.Errorf("the agent no longer knows this task: %w", err))
+		sctx := context.WithoutCancel(ctx)
+		t.recordFailure(sctx, rs, fmt.Errorf("the agent no longer knows this task: %w", err))
+		// Close the row as well: an open task with nobody following it locks the
+		// chat for sending and deleting, and the sweeper would retry forever.
+		_ = t.apply(sctx, rs, Update{State: a2a.TaskStateFailed})
 		return true
 	}
 	return false
@@ -559,8 +597,19 @@ func (t *Tracker) stopped(ctx context.Context, rs *runState) error {
 func (t *Tracker) expire(ctx context.Context, rs *runState) error {
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if task, err := rs.agent.Cancel(cctx, rs.task.A2aTaskID); err == nil {
+	task, err := rs.agent.Cancel(cctx, rs.task.A2aTaskID)
+	if err != nil {
+		// The cancel can time out while the agent is still winding down (it may
+		// complete the cancellation seconds later), or the task may already be
+		// terminal. Reconcile with the agent's actual state: an open row with
+		// nobody following it locks the chat for sending and deleting.
+		task, err = rs.agent.GetTask(cctx, rs.task.A2aTaskID)
+	}
+	if err == nil {
 		_ = t.apply(cctx, rs, rs.norm.Normalize(task))
+	} else if errors.Is(err, a2a.ErrTaskNotFound) {
+		// The agent no longer knows the task, so nothing is running: close the row.
+		_ = t.apply(cctx, rs, Update{State: a2a.TaskStateCanceled})
 	}
 	t.recordFailure(cctx, rs, fmt.Errorf("this turn ran longer than %s and was cancelled; ask for a smaller step or send it again", t.o.MaxRunDuration.Round(time.Second)))
 	return context.DeadlineExceeded
@@ -573,7 +622,8 @@ func (t *Tracker) StartLong(ctx context.Context, turn Turn) (TaskRef, error) {
 	if t.o.PushBaseURL == "" {
 		return TaskRef{}, ErrPushDisabled
 	}
-	if _, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn); err != nil {
+	th, err := t.agentThread(ctx, turn.Owner, turn.Thread, turn)
+	if err != nil {
 		return TaskRef{}, err
 	}
 	contextID, err := t.o.Store.ContextID(ctx, turn.Owner, turn.Thread)
@@ -584,7 +634,7 @@ func (t *Tracker) StartLong(ctx context.Context, turn Turn) (TaskRef, error) {
 	if err != nil {
 		return TaskRef{}, err
 	}
-	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token)
+	rs := t.newState(turn.Owner, turn.Thread, turn.AgentName, turn.ModelID, turn.Agent, turn.Token, usageSource(th.Origin))
 	rs.pushOnly, rs.pushToken = true, token
 	res, err := rs.agent.Send(ctx, SendParams{ContextID: contextID, Text: turn.Text, MessageID: turn.MessageID, Files: turn.Files, Metadata: turn.Metadata, ReturnImmediately: true,
 		PushURL: strings.TrimRight(t.o.PushBaseURL, "/") + "/api/a2a/push/" + token})
@@ -641,7 +691,7 @@ func (t *Tracker) respond(ctx context.Context, owner, thread uuid.UUID, taskID, 
 		return nil, err
 	}
 	ref := AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, ref, token)
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, ref, token, usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	if err := t.seed(ctx, rs); err != nil {
@@ -676,12 +726,23 @@ func (t *Tracker) Cancel(ctx context.Context, owner, thread uuid.UUID, token str
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, token)
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, token, usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	task, err := rs.agent.Cancel(ctx, row.A2aTaskID)
 	if err != nil {
-		return err
+		// The task may already be terminal at the agent (a previous cancel landed
+		// late, or the run finished on its own). Reconcile with the actual state so
+		// Stop unblocks the chat instead of erroring forever.
+		fetched, ferr := rs.agent.GetTask(ctx, row.A2aTaskID)
+		switch {
+		case ferr == nil && (fetched.Status.State.Terminal() || Paused(fetched.Status.State)):
+			task = fetched
+		case errors.Is(ferr, a2a.ErrTaskNotFound):
+			task = &a2a.Task{ID: a2a.TaskID(row.A2aTaskID), ContextID: row.A2aContextID, Status: a2a.TaskStatus{State: a2a.TaskStateCanceled}}
+		default:
+			return err
+		}
 	}
 	if t.running(thread) {
 		return nil // the live consumer sees the CANCELED update itself
@@ -734,7 +795,7 @@ func (t *Tracker) resumeTask(row db.Task) error {
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "", usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound = &row, StateFromDB(row.State), true
 	rs.norm.taskID = row.A2aTaskID
 	rs.pushOnly = row.PushTokenHash != nil || Paused(rs.state)
@@ -795,7 +856,7 @@ func (t *Tracker) reconcile(row db.Task) error {
 	if err != nil {
 		return err
 	}
-	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "")
+	rs := t.newState(owner, thread, th.AgentName.String, th.ModelID.String, AgentRef{Namespace: row.AgentNamespace, Name: row.AgentName}, "", usageSource(th.Origin))
 	rs.task, rs.state, rs.contextBound, rs.pushOnly = &row, StateFromDB(row.State), true, true
 	rs.norm.taskID = row.A2aTaskID
 	if err := t.seed(ctx, rs); err != nil {

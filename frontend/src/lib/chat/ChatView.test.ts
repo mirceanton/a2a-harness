@@ -24,10 +24,13 @@ import {
   ApprovalState,
   MessageAuthor,
   MessageSchema,
+  ModelTargetSchema,
   TaskState,
+  TargetSchema,
 } from "../gen/harness/v1/common_pb";
 import ChatView from "./ChatView.svelte";
 import { Feed, event, snapshot } from "./testing";
+import { setDraft } from "./draft.svelte";
 
 const text = (t: string) => [{ content: { case: "text" as const, value: t } }];
 
@@ -71,7 +74,33 @@ function view(client: ReturnType<typeof fakeClient>["client"], extra = {}) {
 beforeEach(() => vi.restoreAllMocks());
 
 describe("ChatView", () => {
-  it("links available files and marks expired files without linking them", async () => {
+  beforeEach(() => {
+    // jsdom does not implement native dialogs; Playwright covers modal behavior.
+    HTMLDialogElement.prototype.show = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.showModal = HTMLDialogElement.prototype.show;
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
+  it("refreshes history and the heading for a streamed title without reloading messages", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    const onactivity = vi.fn();
+    view(client, { onactivity });
+    feed.title("Test chat");
+    feed.keepalive();
+    feed.title("Node Health");
+    await screen.findByRole("heading", { name: "Node Health" });
+    expect(onactivity).toHaveBeenCalledOnce();
+    expect(client.getChat).toHaveBeenCalledOnce();
+  });
+
+  it("previews uploads as inert text, restores focus and disables expired files", async () => {
+    const unsafe = '<img src=x onerror="alert(1)">';
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(unsafe));
     const { client } = fakeClient(
       snapshot({
         messages: [
@@ -107,12 +136,146 @@ describe("ChatView", () => {
       }),
     );
     view(client);
-    const link = await screen.findByRole("link", { name: "new.csv" });
+    const chip = await screen.findByRole("button", { name: /new.csv/ });
+    await fireEvent.click(chip);
+    const panel = await screen.findByRole("dialog");
+    expect(await within(panel).findByText(unsafe)).toBeTruthy();
+    expect(panel.querySelector("img")).toBeNull();
+    const link = within(panel).getByRole("link", { name: "Download" });
     expect(link.getAttribute("href")).toBe("/api/attachments/fresh");
     expect(link.getAttribute("download")).toBe("new.csv");
     expect(screen.getByText("old.csv")).toBeTruthy();
     expect(screen.getByText("Expired")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "old.csv" })).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: /old.csv/ })
+        .disabled,
+    ).toBe(true);
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("shows streamed agent files and keeps the download when access fails", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("private", { status: 403 }));
+    view(client);
+    feed.push(
+      event(1, {
+        case: "messageCompleted",
+        value: {
+          message: {
+            id: "output",
+            author: MessageAuthor.AGENT,
+            parts: [
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "report",
+                    name: "result.txt",
+                    contentType: "text/plain",
+                    downloadUrl: "/api/attachments/report",
+                  },
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await fireEvent.click(
+      await screen.findByRole("button", { name: /result.txt/ }),
+    );
+    expect(await screen.findByText(/Couldn’t load the preview/)).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/attachments/report",
+      expect.objectContaining({ redirect: "error", mode: "same-origin" }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Download" }).getAttribute("href"),
+    ).toBe("/api/attachments/report");
+    expect(screen.queryByText("private")).toBeNull();
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Close preview" }),
+    );
+    fetch.mockResolvedValueOnce(new Response("Generated report"));
+    await fireEvent.click(screen.getByRole("button", { name: /result.txt/ }));
+    expect(await screen.findByText("Generated report")).toBeTruthy();
+    feed.title("Report analysis");
+    await screen.findByRole("heading", { name: "Report analysis" });
+    expect(
+      within(screen.getByRole("dialog")).getByText("Generated report"),
+    ).toBeTruthy();
+  });
+
+  it("does not fetch active, oversized or untrusted files on replay", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    const { client } = fakeClient(
+      snapshot({
+        messages: [
+          {
+            id: "saved",
+            author: MessageAuthor.AGENT,
+            parts: [
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "svg",
+                    name: "icon.svg",
+                    contentType: "image/svg+xml",
+                    downloadUrl: "/api/attachments/svg",
+                  },
+                },
+              },
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "huge",
+                    name: "huge.txt",
+                    sizeBytes: 9999999n,
+                    downloadUrl: "/api/attachments/huge",
+                  },
+                },
+              },
+              {
+                content: {
+                  case: "file",
+                  value: {
+                    id: "remote",
+                    name: "remote.txt",
+                    downloadUrl: "https://example.org/file",
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    view(client);
+    await fireEvent.click(
+      await screen.findByRole("button", { name: /icon.svg/ }),
+    );
+    expect(await screen.findByText(/isn’t supported/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Download" }).getAttribute("download"),
+    ).toBe("icon.svg");
+    await fireEvent.click(screen.getByRole("button", { name: /huge.txt/ }));
+    expect(await screen.findByText(/too large/)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: /remote.txt/ })
+        .disabled,
+    ).toBe(true);
+    expect(
+      fetch.mock.calls.filter(
+        ([url]) => !String(url).startsWith("/api/harness."),
+      ),
+    ).toEqual([]);
   });
 
   it("keeps a failed file-only draft and links its upload after retry", async () => {
@@ -163,7 +326,14 @@ describe("ChatView", () => {
     expect(client.sendMessage).not.toHaveBeenCalled();
     await waitFor(() => expect(send.disabled).toBe(false));
     await fireEvent.click(send);
-    const link = await screen.findByRole("link", { name: attachment.name });
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(new Response("a,b"));
+    await fireEvent.click(
+      await within(screen.getByRole("log")).findByRole("button", {
+        name: /report.csv/,
+      }),
+    );
+    expect(await screen.findByText("a,b")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Download" });
     expect(link.getAttribute("href")).toBe(attachment.downloadUrl);
     expect(client.sendMessage).toHaveBeenCalledTimes(1);
     expect(client.sendMessage.mock.calls[0][0].parts).toEqual([
@@ -735,5 +905,126 @@ describe("ChatView", () => {
     expect(log.querySelector("img")).toBeNull();
     expect(log.textContent).toContain("<img src=x onerror=alert(1)>"); // shown as text, not parsed
     expect(log.querySelector("a")?.hasAttribute("href")).toBe(false); // javascript: link stripped
+  });
+
+  it("sends a draft handed off from the home page, shows it as pending, then confirms it", async () => {
+    const feed = new Feed();
+    const { client, sends } = fakeClient(
+      snapshot({
+        chat: {
+          id: "c1",
+          title: "",
+          targetLocked: false,
+          target: {
+            target: {
+              case: "model",
+              value: { modelId: "sonnet", mcpServerIds: [] },
+            },
+          },
+        },
+      }),
+      [feed],
+    );
+    // Simulate the home page handing off a pending first message.
+    setDraft({
+      text: "Hello from home",
+      target: create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: "sonnet",
+            mcpServerIds: [],
+          }),
+        },
+      }),
+      attachments: [],
+    });
+
+    view(client);
+
+    // The pending user bubble appears immediately, before the server answers.
+    const bubble = await screen.findByText("Hello from home");
+    expect(bubble.closest(".user")?.classList.contains("pending")).toBe(true);
+
+    // ChatView called sendMessage exactly once with the draft content.
+    await waitFor(() => expect(sends).toHaveLength(1));
+    expect(sends[0].parts).toEqual([
+      { content: { case: "text", value: "Hello from home" } },
+    ]);
+
+    // Once sendMessage resolved, the message is confirmed (no longer pending).
+    await waitFor(() => {
+      const el = screen.getByText("Hello from home").closest(".user");
+      expect(el?.className).not.toContain("pending");
+    });
+    expect(screen.queryByText("Not sent")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("marks a draft as not sent when sendMessage fails, and shows the error", async () => {
+    const feed = new Feed();
+    const { client } = fakeClient(snapshot(), [feed]);
+    client.sendMessage.mockRejectedValueOnce(
+      new ConnectError("network error", Code.Unavailable),
+    );
+
+    setDraft({
+      text: "Doomed message",
+      target: create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: "sonnet",
+            mcpServerIds: [],
+          }),
+        },
+      }),
+      attachments: [],
+    });
+
+    view(client);
+
+    // The message appears (as pending at first).
+    const bubble = await screen.findByText("Doomed message");
+    await waitFor(() => expect(screen.getByText("Not sent")).toBeTruthy());
+    expect(bubble.closest(".user")?.classList.contains("pending")).toBe(false);
+
+    // An error notice explains why.
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("network error");
+  });
+
+  it("does not send the draft when the component is already tearing down", async () => {
+    const feed = new Feed();
+    const { client, sends } = fakeClient(snapshot(), [feed]);
+
+    setDraft({
+      text: "Too late",
+      target: create(TargetSchema, {
+        target: {
+          case: "model",
+          value: create(ModelTargetSchema, {
+            modelId: "sonnet",
+            mcpServerIds: [],
+          }),
+        },
+      }),
+      attachments: [],
+    });
+
+    // cause getChat to reject after a tick so run() has already set up its
+    // AbortSignal before it gets to the draft check.
+    client.getChat.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new ConnectError("gone", Code.Aborted)), 0),
+        ),
+    );
+
+    const { unmount } = view(client);
+    unmount();
+    // Let any pending micro-tasks settle.
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sends).toHaveLength(0);
   });
 });
