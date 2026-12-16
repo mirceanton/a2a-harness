@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { applyBranding } from "#lib/config.ts";
+  import { setImageOrigins } from "#lib/chat/markdown.ts";
   import AppShell from "#lib/layout/AppShell.svelte";
   import PwaStatus from "#lib/pwa/PwaStatus.svelte";
   import {
@@ -13,6 +14,8 @@
   let { data, children } = $props();
 
   onMount(() => {
+    // Applies to signed-out shared chats too, so it sits outside the profile gate.
+    setImageOrigins(data.config.imageOrigins);
     if (data.profile) {
       applyBranding(data.config);
       void refreshInboxCount();

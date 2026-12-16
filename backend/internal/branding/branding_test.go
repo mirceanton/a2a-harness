@@ -332,6 +332,71 @@ func TestOIDC(t *testing.T) {
 	}
 }
 
+func TestImageOrigins(t *testing.T) {
+	t.Setenv("HARNESS_BRANDING_DIR", t.TempDir())
+	config := func(t *testing.T) AppConfig {
+		t.Helper()
+		h := NewHandler("", nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/config", nil))
+		if w.Code != 200 {
+			t.Fatalf("status %d (%s)", w.Code, w.Body.String())
+		}
+		var cfg AppConfig
+		if err := json.Unmarshal(w.Body.Bytes(), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	t.Run("default includes the reference B2 origin", func(t *testing.T) {
+		t.Setenv("HARNESS_IMAGE_ORIGINS", "")
+		t.Setenv("HARNESS_S3_ENDPOINT", "")
+		cfg := config(t)
+		if len(cfg.ImageOrigins) != 1 || cfg.ImageOrigins[0] != "https://s3.eu-central-003.backblazeb2.com" {
+			t.Fatalf("imageOrigins = %v", cfg.ImageOrigins)
+		}
+	})
+	t.Run("default adds the configured attachments origin", func(t *testing.T) {
+		t.Setenv("HARNESS_IMAGE_ORIGINS", "")
+		t.Setenv("HARNESS_S3_ENDPOINT", "https://minio.example:9000")
+		cfg := config(t)
+		if len(cfg.ImageOrigins) != 2 || cfg.ImageOrigins[1] != "https://minio.example:9000" {
+			t.Fatalf("imageOrigins = %v", cfg.ImageOrigins)
+		}
+	})
+	t.Run("default deduplicates the B2 endpoint", func(t *testing.T) {
+		t.Setenv("HARNESS_IMAGE_ORIGINS", "")
+		t.Setenv("HARNESS_S3_ENDPOINT", "https://s3.eu-central-003.backblazeb2.com")
+		cfg := config(t)
+		if len(cfg.ImageOrigins) != 1 {
+			t.Fatalf("imageOrigins = %v", cfg.ImageOrigins)
+		}
+	})
+	t.Run("override replaces the default", func(t *testing.T) {
+		t.Setenv("HARNESS_IMAGE_ORIGINS", "https://a.example/, https://b.example ,https://a.example")
+		t.Setenv("HARNESS_S3_ENDPOINT", "https://minio.example:9000")
+		cfg := config(t)
+		if len(cfg.ImageOrigins) != 2 || cfg.ImageOrigins[0] != "https://a.example" || cfg.ImageOrigins[1] != "https://b.example" {
+			t.Fatalf("imageOrigins = %v", cfg.ImageOrigins)
+		}
+	})
+	for _, bad := range []string{"https://a.example/path", "ftp://a.example", "not a url", "https://user:pass@a.example", "https://a.example?q=1"} {
+		t.Run("rejects "+bad, func(t *testing.T) {
+			t.Setenv("HARNESS_IMAGE_ORIGINS", bad)
+			h := NewHandler("", nil)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest("GET", "/api/config", nil))
+			if w.Code != 500 {
+				t.Fatalf("malformed allowlist must fail closed: %d", w.Code)
+			}
+			deps := app.Deps{Mode: "api", DB: &database.Database{}}
+			if err := (Module{}).Register(t.Context(), deps, app.NewRegistry(deps)); err == nil {
+				t.Fatal("startup must fail on a malformed allowlist")
+			}
+		})
+	}
+}
+
 func TestCORSAndETagHeaders(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HARNESS_BRANDING_DIR", dir)

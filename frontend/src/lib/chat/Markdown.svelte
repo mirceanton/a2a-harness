@@ -75,4 +75,12 @@
     border: 0;
     border-top: 1px solid var(--color-border);
   }
+  .md :global(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
 </style>

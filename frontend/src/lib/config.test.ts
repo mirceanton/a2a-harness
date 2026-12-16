@@ -20,6 +20,18 @@ describe("config", () => {
     });
   });
 
+  it("passes imageOrigins through", async () => {
+    const cfg = await loadConfig(
+      respond({
+        appName: "Lab",
+        imageOrigins: ["https://s3.eu-central-003.backblazeb2.com"],
+      }),
+    );
+    expect(cfg.imageOrigins).toEqual([
+      "https://s3.eu-central-003.backblazeb2.com",
+    ]);
+  });
+
   it("falls back to defaults on failure", async () => {
     expect(await loadConfig(respond({}, false))).toEqual(DEFAULT_CONFIG);
     expect(

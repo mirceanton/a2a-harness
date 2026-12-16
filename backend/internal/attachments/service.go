@@ -50,6 +50,13 @@ func New(cfg Config) *Service {
 
 var errUnavailable = errors.New("attachments are unavailable")
 
+// ObjectStore exposes the configured object store so sibling modules (renders) reuse the same bucket
+// and presign machinery. Nil when attachments are off.
+func (s *Service) ObjectStore() Store { return s.cfg.Store }
+
+// PresignTTL exposes the configured presigned-URL lifetime.
+func (s *Service) PresignTTL() time.Duration { return s.cfg.PresignTTL }
+
 // Resolve validates ownership and resolves every requested file before the turn is saved.
 func (s *Service) Resolve(ctx context.Context, owner, thread uuid.UUID, ids []uuid.UUID) ([]db.Attachment, []a2a.FileRef, error) {
 	if s.cfg.Store == nil {

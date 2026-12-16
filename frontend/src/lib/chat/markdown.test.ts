@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { renderInline, renderMarkdown } from "./markdown";
+import DOMPurify from "dompurify";
+import { afterEach, describe, expect, it } from "vitest";
+import { renderInline, renderMarkdown, setImageOrigins } from "./markdown";
 
 function dom(md: string): HTMLElement {
   const el = document.createElement("div");
@@ -53,6 +54,106 @@ describe("renderMarkdown", () => {
   it("keeps only language classes on code", () => {
     const html = renderMarkdown('```"><b onmouseover=x>\nhi\n```');
     expect(html).not.toContain("onmouseover=");
+  });
+});
+
+describe("renderMarkdown images", () => {
+  const ORIGIN = "https://s3.eu-central-003.backblazeb2.com";
+  const url = `${ORIGIN}/harness-attachments/renders/abc.png?X-Amz-Signature=deadbeef`;
+
+  afterEach(() => setImageOrigins([]));
+
+  it("renders images from allowlisted origins", () => {
+    setImageOrigins([ORIGIN]);
+    const img = dom(`![chart](${url})`).querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img!.getAttribute("src")).toBe(url);
+    expect(img!.getAttribute("alt")).toBe("chart");
+    expect(img!.getAttribute("loading")).toBe("lazy");
+    expect(img!.getAttribute("referrerpolicy")).toBe("no-referrer");
+  });
+
+  it("keeps the title attribute", () => {
+    setImageOrigins([ORIGIN]);
+    const img = dom(`![chart](${url} "the title")`).querySelector("img");
+    expect(img!.getAttribute("title")).toBe("the title");
+  });
+
+  it("strips images from other origins and shows the alt text", () => {
+    setImageOrigins([ORIGIN]);
+    const el = dom("![tracker](https://evil.example/pixel.png)");
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.textContent).toContain("tracker");
+  });
+
+  it("strips all images when no origins are configured", () => {
+    const el = dom(`![chart](${url})`);
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.textContent).toContain("chart");
+  });
+
+  it("shows raw HTML img tags as text, never as elements", () => {
+    setImageOrigins([ORIGIN]);
+    const el = dom(
+      `<img src="${url}" onerror="alert(1)" style="position:fixed">`,
+    );
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.querySelector("[onerror], [style]")).toBeNull();
+    expect(el.textContent).toContain("<img");
+  });
+
+  const lookalikes = [
+    "https://s3.eu-central-003.backblazeb2.com.evil.example/x.png",
+    "https://evil.example/s3.eu-central-003.backblazeb2.com/x.png",
+    "https://s3.eu-central-003.backblazeb2.com@evil.example/x.png",
+    "http://s3.eu-central-003.backblazeb2.com/x.png",
+    "https://s3.eu-central-003.backblazeb2.com:8443/x.png",
+    "https://sub.s3.eu-central-003.backblazeb2.com/x.png",
+    "/renders/x.png",
+    "renders/x.png",
+    "javascript:alert(1)",
+    "data:image/png;base64,aGVsbG8=",
+  ];
+
+  it("rejects lookalike and unverifiable srcs in markdown", () => {
+    setImageOrigins([ORIGIN]);
+    for (const src of lookalikes) {
+      const el = dom(`![x](${src})`);
+      expect(el.querySelector("img"), src).toBeNull();
+    }
+  });
+
+  // The DOMPurify hook is the second gate: even a permissive tag/attribute allowlist must not let
+  // an off-allowlist img through (defence in depth for any future caller that sanitises raw HTML).
+  it("the DOMPurify hook strips imgs whose src origin is not allowed", () => {
+    setImageOrigins([ORIGIN]);
+    const sanitize = (src: string) =>
+      DOMPurify.sanitize(`<img src="${src}">`, {
+        ALLOWED_TAGS: ["img"],
+        ALLOWED_ATTR: ["src"],
+      });
+    expect(sanitize(url)).toContain("<img");
+    for (const src of [...lookalikes, "https://evil.example/x.png"]) {
+      expect(sanitize(src), src).not.toContain("<img");
+    }
+  });
+
+  it("normalises allowlist entries and ignores invalid ones", () => {
+    setImageOrigins([
+      `${ORIGIN}/some/path`,
+      "not a url",
+      "ftp://x.example",
+      "",
+    ]);
+    const el = dom(`![chart](${url})`);
+    expect(el.querySelector("img")).not.toBeNull();
+  });
+
+  it("renderInline strips images even from allowed origins", () => {
+    setImageOrigins([ORIGIN]);
+    const el = document.createElement("div");
+    el.innerHTML = renderInline(`![chart](${url})`);
+    expect(el.querySelector("img")).toBeNull();
   });
 });
 
