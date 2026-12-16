@@ -238,6 +238,10 @@ func (k *kagentStub) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(status)
 			return
 		}
+		if e, ok := result.(rpcError); ok {
+			_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":%d,"message":%q}}`, req.ID, e.code, e.message)
+			return
+		}
 		b, _ := json.Marshal(result)
 		_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":%s}`, req.ID, b)
 	default:
@@ -249,6 +253,18 @@ func (k *kagentStub) on(method string, h func(*rpcCall) (any, int)) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.unary[method] = h
+}
+
+// rpcError makes a unary handler answer with a JSON-RPC error instead of a result.
+type rpcError struct {
+	code    int
+	message string
+}
+
+// onError answers every call of the method with a JSON-RPC error, for example
+// -32001 (task not found) or -32002 (task not cancelable).
+func (k *kagentStub) onError(method string, code int, message string) {
+	k.on(method, func(*rpcCall) (any, int) { return rpcError{code: code, message: message}, 0 })
 }
 
 func (k *kagentStub) onStream(method string, h func(ctx context.Context, c *rpcCall, emit func(a2a.Event))) {
