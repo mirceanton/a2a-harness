@@ -25,7 +25,16 @@ function escapeHtml(s: string): string {
     .replaceAll('"', "&quot;");
 }
 
-let allowedImageOrigins: ReadonlySet<string> = new Set();
+// The bundler inlines this module into more than one chunk (root layout vs the chat views), so
+// plain module-level state would give each copy its own allowlist: the layout's setter would
+// populate one copy while the renderer read another, stripping every inline image. Keep the set on
+// a cross-copy singleton keyed by a registered symbol so all bundled instances share one allowlist.
+const ORIGINS_KEY = Symbol.for("harness.markdown.imageOrigins");
+type OriginsGlobal = typeof globalThis & { [ORIGINS_KEY]?: Set<string> };
+function originStore(): Set<string> {
+  const g = globalThis as OriginsGlobal;
+  return (g[ORIGINS_KEY] ??= new Set<string>());
+}
 
 /**
  * Sets the origins allowed to serve inline images in agent markdown (the `imageOrigins` field of
@@ -38,7 +47,7 @@ export function setImageOrigins(origins: readonly string[] | undefined): void {
     const normalized = httpOrigin(origin);
     if (normalized) next.add(normalized);
   }
-  allowedImageOrigins = next;
+  (globalThis as OriginsGlobal)[ORIGINS_KEY] = next;
 }
 
 /** httpOrigin normalises an absolute http(s) URL to its origin; anything else returns "". */
@@ -58,7 +67,7 @@ function httpOrigin(value: string): string {
  */
 export function imageOriginAllowed(src: string): boolean {
   const origin = httpOrigin(src);
-  return origin !== "" && allowedImageOrigins.has(origin);
+  return origin !== "" && originStore().has(origin);
 }
 
 const ALLOWED_TAGS = [
