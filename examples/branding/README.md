@@ -20,6 +20,13 @@ features:                # feature flags exposed via /api/config
 
 All fields are optional. Missing values fall back to the defaults shown above.
 
+`/api/config` also exposes deployment settings that do not come from
+branding.yaml: `oidc` (issuer/realm, from `HARNESS_OIDC_ISSUER` /
+`HARNESS_OIDC_REALM`), `features.attachments` (set by the backend from the S3
+configuration, ignoring your value) and `imageOrigins` (from
+`HARNESS_IMAGE_ORIGINS`: the origins whose images agent markdown renders
+inline; see the operations guide §3.6).
+
 ## custom.css
 
 Optional; served as `text/css` at `/api/branding/custom.css`. The frontend

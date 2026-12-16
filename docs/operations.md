@@ -207,6 +207,20 @@ The harness stores raw A2A file parts under the chat owner (up to 32 files and 3
 
 The generic agent downloads presigned URLs itself, from the origin(s) in `GENERIC_AGENT_ATTACHMENT_ORIGINS`, **and its sandbox needs egress to that origin** ([section 8](#8-the-generic-chat-agent)). Agent targets accept files only when their card advertises an input mode other than `text`; Kagent v1alpha3 cards advertise only `text`, so attachments are in practice for model chats.
 
+**Agent renders (inline images).** `POST /api/renders` lets an agent's sandbox upload an image and get back a presigned GET URL it embeds in its reply as `![caption](url)`. The chat renders such images inline only when their origin is allowlisted (`HARNESS_IMAGE_ORIGINS`, below); images from any other origin stay stripped from agent markdown.
+
+- **Auth:** `Authorization: Bearer <Keycloak token>` — the agent's service-account token from the same OIDC realm, verified with the gateway client's audience (`agentgateway`, from the `agentgateway-audience` scope every agent client already has), exactly like the MCP endpoint's caller tokens. The token must carry the realm role **`harness.render-upload`** (`realm_access.roles`); grant it to the agent's service account in GitOps (a `KeycloakRoleMapping` with `serviceAccountRef`). No harness session is involved, and the route is CSRF-exempt because machine callers send no `Origin`.
+- **Input:** `multipart/form-data` with one `file` field (the image) and an optional `caption` text field (at most 1 KiB). The caption is accepted but not stored — put the caption in the message text next to the image markdown.
+- **Limits:** PNG, JPEG, WebP or GIF only, decided by sniffing the bytes; a declared `Content-Type` that disagrees with the sniffed type is rejected (SVG is never accepted). 10 MiB per file. 20 uploads per minute per identity (burst 5), then HTTP 429.
+- **Storage:** the same S3 store as attachments, under `renders/<uuid>` keys with no chat ownership row. Object retention is the bucket lifecycle's job, as for attachments. Without the S3 store configured the endpoint answers 503.
+- **Response (201):** `{"url": "<presigned GET URL>", "content_type": "image/png", "bytes": 12345, "expires_at": "2026-01-01T12:00:00Z"}`. The URL expires after `HARNESS_S3_PRESIGN_TTL`, so the agent should embed it in the same turn. Errors are plain text: 401 (missing/invalid token), 403 (missing role), 413 (too large), 415 (not an accepted image), 429 (rate limit), 503 (storage unavailable).
+
+| Variable | Req. | Default | Purpose |
+| --- | --- | --- | --- |
+| `HARNESS_IMAGE_ORIGINS` | no | `https://s3.eu-central-003.backblazeb2.com` plus the origin of `HARNESS_S3_ENDPOINT` when set | Comma-separated HTTP(S) **origins** (no path) whose images the chat renders inline. Surfaced to the frontend as `imageOrigins` in `/api/config`. Setting it replaces the default, so include your attachments storage origin or presigned renders will not display. A malformed entry is a startup error. |
+
+The sandbox needs egress to the harness API origin to POST renders (the bearer is the agent's own token; no credential injection on that request), and the reader's browser needs egress to the storage origin to fetch the presigned URL.
+
 ### 3.7 Agents and teams from the app (GitHub App)
 
 Off unless `HARNESS_GITOPS_REPO` is set; then the New agent / New team forms open pull requests. Setting it makes the App id and key required. Details in [7.7](#77-agents-and-teams-from-git). **Read its caveat first:** the rendered bundles use values compiled into the backend (realm name, gateway hosts, worker image), which are not settings yet.
@@ -460,6 +474,7 @@ controllers:
             valueFrom: { secretKeyRef: { name: harness-attachments, key: access-key } }
           HARNESS_S3_SECRET_KEY:
             valueFrom: { secretKeyRef: { name: harness-attachments, key: secret-key } }
+          # HARNESS_IMAGE_ORIGINS: https://s3.example.com   # inline agent renders (3.6); defaults to the B2 origin plus HARNESS_S3_ENDPOINT's origin
           # --- agents and teams from PRs (3.7): remove this block to switch off ---
           HARNESS_GITOPS_REPO: example-org/agents-gitops
           HARNESS_GITHUB_APP_ID: "123456"
@@ -1500,7 +1515,7 @@ Nothing prunes conversation data automatically, so plan for growth:
 | Sessions | The worker removes expired sessions every 15 minutes (idle 7 d, absolute 30 d by default). |
 | Approvals | A pending approval is rejected after `HARNESS_APPROVAL_TTL` (24 h); the record stays. |
 | Credentials | A re-wrap job (every 6 h) only re-encrypts; rows stay until the user removes them. |
-| Attachments (S3) | **Set a lifecycle rule on the bucket.** The harness stores no expiry; when S3 has removed an object the chat shows the file as **Expired**, and the Postgres metadata stays. The example bucket hides objects after 30 days and deletes them a day later. Presigned URL expiry (`HARNESS_S3_PRESIGN_TTL`) is unrelated to object retention. Also add a rule that aborts incomplete multipart uploads. |
+| Attachments (S3) | **Set a lifecycle rule on the bucket.** The harness stores no expiry; when S3 has removed an object the chat shows the file as **Expired**, and the Postgres metadata stays. Agent renders (§3.6) share the bucket under `renders/` keys with no Postgres metadata; an expired render simply stops loading in the chat. The example bucket hides objects after 30 days and deletes them a day later. Presigned URL expiry (`HARNESS_S3_PRESIGN_TTL`) is unrelated to object retention. Also add a rule that aborts incomplete multipart uploads. |
 | ClickHouse raw spans (`telemetry.otel_traces`) | `ttl: 168h` (7 days) set by the collector's exporter. |
 | ClickHouse usage facts (`harness_usage.model_calls`, `trace_owners`) | **400 days**, a `TTL` in the table definitions. The daily rollup is rebuilt from them every 5 minutes, so it ages out the same way. To keep usage longer, change the TTL in a new numbered SQL file or back up the database; to drop history sooner, use `ALTER TABLE … MODIFY TTL`. |
 | ClickHouse data itself | A volume with a retain reclaim policy; snapshot it (or use ClickHouse `BACKUP`) if you want to keep usage history beyond a lost node. Usage is derived, so losing it loses reporting history, not the app. |
