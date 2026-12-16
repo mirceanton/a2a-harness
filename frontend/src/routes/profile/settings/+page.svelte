@@ -1,5 +1,5 @@
 <!--
-  Profile Settings tab (mockups/screenshots/ProfileSettings.png).
+  Profile Settings tab.
   Appearance, Chat and voice, Notifications with channel cards, event×channel
   matrix and quiet hours. Data from ProfileService.GetSettings/UpdateSettings/
   TestNotification.

@@ -1,5 +1,5 @@
 <!--
-  Automations list (mockups/workspace): one row per automation linking to its
+  Automations list: one row per automation linking to its
   detail. Run history and New automation live in the heading; pause, edit and
   delete moved to the detail and editor pages.
 -->

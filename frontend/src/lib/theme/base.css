@@ -60,7 +60,7 @@ select {
   background: color-mix(in srgb, var(--color-accent) 35%, var(--color-bg));
 }
 
-/* Shared page scaffolding (mockups/workspace): centered column, eyebrow +
+/* Shared page scaffolding: centered column, eyebrow +
    serif title + lead. Pages compose these; component styles stay local. */
 .page {
   width: min(100%, 1024px);
@@ -95,7 +95,7 @@ select {
   font-size: var(--text-md);
 }
 
-/* ---- Shared controls (ported from mockups/workspace) ---- */
+/* ---- Shared controls ---- */
 .button,
 .small-button,
 .quiet {

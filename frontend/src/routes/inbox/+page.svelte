@@ -1,5 +1,5 @@
 <!--
-  Personal Inbox (mockups/workspace): approvals waiting on you, each with a
+  Personal Inbox: approvals waiting on you, each with a
   View run link when it came from an automation run, plus recent runs filtered
   by state. Admin oversight of other users' approvals is intentionally absent.
 -->

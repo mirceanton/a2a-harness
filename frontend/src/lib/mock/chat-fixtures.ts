@@ -15,7 +15,7 @@ import {
   type PartSchema,
 } from "../gen/harness/v1/common_pb";
 
-/** Sample conversations for VITE_MOCK_API=1, mirroring mockups/source/Chat and Threads. */
+/** Sample conversations for VITE_MOCK_API=1. */
 
 type Ev = MessageInitShape<typeof ChatEventSchema>;
 type Part = MessageInitShape<typeof PartSchema>;

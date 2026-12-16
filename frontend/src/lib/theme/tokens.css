@@ -1,6 +1,5 @@
 /*
- * Design tokens, ported from mockups/workspace/style.css (warm "Claude Desktop"
- * palette). Every component uses these variables only; a deployment overrides
+ * Design tokens (warm "Claude Desktop" palette). Every component uses these variables only; a deployment overrides
  * them in /branding/custom.css, which is loaded after the app's CSS (see
  * lib/config.ts).
  *

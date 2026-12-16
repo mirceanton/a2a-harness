@@ -1,5 +1,5 @@
 <!--
-  Agent detail (mockups/workspace): system prompt from GetAgentDefinition
+  Agent detail: system prompt from GetAgentDefinition
   (degrades gracefully when GitOps isn't configured), model and MCP tools,
   the caller's conversations with this agent, and Start chat.
 -->

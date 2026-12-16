@@ -1,5 +1,5 @@
 <!--
-  Chat library (mockups/workspace "All chats"): every conversation, active and
+  Chat library ("All chats"): every conversation, active and
   archived, with bulk rename / archive / restore / delete. Mutations go through
   ChatService.UpdateChat / DeleteChat; the sidebar list and search index are
   refreshed afterwards.

@@ -1,5 +1,5 @@
 /**
- * Run metrics, ported from mockups/workspace: failure rate over finished runs,
+ * Run metrics: failure rate over finished runs,
  * median active duration (approval waits excluded server-side), and the
  * waiting-for-approval count across all dates. Pure, so it is unit-testable.
  */

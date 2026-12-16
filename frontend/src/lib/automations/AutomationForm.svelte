@@ -1,7 +1,6 @@
 <!--
   Automation editor, shared by /automations/new and /automations/[id]/edit.
-  Ports the mockups/workspace form layout while keeping the real editor's
-  capabilities: webhook URL + secret lifecycle, policy radios with the
+  Keeps the real editor's capabilities: webhook URL + secret lifecycle, policy radios with the
   auto-approve warning, continuity, notifications, template-variable hints and
   the sample-payload test run.
 -->

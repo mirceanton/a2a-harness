@@ -375,7 +375,7 @@
     | { kind: "user"; item: Extract<Item, { kind: "user" }> }
     | { kind: "agent"; id: string; name: string; items: Item[] };
 
-  /** Consecutive non-user items form one agent turn, as in the mockups. */
+  /** Consecutive non-user items form one agent turn. */
   const turns = $derived.by(() => {
     const out: Turn[] = [];
     for (const item of store.items) {

@@ -1,5 +1,5 @@
 /**
- * SVG path-data strings matching the mockups. Every icon uses
+ * SVG path-data strings for the composer icons. Every icon uses
  * viewBox="0 0 24 24" fill="none" stroke="currentColor"
  * stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round".
  */

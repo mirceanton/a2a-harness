@@ -8,4 +8,4 @@
 - **History** (`history.svelte.ts`, `layout/ChatHistory.svelte`): one list shared by the docked sidebar and the drawer. `ListChats` with the browser time zone, groups merged across pages (`groups.ts`), infinite scroll plus a Load more button, filter (All, Model chats, each agent from `ListAgents`), refreshed on navigation and, debounced, on events of the open chat.
 - **Mocks**: `mock/chat-fixtures.ts` has the Chat.png and Threads.png conversations (`/chat/c1`, `/chat/c2`) and a live-streamed one (`/chat/c3`) whose `StreamChat` emits events over time.
 
-Known gaps against the mockups: read-aloud buttons (T35), the composer's attach/model/MCP pickers and mic (T15), the "· orchestrator" role and "context …" id (not in the API), and the phone's back-chevron header (the shell's top bar with the menu stays so the drawer remains reachable).
+Known gaps: read-aloud buttons (T35), the composer's attach/model/MCP pickers and mic (T15), the "· orchestrator" role and "context …" id (not in the API), and the phone's back-chevron header (the shell's top bar with the menu stays so the drawer remains reachable).

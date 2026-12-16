@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * The workspace redesign (mockups/workspace) against the mock API: chat
+ * The workspace redesign against the mock API: chat
  * library bulk ops, ⌘K search, run history + detail + retry, automations
  * list/detail/edit, agent detail, the personal Inbox and appearance settings.
  */

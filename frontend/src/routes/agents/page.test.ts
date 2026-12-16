@@ -50,7 +50,7 @@ describe("Agents page", () => {
     expect(sections.indexOf("Teams")).toBeLessThan(
       sections.indexOf("Specialized agents"),
     );
-    // The mockups' pending team: PR open, link to the PR, tooltip message.
+    // The sample pending team: PR open, link to the PR, tooltip message.
     const backup = card("backup-team");
     expect(within(backup).getByText("PR #142 open")).toBeTruthy();
     expect(

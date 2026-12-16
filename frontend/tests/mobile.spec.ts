@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // T39: phone and tablet layouts. Structure assertions (drawer vs dock, sheet vs popover, composer
-// pinned to the bottom, 44px tap targets) plus screenshots of the key screens under
-// tests/screenshots/mobile/<viewport>/ to compare against the Phone* and Tablet* mockups.
+// pinned to the bottom, 44px tap targets) plus local screenshot artifacts under
+// tests/screenshots/mobile/<viewport>/ (gitignored).
 
 const VIEWPORTS = [
   { name: "phone", width: 390, height: 844, docked: false, phone: true },

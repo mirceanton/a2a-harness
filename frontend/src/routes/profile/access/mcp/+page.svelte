@@ -1,5 +1,5 @@
 <!--
-  Profile Access tab — MCP servers sub-tab (mockups/screenshots/ProfileAccessMcp.png).
+  Profile Access tab — MCP servers sub-tab.
   Data from ProfileService.ListAccess filtered to ACCESS_KIND_MCP_SERVER.
 -->
 <script lang="ts">

@@ -1,7 +1,6 @@
 <!--
   Run metrics + run list, shared by /runs (scope "all") and automation detail
-  (scoped to one automation). Ported from mockups/workspace renderRunOverview:
-  7/30-day toggle, failure-rate metric filters the list to failed runs, the
+  (scoped to one automation): 7/30-day toggle, failure-rate metric filters the list to failed runs, the
   waiting metric links to the Inbox. Rows link into the matching run scope.
 -->
 <script lang="ts">

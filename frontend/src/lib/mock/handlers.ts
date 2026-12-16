@@ -58,7 +58,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * In-memory backend for `VITE_MOCK_API=1`. Keep it small: add a handler here
- * when a page needs data, using the same sample data as mockups/. Methods
+ * when a page needs data, using shared sample data. Methods
  * without a handler fail with `unimplemented`.
  */
 export function createMockTransport(): Transport {

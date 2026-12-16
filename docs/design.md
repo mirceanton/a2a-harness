@@ -4,7 +4,7 @@
 
 ## Summary
 
-Harness is a multi-user, installable PWA for chatting with models, specialized Kagent agents and teams through AgentGateway. It provides owner-scoped chats and approvals, cron/webhook automations, Connected apps, usage, sharing and voice. The [mockups](../mockups/README.md) record the UI design; [known limitations](architecture/known-limitations.md) cover gaps in the shipped feature set.
+Harness is a multi-user, installable PWA for chatting with models, specialized Kagent agents and teams through AgentGateway. It provides owner-scoped chats and approvals, cron/webhook automations, Connected apps, usage, sharing and voice. [Known limitations](architecture/known-limitations.md) cover gaps in the shipped feature set.
 
 **Goals.** One responsive app for model and agent chat, owner-controlled tool approvals, automation results in the Inbox, Keycloak-based access and agent/team changes reviewed through Git.
 
