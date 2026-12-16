@@ -102,8 +102,8 @@
   {/if}
 
   {#if !collapsed}
-  <ChatHistory />
-{/if}
+    <ChatHistory />
+  {/if}
 
   {#if onToggleCollapse}
     <button
