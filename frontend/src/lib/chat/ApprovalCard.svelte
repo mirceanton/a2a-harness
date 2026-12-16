@@ -492,7 +492,7 @@
     background: var(--color-surface-input);
   }
   .free {
-    min-height: 40px;
+    min-height: var(--tap-target);
   }
   input[type="text"],
   textarea {
