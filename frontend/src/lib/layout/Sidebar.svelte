@@ -326,7 +326,8 @@
   @media (max-width: 1023.98px), (pointer: coarse) {
     .nav,
     .profile,
-    .new-chat {
+    .new-chat,
+    .toggle {
       min-height: var(--tap-target);
     }
   }
