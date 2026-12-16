@@ -49,3 +49,37 @@ for (const vp of VIEWPORTS) {
     });
   });
 }
+
+test.describe("empty composer", () => {
+  test("shows no scrollbars when empty, at any UI scale", async ({ page }) => {
+    await page.goto("/chat/c1");
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.waitFor();
+    const metrics = () =>
+      box.evaluate((el) => ({
+        sw: el.scrollWidth,
+        sh: el.scrollHeight,
+        cw: el.clientWidth,
+        ch: el.clientHeight,
+      }));
+    for (const zoom of ["1", "1.1", "1.25"]) {
+      await page.evaluate((z) => {
+        document.documentElement.style.zoom = z === "1" ? "" : z;
+      }, zoom);
+      await page.waitForTimeout(150);
+      const m = await metrics();
+      expect(m.sw, `horizontal overflow at zoom ${zoom}`).toBeLessThanOrEqual(
+        m.cw,
+      );
+      expect(m.sh, `vertical overflow at zoom ${zoom}`).toBeLessThanOrEqual(
+        m.ch,
+      );
+    }
+    // Type, then clear: the refit must not leave a stale scrolling height.
+    await box.fill("a long line of text that wraps ".repeat(6));
+    await box.fill("");
+    const m = await metrics();
+    expect(m.sw).toBeLessThanOrEqual(m.cw);
+    expect(m.sh).toBeLessThanOrEqual(m.ch);
+  });
+});
