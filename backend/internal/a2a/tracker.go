@@ -554,7 +554,11 @@ func (t *Tracker) unrecoverable(ctx context.Context, rs *runState, err error) bo
 		t.needsUserAction(ctx, rs)
 		return true
 	case errors.Is(err, a2a.ErrTaskNotFound), errors.Is(err, a2a.ErrUnauthorized):
-		t.recordFailure(context.WithoutCancel(ctx), rs, fmt.Errorf("the agent no longer knows this task: %w", err))
+		sctx := context.WithoutCancel(ctx)
+		t.recordFailure(sctx, rs, fmt.Errorf("the agent no longer knows this task: %w", err))
+		// Close the row as well: an open task with nobody following it locks the
+		// chat for sending and deleting, and the sweeper would retry forever.
+		_ = t.apply(sctx, rs, Update{State: a2a.TaskStateFailed})
 		return true
 	}
 	return false
@@ -593,8 +597,19 @@ func (t *Tracker) stopped(ctx context.Context, rs *runState) error {
 func (t *Tracker) expire(ctx context.Context, rs *runState) error {
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if task, err := rs.agent.Cancel(cctx, rs.task.A2aTaskID); err == nil {
+	task, err := rs.agent.Cancel(cctx, rs.task.A2aTaskID)
+	if err != nil {
+		// The cancel can time out while the agent is still winding down (it may
+		// complete the cancellation seconds later), or the task may already be
+		// terminal. Reconcile with the agent's actual state: an open row with
+		// nobody following it locks the chat for sending and deleting.
+		task, err = rs.agent.GetTask(cctx, rs.task.A2aTaskID)
+	}
+	if err == nil {
 		_ = t.apply(cctx, rs, rs.norm.Normalize(task))
+	} else if errors.Is(err, a2a.ErrTaskNotFound) {
+		// The agent no longer knows the task, so nothing is running: close the row.
+		_ = t.apply(cctx, rs, Update{State: a2a.TaskStateCanceled})
 	}
 	t.recordFailure(cctx, rs, fmt.Errorf("this turn ran longer than %s and was cancelled; ask for a smaller step or send it again", t.o.MaxRunDuration.Round(time.Second)))
 	return context.DeadlineExceeded
@@ -716,7 +731,18 @@ func (t *Tracker) Cancel(ctx context.Context, owner, thread uuid.UUID, token str
 	rs.norm.taskID = row.A2aTaskID
 	task, err := rs.agent.Cancel(ctx, row.A2aTaskID)
 	if err != nil {
-		return err
+		// The task may already be terminal at the agent (a previous cancel landed
+		// late, or the run finished on its own). Reconcile with the actual state so
+		// Stop unblocks the chat instead of erroring forever.
+		fetched, ferr := rs.agent.GetTask(ctx, row.A2aTaskID)
+		switch {
+		case ferr == nil && (fetched.Status.State.Terminal() || Paused(fetched.Status.State)):
+			task = fetched
+		case errors.Is(ferr, a2a.ErrTaskNotFound):
+			task = &a2a.Task{ID: a2a.TaskID(row.A2aTaskID), ContextID: row.A2aContextID, Status: a2a.TaskStatus{State: a2a.TaskStateCanceled}}
+		default:
+			return err
+		}
 	}
 	if t.running(thread) {
 		return nil // the live consumer sees the CANCELED update itself

@@ -637,6 +637,142 @@ func TestCancelTurn(t *testing.T) {
 	}
 }
 
+// The agent can complete a cancellation seconds after the harness's 10s cancel window
+// (waking and checkpointing a sandboxed session), so the cancel call errors while the
+// task is already terminal at the agent. Expiry must reconcile with the actual state:
+// an open row with nobody following it locks the chat for sending and deleting.
+func TestExpireReconcilesWhenTheCancelLandsLate(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	k.onStream("SendStreamingMessage", func(ctx context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		emit(&a2a.Task{ID: "task-l", ContextID: "ctx-l", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}})
+		<-ctx.Done()
+	})
+	k.onError("CancelTask", -32002, "task cannot be canceled")
+	k.on("GetTask", func(*rpcCall) (any, int) {
+		return &a2a.Task{ID: "task-l", ContextID: "ctx-l", Status: a2a.TaskStatus{State: a2a.TaskStateCanceled}}, 0
+	})
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	tr := newTracker(t, d, k.gateway(t), func(o *Options) { o.MaxRunDuration = 400 * time.Millisecond })
+	run, err := tr.Send(context.Background(), Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "hi", Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = run.Wait(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("run error = %v", err)
+	}
+	equal(t, d.eventKinds(t, thread), []string{"WORKING", "CANCELED", "error:CHAT_ERROR_CODE_OTHER"})
+	if row := d.task(t, owner, thread, "task-l"); row.State != "CANCELED" {
+		t.Fatalf("task state = %s, want CANCELED (the chat must unblock)", row.State)
+	}
+}
+
+// When the agent no longer knows the task at all, expiry still has to close the row.
+func TestExpireClosesTheRowWhenTheTaskIsGone(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	k.onStream("SendStreamingMessage", func(ctx context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		emit(&a2a.Task{ID: "task-g", ContextID: "ctx-g", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}})
+		<-ctx.Done()
+	})
+	k.onError("CancelTask", -32001, "task not found")
+	k.onError("GetTask", -32001, "task not found")
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	tr := newTracker(t, d, k.gateway(t), func(o *Options) { o.MaxRunDuration = 400 * time.Millisecond })
+	run, err := tr.Send(context.Background(), Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "hi", Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = run.Wait(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("run error = %v", err)
+	}
+	if row := d.task(t, owner, thread, "task-g"); row.State != "CANCELED" {
+		t.Fatalf("task state = %s, want CANCELED (the chat must unblock)", row.State)
+	}
+}
+
+// Stop must reconcile an orphaned row whose task the agent already cancelled, instead
+// of returning the agent's refusal forever while the chat stays locked.
+func TestCancelTurnReconcilesAnAlreadyCanceledTask(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	k.onStream("SendStreamingMessage", func(ctx context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		emit(&a2a.Task{ID: "task-x", ContextID: "ctx-x", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}})
+		<-ctx.Done()
+	})
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	tr1 := newTracker(t, d, k.gateway(t), nil)
+	if _, err := tr1.Send(context.Background(), Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "hi", Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "task stored", func() bool { return d.task(t, owner, thread, "task-x").State == "WORKING" })
+	tr1.Close() // the backend restarts; nobody follows the task now
+	k.onError("CancelTask", -32002, "task cannot be canceled")
+	k.on("GetTask", func(*rpcCall) (any, int) {
+		return &a2a.Task{ID: "task-x", ContextID: "ctx-x", Status: a2a.TaskStatus{State: a2a.TaskStateCanceled}}, 0
+	})
+	tr2 := newTracker(t, d, k.gateway(t), nil)
+	if err := tr2.Cancel(context.Background(), owner, thread, "tok"); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	if row := d.task(t, owner, thread, "task-x"); row.State != "CANCELED" {
+		t.Fatalf("task state = %s, want CANCELED (the chat must unblock)", row.State)
+	}
+}
+
+// A cancel that fails while the task is genuinely still running must still surface
+// the error: reconciling is not a licence to report success for a live turn.
+func TestCancelTurnStillReportsRealFailures(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	k.onStream("SendStreamingMessage", func(ctx context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		emit(&a2a.Task{ID: "task-f", ContextID: "ctx-f", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}})
+		<-ctx.Done()
+	})
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	tr1 := newTracker(t, d, k.gateway(t), nil)
+	if _, err := tr1.Send(context.Background(), Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "hi", Token: "tok"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "task stored", func() bool { return d.task(t, owner, thread, "task-f").State == "WORKING" })
+	tr1.Close()
+	k.on("CancelTask", func(*rpcCall) (any, int) { return nil, http.StatusInternalServerError })
+	k.on("GetTask", func(*rpcCall) (any, int) {
+		return &a2a.Task{ID: "task-f", ContextID: "ctx-f", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}}, 0
+	})
+	tr2 := newTracker(t, d, k.gateway(t), nil)
+	if err := tr2.Cancel(context.Background(), owner, thread, "tok"); err == nil {
+		t.Fatal("cancel of a live task whose cancel failed must report the error")
+	}
+	if row := d.task(t, owner, thread, "task-f"); row.State != "WORKING" {
+		t.Fatalf("task state = %s, want WORKING", row.State)
+	}
+}
+
+// Following a task the agent no longer knows must close the row, not leave it open
+// for the sweeper to retry forever.
+func TestFollowClosesTheRowWhenTheTaskVanishes(t *testing.T) {
+	d, k := newTestDB(t), newKagentStub(t)
+	k.onStream("SendStreamingMessage", func(_ context.Context, _ *rpcCall, emit func(a2a.Event)) {
+		emit(&a2a.Task{ID: "task-v", ContextID: "ctx-v", Status: a2a.TaskStatus{State: a2a.TaskStateWorking}})
+		// the stream ends without a terminal state
+	})
+	k.onError("GetTask", -32001, "task not found")
+	owner := d.user(t, "alice")
+	thread := d.thread(t, owner, "cluster-doctor")
+	tr := newTracker(t, d, k.gateway(t), nil)
+	run, err := tr.Send(context.Background(), Turn{Owner: owner, Thread: thread, Agent: doctor, AgentName: "cluster-doctor", Text: "hi", Token: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = run.Wait(context.Background()); err == nil {
+		t.Fatal("following a vanished task must end the run")
+	}
+	if row := d.task(t, owner, thread, "task-v"); row.State != "FAILED" {
+		t.Fatalf("task state = %s, want FAILED (the chat must unblock)", row.State)
+	}
+}
+
 func TestChatErrorsReachTheHookWithTheRunOwner(t *testing.T) {
 	d, k := newTestDB(t), newKagentStub(t)
 	k.onStream("SendStreamingMessage", func(_ context.Context, _ *rpcCall, emit func(a2a.Event)) {
