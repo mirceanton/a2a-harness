@@ -1,7 +1,7 @@
 """Deployment configuration, read from environment variables.
 
 A Kagent Harness only accepts literal environment values, so nothing here is a secret: the Keycloak client
-secret is added to token requests by the sandbox's egress gateway (see examples/agentgateway/generic-agent/).
+secret is added to token requests by the sandbox's egress gateway (see the operator guide, docs/operations.md).
 """
 
 from __future__ import annotations

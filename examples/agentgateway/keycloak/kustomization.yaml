@@ -1,9 +1,0 @@
-# Keycloak operator objects (hostzero) for the roles and the agent token-exchange settings. Separate from the
-# gateway kustomization: these belong with the Keycloak configuration in home-ops, and agent-client.yaml is a
-# template to merge into an agent's existing KeycloakClient.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-- roles.yaml
-- agent-client.yaml
-- login-client-audience.yaml

@@ -50,7 +50,7 @@ omitted from the response; `roles` echoes the caller's sorted roles.
 
 ## Tests
 
-Fixtures are the actual `examples/agentgateway` YAML plus the T27 gitops
+Fixtures are reference AgentGateway YAML plus the T27 gitops
 identity bundle (`testdata/gitops/identity.yaml`) and extra cases (second
 model, broken CEL, deny-wins server), loaded into a **fake dynamic client**.
 Two users with different roles cover allowed/denied items per category, the
