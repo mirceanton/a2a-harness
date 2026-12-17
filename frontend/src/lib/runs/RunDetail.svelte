@@ -23,14 +23,12 @@
     type Run,
   } from "#lib/gen/harness/v1/common_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
   import { looksMutating } from "../../routes/agents/client.ts";
   import { runActivity, type ActivityEntry } from "./activity.ts";
-  import {
-    formatRunDuration,
-    runDate,
-    runStateClass,
-    runStateLabel,
-  } from "./client.ts";
+  import { formatRunDuration, runBadge, runDate } from "./client.ts";
 
   let {
     run,
@@ -107,11 +105,6 @@
     return () => ac.abort();
   });
 
-  /** Open a <dialog> as a modal: native focus handling and Esc to close. */
-  function modal(node: HTMLDialogElement) {
-    node.showModal();
-  }
-
   function viewTranscript() {
     transcriptEl?.scrollIntoView({ behavior: "smooth", block: "start" });
     transcriptEl?.focus();
@@ -149,22 +142,15 @@
   >
     {#snippet actions()}
       {#if showAutomationLink}
-        <a class="button" href="/automations/{run.automationId}">
-          View automation <Icon name="arrow" size={15} />
-        </a>
+        <Button href="/automations/{run.automationId}" iconAfter="arrow">
+          View automation
+        </Button>
       {/if}
-      <button type="button" class="button" onclick={viewTranscript}>
-        <Icon name="chat" size={16} /> View transcript
-      </button>
+      <Button icon="chat" onclick={viewTranscript}>View transcript</Button>
       {#if run.state === TaskState.FAILED}
-        <button
-          type="button"
-          class="button primary"
-          disabled={retrying}
-          onclick={requestRetry}
-        >
+        <Button variant="primary" disabled={retrying} onclick={requestRetry}>
           {retrying ? "Starting…" : "Retry run"}
-        </button>
+        </Button>
       {/if}
     {/snippet}
   </PageHeader>
@@ -175,16 +161,14 @@
   <section class="detail-block">
     <div class="section-title">
       <h2>Run summary</h2>
-      <span class="tag state {runStateClass(run.state)}">
-        {runStateLabel(run.state)}
-      </span>
+      <StatusBadge {...runBadge(run.state)} />
     </div>
     <p class="muted summary">{summary}</p>
     {#if run.error}<p class="error" role="alert">{run.error}</p>{/if}
     {#if hasPendingApproval}
-      <a class="button run-review" href="/inbox">
-        Review request in Inbox <Icon name="arrow" size={15} />
-      </a>
+      <div class="run-review">
+        <Button href="/inbox" iconAfter="arrow">Review request in Inbox</Button>
+      </div>
     {/if}
   </section>
 
@@ -253,7 +237,7 @@
             <FindingsBlock findings={item.findings} />
           {:else if item.kind === "approval"}
             <p class="approval-note">
-              <span class="tag state waiting">Waiting</span>
+              <StatusBadge tone="warning" label="Waiting" />
               {item.approval.description || item.approval.title}
               {#if item.approval.state === ApprovalState.PENDING}
                 <a href="/inbox">Review in Inbox</a>
@@ -271,37 +255,21 @@
 </div>
 
 {#if retryConfirm}
-  <dialog
-    class="form-dialog"
-    aria-label="Retry run"
-    use:modal
-    onclose={() => (retryConfirm = false)}
+  <ConfirmDialog
+    title="Retry this run?"
+    confirmLabel="Retry run"
+    busyLabel="Starting…"
+    busy={retrying}
+    error={retryError}
+    onconfirm={retry}
+    oncancel={() => (retryConfirm = false)}
   >
-    <h2>Retry this run?</h2>
     <p>
       The previous run called tools that can change things outside the app:
       <code>{mutatingTools.join(", ")}</code>. Retrying starts a new run with
       the automation's current settings and may repeat those actions.
     </p>
-    {#if retryError}<p class="error" role="alert">{retryError}</p>{/if}
-    <div class="dialog-actions">
-      <button
-        type="button"
-        class="button"
-        onclick={() => (retryConfirm = false)}
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="button primary"
-        disabled={retrying}
-        onclick={() => void retry()}
-      >
-        {retrying ? "Starting…" : "Retry run"}
-      </button>
-    </div>
-  </dialog>
+  </ConfirmDialog>
 {/if}
 
 <style>

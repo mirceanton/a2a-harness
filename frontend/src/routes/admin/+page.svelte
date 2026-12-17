@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { clients } from "#lib/api/clients.ts";
   import type { Approval } from "#lib/gen/harness/v1/common_pb.ts";
+  import Button from "#lib/ui/Button.svelte";
 
   type User = {
     id: string;
@@ -62,7 +63,9 @@
       loadingUsers = false;
     }
   }
-  onMount(async () => {
+  async function load() {
+    loading = true;
+    error = "";
     try {
       await loadUsers();
       await loadApprovals();
@@ -71,7 +74,8 @@
     } finally {
       loading = false;
     }
-  });
+  }
+  onMount(load);
 </script>
 
 <svelte:head><title>Administration</title></svelte:head>
@@ -81,8 +85,12 @@
     title="Administration"
     lead="Users, activity and pending approvals."
   />
-  {#if loading}<p>Loading…</p>
-  {:else if error}<p role="alert">{error}</p>
+  {#if loading}<p class="muted">Loading…</p>
+  {:else if error}
+    <div class="empty">
+      <p class="error" role="alert">{error}</p>
+      <Button onclick={load}>Try again</Button>
+    </div>
   {:else}
     <section>
       <h2>Users</h2>
@@ -129,8 +137,7 @@
         </table>
       </div>
       {#if truncated}
-        <button
-          type="button"
+        <Button
           disabled={loadingUsers}
           onclick={async () => {
             try {
@@ -141,7 +148,7 @@
           }}
         >
           Load more users
-        </button>
+        </Button>
       {/if}
     </section>
     <section>
@@ -159,9 +166,9 @@
           </li>
         {:else}<li>No pending approvals.</li>{/each}
       </ul>
-      {#if next}<button type="button" onclick={() => loadApprovals(next)}>
-          Load more
-        </button>{/if}
+      {#if next}
+        <Button onclick={() => loadApprovals(next)}>Load more</Button>
+      {/if}
     </section>
   {/if}
 </div>
@@ -193,8 +200,10 @@
   li {
     padding: 8px 0;
   }
-  button {
-    min-height: 44px;
-    padding: 0 16px;
+  .error {
+    color: var(--color-danger);
+  }
+  .empty p {
+    margin: 0 0 10px;
   }
 </style>

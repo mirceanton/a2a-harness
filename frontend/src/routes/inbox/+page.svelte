@@ -17,13 +17,9 @@
     type Run,
   } from "#lib/gen/harness/v1/common_pb.ts";
   import { inboxCount } from "#lib/layout/inbox-count.svelte.ts";
-  import Icon from "#lib/layout/Icon.svelte";
-  import {
-    fetchAllRuns,
-    runDate,
-    runStateClass,
-    runStateLabel,
-  } from "#lib/runs/client.ts";
+  import { fetchAllRuns, runBadge, runDate } from "#lib/runs/client.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
 
   let items = $state<Approval[]>([]);
   let runs = $state<Run[]>([]);
@@ -123,23 +119,25 @@
       {#if items.length}
         <div class="cards">
           {#each items as item (item.id)}
-            <div class="request">
-              <ApprovalCard approval={item} onchange={update} />
-              {#if item.chatId}
-                <div class="request-links">
+            <ApprovalCard approval={item} onchange={update}>
+              {#snippet footer()}
+                {#if item.chatId}
                   {#if runByChat[item.chatId]}
-                    <a
-                      class="button"
+                    <Button
+                      size="sm"
                       href="/inbox/runs/{runByChat[item.chatId]}"
+                      iconAfter="arrow"
                     >
-                      View run <Icon name="arrow" size={15} />
-                    </a>
+                      View run
+                    </Button>
                   {:else}
-                    <a class="button" href="/chat/{item.chatId}">Open chat</a>
+                    <Button size="sm" href="/chat/{item.chatId}">
+                      Open chat
+                    </Button>
                   {/if}
-                </div>
-              {/if}
-            </div>
+                {/if}
+              {/snippet}
+            </ApprovalCard>
           {/each}
         </div>
       {:else}
@@ -169,9 +167,7 @@
               <strong>{run.title || "Run"}</strong>
               <span class="run-trigger">{run.triggerDescription}</span>
               <time>{runDate(run)}</time>
-              <span class="tag state {runStateClass(run.state)}">
-                {runStateLabel(run.state)}
-              </span>
+              <StatusBadge {...runBadge(run.state)} />
             </a>
           {/each}
         </div>
@@ -195,15 +191,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
     align-items: start;
-  }
-  .request {
-    display: grid;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-  .request-links {
-    display: flex;
-    gap: 6px;
   }
   .runs .run-trigger {
     color: var(--color-text-subtle);

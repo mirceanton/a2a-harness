@@ -6,7 +6,9 @@
 <script lang="ts">
   import type { Run } from "#lib/gen/harness/v1/common_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
-  import { runDate, runStateClass, runStateLabel } from "./client.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
+  import { runBadge, runDate } from "./client.ts";
   import { runMetrics } from "./metrics.ts";
 
   let {
@@ -111,9 +113,9 @@
       </p>
     </div>
     {#if failedOnly}
-      <button type="button" class="button" onclick={() => (failedOnly = false)}>
-        <Icon name="close" size={15} /> Clear filter
-      </button>
+      <Button icon="close" onclick={() => (failedOnly = false)}>
+        Clear filter
+      </Button>
     {/if}
   </div>
 
@@ -124,9 +126,7 @@
           <strong>{run.title || "Run"}</strong>
           <span class="run-trigger">{run.triggerDescription}</span>
           <time>{runDate(run)}</time>
-          <span class="tag state {runStateClass(run.state)}">
-            {runStateLabel(run.state)}
-          </span>
+          <StatusBadge {...runBadge(run.state)} />
         </a>
       {/each}
     </div>

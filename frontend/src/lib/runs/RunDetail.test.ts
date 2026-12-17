@@ -136,7 +136,9 @@ describe("RunDetail", () => {
     });
     await screen.findAllByText("The collector was restarted.");
     await fireEvent.click(screen.getByRole("button", { name: "Retry run" }));
-    const dialog = await screen.findByRole("dialog", { name: "Retry run" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Retry this run?",
+    });
     expect(within(dialog).getByText(/restart_pod/)).toBeTruthy();
     expect(test).not.toHaveBeenCalled();
     await fireEvent.click(
@@ -144,7 +146,9 @@ describe("RunDetail", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     await fireEvent.click(screen.getByRole("button", { name: "Retry run" }));
-    const again = await screen.findByRole("dialog", { name: "Retry run" });
+    const again = await screen.findByRole("dialog", {
+      name: "Retry this run?",
+    });
     await fireEvent.click(
       within(again).getByRole("button", { name: "Retry run" }),
     );

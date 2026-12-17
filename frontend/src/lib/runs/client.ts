@@ -2,6 +2,7 @@
 import { clients } from "#lib/api/clients.ts";
 import { automations } from "#lib/automations/client.ts";
 import { TaskState, type Run } from "#lib/gen/harness/v1/common_pb.ts";
+import type { Tone } from "#lib/ui/StatusBadge.svelte";
 
 export function runStateLabel(state: TaskState): string {
   switch (state) {
@@ -22,9 +23,25 @@ export function runStateLabel(state: TaskState): string {
   }
 }
 
-/** CSS class for `.tag.state` (waiting / succeeded / failed / …). */
-export function runStateClass(state: TaskState): string {
-  return runStateLabel(state).toLowerCase();
+/** Tone and label for a run's StatusBadge; a running run pulses. */
+export function runBadge(state: TaskState): {
+  tone: Tone;
+  label: string;
+  live: boolean;
+} {
+  const label = runStateLabel(state);
+  switch (state) {
+    case TaskState.INPUT_REQUIRED:
+      return { tone: "warning", label, live: false };
+    case TaskState.WORKING:
+      return { tone: "info", label, live: true };
+    case TaskState.COMPLETED:
+      return { tone: "success", label, live: false };
+    case TaskState.FAILED:
+      return { tone: "danger", label, live: false };
+    default:
+      return { tone: "neutral", label, live: false };
+  }
 }
 
 export function isFinished(run: Run): boolean {

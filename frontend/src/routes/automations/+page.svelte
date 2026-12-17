@@ -11,6 +11,8 @@
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
   import type { Automation } from "#lib/gen/harness/v1/automation_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
 
   let rows = $state<Automation[]>([]);
   let loading = $state(true);
@@ -49,12 +51,10 @@
     lead="Configure what runs in the background and when."
   >
     {#snippet actions()}
-      <a class="button" href="/runs">
-        <Icon name="clock" size={16} /> Run history
-      </a>
-      <a class="button primary" href="/automations/new">
-        <Icon name="plus" size={17} /> New automation
-      </a>
+      <Button href="/runs" icon="clock">Run history</Button>
+      <Button variant="primary" href="/automations/new" icon="plus">
+        New automation
+      </Button>
     {/snippet}
   </PageHeader>
 
@@ -73,9 +73,10 @@
               {a.target?.name}
             </small>
           </span>
-          <span class="tag" class:succeeded={!a.paused}>
-            {a.paused ? "Paused" : "Active"}
-          </span>
+          <StatusBadge
+            tone={a.paused ? "neutral" : "success"}
+            label={a.paused ? "Paused" : "Active"}
+          />
           <Icon name="right" size={17} />
         </a>
       {:else}
@@ -119,8 +120,5 @@
   }
   .automation-row > :global(svg) {
     color: var(--color-text-subtle);
-  }
-  .tag.succeeded {
-    color: var(--color-success);
   }
 </style>

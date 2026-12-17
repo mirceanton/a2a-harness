@@ -1,20 +1,25 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { approvals, approvalError } from "#lib/approvals/client.ts";
   import {
     ApprovalKind,
     ApprovalState,
     type Approval,
   } from "../gen/harness/v1/common_pb";
+  import Button from "#lib/ui/Button.svelte";
+  import StatusBadge, { type Tone } from "#lib/ui/StatusBadge.svelte";
   import AgentAvatar from "./AgentAvatar.svelte";
   let {
     approval,
     adminOnly = false,
     onchange,
+    footer,
   }: {
     approval: Approval;
     adminOnly?: boolean;
     onchange?: (approval: Approval) => void;
+    /** Extra actions (e.g. "View run") rendered in the card's action row. */
+    footer?: Snippet;
   } = $props();
   let busy = $state(false),
     error = $state(""),
@@ -24,17 +29,28 @@
     now = $state(Date.now());
   let answers = $state<string[][]>([]);
   const pending = $derived(approval.state === ApprovalState.PENDING);
-  const stateLabel = $derived(
-    (
-      {
-        [ApprovalState.PENDING]: "input-required",
-        [ApprovalState.APPROVED]: "approved",
-        [ApprovalState.REJECTED]: "rejected",
-        [ApprovalState.EXPIRED]: "expired",
-        [ApprovalState.CANCELED]: "cancelled",
-      } as Record<number, string>
-    )[approval.state] || "unknown",
-  );
+  const badge = $derived.by((): { tone: Tone; label: string } => {
+    switch (approval.state) {
+      case ApprovalState.PENDING:
+        return {
+          tone: "warning",
+          label:
+            approval.kind === ApprovalKind.ASK_USER
+              ? "Needs answer"
+              : "Needs approval",
+        };
+      case ApprovalState.APPROVED:
+        return { tone: "success", label: "Approved" };
+      case ApprovalState.REJECTED:
+        return { tone: "danger", label: "Rejected" };
+      case ApprovalState.EXPIRED:
+        return { tone: "neutral", label: "Expired" };
+      case ApprovalState.CANCELED:
+        return { tone: "neutral", label: "Cancelled" };
+      default:
+        return { tone: "neutral", label: "Unknown" };
+    }
+  });
   const remaining = $derived(
     approval.expiresAt
       ? Math.max(
@@ -97,7 +113,7 @@
       {pending ? "Approval needed" : "Approval"}{approval.agentName
         ? ` · ${approval.agentName}`
         : ""}
-    </span><span class="state">{stateLabel}</span>
+    </span><StatusBadge {...badge} />
   </div>
   {#if adminOnly}<p>Owner: {approval.ownerDisplayName || "Unknown"}</p>{/if}
   {#if approval.description}<p>{approval.description}</p>{/if}
@@ -150,40 +166,47 @@
   {#if rejecting && pending}<label>
       Reason (optional)<textarea bind:value={reason}></textarea>
     </label>{/if}
-  {#if pending}<div class="actions">
-      {#if adminOnly}<button
-          class="reject"
-          disabled={busy || !approval.id}
-          onclick={() => act("cancel")}
-        >
-          Cancel
-        </button>
-      {:else if approval.kind === ApprovalKind.ASK_USER}<button
-          class="approve"
-          disabled={busy ||
-            !approval.id ||
-            approval.questions.some(
-              (_, i) => !answers[i]?.some((v) => v.trim()),
-            )}
-          onclick={() => act("answer")}
-        >
-          Submit answer
-        </button>
-      {:else}<button
-          class="approve"
-          disabled={busy || !approval.id}
-          onclick={() => act("approve")}
-        >
-          Approve
-        </button><button class="diff" onclick={() => (showArgs = true)}>
-          View diff
-        </button><button
-          class="reject"
-          disabled={busy || !approval.id}
-          onclick={() => (rejecting ? act("reject") : (rejecting = true))}
-        >
-          {rejecting ? "Confirm reject" : "Reject"}
-        </button>{/if}
+  {#if pending || footer}<div class="actions">
+      {#if pending}
+        {#if adminOnly}
+          <Button
+            variant="danger"
+            disabled={busy || !approval.id}
+            onclick={() => act("cancel")}
+          >
+            Cancel
+          </Button>
+        {:else if approval.kind === ApprovalKind.ASK_USER}
+          <Button
+            variant="primary"
+            disabled={busy ||
+              !approval.id ||
+              approval.questions.some(
+                (_, i) => !answers[i]?.some((v) => v.trim()),
+              )}
+            onclick={() => act("answer")}
+          >
+            Submit answer
+          </Button>
+        {:else}
+          <Button
+            variant="primary"
+            disabled={busy || !approval.id}
+            onclick={() => act("approve")}
+          >
+            Approve
+          </Button>
+          <Button onclick={() => (showArgs = true)}>View diff</Button>
+          <Button
+            variant={rejecting ? "destructive" : "danger"}
+            disabled={busy || !approval.id}
+            onclick={() => (rejecting ? act("reject") : (rejecting = true))}
+          >
+            {rejecting ? "Confirm reject" : "Reject"}
+          </Button>
+        {/if}
+      {/if}
+      {@render footer?.()}
     </div>{/if}
   {#if showArgs}<div class="overlay" role="presentation">
       <div
@@ -195,12 +218,11 @@
         <h2>Full arguments</h2>
         <p>Arguments are the change preview; no separate diff is available.</p>
         {#each approval.tools as tool (tool.id)}<h3>{tool.name}</h3>
-          <pre>{JSON.stringify(tool.args ?? {}, null, 2)}</pre>{/each}<button
-          class="diff"
+          <pre>{JSON.stringify(tool.args ?? {}, null, 2)}</pre>{/each}<Button
           onclick={() => (showArgs = false)}
         >
           Close
-        </button>
+        </Button>
       </div>
     </div>{/if}
 </section>
@@ -232,7 +254,6 @@
     font-weight: 600;
     color: var(--color-warning);
   }
-  .state,
   small {
     color: var(--color-text-nav);
   }
@@ -251,34 +272,6 @@
     display: flex;
     gap: var(--space-2);
     flex-wrap: wrap;
-  }
-  button {
-    min-height: 36px;
-    border-radius: var(--radius-sm);
-    font-size: var(--text-sm);
-    cursor: pointer;
-    padding: 0 var(--space-4);
-  }
-  @media (max-width: 1023.98px), (pointer: coarse) {
-    button {
-      min-height: var(--tap-target);
-    }
-  }
-  button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-  .approve {
-    background: var(--color-warning);
-    color: var(--color-on-warning);
-    border: 0;
-    font-weight: 600;
-  }
-  .diff,
-  .reject {
-    background: transparent;
-    color: var(--color-text);
-    border: 1px solid var(--color-border-hover);
   }
   fieldset {
     display: flex;
@@ -318,19 +311,6 @@
     overflow: auto;
   }
   @media (max-width: 560px) {
-    .state {
-      display: none;
-    }
-    .actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-    }
-    .approve {
-      grid-column: 1 / -1;
-    }
-    button {
-      min-height: var(--tap-target);
-    }
     .overlay {
       align-items: end;
       bottom: max(0px, calc(100dvh - var(--app-height, 100dvh)));

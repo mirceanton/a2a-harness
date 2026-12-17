@@ -20,8 +20,10 @@
   } from "#lib/gen/harness/v1/automation_pb.ts";
   import { AgentKind, type Run } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
-  import Icon from "#lib/layout/Icon.svelte";
-  import { runStateLabel } from "#lib/runs/client.ts";
+  import { runBadge } from "#lib/runs/client.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
 
   let { initial }: { initial?: Automation } = $props();
   // One-time seed from the prop: editing the form must not reset fields when
@@ -69,6 +71,9 @@
   let secret = $state("");
   let error = $state("");
   let busy = $state(false);
+  let rotating = $state(false);
+  let rotateBusy = $state(false);
+  let rotateError = $state("");
   let sample = $state(seed?.trigger.case === "webhook" ? example : "");
   let testRun = $state<Run>();
   let testing = $state(false);
@@ -174,15 +179,16 @@
   }
 
   async function rotate() {
-    if (
-      !automation ||
-      !confirm("Rotate this secret? The previous secret will stop working.")
-    )
-      return;
+    if (!automation) return;
+    rotateBusy = true;
+    rotateError = "";
     try {
       secret = (await automations.rotate(automation.id)).secret;
+      rotating = false;
     } catch (e) {
-      error = automationError(e);
+      rotateError = automationError(e);
+    } finally {
+      rotateBusy = false;
     }
   }
 
@@ -293,9 +299,7 @@
           Webhook URL
           <div class="copy">
             <input readonly value={automation.trigger.value.url} />
-            <button
-              type="button"
-              class="button"
+            <Button
               onclick={() =>
                 copy(
                   automation?.trigger.case === "webhook"
@@ -304,12 +308,20 @@
                 )}
             >
               Copy
-            </button>
+            </Button>
           </div>
         </label>
-        <button type="button" class="button" onclick={rotate}>
-          Rotate secret
-        </button>
+        <div>
+          <Button
+            variant="danger"
+            onclick={() => {
+              rotateError = "";
+              rotating = true;
+            }}
+          >
+            Rotate secret
+          </Button>
+        </div>
       {:else}
         <small>Webhook URL will be available after creation.</small>
       {/if}
@@ -335,18 +347,18 @@
           <strong>Save this secret now. It will not be shown again.</strong>
           <div class="copy">
             <input readonly value={secret} aria-label="Webhook secret" />
-            <button type="button" class="button" onclick={() => copy(secret)}>
-              Copy
-            </button>
+            <Button onclick={() => copy(secret)}>Copy</Button>
           </div>
           <div class="secret-actions">
-            <button type="button" class="button" onclick={() => (secret = "")}>
-              Dismiss secret
-            </button>
+            <Button onclick={() => (secret = "")}>Dismiss secret</Button>
             {#if automation}
-              <a class="button primary" href="/automations/{automation.id}">
-                Continue to automation <Icon name="arrow" size={15} />
-              </a>
+              <Button
+                variant="primary"
+                href="/automations/{automation.id}"
+                iconAfter="arrow"
+              >
+                Continue to automation
+              </Button>
             {/if}
           </div>
         </div>
@@ -437,10 +449,10 @@
     <Callout kind="note">Runs use your identity and connected apps.</Callout>
 
     <div class="dialog-actions">
-      <a class="button" href={backHref}>Cancel</a>
-      <button class="button primary" type="submit" disabled={busy}>
+      <Button href={backHref}>Cancel</Button>
+      <Button variant="primary" type="submit" disabled={busy}>
         {busy ? "Saving…" : automation ? "Save changes" : "Create automation"}
-      </button>
+      </Button>
     </div>
   </form>
 
@@ -455,14 +467,14 @@
           placeholder="Optional JSON object"></textarea>
       </label>
       <div class="dialog-actions">
-        <button type="button" class="button" disabled={testing} onclick={test}>
+        <Button disabled={testing} onclick={test}>
           {testing ? "Starting…" : "Run test"}
-        </button>
+        </Button>
       </div>
       {#if testRun}
         <p class="muted">
-          Test run: {runStateLabel(testRun.state)} · {testRun.title ||
-            automation.name}
+          Test run: <StatusBadge {...runBadge(testRun.state)} />
+          {testRun.title || automation.name}
           {#if testRun.error}— {testRun.error}{/if}
           <a href="/automations/{automation.id}/runs/{testRun.id}">View run</a>
         </p>
@@ -470,6 +482,20 @@
     </section>
   {/if}
 </div>
+
+{#if rotating}
+  <ConfirmDialog
+    title="Rotate this secret?"
+    message="The previous secret will stop working."
+    confirmLabel="Rotate secret"
+    busyLabel="Rotating…"
+    destructive
+    busy={rotateBusy}
+    error={rotateError}
+    onconfirm={rotate}
+    oncancel={() => (rotating = false)}
+  />
+{/if}
 
 <style>
   .error {

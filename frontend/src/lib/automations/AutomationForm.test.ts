@@ -1,5 +1,11 @@
 import { createClient } from "@connectrpc/connect";
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import { goto } from "$app/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AutomationForm from "./AutomationForm.svelte";
@@ -117,7 +123,6 @@ describe("AutomationForm", () => {
   });
 
   it("shows a rotated secret only until dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const { automation } = await automationClient.getAutomation({
       automationId: "alert",
     });
@@ -125,6 +130,10 @@ describe("AutomationForm", () => {
     await ready();
     await fireEvent.click(
       screen.getByRole("button", { name: "Rotate secret" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await fireEvent.click(
+      within(dialog).getByRole("button", { name: "Rotate secret" }),
     );
     expect(await screen.findByLabelText("Webhook secret")).toBeTruthy();
     await fireEvent.click(
