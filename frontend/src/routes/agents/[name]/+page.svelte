@@ -171,7 +171,7 @@
         <span class="tag">{chats.length}</span>
       </div>
       {#if chats.length}
-        <div class="history">
+        <div class="link-list">
           {#each chats as chat (chat.id)}
             <a href="/chat/{chat.id}">
               <Icon name="chat" size={17} />
@@ -278,7 +278,7 @@
   .member:hover code {
     color: var(--color-accent);
   }
-  .history :global(svg) {
+  .link-list :global(svg) {
     color: var(--color-text-subtle);
     flex: none;
   }

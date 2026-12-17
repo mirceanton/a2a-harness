@@ -294,12 +294,13 @@ kbd {
 }
 
 /* Bordered row lists (conversations, runs). */
-.history {
+/* A bordered list of links with dividers (agent detail conversations). */
+.link-list {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
-.history a {
+.link-list a {
   display: flex;
   align-items: center;
   min-height: var(--row);
@@ -308,23 +309,23 @@ kbd {
   color: var(--color-text);
   text-decoration: none;
 }
-.history > * + * {
+.link-list > * + * {
   border-top: 1px solid var(--color-border);
 }
-.history a:hover {
+.link-list a:hover {
   background: var(--color-surface-hover);
   color: var(--color-text);
 }
-.history a:focus-visible {
+.link-list a:focus-visible {
   outline-offset: -3px;
 }
-.history time {
+.link-list time {
   margin-left: auto;
   flex: none;
   font-size: var(--text-xs);
   color: var(--color-text-subtle);
 }
-.history strong {
+.link-list strong {
   font-weight: 550;
   overflow-wrap: anywhere;
 }

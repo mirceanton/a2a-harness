@@ -257,7 +257,7 @@
 -->
 
 <section
-  class="history"
+  class="chat-list"
   aria-label="Chats"
   bind:this={scroller}
   onscroll={updateFade}
@@ -402,7 +402,7 @@
 {/if}
 
 <style>
-  .history {
+  .chat-list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -426,14 +426,20 @@
     font-size: var(--text-xs);
   }
   .filter :global(.trigger) {
-    background: var(--color-surface);
+    background: transparent;
     color: var(--color-text-nav);
-    border-color: var(--color-border);
+    border-color: transparent;
     border-radius: var(--radius-xs);
     height: 28px;
     padding: 0 6px;
     font-size: var(--text-xs);
     gap: 4px;
+  }
+  .filter :global(.trigger:hover),
+  .filter :global(.trigger:focus-visible),
+  .filter :global(.trigger[aria-expanded="true"]) {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
   }
   .filter :global(.popover) {
     width: max-content;
