@@ -157,6 +157,42 @@ select {
   border-color: transparent;
   color: var(--color-bg);
 }
+/* Variants and sizes used by ui/Button.svelte. */
+.button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-muted);
+}
+.button.ghost:hover {
+  background: var(--color-surface-hover);
+  border-color: transparent;
+  color: var(--color-text);
+}
+.button.danger:hover {
+  color: var(--color-danger);
+  border-color: color-mix(
+    in srgb,
+    var(--color-danger) 45%,
+    var(--color-border)
+  );
+}
+.button.sm {
+  min-height: 30px;
+  padding: 3px 9px;
+  gap: 5px;
+  font-size: var(--text-xs);
+}
+.button.icon-only {
+  padding: 0;
+  width: 35px;
+}
+.button.sm.icon-only {
+  width: 30px;
+}
+.button:disabled,
+.button[aria-disabled="true"] {
+  pointer-events: none;
+}
 
 kbd {
   display: inline-flex;
@@ -394,10 +430,14 @@ html[data-keyboard] {
   }
   /* Links styled as buttons carry the same minimum. */
   a.button,
+  .button.sm,
   a.small-button,
   button.small-button,
   .segments button {
     min-height: var(--tap-target);
+  }
+  .button.icon-only {
+    width: var(--tap-target);
   }
   /* Rows that wrap a checkbox or radio: the whole row is the target. */
   :where(

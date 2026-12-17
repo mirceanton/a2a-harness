@@ -1,5 +1,5 @@
-<script lang="ts">
-  type Name =
+<script module lang="ts">
+  export type IconName =
     | "plus"
     | "menu"
     | "close"
@@ -17,6 +17,10 @@
     | "spark"
     | "check"
     | "more";
+</script>
+
+<script lang="ts">
+  type Name = IconName;
   let { name, size = 16 }: { name: Name; size?: number } = $props();
   const paths: Record<Name, string> = {
     plus: "M12 5v14M5 12h14",
