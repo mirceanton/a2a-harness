@@ -4,6 +4,7 @@
   Mounted once in AppShell; opened from the sidebar, the chats toolbar or ⌘K.
 -->
 <script lang="ts">
+  import { searchShortcut } from "./shortcut";
   import { goto } from "$app/navigation";
   import Icon from "#lib/layout/Icon.svelte";
   import Button from "#lib/ui/Button.svelte";
@@ -139,11 +140,7 @@
     runSemantic();
   }
 
-  const shortcut =
-    typeof navigator !== "undefined" &&
-    /Mac|iPhone|iPad/.test(navigator.platform)
-      ? "⌘K"
-      : "Ctrl K";
+  const shortcut = searchShortcut;
 </script>
 
 <svelte:window
@@ -277,7 +274,7 @@
   </div>
   <footer class="search-footer">
     <span>Search includes archived chats</span>
-    <span>
+    <span class="shortcut">
       <kbd>↵</kbd> Open &nbsp; <kbd>Esc</kbd> Close &nbsp; <kbd>{shortcut}</kbd> Toggle
     </span>
   </footer>

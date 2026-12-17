@@ -5,6 +5,7 @@
   list and search index are refreshed afterwards.
 -->
 <script lang="ts">
+  import { searchShortcut } from "#lib/search/shortcut.ts";
   import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -205,7 +206,10 @@
     lead="Find, organize, and revisit your conversations."
   >
     {#snippet actions()}
-      <Button variant="primary" icon="plus" href="/">New chat</Button>
+      <!-- The phone/tablet top bar already has New chat. -->
+      <Button variant="primary" icon="plus" href="/" class="desktop-only">
+        New chat
+      </Button>
     {/snippet}
   </PageHeader>
 
@@ -222,7 +226,7 @@
       {/each}
     </div>
     <Button icon="search" onclick={openSearch}>
-      Search chats <kbd>⌘K</kbd>
+      Search chats <kbd class="shortcut">{searchShortcut}</kbd>
     </Button>
   </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { searchShortcut } from "#lib/search/shortcut.ts";
   import ChatHistory from "./ChatHistory.svelte";
   import Icon from "./Icon.svelte";
   import { NAV_ITEMS, isActive, navActive } from "./nav";
@@ -69,7 +70,7 @@
 
   <button type="button" class="nav search" onclick={openSearch}>
     <span class="nav-label"><Icon name="search" />Search chats</span>
-    <kbd>⌘K</kbd>
+    <kbd class="shortcut">{searchShortcut}</kbd>
   </button>
 
   {#each NAV_ITEMS as item (item.href)}

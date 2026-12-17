@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
+  import { trackPageTitle } from "./page-title.svelte";
 
   interface Props {
     title: string;
@@ -35,7 +36,7 @@
     {@render leading?.()}
     <div class="text">
       {#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
-      <h1 class="page-title">{title}</h1>
+      <h1 class="page-title" use:trackPageTitle>{title}</h1>
       {#if leadContent}
         <p class="lead">{@render leadContent()}</p>
       {:else if lead}

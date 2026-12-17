@@ -89,14 +89,19 @@
     "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --font-mono:
     "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --text-3xs: 10px; /* eyebrows, tiny counters */
+  --text-2xs: 11px; /* tags, kbd hints, meta */
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 14px;
   --text-md: 15px;
   --text-lg: 16px;
+  --text-xl: 18px; /* card and dialog titles */
+  --text-2xl: 24px; /* stat figures */
   --text-title: 30px;
 
   /* Radii */
+  --radius-2xs: 4px; /* kbd, inline code, tiny chips */
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 10px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageTitle as largeTitle } from "./page-title.svelte";
   import { onMount, type Snippet } from "svelte";
   import { afterNavigate } from "$app/navigation";
   import Icon from "./Icon.svelte";
@@ -156,7 +157,7 @@
         <Icon name="menu" size={20} />
       </button>
 
-      <span class="title">{title}</span>
+      <span class="title" class:offstage={largeTitle.onScreen}>{title}</span>
       <a class="icon" href="/" aria-label="New chat">
         <Icon name="plus" size={20} />
       </a>
@@ -264,6 +265,11 @@
     text-align: center;
     font-size: var(--text-lg);
     font-weight: 600;
+    transition: opacity 0.15s ease;
+  }
+  /* The page's own large title is visible; don't show the name twice. */
+  .title.offstage {
+    opacity: 0;
   }
   .icon {
     width: var(--tap-target);

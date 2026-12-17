@@ -76,7 +76,7 @@ select {
 }
 .eyebrow {
   color: var(--color-accent);
-  font-size: 10px;
+  font-size: var(--text-3xs);
   font-weight: 700;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -103,7 +103,7 @@ select {
   gap: 7px;
   min-height: 35px;
   padding: 5px 12px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
   background: var(--color-surface-input);
   border: 1px solid var(--color-border);
@@ -181,11 +181,11 @@ select {
 kbd {
   display: inline-flex;
   align-items: center;
-  font: 11px/1.2 var(--font-sans);
+  font: var(--text-2xs)/1.2 var(--font-sans);
   white-space: nowrap;
   color: var(--color-text-subtle);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-2xs);
   padding: 2px 5px;
 }
 
@@ -197,8 +197,8 @@ kbd {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   padding: 1px 7px;
-  border-radius: 5px;
-  font-size: 11px;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
   white-space: nowrap;
   font-weight: 500;
 }
@@ -218,7 +218,7 @@ kbd {
   background: transparent;
   color: var(--color-text-muted);
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   font-size: var(--text-xs);
   cursor: pointer;
 }
@@ -296,7 +296,7 @@ kbd {
 /* Bordered row lists (conversations, runs). */
 .history {
   border: 1px solid var(--color-border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .history a {
@@ -384,6 +384,20 @@ dialog::backdrop {
 html[data-keyboard] {
   --safe-bottom: 0px;
 }
+/* For actions the phone/tablet top bar already offers. */
+@media (max-width: 1023.98px) {
+  .desktop-only {
+    display: none !important;
+  }
+}
+
+/* Keyboard-shortcut hints mean nothing without a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .shortcut {
+    display: none !important;
+  }
+}
+
 /* Touch layouts: 44px minimum tap targets (WCAG 2.5.5 / Apple HIG). Applies to the drawer
    layouts (< 1024px) and to any coarse pointer such as a tablet in landscape. Zero specificity so
    components can still opt in to larger sizes. */
