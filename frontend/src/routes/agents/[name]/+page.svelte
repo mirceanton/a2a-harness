@@ -14,6 +14,7 @@
   import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent, AgentDefinition } from "#lib/gen/harness/v1/agent_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { agentsApi, chatHref } from "../client.ts";
 
   let agent = $state<Agent>();
@@ -90,9 +91,9 @@
         <AgentAvatar name={shown.name} size={52} />
       {/snippet}
       {#snippet actions()}
-        <a class="button primary" href={chatHref(shown)}>
-          <Icon name="plus" size={17} /> Start chat
-        </a>
+        <Button variant="primary" icon="chat" href={chatHref(shown)}>
+          Start chat
+        </Button>
       {/snippet}
     </PageHeader>
 
@@ -183,9 +184,9 @@
   </div>
 {:else if error}
   <div class="page">
-    <a class="back-link" href="/agents">
-      <Icon name="left" size={15} /> All agents
-    </a>
+    <Button variant="ghost" size="sm" icon="left" href="/agents">
+      All agents
+    </Button>
     <p class="error" role="alert">{error}</p>
   </div>
 {:else if loading}

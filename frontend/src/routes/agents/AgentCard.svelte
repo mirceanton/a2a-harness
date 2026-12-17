@@ -3,6 +3,8 @@
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
   import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import StatusBadge, { type Tone } from "#lib/ui/StatusBadge.svelte";
   import {
     canManage,
     changePending,
@@ -34,7 +36,26 @@
   const busyChange = $derived(
     changePending(agent.change) && agent.change?.state !== "failed",
   );
-  const manageable = $derived(canManage(agent, isAdmin) && !busyChange);
+  // Agents the user can never manage (not admin, or Git-managed) get a note
+  // instead of dead buttons; busy ones keep the buttons, disabled.
+  const canEdit = $derived(canManage(agent, isAdmin));
+  const manageable = $derived(canEdit && !busyChange);
+  const lockedNote = $derived(
+    !agent.appManaged ? "Managed in Git" : "Only admins can edit",
+  );
+  const tones: Record<string, Tone> = {
+    ready: "success",
+    waiting: "warning",
+    degraded: "warning",
+    pr_open: "warning",
+    merged: "info",
+    failed: "danger",
+    closed: "neutral",
+  };
+  const tone = $derived(
+    state === "ready" && team ? "neutral" : (tones[state] ?? "neutral"),
+  );
+  const viewPr = $derived(pending || state === "failed" || state === "closed");
   // A member agent cannot be deleted while a team still lists it (T28).
   const deleteBlocked = $derived(!team && agent.teamNames.length > 0);
   const unavailable = $derived(
@@ -62,11 +83,7 @@
         {agent.displayName || agent.name}
       </a>
     </h3>
-    <span class="badge {state}" title={changeTooltip(agent)}>
-      {#if state === "ready" && !team}<span class="dot">•</span>{/if}
-      {#if state === "waiting"}<span class="dot">•</span>{/if}
-      {cardBadge(agent)}
-    </span>
+    <StatusBadge {tone} label={cardBadge(agent)} title={changeTooltip(agent)} />
   </div>
   <p class="desc">{agent.description}</p>
   {#if team}
@@ -78,16 +95,9 @@
           </span>
         {/each}
       </span>
-      <a
-        class="meta-link"
-        href={pending || state === "failed" || state === "closed"
-          ? prUrl
-          : chatHref(agent)}
-      >
-        {pending || state === "failed" || state === "closed"
-          ? "View pull request"
-          : "Start chat"}
-      </a>
+      <Button size="sm" href={viewPr ? prUrl : chatHref(agent)}>
+        {viewPr ? "View pull request" : "Start chat"}
+      </Button>
     </div>
   {:else}
     <div class="chips tools">
@@ -100,43 +110,41 @@
       {#if agent.teamNames.length}
         <p>Member of {agent.teamNames.join(", ")}</p>
       {/if}
-      {#if isAdmin && !agent.appManaged}
-        <p class="readonly">Managed in Git: read-only here.</p>
-      {/if}
       {#if agent.modelId}<p class="mono">Model {agent.modelId}</p>{/if}
     </div>
   {/if}
   <div class="actions">
     {#if !team}
-      <a
-        href={pending || state === "failed" || state === "closed"
-          ? prUrl
-          : chatHref(agent)}
-      >
-        {pending || state === "failed" || state === "closed"
-          ? "View pull request"
-          : "Chat"}
-      </a>
+      <Button size="sm" href={viewPr ? prUrl : chatHref(agent)}>
+        {viewPr ? "View pull request" : "Start chat"}
+      </Button>
     {/if}
-    <!-- A disabled button shows no tooltip, so the wrapper carries the reason. -->
-    <span title={editTitle}>
-      <button
-        class="admin"
-        disabled={!manageable}
-        onclick={() => goto(editHref(agent))}
-      >
-        Edit
-      </button>
-    </span>
-    <span title={deleteTitle}>
-      <button
-        class="admin danger"
-        disabled={!manageable || deleteBlocked}
-        onclick={() => ondelete(agent)}
-      >
-        Delete
-      </button>
-    </span>
+    {#if canEdit}
+      <div class="manage">
+        <!-- A disabled button shows no tooltip, so the wrapper carries the reason. -->
+        <span title={editTitle}>
+          <Button
+            size="sm"
+            disabled={!manageable}
+            onclick={() => goto(editHref(agent))}
+          >
+            Edit
+          </Button>
+        </span>
+        <span title={deleteTitle}>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={!manageable || deleteBlocked}
+            onclick={() => ondelete(agent)}
+          >
+            Delete
+          </Button>
+        </span>
+      </div>
+    {:else}
+      <span class="locked" title={unavailable}>{lockedNote}</span>
+    {/if}
   </div>
 </article>
 
@@ -174,41 +182,6 @@
   }
   .name-link:hover {
     color: var(--color-accent);
-  }
-  .badge {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-xs);
-    padding: 3px 8px;
-    white-space: nowrap;
-  }
-  .badge.ready {
-    border: 0;
-    color: var(--color-success);
-    padding: 3px 0;
-  }
-  .badge.waiting,
-  .badge.degraded,
-  .badge.pr_open,
-  .badge.merged {
-    color: var(--color-warning);
-    border-color: var(--color-warning-border);
-    background: var(--color-warning-surface);
-  }
-  .badge.waiting {
-    border: 0;
-    background: none;
-  }
-  .badge.failed {
-    color: var(--color-danger);
-    border-color: var(--color-danger);
-  }
-  .badge.closed {
-    color: var(--color-text-muted);
-  }
-  .dot {
-    margin-right: 4px;
   }
   .desc {
     margin: 0;
@@ -252,67 +225,17 @@
   .actions {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
     margin-top: auto;
   }
-  .actions a {
-    font-size: var(--text-sm);
-    margin-right: auto;
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    padding: 0 14px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    background: transparent;
-    text-decoration: none;
-    white-space: nowrap;
+  .manage {
+    display: flex;
+    gap: 8px;
   }
-  .actions a:hover {
-    border-color: var(--color-accent);
-    background: var(--color-surface-hover);
-  }
-  .actions a:active {
-    background: var(--color-surface-active);
-  }
-  .meta-link {
-    font-size: var(--text-sm);
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    padding: 0 14px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .meta-link:hover {
-    border-color: var(--color-accent);
-    background: var(--color-surface-hover);
-  }
-  .admin {
-    background: none;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-xs);
-    color: var(--color-text-nav);
+  .locked {
+    color: var(--color-text-muted);
     font-size: var(--text-xs);
-    padding: 6px 10px;
-    min-height: 32px;
-    cursor: pointer;
-  }
-  .admin:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-text);
-  }
-  .admin:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .admin.danger:hover:not(:disabled) {
-    border-color: var(--color-danger);
-    color: var(--color-danger);
   }
   @media (max-width: 1023.98px), (pointer: coarse) {
     .name-link {
@@ -320,20 +243,5 @@
       align-items: center;
       min-height: var(--tap-target);
     }
-    .admin {
-      min-height: var(--tap-target);
-      padding: 10px 14px;
-    }
-    .actions a,
-    .meta-link {
-      min-height: var(--tap-target);
-      min-width: var(--tap-target);
-      display: inline-flex;
-      align-items: center;
-    }
-  }
-  .readonly {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
   }
 </style>

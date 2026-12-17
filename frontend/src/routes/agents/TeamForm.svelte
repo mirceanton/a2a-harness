@@ -1,5 +1,6 @@
 <script lang="ts">
   import PageHeader from "#lib/layout/PageHeader.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
@@ -229,11 +230,9 @@
       <p class="state {opened.state}">{stateText}</p>
       {#if opened.message}<p class="detail">{opened.message}</p>{/if}
       {#if opened.state === "ready"}
-        <a class="chat-btn" href={chatHref({ name: opened.agentName })}>
-          Start chat
-        </a>
+        <Button href={chatHref({ name: opened.agentName })}>Start chat</Button>
       {/if}
-      <a class="back" href="/agents">Back to agents</a>
+      <Button variant="ghost" href="/agents">Back to agents</Button>
     </section>
   {:else if !loading}
     <form
@@ -396,17 +395,13 @@
       </p>
 
       <div class="buttons">
-        <button class="primary" type="submit" disabled={busy || blocking}>
+        <Button variant="primary" type="submit" disabled={busy || blocking}>
           {busy ? "Working…" : "Open pull request"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onclick={() => void runPreview(true)}
-        >
+        </Button>
+        <Button disabled={busy} onclick={() => void runPreview(true)}>
           Preview YAML
-        </button>
-        <a class="cancel" href="/agents">Cancel</a>
+        </Button>
+        <Button variant="ghost" href="/agents">Cancel</Button>
       </div>
     </form>
   {/if}
@@ -601,30 +596,6 @@
     align-items: center;
     gap: 12px;
   }
-  button {
-    font: inherit;
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-    padding: 11px 16px;
-    min-height: var(--tap-target);
-    background: none;
-    border: 1px solid var(--color-border-strong);
-    color: var(--color-text);
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .primary {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-    border: 0;
-    font-weight: 600;
-  }
-  .cancel {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
   .done {
     display: grid;
     gap: 10px;
@@ -648,26 +619,6 @@
   .state.failed {
     color: var(--color-danger);
   }
-  .back {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-  .chat-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    padding: 0 16px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    text-decoration: none;
-    font-size: var(--text-sm);
-    white-space: nowrap;
-  }
-  .chat-btn:hover {
-    border-color: var(--color-accent);
-    background: var(--color-surface-hover);
-  }
   @media (max-width: 700px) {
     .row3,
     .style {
@@ -676,7 +627,7 @@
     .buttons {
       flex-wrap: wrap;
     }
-    .buttons button {
+    .buttons :global(.button) {
       flex: 1;
     }
   }
