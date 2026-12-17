@@ -385,12 +385,6 @@ dialog::backdrop {
 html[data-keyboard] {
   --safe-bottom: 0px;
 }
-/* For actions the phone/tablet top bar already offers. */
-@media (max-width: 1023.98px) {
-  .desktop-only {
-    display: none !important;
-  }
-}
 
 /* Keyboard-shortcut hints mean nothing without a keyboard. */
 @media (hover: none) and (pointer: coarse) {

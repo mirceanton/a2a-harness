@@ -199,10 +199,7 @@
     lead="Find, organize, and revisit your conversations."
   >
     {#snippet actions()}
-      <!-- The phone/tablet top bar already has New chat. -->
-      <Button variant="primary" icon="plus" href="/" class="desktop-only">
-        New chat
-      </Button>
+      <Button variant="primary" icon="plus" href="/">New chat</Button>
     {/snippet}
   </PageHeader>
 

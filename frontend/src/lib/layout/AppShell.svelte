@@ -158,9 +158,8 @@
       </button>
 
       <span class="title" class:offstage={largeTitle.onScreen}>{title}</span>
-      <a class="icon" href="/" aria-label="New chat">
-        <Icon name="plus" size={20} />
-      </a>
+      <!-- Balances the menu button so the title stays centred. -->
+      <span class="icon" aria-hidden="true"></span>
     </header>
     <main>{@render children()}</main>
   </div>
