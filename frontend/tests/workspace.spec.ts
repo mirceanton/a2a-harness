@@ -83,9 +83,7 @@ test.describe("search", () => {
   }) => {
     await page.goto("/");
     // Wait for hydration so the window keydown listener exists.
-    await expect(
-      page.getByRole("button", { name: /Search chats/ }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "All chats" })).toBeVisible();
     // Headless Chromium reserves Ctrl+K at the browser level, so deliver the
     // shortcut to the page handler directly.
     await page.evaluate(() =>

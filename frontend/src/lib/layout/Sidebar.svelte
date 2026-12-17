@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { searchShortcut } from "#lib/search/shortcut.ts";
   import ChatHistory from "./ChatHistory.svelte";
   import Icon from "./Icon.svelte";
   import { NAV_ITEMS, isActive, navActive } from "./nav";
-  import { openSearch } from "#lib/search/search.svelte.ts";
 
   interface Props {
     appName: string;
@@ -67,11 +65,6 @@
   </div>
 
   <a class="new-chat" href="/"><Icon name="plus" />New chat</a>
-
-  <button type="button" class="nav search" onclick={openSearch}>
-    <span class="nav-label"><Icon name="search" />Search chats</span>
-    <kbd class="shortcut">{searchShortcut}</kbd>
-  </button>
 
   {#each NAV_ITEMS as item (item.href)}
     <a
@@ -247,16 +240,6 @@
   .nav.on .nav-label > :global(svg) {
     color: var(--color-accent);
   }
-  button.nav {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-    font: inherit;
-    font-size: var(--text-base);
-    font-weight: 500;
-    text-align: left;
-  }
   .nav:hover,
   .profile:hover {
     background: var(--color-surface-hover);
@@ -302,7 +285,6 @@
     overflow: hidden;
   }
   .sidebar.collapsed .name,
-  .sidebar.collapsed kbd,
   .sidebar.collapsed .badge,
   .sidebar.collapsed .toggle-label {
     display: none;
