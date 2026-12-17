@@ -96,9 +96,7 @@ select {
 }
 
 /* ---- Shared controls ---- */
-.button,
-.small-button,
-.quiet {
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -115,9 +113,7 @@ select {
   text-decoration: none;
   cursor: pointer;
 }
-.button:hover,
-.small-button:hover,
-.quiet:hover {
+.button:hover {
   background: var(--color-surface-hover);
   border-color: var(--color-border-strong);
   color: var(--color-text);
@@ -132,19 +128,7 @@ select {
   border-color: transparent;
   color: var(--color-on-accent);
 }
-.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--color-text-muted);
-}
-.small-button {
-  min-height: 30px;
-  padding: 3px 8px;
-  background: transparent;
-  border-color: transparent;
-}
-.button.danger,
-.small-button.danger {
+.button.danger {
   color: var(--color-danger);
 }
 .button.destructive {
@@ -217,21 +201,6 @@ kbd {
   font-size: 11px;
   white-space: nowrap;
   font-weight: 500;
-}
-.tag.state {
-  min-width: 70px;
-  text-align: center;
-}
-.tag.state.waiting {
-  color: var(--color-warning);
-}
-.tag.state.succeeded,
-.tag.state.resumed {
-  color: var(--color-success);
-}
-.tag.state.failed,
-.tag.state.rejected {
-  color: var(--color-danger);
 }
 
 .segments {
@@ -429,10 +398,7 @@ html[data-keyboard] {
     min-width: var(--tap-target);
   }
   /* Links styled as buttons carry the same minimum. */
-  a.button,
-  .button.sm,
-  a.small-button,
-  button.small-button,
+  .button,
   .segments button {
     min-height: var(--tap-target);
   }
