@@ -4,6 +4,7 @@
   by state. Admin oversight of other users' approvals is intentionally absent.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { Code, ConnectError } from "@connectrpc/connect";
   import { clients } from "#lib/api/clients.ts";
@@ -105,13 +106,11 @@
 
 <svelte:head><title>Inbox</title></svelte:head>
 <div class="page">
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Personal queue</p>
-      <h1 class="page-title">Inbox</h1>
-      <p class="lead">Handle requests from your chats and automations.</p>
-    </div>
-  </header>
+  <PageHeader
+    eyebrow="Personal queue"
+    title="Inbox"
+    lead="Handle requests from your chats and automations."
+  />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}
     <p class="muted">Loading…</p>

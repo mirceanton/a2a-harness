@@ -4,6 +4,7 @@
   the caller's conversations with this agent, and Start chat.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { page } from "$app/state";
   import { Code, ConnectError } from "@connectrpc/connect";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
@@ -77,23 +78,23 @@
 <svelte:head><title>{agent?.displayName || name}</title></svelte:head>
 
 {#if agent}
+  {@const shown = agent}
   <div class="page">
-    <a class="back-link" href="/agents">
-      <Icon name="left" size={15} /> All agents
-    </a>
-    <header class="page-heading agent-heading">
-      <div class="agent-identity">
-        <AgentAvatar name={agent.name} size={52} />
-        <div>
-          <p class="eyebrow">{kindLabel}</p>
-          <h1 class="page-title">{agent.displayName || agent.name}</h1>
-          <p class="lead">{agent.description}</p>
-        </div>
-      </div>
-      <a class="button primary" href={chatHref(agent)}>
-        <Icon name="plus" size={17} /> Start chat
-      </a>
-    </header>
+    <PageHeader
+      back={{ href: "/agents", label: "All agents" }}
+      eyebrow={kindLabel}
+      title={agent.displayName || agent.name}
+      lead={agent.description}
+    >
+      {#snippet leading()}
+        <AgentAvatar name={shown.name} size={52} />
+      {/snippet}
+      {#snippet actions()}
+        <a class="button primary" href={chatHref(shown)}>
+          <Icon name="plus" size={17} /> Start chat
+        </a>
+      {/snippet}
+    </PageHeader>
 
     <div class="agent-detail">
       <section class="detail-block">
@@ -194,15 +195,6 @@
 <style>
   .error {
     color: var(--color-danger);
-  }
-  .agent-heading {
-    align-items: flex-start;
-  }
-  .agent-identity {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    min-width: 0;
   }
   .agent-detail {
     display: grid;

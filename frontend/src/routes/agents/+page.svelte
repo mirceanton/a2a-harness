@@ -6,6 +6,8 @@
   enforces it too) and go through the same preview → pull-request flow.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
+  import Icon from "#lib/layout/Icon.svelte";
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { create } from "@bufbuild/protobuf";
@@ -130,18 +132,20 @@
 <svelte:head><title>Agents</title></svelte:head>
 
 <div class="page">
-  <header>
-    <div>
-      <h1>Agents</h1>
-      <p class="subtitle">
-        Teams you can chat with, and the specialized agents they are built from
-      </p>
-    </div>
-    <div class="new">
-      <a class="btn" href="/agents/new">+ New agent</a>
-      <a class="btn primary" href="/teams/new">+ New team</a>
-    </div>
-  </header>
+  <PageHeader
+    eyebrow="Teams & agents"
+    title="Agents"
+    lead="Teams you can chat with, and the specialized agents they are built from."
+  >
+    {#snippet actions()}
+      <a class="button" href="/agents/new">
+        <Icon name="plus" size={17} /> New agent
+      </a>
+      <a class="button primary" href="/teams/new">
+        <Icon name="plus" size={17} /> New team
+      </a>
+    {/snippet}
+  </PageHeader>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}<p class="muted">Loading the catalogue…</p>{/if}
@@ -255,53 +259,12 @@
 
 <style>
   .page {
-    padding: 32px;
-    max-width: 1200px;
-    margin: 0 auto;
     display: grid;
     gap: 24px;
     align-content: start;
   }
-  header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  h1 {
-    font-size: var(--text-title);
-    margin: 0;
-  }
-  .subtitle {
-    margin: 4px 0 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-  .new {
-    display: flex;
-    gap: 10px;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    padding: 0 16px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .btn:hover {
-    border-color: var(--color-accent);
-  }
-  .btn.primary {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-on-accent);
-    font-weight: 600;
+  .page > :global(.page-heading) {
+    margin-bottom: 10px;
   }
   h2 {
     font-size: var(--text-lg);
@@ -401,18 +364,8 @@
     font-weight: 600;
   }
   @media (max-width: 700px) {
-    .page {
-      padding: 20px;
-    }
     .grid {
       grid-template-columns: 1fr;
-    }
-    .new {
-      width: 100%;
-    }
-    .new .btn {
-      flex: 1;
-      justify-content: center;
     }
   }
 </style>

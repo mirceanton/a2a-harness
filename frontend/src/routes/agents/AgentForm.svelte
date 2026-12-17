@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import { agentColors, agentInitials } from "#lib/composer/avatar.ts";
@@ -224,12 +225,11 @@
 </script>
 
 <div class="page">
-  <nav class="crumbs" aria-label="Breadcrumb">
-    <a href="/agents">Agents</a>
-    <span>/</span>
-    <span>{edit ? "Edit agent" : "New agent"}</span>
-  </nav>
-  <h1>{edit ? `Edit ${edit.name}` : "New agent"}</h1>
+  <PageHeader
+    back={{ href: "/agents", label: "All agents" }}
+    eyebrow="Agent configuration"
+    title={edit ? `Edit ${edit.name}` : "New agent"}
+  />
 
   {#if loadError}<p class="error" role="alert">{loadError}</p>{/if}
   {#if loading}<p class="muted">Loading the catalog…</p>{/if}
@@ -404,21 +404,6 @@
 {/if}
 
 <style>
-  .page {
-    padding: 32px;
-    max-width: 1000px;
-    margin: 0 auto;
-  }
-  .crumbs {
-    display: flex;
-    gap: 8px;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-  h1 {
-    font-size: var(--text-title);
-    margin: 6px 0 24px;
-  }
   form {
     display: grid;
     gap: 18px;
@@ -620,9 +605,6 @@
     background: var(--color-surface-hover);
   }
   @media (max-width: 700px) {
-    .page {
-      padding: 20px;
-    }
     .row3 {
       grid-template-columns: 1fr;
     }

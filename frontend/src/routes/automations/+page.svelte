@@ -4,6 +4,7 @@
   delete moved to the detail and editor pages.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { automations, automationError } from "#lib/automations/client.ts";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
@@ -42,21 +43,20 @@
 <svelte:head><title>Automations</title></svelte:head>
 
 <div class="page">
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Schedules &amp; webhooks</p>
-      <h1 class="page-title">Automations</h1>
-      <p class="lead">Configure what runs in the background and when.</p>
-    </div>
-    <div class="heading-actions">
+  <PageHeader
+    eyebrow="Schedules & webhooks"
+    title="Automations"
+    lead="Configure what runs in the background and when."
+  >
+    {#snippet actions()}
       <a class="button" href="/runs">
         <Icon name="clock" size={16} /> Run history
       </a>
       <a class="button primary" href="/automations/new">
         <Icon name="plus" size={17} /> New automation
       </a>
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}
@@ -86,12 +86,6 @@
 </div>
 
 <style>
-  .heading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-  }
   .error {
     color: var(--color-danger);
   }

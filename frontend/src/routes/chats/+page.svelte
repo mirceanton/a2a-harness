@@ -5,6 +5,7 @@
   list and search index are refreshed afterwards.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { clients } from "#lib/api/clients.ts";
@@ -196,16 +197,17 @@
 <svelte:head><title>All chats</title></svelte:head>
 
 <div class="page">
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Chat library</p>
-      <h1 class="page-title">All chats</h1>
-      <p class="lead">Find, organize, and revisit your conversations.</p>
-    </div>
-    <a class="button primary" href="/">
-      <Icon name="plus" size={17} /> New chat
-    </a>
-  </header>
+  <PageHeader
+    eyebrow="Chat library"
+    title="All chats"
+    lead="Find, organize, and revisit your conversations."
+  >
+    {#snippet actions()}
+      <a class="button primary" href="/">
+        <Icon name="plus" size={17} /> New chat
+      </a>
+    {/snippet}
+  </PageHeader>
 
   <div class="toolbar">
     <div class="segments" role="group" aria-label="Filter chats">

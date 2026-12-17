@@ -6,6 +6,7 @@
   tools that look mutating.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { goto } from "$app/navigation";
   import { SvelteSet } from "svelte/reactivity";
   import { approvals } from "#lib/approvals/client.ts";
@@ -140,16 +141,13 @@
 <svelte:head><title>Run details</title></svelte:head>
 
 <div class="page">
-  <a class="back-link" href={backHref}>
-    <Icon name="left" size={15} /> Back to {backTitle}
-  </a>
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Automation run</p>
-      <h1 class="page-title">{run.title || "Run"}</h1>
-      <p class="lead">{lead}</p>
-    </div>
-    <div class="heading-actions">
+  <PageHeader
+    back={{ href: backHref, label: `Back to ${backTitle}` }}
+    eyebrow="Automation run"
+    title={run.title || "Run"}
+    {lead}
+  >
+    {#snippet actions()}
       {#if showAutomationLink}
         <a class="button" href="/automations/{run.automationId}">
           View automation <Icon name="arrow" size={15} />
@@ -168,8 +166,8 @@
           {retrying ? "Starting…" : "Retry run"}
         </button>
       {/if}
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
   {#if retryError && !retryConfirm}
     <p class="error" role="alert">{retryError}</p>
   {/if}
@@ -307,12 +305,6 @@
 {/if}
 
 <style>
-  .heading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-  }
   .error {
     color: var(--color-danger);
   }

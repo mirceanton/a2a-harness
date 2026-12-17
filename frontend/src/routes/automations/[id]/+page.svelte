@@ -3,6 +3,7 @@
   RunOverview scoped to this automation's runs.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { automations, automationError } from "#lib/automations/client.ts";
@@ -95,26 +96,24 @@
 <svelte:head><title>{automation?.name ?? "Automation"}</title></svelte:head>
 
 {#if automation}
+  {@const shown = automation}
   <div class="page">
-    <a class="back-link" href="/automations">
-      <Icon name="left" size={15} /> All automations
-    </a>
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">Automation</p>
-        <h1 class="page-title">{automation.name}</h1>
-        <p class="lead">
-          {automation.target?.name} · {automation.paused ? "Paused" : "Active"}
-        </p>
-      </div>
-      <div class="heading-actions">
+    <PageHeader
+      back={{ href: "/automations", label: "All automations" }}
+      eyebrow="Automation"
+      title={automation.name}
+      lead="{automation.target?.name} · {automation.paused
+        ? 'Paused'
+        : 'Active'}"
+    >
+      {#snippet actions()}
         <button
           type="button"
           class="button"
           disabled={busy}
           onclick={togglePaused}
         >
-          {automation.paused ? "Resume" : "Pause"}
+          {shown.paused ? "Resume" : "Pause"}
         </button>
         <button
           type="button"
@@ -124,11 +123,11 @@
         >
           <Icon name="trash" size={15} /> Delete
         </button>
-        <a class="button primary" href="/automations/{automation.id}/edit">
+        <a class="button primary" href="/automations/{shown.id}/edit">
           <Icon name="edit" size={17} /> Edit automation
         </a>
-      </div>
-    </header>
+      {/snippet}
+    </PageHeader>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -244,12 +243,6 @@
 {/if}
 
 <style>
-  .heading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-  }
   .error {
     color: var(--color-danger);
   }

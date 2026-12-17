@@ -5,6 +5,7 @@
   the sample-payload test run.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { create } from "@bufbuild/protobuf";
@@ -218,19 +219,12 @@
 </script>
 
 <div class="page">
-  <a class="back-link" href={backHref}>
-    <Icon name="left" size={15} />
-    {backLabel}
-  </a>
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Automation configuration</p>
-      <h1 class="page-title">
-        {automation ? "Edit automation" : "New automation"}
-      </h1>
-      <p class="lead">Configure what runs in the background and when.</p>
-    </div>
-  </header>
+  <PageHeader
+    back={{ href: backHref, label: backLabel }}
+    eyebrow="Automation configuration"
+    title={automation ? "Edit automation" : "New automation"}
+    lead="Configure what runs in the background and when."
+  />
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 

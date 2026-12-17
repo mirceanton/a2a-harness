@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { clients } from "#lib/api/clients.ts";
   import type { Approval } from "#lib/gen/harness/v1/common_pb.ts";
@@ -74,11 +75,12 @@
 </script>
 
 <svelte:head><title>Administration</title></svelte:head>
-<div class="admin">
-  <header>
-    <h1>Administration</h1>
-    <p>Users, activity and pending approvals</p>
-  </header>
+<div class="page admin">
+  <PageHeader
+    eyebrow="Workspace"
+    title="Administration"
+    lead="Users, activity and pending approvals."
+  />
   {#if loading}<p>Loading…</p>
   {:else if error}<p role="alert">{error}</p>
   {:else}
@@ -165,12 +167,6 @@
 </div>
 
 <style>
-  .admin {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: var(--space-6);
-  }
-  header,
   section {
     margin-bottom: var(--space-6);
   }
