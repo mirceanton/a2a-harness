@@ -6,6 +6,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { searchDialog } from "./search.svelte.ts";
   import {
     getIndex,
@@ -173,24 +174,23 @@
       autocomplete="off"
       oninput={runSearch}
     />
-    <button
-      type="button"
-      class="icon-button"
+    <Button
+      variant="ghost"
+      size="sm"
+      icon="close"
       aria-label="Close search"
       onclick={close}
-    >
-      <Icon name="close" size={18} />
-    </button>
+    />
   </div>
   <div class="search-mode">
-    <button
-      type="button"
-      class="small-button"
+    <Button
+      size="sm"
+      icon="spark"
       aria-pressed={semanticEnabled}
       onclick={toggleSemantic}
     >
-      <Icon name="spark" size={15} /> Search by meaning
-    </button>
+      Search by meaning
+    </Button>
     <span>
       About 25 MB on first use. Chat text and searches stay in this browser.
     </span>
@@ -305,22 +305,6 @@
     background: transparent;
     font-size: var(--text-md);
   }
-  .icon-button {
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    background: transparent;
-    color: var(--color-text-muted);
-    border: 0;
-    border-radius: var(--radius-xs);
-    cursor: pointer;
-  }
-  .icon-button:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
   .search-mode {
     display: flex;
     align-items: center;
@@ -332,7 +316,7 @@
     color: var(--color-text-muted);
     font-size: 11px;
   }
-  .search-mode button[aria-pressed="true"] {
+  .search-mode :global(.button[aria-pressed="true"]) {
     color: var(--color-accent);
     background: var(--color-surface-active);
   }

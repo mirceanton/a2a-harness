@@ -8,6 +8,7 @@
   import { setImageOrigins } from "#lib/chat/markdown.ts";
   import AppShell from "#lib/layout/AppShell.svelte";
   import PwaStatus from "#lib/pwa/PwaStatus.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import {
     inboxCount,
     refreshInboxCount,
@@ -33,9 +34,9 @@
   <main class="offline">
     <h1>You’re offline</h1>
     <p>Reconnect to load your chats and start a new one.</p>
-    <button type="button" onclick={() => window.location.reload()}>
+    <Button variant="primary" onclick={() => window.location.reload()}>
       Retry
-    </button>
+    </Button>
   </main>
 {:else if !data.redirecting && data.profile}
   <PwaStatus />
@@ -56,11 +57,5 @@
     margin: var(--space-6) auto;
     max-width: 32rem;
     padding: var(--space-6);
-  }
-  button {
-    min-height: 44px;
-    padding: 0 var(--space-4);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-md);
   }
 </style>

@@ -3,6 +3,7 @@
      The submitted message is shown while the chat is being created; attachments are listed by name. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { goto } from "$app/navigation";
   import { clients } from "#lib/api/clients.ts";
   import { ConnectError } from "@connectrpc/connect";
@@ -72,16 +73,15 @@
       <p class="error-text">
         {error}
         <a href="/" class="home-link">Start a new chat</a>
-        <button
-          type="button"
-          class="retry"
+        <Button
+          size="sm"
           onclick={() => {
             error = "";
             void createAndRedirect();
           }}
         >
           Retry
-        </button>
+        </Button>
       </p>
     </div>
   {:else if creating && draft}
@@ -198,20 +198,5 @@
 
   .home-link {
     color: var(--color-accent);
-  }
-
-  .retry {
-    height: 28px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-hover);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text);
-    cursor: pointer;
-    font-size: var(--text-xs);
-  }
-
-  .retry:hover {
-    background: var(--color-surface-active);
   }
 </style>

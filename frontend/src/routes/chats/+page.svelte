@@ -14,6 +14,8 @@
   import { history, listAllChats } from "#lib/chat/history.svelte.ts";
   import type { Chat } from "#lib/gen/harness/v1/chat_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { openSearch } from "#lib/search/search.svelte.ts";
   import { invalidateIndex } from "#lib/search/engine.ts";
 
@@ -203,9 +205,7 @@
     lead="Find, organize, and revisit your conversations."
   >
     {#snippet actions()}
-      <a class="button primary" href="/">
-        <Icon name="plus" size={17} /> New chat
-      </a>
+      <Button variant="primary" icon="plus" href="/">New chat</Button>
     {/snippet}
   </PageHeader>
 
@@ -221,9 +221,9 @@
         </button>
       {/each}
     </div>
-    <button type="button" class="button" onclick={openSearch}>
-      <Icon name="search" size={16} /> Search chats <kbd>⌘K</kbd>
-    </button>
+    <Button icon="search" onclick={openSearch}>
+      Search chats <kbd>⌘K</kbd>
+    </Button>
   </div>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -233,39 +233,38 @@
     {#if selectedChats.length}
       <strong>{selectedChats.length} selected</strong>
       <div class="batch-actions">
-        <button type="button" class="small-button" onclick={openRename}>
-          <Icon name="edit" size={15} /> Rename
-        </button>
+        <Button size="sm" icon="edit" onclick={openRename}>Rename</Button>
         {#if selectedChats.some((c) => !c.archived)}
-          <button
-            type="button"
-            class="small-button"
+          <Button
+            size="sm"
+            icon="archive"
             disabled={busy}
             onclick={() => void setArchived(true)}
           >
-            <Icon name="archive" size={15} /> Archive
-          </button>
+            Archive
+          </Button>
         {/if}
         {#if selectedChats.some((c) => c.archived)}
-          <button
-            type="button"
-            class="small-button"
+          <Button
+            size="sm"
+            icon="archive"
             disabled={busy}
             onclick={() => void setArchived(false)}
           >
-            <Icon name="archive" size={15} /> Restore
-          </button>
+            Restore
+          </Button>
         {/if}
-        <button
-          type="button"
-          class="small-button danger"
+        <Button
+          size="sm"
+          variant="danger"
+          icon="trash"
           onclick={() => {
             dialogError = "";
             deleting = true;
           }}
         >
-          <Icon name="trash" size={15} /> Delete
-        </button>
+          Delete
+        </Button>
       </div>
     {:else}
       <span>
@@ -371,47 +370,29 @@
       </div>
       {#if dialogError}<p class="error" role="alert">{dialogError}</p>{/if}
       <div class="dialog-actions">
-        <button type="button" class="button" onclick={() => (renaming = false)}>
-          Cancel
-        </button>
-        <button type="submit" class="button primary" disabled={busy}>
+        <Button onclick={() => (renaming = false)}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={busy}>
           {busy ? "Saving…" : "Save titles"}
-        </button>
+        </Button>
       </div>
     </form>
   </dialog>
 {/if}
 
 {#if deleting}
-  <dialog
-    class="form-dialog"
-    aria-label="Delete chats"
-    use:modal
-    onclose={() => (deleting = false)}
-  >
-    <h2>
-      Delete {selectedChats.length}
-      {selectedChats.length === 1 ? "chat" : "chats"}?
-    </h2>
-    <p>
-      These conversations and their messages will be permanently removed. This
-      cannot be undone.
-    </p>
-    {#if dialogError}<p class="error" role="alert">{dialogError}</p>{/if}
-    <div class="dialog-actions">
-      <button type="button" class="button" onclick={() => (deleting = false)}>
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="button destructive"
-        disabled={busy}
-        onclick={() => void confirmDelete()}
-      >
-        {busy ? "Deleting…" : "Delete chats"}
-      </button>
-    </div>
-  </dialog>
+  <ConfirmDialog
+    title="Delete {selectedChats.length} {selectedChats.length === 1
+      ? 'chat'
+      : 'chats'}?"
+    message="These conversations and their messages will be permanently removed. This cannot be undone."
+    confirmLabel="Delete chats"
+    busyLabel="Deleting…"
+    destructive
+    {busy}
+    error={dialogError}
+    onconfirm={confirmDelete}
+    oncancel={() => (deleting = false)}
+  />
 {/if}
 
 <style>

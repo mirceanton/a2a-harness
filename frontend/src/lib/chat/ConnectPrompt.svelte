@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import Button from "#lib/ui/Button.svelte";
   import {
     connectedApps,
     connectedAppError,
@@ -89,17 +90,17 @@
   <div class="actions">
     {#if !connected}
       {#if oauth}
-        <button type="button" class="primary" disabled={busy} onclick={connect}>
+        <Button variant="primary" disabled={busy} onclick={connect}>
           {busy ? "Connecting…" : "Connect"}
-        </button>
+        </Button>
       {:else}
-        <a class="primary" {href}>Connect</a>
+        <Button variant="primary" {href}>Connect</Button>
       {/if}
     {/if}
     {#if onretry}
-      <button type="button" class:primary={connected} onclick={onretry}>
+      <Button variant={connected ? "primary" : "secondary"} onclick={onretry}>
         Retry
-      </button>
+      </Button>
     {/if}
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -120,49 +121,9 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  button,
-  a {
-    height: 36px;
-    padding: 0 var(--space-4);
-    border: 1px solid var(--color-border-hover);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text);
-    font: 500 var(--text-sm) var(--font-sans);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-    box-sizing: border-box;
-  }
-  button:hover,
-  a:hover {
-    border-color: var(--color-accent);
-  }
-  .primary {
-    background: var(--color-accent);
-    border: 0;
-    color: var(--color-on-accent);
-    font-weight: 600;
-  }
-  .primary:hover {
-    background: var(--color-accent-hover);
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
   .error {
     margin: 0;
     color: var(--color-danger);
     font-size: var(--text-xs);
-  }
-  @media (max-width: 560px) {
-    button,
-    a {
-      min-height: var(--tap-target);
-      flex: 1;
-      justify-content: center;
-    }
   }
 </style>

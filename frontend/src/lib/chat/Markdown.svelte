@@ -13,7 +13,7 @@
   .md {
     font-size: var(--text-base);
     line-height: 1.6;
-    color: #d5d9e0;
+    color: var(--color-text-secondary);
     overflow-wrap: anywhere;
   }
   .md :global(> :first-child) {

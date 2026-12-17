@@ -27,6 +27,7 @@
   import Composer from "#lib/composer/Composer.svelte";
   import FindingsBlock from "./FindingsBlock.svelte";
   import Markdown from "./Markdown.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import Notice from "./Notice.svelte";
   import ShareDialog from "./ShareDialog.svelte";
   import ToolCallRow from "./ToolCallRow.svelte";
@@ -624,7 +625,7 @@
           <div class="running" role="status">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
             Working…
-            <button type="button" class="stop" onclick={stop}>Stop</button>
+            <Button size="sm" class="stop" onclick={stop}>Stop</Button>
           </div>
         {/if}
       </div>
@@ -852,15 +853,8 @@
       opacity: 1;
     }
   }
-  .stop {
+  .running :global(.stop) {
     margin-left: var(--space-2);
-    height: 28px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-hover);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text);
-    cursor: pointer;
   }
   .dock {
     flex-shrink: 0;

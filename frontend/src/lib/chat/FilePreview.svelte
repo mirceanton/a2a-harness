@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { loadPreview, type Selection } from "./preview";
 
   let { selection, onclose }: { selection: Selection; onclose: () => void } =
     $props();
   let dialog: HTMLDialogElement;
-  let closeButton: HTMLButtonElement;
   let image = $state("");
   let text = $state<string>();
   let error = $state("");
@@ -24,7 +24,7 @@
       if (dialog.open) dialog.close();
       if (narrow?.matches) dialog.showModal();
       else dialog.show();
-      closeButton.focus();
+      dialog.querySelector<HTMLElement>("[data-close]")?.focus();
     }
     show();
     narrow?.addEventListener("change", show);
@@ -67,17 +67,16 @@
 >
   <header>
     <strong><bdi>{selection.file.name}</bdi></strong>
-    <a href={selection.file.downloadUrl} download={selection.file.name}>
-      Download
-    </a>
-    <button
-      type="button"
-      bind:this={closeButton}
-      onclick={close}
-      aria-label="Close preview"
+    <Button
+      size="sm"
+      href={selection.file.downloadUrl}
+      download={selection.file.name}
     >
+      Download
+    </Button>
+    <Button size="sm" data-close onclick={close} aria-label="Close preview">
       Close
-    </button>
+    </Button>
   </header>
   <!-- The scroll pane needs keyboard focus for Page Up/Down and arrow keys. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -137,21 +136,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  a,
-  button {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    font-size: var(--text-sm);
-  }
-  button {
-    background: var(--color-surface-active);
-    border: none;
-    border-radius: var(--radius-md);
-    color: inherit;
-    cursor: pointer;
-    padding: 0 var(--space-3);
   }
   section {
     overflow: auto;

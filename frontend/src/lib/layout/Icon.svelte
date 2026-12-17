@@ -16,7 +16,8 @@
     | "trash"
     | "spark"
     | "check"
-    | "more";
+    | "more"
+    | "shield";
 </script>
 
 <script lang="ts">
@@ -40,6 +41,7 @@
     spark: "M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10Z",
     check: "m5 12 5 5L19 8",
     more: "M12 5h.01M12 12h.01M12 19h.01",
+    shield: "M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Zm-3 9 2 2 4-4",
   };
 </script>
 

@@ -13,6 +13,8 @@
   import { GROUP_LABELS, history, type Filter } from "../chat/history.svelte";
   import type { Chat } from "../gen/harness/v1/chat_pb";
   import ChatContextMenu from "./ChatContextMenu.svelte";
+  import Button from "../ui/Button.svelte";
+  import ConfirmDialog from "../ui/ConfirmDialog.svelte";
   import Icon from "./Icon.svelte";
 
   let sentinel = $state<HTMLElement>();
@@ -38,11 +40,9 @@
   let deleteTarget = $state<Chat | null>(null);
   let deleteError = $state("");
   let renameDialog = $state<HTMLDialogElement>();
-  let deleteDialog = $state<HTMLDialogElement>();
   const uid = $props.id();
   const renameHeading = `${uid}-rename-heading`;
   const renameInputId = `${uid}-rename-input`;
-  const deleteHeading = `${uid}-delete-heading`;
   let busy = $state(false);
   let error = $state("");
   let status = $state("");
@@ -127,7 +127,6 @@
       case "delete":
         deleteTarget = chat;
         deleteError = "";
-        deleteDialog?.showModal();
         break;
       case "archive":
         void archive(chat.id);
@@ -217,7 +216,7 @@
     const id = deleteTarget.id;
     try {
       await clients.chat.deleteChat({ chatId: id });
-      deleteDialog?.close();
+      deleteTarget = null;
       status = "Chat deleted.";
       if (activeId === id) await goto("/");
       await history.refresh();
@@ -356,47 +355,25 @@
     />
     {#if renameError}<p class="error" role="alert">{renameError}</p>{/if}
     <div class="dialog-actions">
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => renameDialog?.close()}
-      >
-        Cancel
-      </button>
-      <button type="submit" class="primary" disabled={busy}>Save</button>
+      <Button onclick={() => renameDialog?.close()}>Cancel</Button>
+      <Button type="submit" variant="primary" disabled={busy}>Save</Button>
     </div>
   </form>
 </dialog>
 
-<dialog
-  bind:this={deleteDialog}
-  aria-labelledby={deleteHeading}
-  onclose={() => (deleteTarget = null)}
->
-  <h2 id={deleteHeading}>Delete this chat?</h2>
-  <p>
-    “{deleteTarget?.title || "New chat"}” and all its messages will be
-    permanently deleted. This can’t be undone.
-  </p>
-  {#if deleteError}<p class="error" role="alert">{deleteError}</p>{/if}
-  <div class="dialog-actions">
-    <button
-      type="button"
-      class="secondary"
-      onclick={() => deleteDialog?.close()}
-    >
-      Cancel
-    </button>
-    <button
-      type="button"
-      class="danger"
-      disabled={busy}
-      onclick={confirmDelete}
-    >
-      Delete chat
-    </button>
-  </div>
-</dialog>
+{#if deleteTarget}
+  <ConfirmDialog
+    title="Delete this chat?"
+    message="“{deleteTarget.title ||
+      'New chat'}” and all its messages will be permanently deleted. This can’t be undone."
+    confirmLabel="Delete chat"
+    destructive
+    {busy}
+    error={deleteError}
+    onconfirm={confirmDelete}
+    oncancel={() => (deleteTarget = null)}
+  />
+{/if}
 
 <style>
   .history {
@@ -560,7 +537,7 @@
     padding: var(--space-5);
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 65%);
+    background: var(--color-overlay);
   }
   dialog h2 {
     margin: 0 0 var(--space-3);
@@ -585,39 +562,6 @@
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-3);
-  }
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-  }
-  .dialog-actions button {
-    font: inherit;
-    font-size: var(--text-sm);
-    border-radius: var(--radius-sm);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border-strong);
-    cursor: pointer;
-  }
-  .dialog-actions button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .secondary {
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-  .secondary:hover {
-    background: var(--color-surface-active);
-  }
-  .primary {
-    background: var(--color-accent);
-    color: #0b0d11;
-  }
-  .danger {
-    background: var(--color-danger);
-    color: #fff;
   }
   .error {
     color: var(--color-danger);

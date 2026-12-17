@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "#lib/ui/Button.svelte";
   import { clients } from "#lib/api/clients.ts";
   import type { Share } from "#lib/gen/harness/v1/share_pb.ts";
 
@@ -113,15 +114,11 @@
   }
 </script>
 
-<button type="button" class="secondary" disabled={busy} onclick={open}>
-  Share
-</button>
+<Button disabled={busy} onclick={open}>Share</Button>
 <dialog bind:this={dialog} aria-labelledby={heading}>
   <header>
     <h2 id={heading}>Share this chat</h2>
-    <button type="button" class="secondary" onclick={() => dialog.close()}>
-      Close
-    </button>
+    <Button size="sm" onclick={() => dialog.close()}>Close</Button>
   </header>
   <p>
     Anyone signed in with the link can view a read-only copy of this chat as it
@@ -139,9 +136,9 @@
       <input type="checkbox" bind:checked={includeAttachments} /> Attachments
     </label>
   </fieldset>
-  <button type="button" class="primary" disabled={busy} onclick={createShare}>
+  <Button variant="primary" disabled={busy} onclick={createShare}>
     Create link
-  </button>
+  </Button>
 
   <h3>Existing links</h3>
   {#if !shares.length && !busy && !error}<p>No share links yet.</p>{/if}
@@ -164,37 +161,31 @@
                 readonly
                 value={absoluteUrl(share)}
               />
-              <a href={share.url} data-sveltekit-preload-data="false">View</a>
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy}
-                onclick={() => copy(share)}
+              <Button
+                size="sm"
+                href={share.url}
+                data-sveltekit-preload-data="false"
               >
+                View
+              </Button>
+              <Button size="sm" disabled={busy} onclick={() => copy(share)}>
                 Copy link
-              </button>
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy}
-                onclick={() => revoke(share)}
-              >
+              </Button>
+              <Button size="sm" disabled={busy} onclick={() => revoke(share)}>
                 Revoke
-              </button>
+              </Button>
             </div>
           {/if}
         </li>
       {/each}
     </ul>
   {/if}
-  {#if nextPageToken}<button
-      type="button"
-      class="secondary"
+  {#if nextPageToken}<Button
       disabled={busy}
       onclick={() => load(nextPageToken)}
     >
       Load more
-    </button>{/if}
+    </Button>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if status}<p role="status">{status}</p>{/if}
 </dialog>
@@ -211,21 +202,7 @@
     padding: var(--space-5);
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 65%);
-  }
-  /* View link is a tap target on touch layouts, like the buttons beside it. */
-  .actions a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    padding-inline: var(--space-3);
-  }
-  @media (max-width: 1023.98px), (pointer: coarse) {
-    .actions a {
-      min-height: var(--tap-target);
-      min-width: var(--tap-target);
-    }
+    background: var(--color-overlay);
   }
   /* Phone: a bottom sheet pinned to the visible viewport, clear of the home indicator. */
   @media (max-width: 639.98px) {
@@ -306,32 +283,14 @@
   .meta strong {
     margin-left: var(--space-2);
   }
-  button,
   input[type="url"] {
     font: inherit;
     font-size: var(--text-sm);
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border-strong);
-  }
-  button {
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .secondary,
-  input[type="url"] {
     background: var(--color-surface);
     color: var(--color-text);
-  }
-  .secondary:hover {
-    background: var(--color-surface-active);
-  }
-  .primary {
-    background: var(--color-accent);
-    color: #0b0d11;
   }
   input[type="url"] {
     flex: 1 1 10rem;

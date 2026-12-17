@@ -97,7 +97,9 @@
       href="/admin"
       aria-current={isActive(pathname, "/admin") ? "page" : undefined}
     >
-      Administration
+      <span class="nav-label">
+        <Icon name="shield" />Administration
+      </span>
     </a>
   {/if}
 
