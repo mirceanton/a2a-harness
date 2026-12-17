@@ -6,7 +6,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { isActive } from "#lib/layout/nav.ts";
 
   let { data, children } = $props();
@@ -39,10 +39,8 @@
           <span class="mono">{data.profile?.realm}</span>
         </div>
       </div>
-      <a class="signout" href="/api/auth/logout">Sign out</a>
-      <button type="button" class="x" aria-label="Close" onclick={close}>
-        <Icon name="close" size={18} />
-      </button>
+      <Button href="/api/auth/logout">Sign out</Button>
+      <Button variant="ghost" icon="close" aria-label="Close" onclick={close} />
     </header>
     <nav class="tabs" aria-label="Profile">
       {#each tabs as tab (tab.href)}
@@ -111,26 +109,6 @@
     color: var(--color-text-muted);
     margin-top: 2px;
   }
-  .signout {
-    padding: 9px 14px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    text-decoration: none;
-    font-size: var(--text-base);
-  }
-  .x {
-    width: var(--tap-target);
-    height: var(--tap-target);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-nav);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
   .tabs {
     display: flex;
     gap: var(--space-1);
@@ -152,14 +130,6 @@
   .tabs a.on {
     color: var(--color-text);
     border-bottom-color: var(--color-accent);
-  }
-  @media (max-width: 1023.98px), (pointer: coarse) {
-    .signout,
-    .x {
-      min-height: var(--tap-target);
-      display: inline-flex;
-      align-items: center;
-    }
   }
   @media (max-width: 1023.98px) {
     .backdrop {

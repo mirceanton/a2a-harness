@@ -12,6 +12,9 @@
   } from "#lib/connected-apps/client.ts";
   import { redirect } from "#lib/chat/connect-url.ts";
   import { agentColors } from "#lib/composer/avatar.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import StatusBadge, { type Tone } from "#lib/ui/StatusBadge.svelte";
   import { dayAt, relative, shortDate } from "./format";
   import {
     ConnectedAppStatus,
@@ -46,12 +49,12 @@
 
   const oauth = $derived(app.credentialType === CredentialType.OAUTH);
   const adding = $derived(app.status === ConnectedAppStatus.NOT_CONNECTED);
-  const badge = $derived(
+  const badge = $derived<{ label: string; tone: Tone }>(
     app.status === ConnectedAppStatus.CONNECTED
-      ? { label: "Connected", cls: "ok", dot: true }
+      ? { label: "Connected", tone: "success" }
       : app.status === ConnectedAppStatus.EXPIRED
-        ? { label: "Expired", cls: "warn", dot: true }
-        : { label: "Not connected", cls: "off", dot: false },
+        ? { label: "Expired", tone: "warning" }
+        : { label: "Not connected", tone: "neutral" },
   );
 
   onMount(() => {
@@ -208,27 +211,20 @@
         {#if app.credentialType !== CredentialType.UNSPECIFIED}
           <span class="chip">{oauth ? "OAuth" : "Token"}</span>
         {/if}
-        <span class="state {badge.cls}">
-          {#if badge.dot}●{/if}
-          {badge.label}
-        </span>
+        <StatusBadge tone={badge.tone} label={badge.label} />
       </div>
       <div class="sub">{subtitle}</div>
     </div>
     <div class="actions">
       {#if app.status === ConnectedAppStatus.CONNECTED}
         {#if oauth}
-          <button type="button" disabled={busy} onclick={test}>Test</button>
-          <button
-            type="button"
-            disabled={busy}
-            onclick={() => (confirming = true)}
-          >
+          <Button size="sm" disabled={busy} onclick={test}>Test</Button>
+          <Button size="sm" disabled={busy} onclick={() => (confirming = true)}>
             Disconnect
-          </button>
+          </Button>
         {:else}
-          <button
-            type="button"
+          <Button
+            size="sm"
             disabled={busy}
             onclick={() => {
               formOpen = true;
@@ -236,19 +232,15 @@
             }}
           >
             Replace
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onclick={() => (confirming = true)}
-          >
+          </Button>
+          <Button size="sm" disabled={busy} onclick={() => (confirming = true)}>
             Remove
-          </button>
+          </Button>
         {/if}
       {:else if app.status === ConnectedAppStatus.EXPIRED}
-        <button
-          type="button"
-          class="primary"
+        <Button
+          variant="primary"
+          size="sm"
           disabled={busy}
           onclick={() => {
             error = "";
@@ -257,15 +249,15 @@
           }}
         >
           Reconnect
-        </button>
+        </Button>
       {:else if oauth}
-        <button type="button" class="primary" disabled={busy} onclick={connect}>
+        <Button variant="primary" size="sm" disabled={busy} onclick={connect}>
           {busy ? "Connecting…" : "Connect"}
-        </button>
+        </Button>
       {:else}
-        <button
-          type="button"
-          class="primary"
+        <Button
+          variant="primary"
+          size="sm"
           aria-expanded={formOpen}
           onclick={() => {
             formOpen = !formOpen;
@@ -273,7 +265,7 @@
           }}
         >
           {formOpen ? "Cancel" : "Add token"}
-        </button>
+        </Button>
       {/if}
     </div>
   </div>
@@ -283,20 +275,20 @@
       {result.success ? "Test passed" : "Test failed"}: {result.message}
     </p>
   {/if}
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if error && !confirming}<p class="err" role="alert">{error}</p>{/if}
 
   {#if confirming}
-    <div class="confirm">
-      <span>Remove {app.name}? The agent loses access to its tools.</span>
-      <div class="actions">
-        <button type="button" class="danger" disabled={busy} onclick={remove}>
-          Confirm remove
-        </button>
-        <button type="button" onclick={() => (confirming = false)}>
-          Cancel
-        </button>
-      </div>
-    </div>
+    <ConfirmDialog
+      title="Remove {app.name}?"
+      message="The agent loses access to its tools."
+      confirmLabel="Confirm remove"
+      busyLabel="Removing…"
+      destructive
+      {busy}
+      {error}
+      onconfirm={remove}
+      oncancel={() => (confirming = false)}
+    />
   {/if}
 
   {#if formOpen}
@@ -318,9 +310,9 @@
           autocomplete="off"
           placeholder="Paste a token from your {app.name} profile"
         />
-        <button type="submit" class="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy}>
           {busy ? "Saving…" : "Save and test"}
-        </button>
+        </Button>
       </div>
       {#if supportsTokenNote()}
         <label for="note-{app.id}">Note (optional)</label>
@@ -383,18 +375,6 @@
     border-radius: var(--radius-xs);
     padding: 3px 7px;
   }
-  .state {
-    font-size: var(--text-xs);
-  }
-  .state.ok {
-    color: var(--color-success);
-  }
-  .state.warn {
-    color: var(--color-warning);
-  }
-  .state.off {
-    color: var(--color-text-subtle);
-  }
   .sub {
     font-size: var(--text-xs);
     color: var(--color-text-subtle);
@@ -405,36 +385,6 @@
     display: flex;
     gap: var(--space-2);
     flex-wrap: wrap;
-  }
-  button {
-    height: 36px;
-    padding: 0 14px;
-    border: 1px solid var(--color-border-hover);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text);
-    font: 500 var(--text-sm) var(--font-sans);
-    cursor: pointer;
-  }
-  button:hover {
-    border-color: var(--color-accent);
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .primary {
-    border: 0;
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-    font-weight: 600;
-  }
-  .primary:hover {
-    background: var(--color-accent-hover);
-  }
-  .danger {
-    border-color: var(--color-danger);
-    color: var(--color-danger);
   }
   .test,
   .err {
@@ -449,17 +399,6 @@
   }
   .err {
     color: var(--color-danger);
-  }
-  .confirm {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-    border-top: 1px solid var(--color-border);
-    padding-top: var(--space-3);
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
   }
   .tokenform {
     display: flex;
@@ -490,10 +429,6 @@
     font: var(--text-sm) var(--font-sans);
     box-sizing: border-box;
   }
-  .inputs button {
-    height: 38px;
-    padding: 0 var(--space-4);
-  }
   small {
     font-size: var(--text-xs);
     color: var(--color-text-subtle);
@@ -503,13 +438,8 @@
     .actions {
       width: 100%;
     }
-    .actions button {
+    .actions :global(.button) {
       flex: 1;
-      min-height: var(--tap-target);
-    }
-    .confirm {
-      flex-direction: column;
-      align-items: stretch;
     }
   }
 </style>

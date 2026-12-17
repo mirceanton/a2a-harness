@@ -4,7 +4,7 @@ const date = (ts: { seconds: bigint }) => new Date(Number(ts.seconds) * 1000);
 
 /** "12 Nov" */
 export const shortDate = (ts: { seconds: bigint }) =>
-  date(ts).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 /** "2 hours ago" */
 export function relative(ts: { seconds: bigint }) {
@@ -28,5 +28,5 @@ export function dayAt(ts: { seconds: bigint }) {
       : d.toDateString() === yesterday.toDateString()
         ? "yesterday"
         : shortDate(ts);
-  return `${day} at ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${day} at ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 }
