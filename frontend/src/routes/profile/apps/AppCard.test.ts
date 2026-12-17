@@ -17,7 +17,7 @@ import {
   type ConnectedApp,
 } from "#lib/gen/harness/v1/connected_app_pb.ts";
 import AppCard from "./AppCard.svelte";
-import { shortDate } from "./format";
+import { dayAt, relative, shortDate } from "./format";
 
 const app = (init: MessageInitShape<typeof ConnectedAppSchema> = {}) =>
   create(ConnectedAppSchema, {
@@ -92,13 +92,9 @@ describe("AppCard", () => {
     );
     await rerender({ app: expired, onchanged: changed });
     expect(screen.getByText(/Expired/)).toBeTruthy();
-    // Time wording follows the browser locale, so build it the same way.
-    const time = new Date(2020, 0, 1, 14, 2).toLocaleTimeString(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    // Wording follows the browser locale, so compare against the shared helper.
     expect(
-      screen.getByText(`rejected by GitHub yesterday at ${time}`, {
+      screen.getByText(`rejected by GitHub (${dayAt(yesterdayAt(14, 2))})`, {
         exact: false,
       }),
     ).toBeTruthy();
@@ -446,20 +442,23 @@ describe("AppCard", () => {
     const addedAt = create(TimestampSchema, {
       seconds: BigInt(Math.floor(now / 1000) - 3 * 86400),
     });
+    const lastUsedAt = create(TimestampSchema, {
+      seconds: BigInt(Math.floor(now / 1000) - 7200),
+    });
     render(AppCard, {
       app: tokenApp({
         id: "grafana",
         name: "Grafana",
         status: ConnectedAppStatus.CONNECTED,
         addedAt,
-        lastUsedAt: create(TimestampSchema, {
-          seconds: BigInt(Math.floor(now / 1000) - 7200),
-        }),
+        lastUsedAt,
       }),
     });
     expect(
       screen.getByText(`added ${shortDate(addedAt)}`, { exact: false }),
     ).toBeTruthy();
-    expect(screen.getByText(/last used 2 hours ago/)).toBeTruthy();
+    expect(
+      screen.getByText(`last used ${relative(lastUsedAt)}`, { exact: false }),
+    ).toBeTruthy();
   });
 });

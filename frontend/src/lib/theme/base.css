@@ -413,6 +413,7 @@ html[data-keyboard] {
   }
   /* Links styled as buttons carry the same minimum. */
   .button,
+  .button.sm,
   .segments button {
     min-height: var(--tap-target);
   }

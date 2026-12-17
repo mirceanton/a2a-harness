@@ -3,6 +3,7 @@
  * (the same GetChat snapshot the transcript uses). Pure and unit-testable.
  */
 import type { ChatEvent } from "#lib/gen/harness/v1/chat_pb.ts";
+import { formatTime } from "#lib/format/time.ts";
 import { TaskState } from "#lib/gen/harness/v1/common_pb.ts";
 
 export interface ActivityEntry {
@@ -12,11 +13,7 @@ export interface ActivityEntry {
 }
 
 function timeOf(event: ChatEvent): string {
-  if (!event.createdAt) return "";
-  return new Date(Number(event.createdAt.seconds) * 1000).toLocaleTimeString(
-    undefined,
-    { hour: "2-digit", minute: "2-digit" },
-  );
+  return event.createdAt ? formatTime(event.createdAt) : "";
 }
 
 const STATE_TITLES: Partial<Record<TaskState, string>> = {

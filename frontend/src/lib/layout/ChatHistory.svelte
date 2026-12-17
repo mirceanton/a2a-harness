@@ -15,9 +15,23 @@
   import ChatContextMenu from "./ChatContextMenu.svelte";
   import Button from "../ui/Button.svelte";
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+  import Select from "../ui/Select.svelte";
   import Icon from "./Icon.svelte";
 
   let sentinel = $state<HTMLElement>();
+  let scroller = $state<HTMLElement>();
+  let canScroll = $state(false);
+
+  function updateFade() {
+    if (!scroller) return;
+    canScroll =
+      scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 4;
+  }
+  $effect(() => {
+    void history.groups;
+    void history.hasMore;
+    queueMicrotask(updateFade);
+  });
 
   const activeId = $derived(
     page.url.pathname.startsWith("/chat/")
@@ -63,8 +77,14 @@
     if (history.loaded) void history.refresh();
   });
 
-  function pick(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
+  const filterOptions = $derived([
+    { value: "all", label: "All" },
+    { value: "models", label: "Model chats" },
+    { value: "archived", label: "Archived" },
+    ...history.agents.map((name) => ({ value: `agent:${name}`, label: name })),
+  ]);
+
+  function pick(v: string) {
     const f: Filter =
       v === "models"
         ? { kind: "models" }
@@ -236,18 +256,23 @@
   (right-click, the actions button, or Shift+F10 on the row link).
 -->
 
-<section class="history" aria-label="Chats">
+<section
+  class="history"
+  aria-label="Chats"
+  bind:this={scroller}
+  onscroll={updateFade}
+>
   <div class="head">
     <span class="title">Chats</span>
-    <label class="sr-only" for="chat-filter">Filter chats</label>
-    <select id="chat-filter" {value} onchange={pick}>
-      <option value="all">All</option>
-      <option value="models">Model chats</option>
-      <option value="archived">Archived</option>
-      {#each history.agents as name (name)}
-        <option value="agent:{name}">{name}</option>
-      {/each}
-    </select>
+    <div class="filter">
+      <Select
+        id="chat-filter"
+        ariaLabel="Filter chats"
+        options={filterOptions}
+        {value}
+        onchange={pick}
+      />
+    </div>
   </div>
 
   {#if error}<p class="action-error" role="alert">{error}</p>{/if}
@@ -326,6 +351,7 @@
     </button>
   {/if}
   <div bind:this={sentinel} class="sentinel"></div>
+  <div class="fade" class:hidden={!canScroll} aria-hidden="true"></div>
 
   {#if menu}
     <ChatContextMenu
@@ -393,16 +419,38 @@
     font-weight: 600;
     color: var(--color-text-secondary);
   }
-  select {
+  .filter {
+    position: relative;
     width: 117px;
     min-width: 0;
+    font-size: var(--text-xs);
+  }
+  .filter :global(.trigger) {
     background: var(--color-surface);
     color: var(--color-text-nav);
-    border: 1px solid var(--color-border);
+    border-color: var(--color-border);
     border-radius: var(--radius-xs);
     height: 28px;
     padding: 0 6px;
     font-size: var(--text-xs);
+    gap: 4px;
+  }
+  .filter :global(.popover) {
+    width: max-content;
+  }
+  /* Bottom fade: the list is clipped by the sidebar, so hint "scroll for more". */
+  .fade {
+    position: sticky;
+    bottom: 0;
+    height: 32px;
+    margin-top: -32px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--color-surface));
+    opacity: 1;
+    transition: opacity 0.15s;
+  }
+  .fade.hidden {
+    opacity: 0;
   }
   .group {
     padding: 14px 12px 4px;
@@ -577,7 +625,7 @@
       max-height: calc(var(--app-height, 100dvh) * 0.9);
       overflow-y: auto;
       overscroll-behavior: contain;
-      border-radius: 20px 20px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       border-bottom: 0;
       padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right))
         calc(var(--space-5) + var(--safe-bottom))

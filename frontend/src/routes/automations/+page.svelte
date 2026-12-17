@@ -10,6 +10,7 @@
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
   import type { Automation } from "#lib/gen/harness/v1/automation_pb.ts";
+  import { scheduleLabel } from "#lib/format/schedule.ts";
   import Icon from "#lib/layout/Icon.svelte";
   import Button from "#lib/ui/Button.svelte";
   import StatusBadge from "#lib/ui/StatusBadge.svelte";
@@ -20,7 +21,7 @@
 
   function triggerLabel(a: Automation): string {
     return a.trigger.case === "schedule"
-      ? `${a.trigger.value.cron} · ${a.trigger.value.timeZone}`
+      ? `${scheduleLabel(a.trigger.value.cron)} · ${a.trigger.value.timeZone}`
       : "Webhook";
   }
 
@@ -97,7 +98,7 @@
   .automation-row {
     background: var(--color-surface-input);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;

@@ -13,6 +13,7 @@
     type Automation,
   } from "#lib/gen/harness/v1/automation_pb.ts";
   import type { Run } from "#lib/gen/harness/v1/common_pb.ts";
+  import { describeCron, scheduleLabel } from "#lib/format/schedule.ts";
   import Button from "#lib/ui/Button.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import StatusBadge from "#lib/ui/StatusBadge.svelte";
@@ -157,8 +158,13 @@
           </div>
           {#if automation.trigger.case === "schedule"}
             <div>
-              <dt>Cron expression</dt>
-              <dd><code>{automation.trigger.value.cron}</code></dd>
+              <dt>Schedule</dt>
+              <dd>
+                {scheduleLabel(automation.trigger.value.cron)}
+                {#if describeCron(automation.trigger.value.cron)}
+                  <code>{automation.trigger.value.cron}</code>
+                {/if}
+              </dd>
             </div>
             <div>
               <dt>Time zone</dt>

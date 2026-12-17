@@ -154,7 +154,7 @@
     gap: 4px;
     padding: var(--unit);
     border: 1px solid var(--color-border);
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     background: var(--color-surface-input);
     color: var(--color-text);
     text-align: left;
@@ -172,7 +172,7 @@
     font-variant-numeric: lining-nums tabular-nums;
   }
   .metric > small {
-    font-size: 11px;
+    font-size: var(--text-2xs);
     color: var(--color-text-subtle);
   }
   .metric-action {

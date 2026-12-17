@@ -20,9 +20,11 @@
   } from "#lib/gen/harness/v1/automation_pb.ts";
   import { AgentKind, type Run } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { scheduleLabel } from "#lib/format/schedule.ts";
   import { runBadge } from "#lib/runs/client.ts";
   import Button from "#lib/ui/Button.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import Select from "#lib/ui/Select.svelte";
   import StatusBadge from "#lib/ui/StatusBadge.svelte";
 
   let { initial }: { initial?: Automation } = $props();
@@ -67,7 +69,6 @@
   let policy = $state(seed?.policy || AutomationPolicy.READ_ONLY);
   let continuity = $state(seed?.continuity ?? false);
   let notify = $state(seed?.notifyOnlyApprovalOrFailure ?? false);
-  let paused = $state(seed?.paused ?? false);
   let secret = $state("");
   let error = $state("");
   let busy = $state(false);
@@ -86,16 +87,29 @@
   );
 
   function describe(expression: string) {
-    const p = expression.trim().split(/\s+/);
-    if (p.length !== 5) return "Enter five cron fields";
-    if (
-      p[0] === "0" &&
-      /^\d+$/.test(p[1]) &&
-      p.slice(2).every((x) => x === "*")
-    )
-      return `Every day at ${p[1].padStart(2, "0")}:00`;
-    return `Cron: ${expression}`;
+    if (expression.trim().split(/\s+/).length !== 5)
+      return "Enter five cron fields";
+    return scheduleLabel(expression);
   }
+
+  const triggerOptions = [
+    { value: "schedule", label: "Schedule" },
+    { value: "webhook", label: "Webhook" },
+  ];
+  const statusOptions = [
+    { value: "active", label: "Active" },
+    { value: "paused", label: "Paused" },
+  ];
+  const targetOptions = $derived(
+    agents.map((a) => ({
+      value: a.name,
+      label: a.displayName || a.name,
+      description: a.kind === AgentKind.TEAM ? "Team" : "Agent",
+    })),
+  );
+  // The Select works on strings; `paused` stays a boolean for the request.
+  let statusValue = $state(seed?.paused ? "paused" : "active");
+  const paused = $derived(statusValue === "paused");
 
   onMount(async () => {
     try {
@@ -252,29 +266,27 @@
     </label>
 
     <div class="field-pair">
-      <label>
-        Trigger
-        <select
+      <div class="field">
+        <label for="automation-trigger">Trigger</label>
+        <Select
+          id="automation-trigger"
+          ariaLabel="Trigger"
+          options={triggerOptions}
           bind:value={trigger}
           disabled={!!automation}
           onchange={() => (sample = trigger === "webhook" ? example : "")}
-        >
-          <option value="schedule">Schedule</option>
-          <option value="webhook">Webhook</option>
-        </select>
-      </label>
-      <label>
-        Target agent or team
-        <select bind:value={target} required>
-          <option value="">Select a target</option>
-          {#each agents as agent (agent.name)}
-            <option value={agent.name}>
-              {agent.kind === AgentKind.TEAM ? "◈" : "●"}
-              {agent.displayName || agent.name}
-            </option>
-          {/each}
-        </select>
-      </label>
+        />
+      </div>
+      <div class="field">
+        <label for="automation-target">Target agent or team</label>
+        <Select
+          id="automation-target"
+          ariaLabel="Target agent or team"
+          options={targetOptions}
+          bind:value={target}
+          placeholder="Select a target"
+        />
+      </div>
     </div>
 
     {#if trigger === "schedule"}
@@ -438,13 +450,15 @@
       </fieldset>
     </div>
 
-    <label>
-      Status
-      <select bind:value={paused}>
-        <option value={false}>Active</option>
-        <option value={true}>Paused</option>
-      </select>
-    </label>
+    <div class="field">
+      <label for="automation-status">Status</label>
+      <Select
+        id="automation-status"
+        ariaLabel="Status"
+        options={statusOptions}
+        bind:value={statusValue}
+      />
+    </div>
 
     <Callout kind="note">Runs use your identity and connected apps.</Callout>
 
@@ -513,13 +527,23 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
+  .field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .field label {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
   .field-pair {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
   input,
-  select,
   textarea {
     font: inherit;
     color: var(--color-text);
@@ -554,13 +578,14 @@
     margin-bottom: 6px;
     padding: 0;
   }
-  .check {
+  .automation-form .check {
     flex-direction: row;
     align-items: flex-start;
     gap: 8px;
     color: var(--color-text);
   }
-  .check input {
+  .automation-form .check input {
+    flex: none;
     width: auto;
     margin-top: 3px;
   }
@@ -591,6 +616,17 @@
     color: var(--color-accent);
   }
   @media (max-width: 700px) {
+    .field {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .field label {
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+    }
     .field-pair {
       grid-template-columns: 1fr;
     }

@@ -184,7 +184,7 @@
     else if (app.status === ConnectedAppStatus.EXPIRED)
       parts.push(
         app.rejectedAt
-          ? `rejected by ${app.name} ${dayAt(app.rejectedAt)}`
+          ? `rejected by ${app.name} (${dayAt(app.rejectedAt)})`
           : "the saved credential was rejected",
       );
     else {
@@ -369,7 +369,7 @@
     font-weight: 600;
   }
   .chip {
-    font-size: 11px;
+    font-size: var(--text-2xs);
     color: var(--color-text-secondary);
     background: var(--color-surface-active);
     border-radius: var(--radius-xs);

@@ -94,7 +94,7 @@ export function createMockTransport(): Transport {
           density: "comfortable",
           interfaceFont: "system",
           uiScale: "100",
-          defaultModelId: "sonnet-5.5",
+          defaultModelId: "sonnet",
           dictationLanguage: "en",
           voice: "alloy",
           readAloud: true,
@@ -169,7 +169,7 @@ export function createMockTransport(): Transport {
         }),
         byModel: [
           {
-            id: "sonnet-5.5",
+            id: "sonnet",
             displayName: "Sonnet 5.5",
             totals: {
               inputTokens: 1_800_000n,
@@ -284,11 +284,11 @@ export function createMockTransport(): Transport {
         const allEntries = [
           {
             kind: 1,
-            id: "sonnet-5.5",
+            id: "sonnet",
             displayName: "Sonnet 5.5",
             grantingRoles: ["homelab-ops"],
             model: {
-              id: "sonnet-5.5",
+              id: "sonnet",
               displayName: "Sonnet 5.5",
               route: "agentgateway / anthropic",
             },

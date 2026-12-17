@@ -289,7 +289,7 @@
     margin: 0;
     padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     background: var(--color-surface-input);
   }
   .run-events li {
@@ -321,7 +321,7 @@
     gap: var(--unit);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     padding: var(--unit);
   }
   .message {
@@ -333,7 +333,7 @@
     padding: 13px 16px;
     border: 1px solid var(--color-border);
     background: var(--color-surface-input);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
   }
   .message.agent {
     padding: 0 16px;

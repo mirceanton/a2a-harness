@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from "#lib/ui/Button.svelte";
   import { clients } from "#lib/api/clients.ts";
+  import { formatDateTime } from "#lib/format/time.ts";
   import type { Share } from "#lib/gen/harness/v1/share_pb.ts";
 
   let {
@@ -147,9 +148,7 @@
       {#each shares as share (share.id)}
         <li>
           <div class="meta">
-            {#if share.createdAt}{new Date(
-                Number(share.createdAt.seconds) * 1000,
-              ).toLocaleString()}{/if}
+            {#if share.createdAt}{formatDateTime(share.createdAt)}{/if}
             {#if !share.url}<strong>Revoked</strong>{/if}
           </div>
           <div class="meta">{inclusions(share) || "Standard exclusions"}</div>
@@ -215,7 +214,7 @@
       max-height: calc(var(--app-height, 100dvh) * 0.9);
       overflow-y: auto;
       overscroll-behavior: contain;
-      border-radius: 20px 20px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       border-bottom: 0;
       padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right))
         calc(var(--space-5) + var(--safe-bottom))
@@ -226,7 +225,7 @@
       display: block;
       width: 40px;
       height: 5px;
-      border-radius: 3px;
+      border-radius: var(--radius-2xs);
       background: var(--color-border-hover);
       margin: 0 auto var(--space-3);
     }

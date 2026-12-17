@@ -69,9 +69,9 @@
   .badge {
     background: var(--color-surface-active);
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-weight: 600;
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     padding: 1px 7px;
     min-width: 18px;
     text-align: center;

@@ -687,7 +687,9 @@
           class="picker-item"
           onclick={() => toggleMcp(s.id)}
         >
-          <span class="mono item-name" style="font-size:13px">{s.name}</span>
+          <span class="mono item-name" style="font-size:var(--text-sm)">
+            {s.name}
+          </span>
           <span class="item-desc">{s.description}</span>
           <span
             class="checkbox-box"
@@ -1131,7 +1133,9 @@
             class:sheet-item-on={selectedMcpIds.includes(s.id)}
             onclick={() => toggleMcp(s.id)}
           >
-            <span class="mono sheet-name" style="font-size:15px">{s.name}</span>
+            <span class="mono sheet-name" style="font-size:var(--text-md)">
+              {s.name}
+            </span>
             <span class="sheet-desc" style="flex:1">{s.description}</span>
             <span class="sheet-checkbox">
               {#if selectedMcpIds.includes(s.id)}
@@ -1240,9 +1244,7 @@
     color: var(--color-text);
     text-align: left;
     cursor: pointer;
-    font:
-      13px Inter,
-      sans-serif;
+    font: var(--text-sm) var(--font-sans);
   }
   .picker-item:hover {
     background: var(--color-surface-active);
@@ -1305,7 +1307,7 @@
     flex-direction: column;
   }
   .composer-desktop {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 14px 12px 10px 16px;
     gap: 10px;
   }
@@ -1318,7 +1320,7 @@
     background: transparent;
     border: 0;
     color: var(--color-text);
-    font-family: Inter, sans-serif;
+    font-family: var(--font-sans);
     line-height: 1.5;
     resize: none;
     outline: none;
@@ -1333,7 +1335,7 @@
     line-height: 1.5;
   }
   .cmp-input-phone {
-    font-size: 16px;
+    font-size: var(--text-lg);
     line-height: 1.4;
   }
   .cmp-input::placeholder {
@@ -1392,7 +1394,7 @@
   .composer-phone .icon-btn {
     width: 44px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
   }
   .icon-btn:hover:not(:disabled) {
     background: var(--color-surface-active);
@@ -1414,9 +1416,7 @@
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--color-text-secondary);
-    font:
-      500 var(--text-xs) Inter,
-      sans-serif;
+    font: 500 var(--text-xs) var(--font-sans);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -1444,7 +1444,7 @@
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--color-accent);
     color: var(--color-on-accent);
     cursor: pointer;
@@ -1456,7 +1456,7 @@
   .send-btn-phone {
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
   }
   .send-btn:disabled {
     background: var(--color-border-strong);
@@ -1509,7 +1509,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    background: rgba(5, 7, 10, 0.6);
+    background: var(--color-overlay);
     border: 0;
     z-index: 50;
   }
@@ -1519,7 +1519,7 @@
     right: 0;
     bottom: max(0px, calc(100dvh - var(--app-height, 100dvh)));
     background: var(--color-surface-raised);
-    border-radius: 20px 20px 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-top: 1px solid var(--color-border-strong);
     padding: 10px calc(12px + env(safe-area-inset-right))
       calc(24px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left));
@@ -1536,7 +1536,7 @@
     flex-shrink: 0;
     width: 40px;
     height: 5px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: var(--color-border-hover);
     align-self: center;
     margin-bottom: 10px;
@@ -1555,13 +1555,11 @@
     padding: 8px;
     box-sizing: border-box;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--color-text);
     text-align: left;
-    font:
-      15px Inter,
-      sans-serif;
+    font: var(--text-md) var(--font-sans);
     cursor: pointer;
   }
   .sheet-item-on {
@@ -1602,7 +1600,7 @@
     width: 24px;
     height: 24px;
     flex-shrink: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     display: inline-flex;
     align-items: center;
     justify-content: center;

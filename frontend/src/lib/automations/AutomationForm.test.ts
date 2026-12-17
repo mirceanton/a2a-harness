@@ -22,26 +22,31 @@ const automationClient = createClient(AutomationService, transport);
 vi.spyOn(clients, "agent", "get").mockReturnValue(agentClient);
 vi.spyOn(clients, "automation", "get").mockReturnValue(automationClient);
 
+/** Open a styled Select by its accessible name and click one option. */
+async function choose(label: string, option: string | RegExp) {
+  await fireEvent.click(screen.getByRole("button", { name: label }));
+  await fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 async function ready() {
-  await waitFor(() =>
-    expect(
-      screen.getByLabelText("Target agent or team").querySelectorAll("option")
-        .length,
-    ).toBeGreaterThan(1),
-  );
+  // Agents are loaded once the target picker lists them (open, check, close).
+  await waitFor(async () => {
+    const trigger = screen.getByRole("button", {
+      name: "Target agent or team",
+    });
+    await fireEvent.click(trigger);
+    const count = screen.queryAllByRole("option").length;
+    await fireEvent.click(trigger);
+    expect(count).toBeGreaterThan(0);
+  });
 }
 
 async function fill(name: string, webhook = false) {
   await fireEvent.input(screen.getByLabelText("Name"), {
     target: { value: name },
   });
-  if (webhook)
-    await fireEvent.change(screen.getByLabelText("Trigger"), {
-      target: { value: "webhook" },
-    });
-  await fireEvent.change(screen.getByLabelText("Target agent or team"), {
-    target: { value: "rca-agent" },
-  });
+  if (webhook) await choose("Trigger", "Webhook");
+  await choose("Target agent or team", /rca-agent/);
   await fireEvent.input(screen.getByLabelText(/Prompt template/), {
     target: { value: "Investigate" },
   });
@@ -92,7 +97,8 @@ describe("AutomationForm", () => {
     render(AutomationForm, { initial: automation });
     await ready();
     expect(
-      (screen.getByLabelText("Trigger") as HTMLSelectElement).disabled,
+      (screen.getByRole("button", { name: "Trigger" }) as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
     await fireEvent.input(screen.getByLabelText(/Prompt template/), {
       target: { value: "Updated prompt" },

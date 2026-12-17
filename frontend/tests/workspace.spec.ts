@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { choose } from "./select";
 
 /**
  * The workspace redesign against the mock API: chat
@@ -60,7 +61,7 @@ test.describe("chat library", () => {
       .getByRole("checkbox", { name: "Select Renamed from library" })
       .check();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
-    const confirm = page.getByRole("dialog", { name: "Delete chats" });
+    const confirm = page.getByRole("dialog", { name: /^Delete \d+ chats?\?$/ });
     await confirm.getByRole("button", { name: "Delete chats" }).click();
     await expect(
       page.getByRole("link", { name: /Renamed from library/ }),
@@ -184,7 +185,7 @@ test.describe("automations", () => {
     // Scope to <main>: the sidebar's rename dialogs also label an input "Name".
     const form = page.getByRole("main");
     await form.getByLabel("Name").fill("Morning inventory");
-    await form.getByLabel("Target agent or team").selectOption("rca-agent");
+    await choose(form.getByLabel("Target agent or team"), "rca-agent");
     await form.getByLabel(/Prompt template/).fill("List anything new");
     await page.getByRole("button", { name: "Create automation" }).click();
     await expect(page).toHaveURL(/\/automations\/new-/);

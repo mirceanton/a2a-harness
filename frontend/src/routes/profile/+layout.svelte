@@ -92,7 +92,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
+    font-size: var(--text-xl);
     font-weight: 600;
     flex-shrink: 0;
   }
@@ -101,7 +101,7 @@
     min-width: 0;
   }
   .name {
-    font-size: 18px;
+    font-size: var(--text-xl);
     font-weight: 600;
   }
   .sub {

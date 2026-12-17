@@ -1,32 +1,17 @@
-/** Date wording for the connected-app subtitles. */
+/** Date wording for the connected-app subtitles, via the shared formatters. */
+import {
+  formatDate,
+  formatDateTime,
+  formatRelative,
+} from "#lib/format/time.ts";
 
-const date = (ts: { seconds: bigint }) => new Date(Number(ts.seconds) * 1000);
+type Ts = { seconds: bigint };
 
-/** "12 Nov" */
-export const shortDate = (ts: { seconds: bigint }) =>
-  date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+/** "Dec 14" */
+export const shortDate = (ts: Ts) => formatDate(ts);
 
-/** "2 hours ago" */
-export function relative(ts: { seconds: bigint }) {
-  const mins = Math.max(1, Math.round((Date.now() - date(ts).getTime()) / 6e4));
-  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
+/** "2 hr. ago" */
+export const relative = (ts: Ts) => formatRelative(ts);
 
-/** "yesterday at 14:02" */
-export function dayAt(ts: { seconds: bigint }) {
-  const d = date(ts);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  const day =
-    d.toDateString() === today.toDateString()
-      ? "today"
-      : d.toDateString() === yesterday.toDateString()
-        ? "yesterday"
-        : shortDate(ts);
-  return `${day} at ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
-}
+/** "Yesterday, 14:02" */
+export const dayAt = (ts: Ts) => formatDateTime(ts);

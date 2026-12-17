@@ -2,6 +2,7 @@
   import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { clients } from "#lib/api/clients.ts";
+  import { formatRelative } from "#lib/format/time.ts";
   import type { Approval } from "#lib/gen/harness/v1/common_pb.ts";
   import Button from "#lib/ui/Button.svelte";
 
@@ -120,9 +121,15 @@
                 </td>
                 <td>{user.chats}</td><td>{user.automations}</td>
                 <td>
-                  {user.lastActivity
-                    ? new Date(user.lastActivity).toLocaleString()
-                    : "—"}
+                  {#if user.lastActivity}
+                    {@const when = new Date(user.lastActivity)}
+                    <time
+                      title={when.toLocaleString()}
+                      datetime={when.toISOString()}
+                    >
+                      {formatRelative(when)}
+                    </time>
+                  {:else}—{/if}
                 </td>
                 <td>
                   {#if user.usage}{(

@@ -1,6 +1,7 @@
 <script lang="ts">
   import PageHeader from "#lib/layout/PageHeader.svelte";
   import Button from "#lib/ui/Button.svelte";
+  import Select from "#lib/ui/Select.svelte";
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
@@ -31,6 +32,14 @@
   let { edit }: { edit?: Agent } = $props();
 
   let models: Model[] = $state([]);
+  const modelOptions = $derived([
+    {
+      value: "",
+      label: "Default",
+      description: "deepseek-v4.1-flash, the cheapest model",
+    },
+    ...models.map((m) => ({ value: m.id, label: m.displayName })),
+  ]);
   let agents: Agent[] = $state([]);
   let loading = $state(true);
   let loadError = $state("");
@@ -302,15 +311,15 @@
               The name is fixed; renaming means a new team.
             </small>{/if}
         </label>
-        <label>
-          Lead model
-          <select bind:value={modelId}>
-            <option value=""> Default — deepseek-v4.1-flash (cheapest) </option>
-            {#each models as model (model.id)}
-              <option value={model.id}>{model.displayName}</option>
-            {/each}
-          </select>
-        </label>
+        <div class="group field">
+          <label for="team-model">Lead model</label>
+          <Select
+            id="team-model"
+            ariaLabel="Lead model"
+            options={modelOptions}
+            bind:value={modelId}
+          />
+        </div>
       </div>
 
       <label>
@@ -427,6 +436,9 @@
     gap: 16px;
     align-items: start;
   }
+  .field {
+    position: relative;
+  }
   label,
   .group {
     display: grid;
@@ -435,7 +447,6 @@
     font-size: var(--text-sm);
   }
   input,
-  select,
   textarea {
     font: inherit;
     color: var(--color-text);

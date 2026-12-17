@@ -100,22 +100,28 @@ describe("ChatHistory", () => {
   it("offers All, Model chats, Archived and every agent in the filter", async () => {
     const setFilter = vi.spyOn(history, "setFilter").mockResolvedValue();
     render(ChatHistory);
-    const select = screen.getByLabelText("Filter chats") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
+    const open = async () => {
+      await fireEvent.click(
+        screen.getByRole("button", { name: "Filter chats" }),
+      );
+      return screen.getAllByRole("option");
+    };
+    const options = await open();
+    expect(options.map((o) => o.textContent?.trim())).toEqual([
       "All",
       "Model chats",
       "Archived",
       "gitops-fixer",
       "homelab-team",
     ]);
-    await fireEvent.change(select, { target: { value: "agent:gitops-fixer" } });
+    await fireEvent.click(options[3]);
     expect(setFilter).toHaveBeenCalledWith({
       kind: "agent",
       name: "gitops-fixer",
     });
-    await fireEvent.change(select, { target: { value: "models" } });
+    await fireEvent.click((await open())[1]);
     expect(setFilter).toHaveBeenLastCalledWith({ kind: "models" });
-    await fireEvent.change(select, { target: { value: "archived" } });
+    await fireEvent.click((await open())[2]);
     expect(setFilter).toHaveBeenLastCalledWith({ kind: "archived" });
   });
 

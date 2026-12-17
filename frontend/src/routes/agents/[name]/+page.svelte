@@ -13,6 +13,7 @@
   import type { Chat } from "#lib/gen/harness/v1/chat_pb.ts";
   import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent, AgentDefinition } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { formatDate } from "#lib/format/time.ts";
   import Icon from "#lib/layout/Icon.svelte";
   import Button from "#lib/ui/Button.svelte";
   import { agentsApi, chatHref } from "../client.ts";
@@ -69,10 +70,7 @@
 
   function chatDate(chat: Chat): string {
     if (!chat.updatedAt) return "";
-    return new Date(Number(chat.updatedAt.seconds) * 1000).toLocaleDateString(
-      undefined,
-      { month: "short", day: "numeric" },
-    );
+    return formatDate(chat.updatedAt);
   }
 </script>
 
@@ -134,10 +132,17 @@
         {/if}
         <h3>MCP servers &amp; tools</h3>
         {#if tools.length}
+          {#if tools.some((t) => t.approvalToolNames.length)}
+            <p class="legend">
+              <code class="approval">Highlighted</code> tools need approval before
+              they run.
+            </p>
+          {/if}
           {#each tools as selection (selection.serverId)}
             <details open>
               <summary>
-                {selection.serverId}
+                <Icon name="right" size={14} />
+                <strong>{selection.serverId}</strong>
                 <span>{selection.toolNames.length} tools</span>
               </summary>
               <div class="tool-tags">
@@ -145,7 +150,7 @@
                   <code
                     class:approval={selection.approvalToolNames.includes(tool)}
                     title={selection.approvalToolNames.includes(tool)
-                      ? "Requires approval"
+                      ? "Needs approval before it runs"
                       : undefined}
                   >
                     {tool}
@@ -221,10 +226,30 @@
   .detail-block summary {
     cursor: pointer;
     padding: 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+  }
+  .detail-block summary::-webkit-details-marker {
+    display: none;
+  }
+  .detail-block summary :global(svg) {
+    flex: none;
+    color: var(--color-text-subtle);
+    transition: transform 0.15s;
+  }
+  .detail-block details[open] > summary :global(svg) {
+    transform: rotate(90deg);
+  }
+  .legend {
+    margin: 0 0 6px;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
   .detail-block summary span {
     color: var(--color-text-subtle);
-    float: right;
+    margin-left: auto;
     font-size: var(--text-xs);
   }
   .tool-tags {
@@ -233,15 +258,17 @@
     gap: 4px;
     padding-bottom: 8px;
   }
-  .tool-tags code {
-    font-size: 11px;
+  .tool-tags code,
+  .legend code {
+    font-size: var(--text-2xs);
     padding: 2px 5px;
-    border-radius: 4px;
+    border-radius: var(--radius-2xs);
     background: var(--color-surface-raised);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
-  .tool-tags code.approval {
+  .tool-tags code.approval,
+  .legend code.approval {
     color: var(--color-warning);
     border: 1px solid var(--color-warning-border);
   }

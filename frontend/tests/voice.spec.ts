@@ -291,10 +291,12 @@ test("Settings lists the server's voices and Sample plays the selected one on ta
   );
   await page.goto("/profile/settings");
   const voice = page.getByLabel("Voice", { exact: true });
-  await expect(voice.locator("option")).toHaveText(["af_heart", "bf_emma"]);
-  // The mock's saved voice is not in the server's list: the select falls back to the default.
-  await expect(voice).toHaveValue("af_heart");
-  await voice.selectOption("bf_emma");
+  // The mock's saved voice is not in the server's list: the picker falls back to the default.
+  await expect(voice).toContainText("af_heart");
+  await voice.click();
+  await expect(page.getByRole("option")).toHaveText(["af_heart", "bf_emma"]);
+  await page.getByRole("option", { name: "bf_emma" }).click();
+  await expect(voice).toContainText("bf_emma");
   expect(speech).toHaveLength(0); // nothing plays until the tap
   await page
     .getByRole("button", { name: "Play a sample of the selected voice" })

@@ -192,6 +192,11 @@
     width: 100%;
     margin-top: auto;
   }
+  @media (pointer: coarse) {
+    .toggle {
+      min-height: var(--tap-target);
+    }
+  }
   .toggle:hover {
     background: var(--color-surface-hover);
     color: var(--color-text);
@@ -267,7 +272,7 @@
     font-size: var(--text-xs);
     font-weight: 600;
     padding: 1px 7px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
   }
   .profile {
     justify-content: flex-start;

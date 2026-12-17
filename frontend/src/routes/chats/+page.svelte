@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { searchShortcut } from "#lib/search/shortcut.ts";
+  import { formatDateTime } from "#lib/format/time.ts";
   import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -55,15 +56,7 @@
 
   function updated(chat: Chat): string {
     if (!chat.updatedAt) return "";
-    return new Date(Number(chat.updatedAt.seconds) * 1000).toLocaleString(
-      undefined,
-      {
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      },
-    );
+    return formatDateTime(chat.updatedAt);
   }
 
   async function load() {
@@ -455,7 +448,7 @@
   .chat-table th {
     background: var(--color-surface);
     color: var(--color-text-subtle);
-    font-size: 10px;
+    font-size: var(--text-3xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;

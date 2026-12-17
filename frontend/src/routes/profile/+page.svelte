@@ -493,7 +493,7 @@
     color: var(--color-text-muted);
   }
   .kpi-value {
-    font-size: 24px;
+    font-size: var(--text-2xl);
     font-weight: 600;
     margin-top: 4px;
   }
@@ -534,7 +534,7 @@
     display: block;
     width: 11px;
     height: 11px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
   }
   .l0 {
     background: var(--color-surface-hover);
@@ -566,7 +566,7 @@
   .src-bar {
     display: flex;
     height: 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-2xs);
     overflow: hidden;
     background: var(--color-surface-active);
   }
@@ -598,7 +598,7 @@
   .dot {
     width: 8px;
     height: 8px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
     display: inline-block;
   }
   .client-note {
@@ -627,12 +627,12 @@
   }
   .bar-track {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: var(--color-surface-active);
   }
   .bar-fill {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: var(--color-accent);
   }
   .agent-chip {

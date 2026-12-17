@@ -311,7 +311,7 @@
     padding: 6px 12px;
     border-bottom: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .search-mode :global(.button[aria-pressed="true"]) {
     color: var(--color-accent);
@@ -332,7 +332,7 @@
     align-items: center;
     gap: 9px;
     padding: 8px;
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     min-height: 49px;
     color: var(--color-text);
     text-decoration: none;
@@ -373,7 +373,7 @@
     flex-wrap: wrap;
     gap: 5px;
     padding: 8px 13px;
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .empty {
     margin: 4px 7px;

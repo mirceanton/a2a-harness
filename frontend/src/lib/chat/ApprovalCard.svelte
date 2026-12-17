@@ -110,9 +110,7 @@
   <div class="top">
     <span class="who">
       <AgentAvatar name={approval.agentName || "agent"} size={20} />
-      {pending ? "Approval needed" : "Approval"}{approval.agentName
-        ? ` · ${approval.agentName}`
-        : ""}
+      {approval.agentName || "Approval"}
     </span><StatusBadge {...badge} />
   </div>
   {#if adminOnly}<p>Owner: {approval.ownerDisplayName || "Unknown"}</p>{/if}
@@ -294,7 +292,7 @@
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.7);
+    background: var(--color-overlay);
     display: flex;
     align-items: center;
     justify-content: center;

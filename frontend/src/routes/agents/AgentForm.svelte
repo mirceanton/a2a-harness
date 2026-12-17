@@ -1,6 +1,7 @@
 <script lang="ts">
   import PageHeader from "#lib/layout/PageHeader.svelte";
   import Button from "#lib/ui/Button.svelte";
+  import Select from "#lib/ui/Select.svelte";
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import { agentColors, agentInitials } from "#lib/composer/avatar.ts";
@@ -32,8 +33,20 @@
   let { edit }: { edit?: Agent } = $props();
 
   let models: Model[] = $state([]);
+  const modelOptions = $derived([
+    {
+      value: "",
+      label: "Default",
+      description: "deepseek-v4.1-flash, the cheapest model",
+    },
+    ...models.map((m) => ({ value: m.id, label: m.displayName })),
+  ]);
   let servers: McpServer[] = $state([]);
   let references: string[] = $state([]);
+  const credentialOptions = $derived([
+    { value: "", label: "None" },
+    ...references.map((ref) => ({ value: ref, label: ref })),
+  ]);
   let loading = $state(true);
   let loadError = $state("");
 
@@ -316,15 +329,15 @@
               The name is fixed; renaming means a new agent.
             </small>{/if}
         </label>
-        <label>
-          Model
-          <select bind:value={modelId}>
-            <option value=""> Default — deepseek-v4.1-flash (cheapest) </option>
-            {#each models as model (model.id)}
-              <option value={model.id}>{model.displayName}</option>
-            {/each}
-          </select>
-        </label>
+        <div class="group field">
+          <label for="agent-model">Model</label>
+          <Select
+            id="agent-model"
+            ariaLabel="Model"
+            options={modelOptions}
+            bind:value={modelId}
+          />
+        </div>
       </div>
 
       <label>
@@ -355,19 +368,19 @@
         </small>
       </div>
 
-      <label>
-        Credentials
-        <select bind:value={credentialRef}>
-          <option value="">None</option>
-          {#each references as ref (ref)}
-            <option value={ref}>{ref}</option>
-          {/each}
-        </select>
+      <div class="group field">
+        <label for="agent-credentials">Credentials</label>
+        <Select
+          id="agent-credentials"
+          ariaLabel="Credentials"
+          options={credentialOptions}
+          bind:value={credentialRef}
+        />
         <small>
           The form can only reference credentials that already exist in Git. New
           secrets go in with SOPS.
         </small>
-      </label>
+      </div>
 
       <p class="info">
         <span class="check" aria-hidden="true">✓</span>
@@ -409,6 +422,9 @@
     gap: 16px;
     align-items: start;
   }
+  .field {
+    position: relative;
+  }
   label,
   .group {
     display: grid;
@@ -420,7 +436,6 @@
     color: var(--color-text-muted);
   }
   input,
-  select,
   textarea {
     font: inherit;
     color: var(--color-text);

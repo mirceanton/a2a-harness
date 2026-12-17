@@ -1,5 +1,6 @@
 /** Run display helpers and paged fetchers, shared by every run view. */
 import { clients } from "#lib/api/clients.ts";
+import { formatDateTime } from "#lib/format/time.ts";
 import { automations } from "#lib/automations/client.ts";
 import { TaskState, type Run } from "#lib/gen/harness/v1/common_pb.ts";
 import type { Tone } from "#lib/ui/StatusBadge.svelte";
@@ -57,31 +58,10 @@ export function formatRunDuration(seconds: number): string {
     : `${remainder}s`;
 }
 
-function timeOf(seconds: bigint): string {
-  return new Date(Number(seconds) * 1000).toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-/** "Today, 09:14" / "Yesterday, 08:00" / "4 days ago, 06:00" / "Nov 12, 06:00". */
+/** "Today, 09:14" / "Yesterday, 08:00" / "Dec 14, 06:00" / "Dec 14, 2025". */
 export function runDate(run: Run, nowMs = Date.now()): string {
   if (!run.startedAt) return "Never";
-  const started = Number(run.startedAt.seconds) * 1000;
-  const time = timeOf(run.startedAt.seconds);
-  const dayStart = (ms: number) => {
-    const d = new Date(ms);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  };
-  const daysAgo = Math.round((dayStart(nowMs) - dayStart(started)) / 86400000);
-  if (daysAgo <= 0) return `Today, ${time}`;
-  if (daysAgo === 1) return `Yesterday, ${time}`;
-  if (daysAgo < 7) return `${daysAgo} days ago, ${time}`;
-  return `${new Date(started).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  })}, ${time}`;
+  return formatDateTime(run.startedAt, nowMs);
 }
 
 /** Every run the caller can see, newest first (the server orders them). */

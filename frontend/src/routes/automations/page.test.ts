@@ -25,7 +25,7 @@ describe("automations list", () => {
       name: /Nightly cluster health/,
     });
     expect(within(nightly).getByText("Active")).toBeTruthy();
-    expect(within(nightly).getByText(/0 6 \* \* \* · UTC/)).toBeTruthy();
+    expect(within(nightly).getByText(/Every day at 06:00 · UTC/)).toBeTruthy();
   });
 
   it("offers run history and new automation in the heading", async () => {
