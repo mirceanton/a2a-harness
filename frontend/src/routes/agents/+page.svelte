@@ -6,6 +6,9 @@
   enforces it too) and go through the same preview → pull-request flow.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { create } from "@bufbuild/protobuf";
@@ -130,18 +133,16 @@
 <svelte:head><title>Agents</title></svelte:head>
 
 <div class="page">
-  <header>
-    <div>
-      <h1>Agents</h1>
-      <p class="subtitle">
-        Teams you can chat with, and the specialized agents they are built from
-      </p>
-    </div>
-    <div class="new">
-      <a class="btn" href="/agents/new">+ New agent</a>
-      <a class="btn primary" href="/teams/new">+ New team</a>
-    </div>
-  </header>
+  <PageHeader
+    eyebrow="Teams & agents"
+    title="Agents"
+    lead="Teams you can chat with, and the specialized agents they are built from."
+  >
+    {#snippet actions()}
+      <Button icon="plus" href="/agents/new">New agent</Button>
+      <Button variant="primary" icon="plus" href="/teams/new">New team</Button>
+    {/snippet}
+  </PageHeader>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}<p class="muted">Loading the catalogue…</p>{/if}
@@ -162,9 +163,9 @@
       {:else}#{deleted.prNumber}{/if}
       opened to delete {deleted.agent.name}. It disappears once the PR merges
       and Flux applies it.
-      <button type="button" onclick={() => (deleted = undefined)}>
+      <Button variant="ghost" size="sm" onclick={() => (deleted = undefined)}>
         Dismiss
-      </button>
+      </Button>
     </p>
   {/if}
 
@@ -199,109 +200,37 @@
 </div>
 
 {#if deleting}
-  <div
-    class="scrim"
-    role="presentation"
-    onclick={() => !deleteBusy && (deleting = undefined)}
-    onkeydown={(e) => {
-      if (e.key === "Escape" && !deleteBusy) deleting = undefined;
-    }}
+  <ConfirmDialog
+    title="Delete {deleting.name}?"
+    confirmLabel="Delete via pull request"
+    busyLabel="Opening PR…"
+    destructive
+    busy={deleteBusy}
+    error={deleteError}
+    onconfirm={confirmDelete}
+    oncancel={() => (deleting = undefined)}
   >
-    <div
-      class="dialog"
-      role="alertdialog"
-      aria-modal="true"
-      aria-label="Delete {deleting.name}"
-      tabindex="-1"
-      onclick={(e) => e.stopPropagation()}
-      onkeydown={(e) => e.stopPropagation()}
-    >
-      <h2>Delete {deleting.name}?</h2>
-      <p>
-        This opens a pull request on home-ops-agents removing
-        <code>
-          {deleting.kind === AgentKind.TEAM
-            ? "teams"
-            : "agents"}/{deleting.name}/
-        </code>. Nothing is deleted until the PR merges and Flux applies it.
-        {#if deleting.kind === AgentKind.TEAM}
-          The member agents stay in Git.
-        {:else if deleting.teamNames.length}
-          It is still a member of {deleting.teamNames.join(", ")}; those teams
-          will fail their checks until the membership is updated.
-        {/if}
-      </p>
-      {#if deleteError}<p class="error" role="alert">{deleteError}</p>{/if}
-      <div class="buttons">
-        <button
-          type="button"
-          disabled={deleteBusy}
-          onclick={() => (deleting = undefined)}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="danger"
-          disabled={deleteBusy}
-          onclick={() => void confirmDelete()}
-        >
-          {deleteBusy ? "Opening PR…" : "Delete via pull request"}
-        </button>
-      </div>
-    </div>
-  </div>
+    This opens a pull request on home-ops-agents removing
+    <code>
+      {deleting.kind === AgentKind.TEAM ? "teams" : "agents"}/{deleting.name}/
+    </code>. Nothing is deleted until the PR merges and Flux applies it.
+    {#if deleting.kind === AgentKind.TEAM}
+      The member agents stay in Git.
+    {:else if deleting.teamNames.length}
+      It is still a member of {deleting.teamNames.join(", ")}; those teams will
+      fail their checks until the membership is updated.
+    {/if}
+  </ConfirmDialog>
 {/if}
 
 <style>
   .page {
-    padding: 32px;
-    max-width: 1200px;
-    margin: 0 auto;
     display: grid;
     gap: 24px;
     align-content: start;
   }
-  header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  h1 {
-    font-size: var(--text-title);
-    margin: 0;
-  }
-  .subtitle {
-    margin: 4px 0 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-  .new {
-    display: flex;
-    gap: 10px;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    padding: 0 16px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .btn:hover {
-    border-color: var(--color-accent);
-  }
-  .btn.primary {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-on-accent);
-    font-weight: 600;
+  .page > :global(.page-heading) {
+    margin-bottom: 10px;
   }
   h2 {
     font-size: var(--text-lg);
@@ -333,86 +262,9 @@
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
-  .banner button {
-    margin-left: auto;
-    background: none;
-    border: 0;
-    color: var(--color-text-muted);
-    cursor: pointer;
-    font-size: var(--text-xs);
-  }
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 80;
-    background: var(--color-overlay);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-  }
-  .dialog {
-    width: min(480px, 100%);
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-modal);
-    padding: 22px;
-    display: grid;
-    gap: 14px;
-  }
-  .dialog h2 {
-    margin: 0;
-    color: var(--color-text);
-  }
-  .dialog p {
-    margin: 0;
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
-  }
-  .dialog code {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-  }
-  .buttons button {
-    font: inherit;
-    font-size: var(--text-sm);
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-    padding: 10px 14px;
-    min-height: var(--tap-target);
-    background: none;
-    border: 1px solid var(--color-border-strong);
-    color: var(--color-text);
-  }
-  .buttons button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .buttons .danger {
-    background: var(--color-danger);
-    border-color: var(--color-danger);
-    color: var(--color-on-accent);
-    font-weight: 600;
-  }
   @media (max-width: 700px) {
-    .page {
-      padding: 20px;
-    }
     .grid {
       grid-template-columns: 1fr;
-    }
-    .new {
-      width: 100%;
-    }
-    .new .btn {
-      flex: 1;
-      justify-content: center;
     }
   }
 </style>

@@ -1,5 +1,11 @@
 import { createClient } from "@connectrpc/connect";
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import { goto } from "$app/navigation";
 import { describe, expect, it, vi } from "vitest";
 import Page from "./+page.svelte";
@@ -45,11 +51,14 @@ describe("automation detail", () => {
   });
 
   it("rotates the webhook secret and shows it once", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(Page);
     await screen.findByRole("button", { name: "Rotate secret" });
     await fireEvent.click(
       screen.getByRole("button", { name: "Rotate secret" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await fireEvent.click(
+      within(dialog).getByRole("button", { name: "Rotate secret" }),
     );
     const secret = await screen.findByLabelText("Webhook secret");
     expect((secret as HTMLInputElement).value).toMatch(/^whsec_/);
@@ -61,13 +70,20 @@ describe("automation detail", () => {
 
   // Last: deleting the automation mutates the shared mock store.
   it("confirms deletion before removing the automation", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(Page);
     await screen.findByRole("button", { name: /Delete/ });
     await fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    const dialog = await screen.findByRole("dialog");
+    await fireEvent.click(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(goto).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     await fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    const again = await screen.findByRole("dialog");
+    await fireEvent.click(
+      within(again).getByRole("button", { name: "Delete" }),
+    );
     await waitFor(() => expect(goto).toHaveBeenCalledWith("/automations"));
   });
 });

@@ -268,7 +268,8 @@
     white-space: pre-wrap;
     padding: var(--space-3);
     background: var(--color-surface-active);
-    border-radius: 14px 14px 4px 14px;
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-2xs)
+      var(--radius-lg);
   }
   .bubble:empty {
     display: none;

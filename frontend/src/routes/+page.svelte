@@ -154,7 +154,7 @@
   h1 {
     margin: 0;
     text-align: center;
-    font-size: 30px;
+    font-size: var(--text-title);
     font-weight: 600;
     letter-spacing: -0.01em;
   }

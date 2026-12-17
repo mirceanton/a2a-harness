@@ -6,6 +6,7 @@
   tools that look mutating.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { goto } from "$app/navigation";
   import { SvelteSet } from "svelte/reactivity";
   import { approvals } from "#lib/approvals/client.ts";
@@ -22,14 +23,12 @@
     type Run,
   } from "#lib/gen/harness/v1/common_pb.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
   import { looksMutating } from "../../routes/agents/client.ts";
   import { runActivity, type ActivityEntry } from "./activity.ts";
-  import {
-    formatRunDuration,
-    runDate,
-    runStateClass,
-    runStateLabel,
-  } from "./client.ts";
+  import { formatRunDuration, runBadge, runDate } from "./client.ts";
 
   let {
     run,
@@ -106,11 +105,6 @@
     return () => ac.abort();
   });
 
-  /** Open a <dialog> as a modal: native focus handling and Esc to close. */
-  function modal(node: HTMLDialogElement) {
-    node.showModal();
-  }
-
   function viewTranscript() {
     transcriptEl?.scrollIntoView({ behavior: "smooth", block: "start" });
     transcriptEl?.focus();
@@ -140,36 +134,26 @@
 <svelte:head><title>Run details</title></svelte:head>
 
 <div class="page">
-  <a class="back-link" href={backHref}>
-    <Icon name="left" size={15} /> Back to {backTitle}
-  </a>
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Automation run</p>
-      <h1 class="page-title">{run.title || "Run"}</h1>
-      <p class="lead">{lead}</p>
-    </div>
-    <div class="heading-actions">
+  <PageHeader
+    back={{ href: backHref, label: `Back to ${backTitle}` }}
+    eyebrow="Automation run"
+    title={run.title || "Run"}
+    {lead}
+  >
+    {#snippet actions()}
       {#if showAutomationLink}
-        <a class="button" href="/automations/{run.automationId}">
-          View automation <Icon name="arrow" size={15} />
-        </a>
+        <Button href="/automations/{run.automationId}" iconAfter="arrow">
+          View automation
+        </Button>
       {/if}
-      <button type="button" class="button" onclick={viewTranscript}>
-        <Icon name="chat" size={16} /> View transcript
-      </button>
+      <Button icon="chat" onclick={viewTranscript}>View transcript</Button>
       {#if run.state === TaskState.FAILED}
-        <button
-          type="button"
-          class="button primary"
-          disabled={retrying}
-          onclick={requestRetry}
-        >
+        <Button variant="primary" disabled={retrying} onclick={requestRetry}>
           {retrying ? "Starting…" : "Retry run"}
-        </button>
+        </Button>
       {/if}
-    </div>
-  </header>
+    {/snippet}
+  </PageHeader>
   {#if retryError && !retryConfirm}
     <p class="error" role="alert">{retryError}</p>
   {/if}
@@ -177,16 +161,14 @@
   <section class="detail-block">
     <div class="section-title">
       <h2>Run summary</h2>
-      <span class="tag state {runStateClass(run.state)}">
-        {runStateLabel(run.state)}
-      </span>
+      <StatusBadge {...runBadge(run.state)} />
     </div>
     <p class="muted summary">{summary}</p>
     {#if run.error}<p class="error" role="alert">{run.error}</p>{/if}
     {#if hasPendingApproval}
-      <a class="button run-review" href="/inbox">
-        Review request in Inbox <Icon name="arrow" size={15} />
-      </a>
+      <div class="run-review">
+        <Button href="/inbox" iconAfter="arrow">Review request in Inbox</Button>
+      </div>
     {/if}
   </section>
 
@@ -255,7 +237,7 @@
             <FindingsBlock findings={item.findings} />
           {:else if item.kind === "approval"}
             <p class="approval-note">
-              <span class="tag state waiting">Waiting</span>
+              <StatusBadge tone="warning" label="Waiting" />
               {item.approval.description || item.approval.title}
               {#if item.approval.state === ApprovalState.PENDING}
                 <a href="/inbox">Review in Inbox</a>
@@ -273,46 +255,24 @@
 </div>
 
 {#if retryConfirm}
-  <dialog
-    class="form-dialog"
-    aria-label="Retry run"
-    use:modal
-    onclose={() => (retryConfirm = false)}
+  <ConfirmDialog
+    title="Retry this run?"
+    confirmLabel="Retry run"
+    busyLabel="Starting…"
+    busy={retrying}
+    error={retryError}
+    onconfirm={retry}
+    oncancel={() => (retryConfirm = false)}
   >
-    <h2>Retry this run?</h2>
     <p>
       The previous run called tools that can change things outside the app:
       <code>{mutatingTools.join(", ")}</code>. Retrying starts a new run with
       the automation's current settings and may repeat those actions.
     </p>
-    {#if retryError}<p class="error" role="alert">{retryError}</p>{/if}
-    <div class="dialog-actions">
-      <button
-        type="button"
-        class="button"
-        onclick={() => (retryConfirm = false)}
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="button primary"
-        disabled={retrying}
-        onclick={() => void retry()}
-      >
-        {retrying ? "Starting…" : "Retry run"}
-      </button>
-    </div>
-  </dialog>
+  </ConfirmDialog>
 {/if}
 
 <style>
-  .heading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-  }
   .error {
     color: var(--color-danger);
   }
@@ -329,7 +289,7 @@
     margin: 0;
     padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     background: var(--color-surface-input);
   }
   .run-events li {
@@ -361,7 +321,7 @@
     gap: var(--unit);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     padding: var(--unit);
   }
   .message {
@@ -373,7 +333,7 @@
     padding: 13px 16px;
     border: 1px solid var(--color-border);
     background: var(--color-surface-input);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
   }
   .message.agent {
     padding: 0 16px;

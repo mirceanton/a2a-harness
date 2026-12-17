@@ -26,6 +26,9 @@
   } from "#lib/gen/harness/v1/profile_pb.ts";
   import type { Model } from "#lib/gen/harness/v1/agent_pb.ts";
   import { ConnectError, Code } from "@connectrpc/connect";
+  import Button from "#lib/ui/Button.svelte";
+  import Select from "#lib/ui/Select.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
   import { IOS_PUSH_HINT, isIOS, isStandalone } from "#lib/pwa/install.ts";
 
   import { NO_VOICE, voiceCapabilities } from "#lib/voice/api.ts";
@@ -224,6 +227,26 @@
     s = create(SettingsSchema, { ...s, voice: v });
     void save();
   }
+  const modelOptions = $derived(
+    models.map((m) => ({ value: m.id, label: m.displayName })),
+  );
+  // A saved default the server no longer lists shows the placeholder instead of a blank trigger.
+  const knownModel = $derived(models.some((m) => m.id === s.defaultModelId));
+  const langOptions = $derived([
+    {
+      value: "",
+      label: audio.transcription ? "Auto-detect" : "Unavailable",
+    },
+    ...audio.languages.map((code) => ({
+      value: code,
+      label: LANG_LABELS[code] ?? code,
+    })),
+  ]);
+  const voiceOptions = $derived(
+    audio.speech
+      ? audio.voices.map((v) => ({ value: v, label: v }))
+      : [{ value: "", label: "Unavailable" }],
+  );
   // A saved voice the server no longer offers falls back to the default (the server does the same on load).
   const effectiveVoice = $derived(
     audio.voices.includes(s.voice) ? s.voice : audio.defaultVoice,
@@ -546,17 +569,15 @@
       <h3 class="sec">Chat and voice</h3>
       <div class="row">
         <div><div class="label">Default model</div></div>
-        <select
-          aria-label="Default model"
-          class="sel"
-          value={s.defaultModelId}
-          onchange={(e) => setDefaultModel(e.currentTarget.value)}
-        >
-          <option value="">Pick a model</option>
-          {#each models as m (m.id)}
-            <option value={m.id}>{m.displayName}</option>
-          {/each}
-        </select>
+        <div class="sel">
+          <Select
+            ariaLabel="Default model"
+            placeholder="Pick a model"
+            options={modelOptions}
+            value={knownModel ? s.defaultModelId : ""}
+            onchange={setDefaultModel}
+          />
+        </div>
       </div>
       <div class="row">
         <div>
@@ -567,20 +588,15 @@
               : audio.transcriptionReason || "Dictation is not configured"}
           </div>
         </div>
-        <select
-          aria-label="Dictation language"
-          class="sel"
-          value={audio.transcription ? s.dictationLanguage : ""}
-          disabled={!audio.transcription}
-          onchange={(e) => setDictLang(e.currentTarget.value)}
-        >
-          <option value="">
-            {audio.transcription ? "Auto-detect" : "Unavailable"}
-          </option>
-          {#each audio.languages as code (code)}
-            <option value={code}>{LANG_LABELS[code] ?? code}</option>
-          {/each}
-        </select>
+        <div class="sel">
+          <Select
+            ariaLabel="Dictation language"
+            options={langOptions}
+            value={audio.transcription ? s.dictationLanguage : ""}
+            disabled={!audio.transcription}
+            onchange={setDictLang}
+          />
+        </div>
       </div>
       <div class="row">
         <div>
@@ -590,27 +606,23 @@
             </div>{/if}
         </div>
         <div class="voice-pick">
-          <select
-            aria-label="Voice"
-            class="sel"
-            value={audio.speech ? effectiveVoice : ""}
-            disabled={!audio.speech}
-            onchange={(e) => setVoice(e.currentTarget.value)}
-          >
-            {#if !audio.speech}<option value="">Unavailable</option>{/if}
-            {#each audio.voices as v (v)}
-              <option value={v}>{v}</option>
-            {/each}
-          </select>
-          <button
-            type="button"
-            class="test-btn"
+          <div class="sel">
+            <Select
+              ariaLabel="Voice"
+              options={voiceOptions}
+              value={audio.speech ? effectiveVoice : ""}
+              disabled={!audio.speech}
+              onchange={setVoice}
+            />
+          </div>
+          <Button
+            size="sm"
             disabled={!audio.speech}
             aria-label="Play a sample of the selected voice"
             onclick={playSample}
           >
             {sampling ? "Stop" : "Sample"}
-          </button>
+          </Button>
         </div>
       </div>
       {#if sampleStatus}<div class="hint" role="status">
@@ -662,19 +674,20 @@
                 <span class="mini-knob" aria-hidden="true"></span>
               </label>
               {#if !available}
-                <span class="ch-status ch-status-off">Unavailable</span>
+                <StatusBadge tone="neutral" label="Unavailable" />
               {:else if ch === NotificationChannel.WEB_PUSH}
-                <span class="ch-status ch-status-muted">
-                  {pushRegistered
+                <StatusBadge
+                  tone={pushRegistered ? "success" : "neutral"}
+                  label={pushRegistered
                     ? "This device subscribed"
                     : "This device not subscribed"}
-                </span>
+                />
               {:else if chConnected(ch)}
-                <span class="ch-status ch-status-ok">● Connected</span>
+                <StatusBadge tone="success" label="Connected" />
               {:else if enabled && chDestination(ch)}
-                <span class="ch-status ch-status-off">Not verified</span>
+                <StatusBadge tone="warning" label="Not verified" />
               {:else}
-                <span class="ch-status ch-status-muted">Not configured</span>
+                <StatusBadge tone="neutral" label="Not configured" />
               {/if}
             </div>
 
@@ -702,24 +715,18 @@
                   This browser does not support Web Push.
                 </span>
               {:else if pushSubscription}
-                <button
-                  type="button"
-                  class="test-btn"
-                  disabled={pushBusy}
-                  onclick={unsubscribePush}
-                >
+                <Button size="sm" disabled={pushBusy} onclick={unsubscribePush}>
                   Unsubscribe this device
-                </button>
+                </Button>
               {/if}
               {#if available && pushSupported && !pushRegistered}
-                <button
-                  type="button"
-                  class="test-btn"
+                <Button
+                  size="sm"
                   disabled={!pushRegistration || pushBusy}
                   onclick={subscribePush}
                 >
                   Subscribe this device
-                </button>
+                </Button>
               {/if}
               {#if pushStatus}<span class="ch-result" role="status">
                   {pushStatus}
@@ -781,9 +788,8 @@
                 }}
               />
               {#if ch === NotificationChannel.PUSHOVER && (findChannel(ch)?.hasPushoverKey || findChannel(ch)?.hasPushoverToken)}
-                <button
-                  type="button"
-                  class="test-btn"
+                <Button
+                  size="sm"
                   disabled={!available || saveBusy}
                   onclick={() =>
                     upsertChannel(ch, {
@@ -793,18 +799,17 @@
                     })}
                 >
                   Remove saved credentials
-                </button>
+                </Button>
               {/if}
             {/if}
 
-            <button
-              type="button"
-              class="test-btn"
+            <Button
+              size="sm"
               disabled={testBusy[ch] || saveBusy || !enabled || !available}
               onclick={() => testChannel(ch)}
             >
               {testBusy[ch] ? "Sending…" : "Send test"}
-            </button>
+            </Button>
             {#if testResult[ch]}
               <span class="ch-result">{testResult[ch]}</span>
             {/if}
@@ -924,13 +929,9 @@
     display: block;
   }
   .sel {
-    background: var(--color-bg);
-    color: var(--color-text);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    height: 36px;
-    padding: 0 10px;
-    font: var(--text-sm) var(--font-sans);
+    position: relative;
+    min-width: 180px;
+    font-size: var(--text-sm);
   }
 
   .pill-group {
@@ -976,7 +977,7 @@
   .toggle {
     width: 36px;
     height: 20px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--color-surface-strong);
     position: relative;
     flex-shrink: 0;
@@ -1033,17 +1034,8 @@
     font-weight: 600;
     font-size: var(--text-base);
   }
-  .ch-status {
-    font-size: var(--text-xs);
-  }
-  .ch-status-ok {
-    color: var(--color-success);
-  }
-  .ch-status-off {
-    color: var(--color-text-muted);
-  }
-  .ch-status-muted {
-    color: var(--color-text-subtle);
+  .ch-card :global(.button) {
+    align-self: flex-start;
   }
   .ch-hint {
     font-size: var(--text-xs);
@@ -1061,21 +1053,6 @@
   }
   .inp.mono {
     font-family: var(--font-mono);
-  }
-  .test-btn {
-    align-self: flex-start;
-    background: transparent;
-    color: var(--color-text);
-    border: 1px solid var(--color-border-hover);
-    border-radius: var(--radius-sm);
-    padding: 0 12px;
-    min-height: 32px;
-    font: 500 var(--text-xs) var(--font-sans);
-    cursor: pointer;
-  }
-  .test-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   .ch-result {
     font-size: var(--text-xs);
@@ -1142,7 +1119,7 @@
   .mini-toggle {
     width: 34px;
     height: 18px;
-    border-radius: 9px;
+    border-radius: var(--radius-md);
     background: var(--color-surface-strong);
     position: relative;
     flex-shrink: 0;
@@ -1219,9 +1196,6 @@
       padding: 8px;
       background-clip: content-box;
       background-origin: content-box;
-    }
-    .test-btn {
-      min-height: var(--tap-target);
     }
   }
 </style>

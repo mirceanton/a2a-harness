@@ -97,7 +97,7 @@ for (const vp of VIEWPORTS) {
           }
         }
         if (name === "inbox") {
-          const approvals = page.locator(".cards > .request");
+          const approvals = page.locator(".cards > .approval");
           await expect(approvals).toHaveCount(3);
           await expect(
             page.getByRole("link", { name: /View run/ }).first(),
@@ -119,8 +119,8 @@ for (const vp of VIEWPORTS) {
         }
         if (name === "chat") {
           await expect(
-            page.getByText("Approval needed · gitops-fixer"),
-          ).toBeVisible();
+            page.getByRole("region", { name: "Approval request" }),
+          ).toContainText("Needs approval");
           await expect(
             page.getByRole("button", { name: "Approve", exact: true }),
           ).toBeVisible();

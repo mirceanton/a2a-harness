@@ -6,6 +6,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { clients } from "#lib/api/clients.ts";
+  import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
+  import { paletteFor } from "#lib/chat/format.ts";
+  import Button from "#lib/ui/Button.svelte";
   import {
     type GetUsageResponse,
     type UsageDay,
@@ -147,35 +150,8 @@
     );
   }
 
-  function initials(name: string): string {
-    return name.slice(0, 2).toUpperCase();
-  }
-
-  function agentColor(name: string): string {
-    const palettes = [
-      "var(--avatar-teal-bg)",
-      "var(--avatar-blue-bg)",
-      "var(--avatar-purple-bg)",
-      "var(--avatar-orange-bg)",
-      "var(--avatar-green-bg)",
-    ];
-    let h = 0;
-    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-    return palettes[Math.abs(h) % palettes.length];
-  }
-
-  function agentFgColor(name: string): string {
-    const palettes = [
-      "var(--avatar-teal-fg)",
-      "var(--avatar-blue-fg)",
-      "var(--avatar-purple-fg)",
-      "var(--avatar-orange-fg)",
-      "var(--avatar-green-fg)",
-    ];
-    let h = 0;
-    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-    return palettes[Math.abs(h) % palettes.length];
-  }
+  /** Same colour as the agent's avatar, so bar and chip match. */
+  const agentFgColor = (name: string) => `var(--avatar-${paletteFor(name)}-fg)`;
 
   /** Generate weeks of day cells for a year (GitHub-style layout). */
   function yearWeeks(year: number): (UsageDay | null)[][] {
@@ -314,9 +290,9 @@
           <span class="subtle">{activity.length} days in the last year</span>
         </div>
         <div class="year-nav">
-          <button
-            type="button"
-            class="yr-btn"
+          <Button
+            variant="ghost"
+            size="sm"
             disabled={!prevYear}
             onclick={() => {
               activityYear--;
@@ -325,11 +301,11 @@
             }}
           >
             ←
-          </button>
+          </Button>
           <span class="yr-label">{activityYear}</span>
-          <button
-            type="button"
-            class="yr-btn"
+          <Button
+            variant="ghost"
+            size="sm"
             disabled={!nextYear}
             onclick={() => {
               activityYear++;
@@ -338,7 +314,7 @@
             }}
           >
             →
-          </button>
+          </Button>
         </div>
         <div
           class="hm"
@@ -390,14 +366,7 @@
               <div class="bar-row">
                 <div class="bar-label">
                   <span class="agent-chip">
-                    <span
-                      class="ac"
-                      style="background: {agentColor(
-                        b.displayName,
-                      )}; color: {agentFgColor(b.displayName)}"
-                    >
-                      {initials(b.displayName)}
-                    </span>
+                    <AgentAvatar name={b.id || b.displayName} size={20} />
                     {b.displayName}
                   </span>
                   <span class="subtle">
@@ -408,7 +377,7 @@
                   <div
                     class="bar-fill"
                     style="width: {agentPct(b)}%; background: {agentFgColor(
-                      b.displayName,
+                      b.id || b.displayName,
                     )}"
                   ></div>
                 </div>
@@ -450,14 +419,7 @@
 
     {#if mostUsed}
       <div class="most-used">
-        <span
-          class="mu-avatar"
-          style="background: {agentColor(
-            mostUsed.displayName,
-          )}; color: {agentFgColor(mostUsed.displayName)}"
-        >
-          {initials(mostUsed.displayName)}
-        </span>
+        <AgentAvatar name={mostUsed.id || mostUsed.displayName} size={40} />
         <div>
           <div class="mu-label">Most used agent</div>
           <div class="mu-name">
@@ -531,7 +493,7 @@
     color: var(--color-text-muted);
   }
   .kpi-value {
-    font-size: 24px;
+    font-size: var(--text-2xl);
     font-weight: 600;
     margin-top: 4px;
   }
@@ -554,19 +516,6 @@
     align-items: center;
     gap: 8px;
   }
-  .yr-btn {
-    background: transparent;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-xs);
-    color: var(--color-text-nav);
-    cursor: pointer;
-    padding: 2px 8px;
-    font-size: var(--text-xs);
-  }
-  .yr-btn:disabled {
-    opacity: 0.3;
-    cursor: default;
-  }
   .yr-label {
     font-size: var(--text-sm);
     font-weight: 500;
@@ -585,7 +534,7 @@
     display: block;
     width: 11px;
     height: 11px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
   }
   .l0 {
     background: var(--color-surface-hover);
@@ -617,7 +566,7 @@
   .src-bar {
     display: flex;
     height: 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-2xs);
     overflow: hidden;
     background: var(--color-surface-active);
   }
@@ -649,7 +598,7 @@
   .dot {
     width: 8px;
     height: 8px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
     display: inline-block;
   }
   .client-note {
@@ -678,28 +627,18 @@
   }
   .bar-track {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: var(--color-surface-active);
   }
   .bar-fill {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: var(--color-accent);
   }
   .agent-chip {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-  }
-  .ac {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    border-radius: var(--radius-xs);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font: 600 10px var(--font-sans);
   }
 
   .most-used {
@@ -710,16 +649,6 @@
     background: var(--color-surface);
     border-radius: var(--radius-lg);
     padding: 14px 16px;
-  }
-  .mu-avatar {
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-    border-radius: var(--radius-md);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font: 600 13px var(--font-sans);
   }
   .mu-label {
     font-size: var(--text-xs);

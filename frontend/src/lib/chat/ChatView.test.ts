@@ -522,8 +522,8 @@ describe("ChatView", () => {
     const card = await screen.findByRole("region", {
       name: "Approval request",
     });
-    expect(card.textContent).toContain("Approval needed · gitops-fixer");
-    expect(card.textContent).toContain("input-required");
+    expect(card.textContent).toContain("gitops-fixer");
+    expect(card.textContent).toContain("Needs approval");
     expect(card.textContent).toContain(
       "Open a PR restoring the srcnat exclusion",
     );

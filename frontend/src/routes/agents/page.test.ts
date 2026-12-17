@@ -87,11 +87,10 @@ describe("Agents page", () => {
     ).toBe(false);
     // Hand-written agent: read-only in the app, tooltip says why.
     const fixer = card("gitops-fixer");
-    const fixerEdit = within(fixer).getByRole("button", {
-      name: "Edit",
-    }) as HTMLButtonElement;
-    expect(fixerEdit.disabled).toBe(true);
-    expect(fixerEdit.parentElement?.title).toMatch(/read-only in the app/);
+    expect(within(fixer).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(fixer).queryByRole("button", { name: "Delete" })).toBeNull();
+    const note = within(fixer).getByText("Managed in Git");
+    expect(note.title).toMatch(/read-only in the app/);
     // A member agent cannot be deleted while a team lists it.
     const rcaDelete = within(card("rca-agent")).getByRole("button", {
       name: "Delete",
@@ -115,7 +114,7 @@ describe("Agents page", () => {
     }
   });
 
-  it("disables Edit/Delete for non-admins with a tooltip", async () => {
+  it("replaces Edit/Delete with a note for non-admins", async () => {
     const anon = createRouterTransport((router) => {
       router.service(ProfileService, {
         getProfile: () => ({
@@ -130,13 +129,11 @@ describe("Agents page", () => {
       .mockReturnValue(createClient(ProfileService, anon));
     render(Page);
     await screen.findByRole("heading", { name: "homelab-team", level: 3 });
-    for (const button of screen.getAllByRole("button", { name: "Edit" })) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect(button.parentElement?.title).toMatch(/Only admins/);
-    }
-    for (const button of screen.getAllByRole("button", { name: "Delete" })) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    expect(screen.queryAllByRole("button", { name: "Edit" })).toHaveLength(0);
+    expect(screen.queryAllByRole("button", { name: "Delete" })).toHaveLength(0);
+    const notes = screen.getAllByText("Only admins can edit");
+    expect(notes.length).toBeGreaterThan(0);
+    for (const note of notes) expect(note.title).toMatch(/Only admins/);
     spy.mockRestore();
     vi.spyOn(clients, "profile", "get").mockReturnValue(
       createClient(ProfileService, transport),
@@ -199,7 +196,7 @@ describe("Agents page", () => {
     await fireEvent.click(
       within(card("homelab-team")).getByRole("button", { name: "Delete" }),
     );
-    const dialog = await screen.findByRole("alertdialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/teams\/homelab-team\//)).toBeTruthy();
     await fireEvent.click(
       within(dialog).getByRole("button", { name: "Delete via pull request" }),

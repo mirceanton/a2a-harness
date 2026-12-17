@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { choose } from "./select";
 
 const VIEWPORTS = [
   { name: "desktop", width: 1320, height: 860, docked: true },
@@ -49,7 +50,8 @@ for (const vp of VIEWPORTS) {
       });
       await expect(findings.getByRole("listitem")).toHaveCount(3);
       const card = page.getByRole("region", { name: "Approval request" });
-      await expect(card).toContainText("Approval needed · gitops-fixer");
+      await expect(card).toContainText("gitops-fixer");
+      await expect(card).toContainText("Needs approval");
       await expect(card.getByRole("button", { name: "Approve" })).toBeEnabled();
       await expect(page.getByLabel("Message")).toBeDisabled();
       await page.screenshot({
@@ -85,17 +87,17 @@ test.describe("history sidebar", () => {
 
     const filter = nav.getByLabel("Filter chats");
     expect((await filter.boundingBox())!.width).toBeGreaterThan(100);
-    await filter.selectOption("models");
+    await choose(filter, "Model chats");
     await expect(
       nav.getByRole("link", { name: "Pods restarting the most" }),
     ).toBeVisible();
     await expect(nav.getByRole("link", { name: /NFS mounts/ })).toBeHidden();
-    await filter.selectOption("agent:homelab-team");
+    await choose(filter, "homelab-team");
     await expect(nav.getByRole("link", { name: /NFS mounts/ })).toBeVisible();
     await expect(
       nav.getByRole("link", { name: "Pods restarting the most" }),
     ).toBeHidden();
-    await filter.selectOption("all");
+    await choose(filter, "All");
 
     await nav.getByRole("link", { name: "Pods restarting the most" }).click();
     await expect(page).toHaveURL(/\/chat\/c1$/);

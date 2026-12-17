@@ -1,9 +1,9 @@
 <!-- Global run history: metrics and runs across every automation. -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
   import type { Run } from "#lib/gen/harness/v1/common_pb.ts";
-  import Icon from "#lib/layout/Icon.svelte";
   import { fetchAllRuns } from "#lib/runs/client.ts";
   import RunOverview from "#lib/runs/RunOverview.svelte";
 
@@ -25,18 +25,12 @@
 <svelte:head><title>Run history</title></svelte:head>
 
 <div class="page">
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Automations</p>
-      <h1 class="page-title">Run history</h1>
-      <p class="lead">
-        Review the activity and output of your scheduled and webhook runs.
-      </p>
-    </div>
-    <a class="button" href="/automations">
-      <Icon name="left" size={15} /> Automations
-    </a>
-  </header>
+  <PageHeader
+    back={{ href: "/automations", label: "All automations" }}
+    eyebrow="Automations"
+    title="Run history"
+    lead="Review the activity and output of your scheduled and webhook runs."
+  />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}
     <p class="muted">Loading runs…</p>

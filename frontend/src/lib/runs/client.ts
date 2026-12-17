@@ -1,7 +1,9 @@
 /** Run display helpers and paged fetchers, shared by every run view. */
 import { clients } from "#lib/api/clients.ts";
+import { formatDateTime } from "#lib/format/time.ts";
 import { automations } from "#lib/automations/client.ts";
 import { TaskState, type Run } from "#lib/gen/harness/v1/common_pb.ts";
+import type { Tone } from "#lib/ui/StatusBadge.svelte";
 
 export function runStateLabel(state: TaskState): string {
   switch (state) {
@@ -22,9 +24,25 @@ export function runStateLabel(state: TaskState): string {
   }
 }
 
-/** CSS class for `.tag.state` (waiting / succeeded / failed / …). */
-export function runStateClass(state: TaskState): string {
-  return runStateLabel(state).toLowerCase();
+/** Tone and label for a run's StatusBadge; a running run pulses. */
+export function runBadge(state: TaskState): {
+  tone: Tone;
+  label: string;
+  live: boolean;
+} {
+  const label = runStateLabel(state);
+  switch (state) {
+    case TaskState.INPUT_REQUIRED:
+      return { tone: "warning", label, live: false };
+    case TaskState.WORKING:
+      return { tone: "info", label, live: true };
+    case TaskState.COMPLETED:
+      return { tone: "success", label, live: false };
+    case TaskState.FAILED:
+      return { tone: "danger", label, live: false };
+    default:
+      return { tone: "neutral", label, live: false };
+  }
 }
 
 export function isFinished(run: Run): boolean {
@@ -40,31 +58,10 @@ export function formatRunDuration(seconds: number): string {
     : `${remainder}s`;
 }
 
-function timeOf(seconds: bigint): string {
-  return new Date(Number(seconds) * 1000).toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-/** "Today, 09:14" / "Yesterday, 08:00" / "4 days ago, 06:00" / "Nov 12, 06:00". */
+/** "Today, 09:14" / "Yesterday, 08:00" / "Dec 14, 06:00" / "Dec 14, 2025". */
 export function runDate(run: Run, nowMs = Date.now()): string {
   if (!run.startedAt) return "Never";
-  const started = Number(run.startedAt.seconds) * 1000;
-  const time = timeOf(run.startedAt.seconds);
-  const dayStart = (ms: number) => {
-    const d = new Date(ms);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  };
-  const daysAgo = Math.round((dayStart(nowMs) - dayStart(started)) / 86400000);
-  if (daysAgo <= 0) return `Today, ${time}`;
-  if (daysAgo === 1) return `Yesterday, ${time}`;
-  if (daysAgo < 7) return `${daysAgo} days ago, ${time}`;
-  return `${new Date(started).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  })}, ${time}`;
+  return formatDateTime(run.startedAt, nowMs);
 }
 
 /** Every run the caller can see, newest first (the server orders them). */

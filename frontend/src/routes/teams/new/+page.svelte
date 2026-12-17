@@ -1,5 +1,6 @@
 <!-- New team, or edit when ?edit=<name> preselects a catalogue entry. -->
 <script lang="ts">
+  import Button from "#lib/ui/Button.svelte";
   import { page } from "$app/state";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
   import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
@@ -39,7 +40,9 @@
 {:else if error}
   <div class="wait">
     <p class="error" role="alert">{error}</p>
-    <a href="/agents">Back to agents</a>
+    <Button variant="ghost" size="sm" icon="left" href="/agents">
+      Back to agents
+    </Button>
   </div>
 {:else}
   {#key editName}

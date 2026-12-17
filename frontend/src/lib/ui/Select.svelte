@@ -324,9 +324,8 @@
     color: var(--color-text);
     text-align: left;
     cursor: pointer;
-    font:
-      13px Inter,
-      sans-serif;
+    font: inherit;
+    font-size: var(--text-sm);
   }
   .picker-item:hover,
   .picker-item.active {
@@ -358,7 +357,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    background: rgba(5, 7, 10, 0.6);
+    background: var(--color-overlay);
     border: 0;
     z-index: 50;
   }
@@ -368,7 +367,7 @@
     right: 0;
     bottom: max(0px, calc(100dvh - var(--app-height, 100dvh)));
     background: var(--color-surface-raised);
-    border-radius: 20px 20px 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-top: 1px solid var(--color-border-strong);
     padding: 10px calc(12px + env(safe-area-inset-right))
       calc(24px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left));
@@ -385,7 +384,7 @@
     flex-shrink: 0;
     width: 40px;
     height: 5px;
-    border-radius: 3px;
+    border-radius: var(--radius-pill);
     background: var(--color-border-hover);
     align-self: center;
     margin-bottom: 10px;
@@ -400,13 +399,12 @@
     padding: 8px;
     box-sizing: border-box;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--color-text);
     text-align: left;
-    font:
-      15px Inter,
-      sans-serif;
+    font: inherit;
+    font-size: var(--text-md);
     cursor: pointer;
   }
   .sheet-item-on {

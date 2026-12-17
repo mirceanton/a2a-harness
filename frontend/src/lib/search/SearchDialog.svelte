@@ -4,8 +4,10 @@
   Mounted once in AppShell; opened from the sidebar, the chats toolbar or ⌘K.
 -->
 <script lang="ts">
+  import { searchShortcut } from "./shortcut";
   import { goto } from "$app/navigation";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { searchDialog } from "./search.svelte.ts";
   import {
     getIndex,
@@ -138,11 +140,7 @@
     runSemantic();
   }
 
-  const shortcut =
-    typeof navigator !== "undefined" &&
-    /Mac|iPhone|iPad/.test(navigator.platform)
-      ? "⌘K"
-      : "Ctrl K";
+  const shortcut = searchShortcut;
 </script>
 
 <svelte:window
@@ -173,24 +171,23 @@
       autocomplete="off"
       oninput={runSearch}
     />
-    <button
-      type="button"
-      class="icon-button"
+    <Button
+      variant="ghost"
+      size="sm"
+      icon="close"
       aria-label="Close search"
       onclick={close}
-    >
-      <Icon name="close" size={18} />
-    </button>
+    />
   </div>
   <div class="search-mode">
-    <button
-      type="button"
-      class="small-button"
+    <Button
+      size="sm"
+      icon="spark"
       aria-pressed={semanticEnabled}
       onclick={toggleSemantic}
     >
-      <Icon name="spark" size={15} /> Search by meaning
-    </button>
+      Search by meaning
+    </Button>
     <span>
       About 25 MB on first use. Chat text and searches stay in this browser.
     </span>
@@ -277,7 +274,7 @@
   </div>
   <footer class="search-footer">
     <span>Search includes archived chats</span>
-    <span>
+    <span class="shortcut">
       <kbd>↵</kbd> Open &nbsp; <kbd>Esc</kbd> Close &nbsp; <kbd>{shortcut}</kbd> Toggle
     </span>
   </footer>
@@ -305,22 +302,6 @@
     background: transparent;
     font-size: var(--text-md);
   }
-  .icon-button {
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    background: transparent;
-    color: var(--color-text-muted);
-    border: 0;
-    border-radius: var(--radius-xs);
-    cursor: pointer;
-  }
-  .icon-button:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-  }
   .search-mode {
     display: flex;
     align-items: center;
@@ -330,9 +311,9 @@
     padding: 6px 12px;
     border-bottom: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
-  .search-mode button[aria-pressed="true"] {
+  .search-mode :global(.button[aria-pressed="true"]) {
     color: var(--color-accent);
     background: var(--color-surface-active);
   }
@@ -351,7 +332,7 @@
     align-items: center;
     gap: 9px;
     padding: 8px;
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     min-height: 49px;
     color: var(--color-text);
     text-decoration: none;
@@ -392,7 +373,7 @@
     flex-wrap: wrap;
     gap: 5px;
     padding: 8px 13px;
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .empty {
     margin: 4px 7px;

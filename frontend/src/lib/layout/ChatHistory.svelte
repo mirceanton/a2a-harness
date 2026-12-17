@@ -13,9 +13,25 @@
   import { GROUP_LABELS, history, type Filter } from "../chat/history.svelte";
   import type { Chat } from "../gen/harness/v1/chat_pb";
   import ChatContextMenu from "./ChatContextMenu.svelte";
+  import Button from "../ui/Button.svelte";
+  import ConfirmDialog from "../ui/ConfirmDialog.svelte";
+  import Select from "../ui/Select.svelte";
   import Icon from "./Icon.svelte";
 
   let sentinel = $state<HTMLElement>();
+  let scroller = $state<HTMLElement>();
+  let canScroll = $state(false);
+
+  function updateFade() {
+    if (!scroller) return;
+    canScroll =
+      scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 4;
+  }
+  $effect(() => {
+    void history.groups;
+    void history.hasMore;
+    queueMicrotask(updateFade);
+  });
 
   const activeId = $derived(
     page.url.pathname.startsWith("/chat/")
@@ -38,11 +54,9 @@
   let deleteTarget = $state<Chat | null>(null);
   let deleteError = $state("");
   let renameDialog = $state<HTMLDialogElement>();
-  let deleteDialog = $state<HTMLDialogElement>();
   const uid = $props.id();
   const renameHeading = `${uid}-rename-heading`;
   const renameInputId = `${uid}-rename-input`;
-  const deleteHeading = `${uid}-delete-heading`;
   let busy = $state(false);
   let error = $state("");
   let status = $state("");
@@ -63,8 +77,14 @@
     if (history.loaded) void history.refresh();
   });
 
-  function pick(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
+  const filterOptions = $derived([
+    { value: "all", label: "All" },
+    { value: "models", label: "Model chats" },
+    { value: "archived", label: "Archived" },
+    ...history.agents.map((name) => ({ value: `agent:${name}`, label: name })),
+  ]);
+
+  function pick(v: string) {
     const f: Filter =
       v === "models"
         ? { kind: "models" }
@@ -127,7 +147,6 @@
       case "delete":
         deleteTarget = chat;
         deleteError = "";
-        deleteDialog?.showModal();
         break;
       case "archive":
         void archive(chat.id);
@@ -217,7 +236,7 @@
     const id = deleteTarget.id;
     try {
       await clients.chat.deleteChat({ chatId: id });
-      deleteDialog?.close();
+      deleteTarget = null;
       status = "Chat deleted.";
       if (activeId === id) await goto("/");
       await history.refresh();
@@ -237,18 +256,23 @@
   (right-click, the actions button, or Shift+F10 on the row link).
 -->
 
-<section class="history" aria-label="Chats">
+<section
+  class="chat-list"
+  aria-label="Chats"
+  bind:this={scroller}
+  onscroll={updateFade}
+>
   <div class="head">
     <span class="title">Chats</span>
-    <label class="sr-only" for="chat-filter">Filter chats</label>
-    <select id="chat-filter" {value} onchange={pick}>
-      <option value="all">All</option>
-      <option value="models">Model chats</option>
-      <option value="archived">Archived</option>
-      {#each history.agents as name (name)}
-        <option value="agent:{name}">{name}</option>
-      {/each}
-    </select>
+    <div class="filter">
+      <Select
+        id="chat-filter"
+        ariaLabel="Filter chats"
+        options={filterOptions}
+        {value}
+        onchange={pick}
+      />
+    </div>
   </div>
 
   {#if error}<p class="action-error" role="alert">{error}</p>{/if}
@@ -327,6 +351,7 @@
     </button>
   {/if}
   <div bind:this={sentinel} class="sentinel"></div>
+  <div class="fade" class:hidden={!canScroll} aria-hidden="true"></div>
 
   {#if menu}
     <ChatContextMenu
@@ -356,50 +381,28 @@
     />
     {#if renameError}<p class="error" role="alert">{renameError}</p>{/if}
     <div class="dialog-actions">
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => renameDialog?.close()}
-      >
-        Cancel
-      </button>
-      <button type="submit" class="primary" disabled={busy}>Save</button>
+      <Button onclick={() => renameDialog?.close()}>Cancel</Button>
+      <Button type="submit" variant="primary" disabled={busy}>Save</Button>
     </div>
   </form>
 </dialog>
 
-<dialog
-  bind:this={deleteDialog}
-  aria-labelledby={deleteHeading}
-  onclose={() => (deleteTarget = null)}
->
-  <h2 id={deleteHeading}>Delete this chat?</h2>
-  <p>
-    “{deleteTarget?.title || "New chat"}” and all its messages will be
-    permanently deleted. This can’t be undone.
-  </p>
-  {#if deleteError}<p class="error" role="alert">{deleteError}</p>{/if}
-  <div class="dialog-actions">
-    <button
-      type="button"
-      class="secondary"
-      onclick={() => deleteDialog?.close()}
-    >
-      Cancel
-    </button>
-    <button
-      type="button"
-      class="danger"
-      disabled={busy}
-      onclick={confirmDelete}
-    >
-      Delete chat
-    </button>
-  </div>
-</dialog>
+{#if deleteTarget}
+  <ConfirmDialog
+    title="Delete this chat?"
+    message="“{deleteTarget.title ||
+      'New chat'}” and all its messages will be permanently deleted. This can’t be undone."
+    confirmLabel="Delete chat"
+    destructive
+    {busy}
+    error={deleteError}
+    onconfirm={confirmDelete}
+    oncancel={() => (deleteTarget = null)}
+  />
+{/if}
 
 <style>
-  .history {
+  .chat-list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -416,16 +419,44 @@
     font-weight: 600;
     color: var(--color-text-secondary);
   }
-  select {
+  .filter {
+    position: relative;
     width: 117px;
     min-width: 0;
-    background: var(--color-surface);
+    font-size: var(--text-xs);
+  }
+  .filter :global(.trigger) {
+    background: transparent;
     color: var(--color-text-nav);
-    border: 1px solid var(--color-border);
+    border-color: transparent;
     border-radius: var(--radius-xs);
     height: 28px;
     padding: 0 6px;
     font-size: var(--text-xs);
+    gap: 4px;
+  }
+  .filter :global(.trigger:hover),
+  .filter :global(.trigger:focus-visible),
+  .filter :global(.trigger[aria-expanded="true"]) {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+  .filter :global(.popover) {
+    width: max-content;
+  }
+  /* Bottom fade: the list is clipped by the sidebar, so hint "scroll for more". */
+  .fade {
+    position: sticky;
+    bottom: 0;
+    height: 32px;
+    margin-top: -32px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--color-surface));
+    opacity: 1;
+    transition: opacity 0.15s;
+  }
+  .fade.hidden {
+    opacity: 0;
   }
   .group {
     padding: 14px 12px 4px;
@@ -560,7 +591,7 @@
     padding: var(--space-5);
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 65%);
+    background: var(--color-overlay);
   }
   dialog h2 {
     margin: 0 0 var(--space-3);
@@ -586,39 +617,6 @@
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-3);
   }
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-  }
-  .dialog-actions button {
-    font: inherit;
-    font-size: var(--text-sm);
-    border-radius: var(--radius-sm);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border-strong);
-    cursor: pointer;
-  }
-  .dialog-actions button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .secondary {
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-  .secondary:hover {
-    background: var(--color-surface-active);
-  }
-  .primary {
-    background: var(--color-accent);
-    color: #0b0d11;
-  }
-  .danger {
-    background: var(--color-danger);
-    color: #fff;
-  }
   .error {
     color: var(--color-danger);
   }
@@ -633,7 +631,7 @@
       max-height: calc(var(--app-height, 100dvh) * 0.9);
       overflow-y: auto;
       overscroll-behavior: contain;
-      border-radius: 20px 20px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       border-bottom: 0;
       padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right))
         calc(var(--space-5) + var(--safe-bottom))

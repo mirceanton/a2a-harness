@@ -2,7 +2,6 @@
   import ChatHistory from "./ChatHistory.svelte";
   import Icon from "./Icon.svelte";
   import { NAV_ITEMS, isActive, navActive } from "./nav";
-  import { openSearch } from "#lib/search/search.svelte.ts";
 
   interface Props {
     appName: string;
@@ -67,11 +66,6 @@
 
   <a class="new-chat" href="/"><Icon name="plus" />New chat</a>
 
-  <button type="button" class="nav search" onclick={openSearch}>
-    <span class="nav-label"><Icon name="search" />Search chats</span>
-    <kbd>⌘K</kbd>
-  </button>
-
   {#each NAV_ITEMS as item (item.href)}
     <a
       class="nav"
@@ -97,7 +91,9 @@
       href="/admin"
       aria-current={isActive(pathname, "/admin") ? "page" : undefined}
     >
-      Administration
+      <span class="nav-label">
+        <Icon name="shield" />Administration
+      </span>
     </a>
   {/if}
 
@@ -189,6 +185,11 @@
     width: 100%;
     margin-top: auto;
   }
+  @media (pointer: coarse) {
+    .toggle {
+      min-height: var(--tap-target);
+    }
+  }
   .toggle:hover {
     background: var(--color-surface-hover);
     color: var(--color-text);
@@ -239,16 +240,6 @@
   .nav.on .nav-label > :global(svg) {
     color: var(--color-accent);
   }
-  button.nav {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-    font: inherit;
-    font-size: var(--text-base);
-    font-weight: 500;
-    text-align: left;
-  }
   .nav:hover,
   .profile:hover {
     background: var(--color-surface-hover);
@@ -264,7 +255,7 @@
     font-size: var(--text-xs);
     font-weight: 600;
     padding: 1px 7px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
   }
   .profile {
     justify-content: flex-start;
@@ -294,7 +285,6 @@
     overflow: hidden;
   }
   .sidebar.collapsed .name,
-  .sidebar.collapsed kbd,
   .sidebar.collapsed .badge,
   .sidebar.collapsed .toggle-label {
     display: none;

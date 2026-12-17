@@ -138,7 +138,7 @@
   .role {
     display: inline-block;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     color: var(--color-text-secondary);
     background: var(--color-surface-active);
     border-radius: var(--radius-xs);

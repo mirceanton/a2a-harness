@@ -8,6 +8,7 @@
   } from "#lib/connected-apps/client.ts";
   import { CredentialType } from "#lib/gen/harness/v1/connected_app_pb.ts";
   import type { ConnectedApp } from "#lib/gen/harness/v1/connected_app_pb.ts";
+  import Button from "#lib/ui/Button.svelte";
   import AppCard from "./AppCard.svelte";
 
   /** The callback's ?error=<code> values (backend/internal/credentials/oauth.go). */
@@ -100,13 +101,13 @@
       role={banner.kind === "err" ? "alert" : "status"}
     >
       <span>{banner.text}</span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="close"
         aria-label="Dismiss"
         onclick={() => (banner = undefined)}
-      >
-        ×
-      </button>
+      />
     </p>
   {/if}
 
@@ -182,16 +183,6 @@
   .banner.err {
     border-color: var(--color-warning-border);
     background: var(--color-warning-surface);
-  }
-  .banner button {
-    border: 0;
-    background: transparent;
-    color: var(--color-text-nav);
-    font-size: var(--text-lg);
-    cursor: pointer;
-    width: var(--tap-target);
-    height: var(--tap-target);
-    flex-shrink: 0;
   }
   .intro {
     display: flex;

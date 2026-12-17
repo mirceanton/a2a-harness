@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "#lib/ui/Button.svelte";
   import type {
     PreviewFile,
     ValidationMessage,
@@ -51,7 +52,7 @@
   >
     <header>
       <h2>Preview YAML</h2>
-      <button type="button" onclick={onclose}>Close</button>
+      <Button size="sm" onclick={onclose}>Close</Button>
     </header>
     {#if messages.length}
       <ul class="checks" aria-label="Validation results">
@@ -94,9 +95,9 @@
       <section>
         <div class="bar">
           <span class="mono path">{file?.path}</span>
-          <button type="button" onclick={copy}>
+          <Button size="sm" onclick={copy}>
             {copied ? "Copied" : "Copy"}
-          </button>
+          </Button>
         </div>
         {#if copyError}<p class="error" role="alert">{copyError}</p>{/if}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -140,15 +141,6 @@
   h2 {
     margin: 0;
     font-size: var(--text-lg);
-  }
-  header button,
-  .bar button {
-    background: none;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    padding: 8px 12px;
-    cursor: pointer;
   }
   .body {
     display: grid;

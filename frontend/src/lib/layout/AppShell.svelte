@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pageTitle as largeTitle } from "./page-title.svelte";
   import { onMount, type Snippet } from "svelte";
   import { afterNavigate } from "$app/navigation";
   import Icon from "./Icon.svelte";
@@ -131,7 +132,7 @@
       onToggleCollapse={toggleCollapse}
     />
     {#if !collapsed}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div
         class="resize-handle"
         onmousedown={onResizeStart}
@@ -156,10 +157,9 @@
         <Icon name="menu" size={20} />
       </button>
 
-      <span class="title">{title}</span>
-      <a class="icon" href="/" aria-label="New chat">
-        <Icon name="plus" size={20} />
-      </a>
+      <span class="title" class:offstage={largeTitle.onScreen}>{title}</span>
+      <!-- Balances the menu button so the title stays centred. -->
+      <span class="icon" aria-hidden="true"></span>
     </header>
     <main>{@render children()}</main>
   </div>
@@ -264,6 +264,11 @@
     text-align: center;
     font-size: var(--text-lg);
     font-weight: 600;
+    transition: opacity 0.15s ease;
+  }
+  /* The page's own large title is visible; don't show the name twice. */
+  .title.offstage {
+    opacity: 0;
   }
   .icon {
     width: var(--tap-target);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { IOS_PUSH_HINT, isIOS, isStandalone } from "./install";
 
   const dismissKey = "harness:ios-install-dismissed";
@@ -110,21 +111,16 @@
     {/if}
     {#if updateReady}
       <p role="status">A new version of Harness is ready.</p>
-      <button
-        type="button"
-        class="update-button"
-        disabled={updating}
-        onclick={updateAndReload}
-      >
+      <Button variant="primary" disabled={updating} onclick={updateAndReload}>
         {updating ? "Updating…" : "Update and reload"}
-      </button>
+      </Button>
     {/if}
     {#if showInstallHint}
       <div>
         <p>
           {IOS_PUSH_HINT}
         </p>
-        <button type="button" onclick={dismiss}>Dismiss</button>
+        <Button variant="ghost" size="sm" onclick={dismiss}>Dismiss</Button>
       </div>
     {/if}
   </aside>
@@ -149,25 +145,5 @@
   }
   .pwa-status > * + * {
     margin-top: var(--space-2);
-  }
-  button {
-    min-height: 44px;
-    text-decoration: underline;
-  }
-  .update-button {
-    text-decoration: none;
-    background: var(--color-warning);
-    color: var(--color-on-warning);
-    border: 0;
-    border-radius: var(--radius-sm);
-    padding: 0 var(--space-4);
-    font-weight: 600;
-    cursor: pointer;
-    font-size: var(--text-sm);
-    min-height: 44px;
-  }
-  .update-button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
   }
 </style>

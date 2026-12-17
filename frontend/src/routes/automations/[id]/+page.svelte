@@ -3,6 +3,7 @@
   RunOverview scoped to this automation's runs.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { automations, automationError } from "#lib/automations/client.ts";
@@ -12,7 +13,10 @@
     type Automation,
   } from "#lib/gen/harness/v1/automation_pb.ts";
   import type { Run } from "#lib/gen/harness/v1/common_pb.ts";
-  import Icon from "#lib/layout/Icon.svelte";
+  import { describeCron, scheduleLabel } from "#lib/format/schedule.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
   import { fetchAutomationRuns } from "#lib/runs/client.ts";
   import RunOverview from "#lib/runs/RunOverview.svelte";
 
@@ -21,6 +25,9 @@
   let error = $state("");
   let secret = $state("");
   let busy = $state(false);
+  let deleting = $state(false);
+  let rotating = $state(false);
+  let dialogError = $state("");
 
   const POLICY_LABELS: Record<AutomationPolicy, string> = {
     [AutomationPolicy.UNSPECIFIED]: "Read-only",
@@ -61,25 +68,28 @@
 
   async function remove() {
     if (!automation) return;
-    if (!confirm(`Delete ${automation.name}? This cannot be undone.`)) return;
     busy = true;
+    dialogError = "";
     try {
       await automations.delete(automation.id);
       await goto("/automations");
     } catch (e) {
-      error = automationError(e);
+      dialogError = automationError(e);
       busy = false;
     }
   }
 
   async function rotate() {
     if (!automation) return;
-    if (!confirm("Rotate this secret? The previous secret will stop working."))
-      return;
+    busy = true;
+    dialogError = "";
     try {
       secret = (await automations.rotate(automation.id)).secret;
+      rotating = false;
     } catch (e) {
-      error = automationError(e);
+      dialogError = automationError(e);
+    } finally {
+      busy = false;
     }
   }
 
@@ -95,40 +105,40 @@
 <svelte:head><title>{automation?.name ?? "Automation"}</title></svelte:head>
 
 {#if automation}
+  {@const shown = automation}
   <div class="page">
-    <a class="back-link" href="/automations">
-      <Icon name="left" size={15} /> All automations
-    </a>
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">Automation</p>
-        <h1 class="page-title">{automation.name}</h1>
-        <p class="lead">
-          {automation.target?.name} · {automation.paused ? "Paused" : "Active"}
-        </p>
-      </div>
-      <div class="heading-actions">
-        <button
-          type="button"
-          class="button"
+    <PageHeader
+      back={{ href: "/automations", label: "All automations" }}
+      eyebrow="Automation"
+      title={automation.name}
+      lead="{automation.target?.name} · {automation.paused
+        ? 'Paused'
+        : 'Active'}"
+    >
+      {#snippet actions()}
+        <Button disabled={busy} onclick={togglePaused}>
+          {shown.paused ? "Resume" : "Pause"}
+        </Button>
+        <Button
+          variant="danger"
+          icon="trash"
           disabled={busy}
-          onclick={togglePaused}
+          onclick={() => {
+            dialogError = "";
+            deleting = true;
+          }}
         >
-          {automation.paused ? "Resume" : "Pause"}
-        </button>
-        <button
-          type="button"
-          class="button danger"
-          disabled={busy}
-          onclick={remove}
+          Delete
+        </Button>
+        <Button
+          variant="primary"
+          icon="edit"
+          href="/automations/{shown.id}/edit"
         >
-          <Icon name="trash" size={15} /> Delete
-        </button>
-        <a class="button primary" href="/automations/{automation.id}/edit">
-          <Icon name="edit" size={17} /> Edit automation
-        </a>
-      </div>
-    </header>
+          Edit automation
+        </Button>
+      {/snippet}
+    </PageHeader>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -148,8 +158,13 @@
           </div>
           {#if automation.trigger.case === "schedule"}
             <div>
-              <dt>Cron expression</dt>
-              <dd><code>{automation.trigger.value.cron}</code></dd>
+              <dt>Schedule</dt>
+              <dd>
+                {scheduleLabel(automation.trigger.value.cron)}
+                {#if describeCron(automation.trigger.value.cron)}
+                  <code>{automation.trigger.value.cron}</code>
+                {/if}
+              </dd>
             </div>
             <div>
               <dt>Time zone</dt>
@@ -182,7 +197,12 @@
           </div>
           <div>
             <dt>Status</dt>
-            <dd>{automation.paused ? "Paused" : "Active"}</dd>
+            <dd>
+              <StatusBadge
+                tone={automation.paused ? "neutral" : "success"}
+                label={automation.paused ? "Paused" : "Active"}
+              />
+            </dd>
           </div>
         </dl>
         {#if automation.trigger.case === "webhook"}
@@ -193,9 +213,7 @@
               value={automation.trigger.value.url}
               aria-label="Webhook URL"
             />
-            <button
-              type="button"
-              class="button"
+            <Button
               onclick={() =>
                 copy(
                   automation?.trigger.case === "webhook"
@@ -204,31 +222,27 @@
                 )}
             >
               Copy
-            </button>
-            <button type="button" class="button" onclick={rotate}>
+            </Button>
+            <Button
+              variant="danger"
+              onclick={() => {
+                dialogError = "";
+                rotating = true;
+              }}
+            >
               Rotate secret
-            </button>
+            </Button>
           </div>
           {#if secret}
             <div class="secret">
               <strong>Save this secret now. It will not be shown again.</strong>
               <div class="copy">
                 <input readonly value={secret} aria-label="Webhook secret" />
-                <button
-                  type="button"
-                  class="button"
-                  onclick={() => copy(secret)}
-                >
-                  Copy
-                </button>
+                <Button onclick={() => copy(secret)}>Copy</Button>
               </div>
-              <button
-                type="button"
-                class="button"
-                onclick={() => (secret = "")}
-              >
-                Dismiss secret
-              </button>
+              <div>
+                <Button onclick={() => (secret = "")}>Dismiss secret</Button>
+              </div>
             </div>
           {/if}
         {/if}
@@ -237,6 +251,33 @@
 
     <RunOverview {runs} base="automations/{automation.id}/runs" />
   </div>
+
+  {#if deleting}
+    <ConfirmDialog
+      title="Delete {shown.name}?"
+      message="This cannot be undone."
+      confirmLabel="Delete"
+      busyLabel="Deleting…"
+      destructive
+      {busy}
+      error={dialogError}
+      onconfirm={remove}
+      oncancel={() => (deleting = false)}
+    />
+  {/if}
+  {#if rotating}
+    <ConfirmDialog
+      title="Rotate this secret?"
+      message="The previous secret will stop working."
+      confirmLabel="Rotate secret"
+      busyLabel="Rotating…"
+      destructive
+      {busy}
+      error={dialogError}
+      onconfirm={rotate}
+      oncancel={() => (rotating = false)}
+    />
+  {/if}
 {:else if error}
   <div class="page"><p class="error" role="alert">{error}</p></div>
 {:else}
@@ -244,12 +285,6 @@
 {/if}
 
 <style>
-  .heading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-  }
   .error {
     color: var(--color-danger);
   }

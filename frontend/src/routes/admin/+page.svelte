@@ -1,7 +1,10 @@
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { clients } from "#lib/api/clients.ts";
+  import { formatRelative } from "#lib/format/time.ts";
   import type { Approval } from "#lib/gen/harness/v1/common_pb.ts";
+  import Button from "#lib/ui/Button.svelte";
 
   type User = {
     id: string;
@@ -61,7 +64,9 @@
       loadingUsers = false;
     }
   }
-  onMount(async () => {
+  async function load() {
+    loading = true;
+    error = "";
     try {
       await loadUsers();
       await loadApprovals();
@@ -70,17 +75,23 @@
     } finally {
       loading = false;
     }
-  });
+  }
+  onMount(load);
 </script>
 
 <svelte:head><title>Administration</title></svelte:head>
-<div class="admin">
-  <header>
-    <h1>Administration</h1>
-    <p>Users, activity and pending approvals</p>
-  </header>
-  {#if loading}<p>Loading…</p>
-  {:else if error}<p role="alert">{error}</p>
+<div class="page admin">
+  <PageHeader
+    eyebrow="Workspace"
+    title="Administration"
+    lead="Users, activity and pending approvals."
+  />
+  {#if loading}<p class="muted">Loading…</p>
+  {:else if error}
+    <div class="empty">
+      <p class="error" role="alert">{error}</p>
+      <Button onclick={load}>Try again</Button>
+    </div>
   {:else}
     <section>
       <h2>Users</h2>
@@ -110,9 +121,15 @@
                 </td>
                 <td>{user.chats}</td><td>{user.automations}</td>
                 <td>
-                  {user.lastActivity
-                    ? new Date(user.lastActivity).toLocaleString()
-                    : "—"}
+                  {#if user.lastActivity}
+                    {@const when = new Date(user.lastActivity)}
+                    <time
+                      title={when.toLocaleString()}
+                      datetime={when.toISOString()}
+                    >
+                      {formatRelative(when)}
+                    </time>
+                  {:else}—{/if}
                 </td>
                 <td>
                   {#if user.usage}{(
@@ -127,8 +144,7 @@
         </table>
       </div>
       {#if truncated}
-        <button
-          type="button"
+        <Button
           disabled={loadingUsers}
           onclick={async () => {
             try {
@@ -139,7 +155,7 @@
           }}
         >
           Load more users
-        </button>
+        </Button>
       {/if}
     </section>
     <section>
@@ -157,20 +173,14 @@
           </li>
         {:else}<li>No pending approvals.</li>{/each}
       </ul>
-      {#if next}<button type="button" onclick={() => loadApprovals(next)}>
-          Load more
-        </button>{/if}
+      {#if next}
+        <Button onclick={() => loadApprovals(next)}>Load more</Button>
+      {/if}
     </section>
   {/if}
 </div>
 
 <style>
-  .admin {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: var(--space-6);
-  }
-  header,
   section {
     margin-bottom: var(--space-6);
   }
@@ -197,8 +207,10 @@
   li {
     padding: 8px 0;
   }
-  button {
-    min-height: 44px;
-    padding: 0 16px;
+  .error {
+    color: var(--color-danger);
+  }
+  .empty p {
+    margin: 0 0 10px;
   }
 </style>

@@ -5,6 +5,7 @@
   the sample-payload test run.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { create } from "@bufbuild/protobuf";
@@ -19,8 +20,12 @@
   } from "#lib/gen/harness/v1/automation_pb.ts";
   import { AgentKind, type Run } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent } from "#lib/gen/harness/v1/agent_pb.ts";
-  import Icon from "#lib/layout/Icon.svelte";
-  import { runStateLabel } from "#lib/runs/client.ts";
+  import { scheduleLabel } from "#lib/format/schedule.ts";
+  import { runBadge } from "#lib/runs/client.ts";
+  import Button from "#lib/ui/Button.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import Select from "#lib/ui/Select.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
 
   let { initial }: { initial?: Automation } = $props();
   // One-time seed from the prop: editing the form must not reset fields when
@@ -64,10 +69,12 @@
   let policy = $state(seed?.policy || AutomationPolicy.READ_ONLY);
   let continuity = $state(seed?.continuity ?? false);
   let notify = $state(seed?.notifyOnlyApprovalOrFailure ?? false);
-  let paused = $state(seed?.paused ?? false);
   let secret = $state("");
   let error = $state("");
   let busy = $state(false);
+  let rotating = $state(false);
+  let rotateBusy = $state(false);
+  let rotateError = $state("");
   let sample = $state(seed?.trigger.case === "webhook" ? example : "");
   let testRun = $state<Run>();
   let testing = $state(false);
@@ -80,16 +87,29 @@
   );
 
   function describe(expression: string) {
-    const p = expression.trim().split(/\s+/);
-    if (p.length !== 5) return "Enter five cron fields";
-    if (
-      p[0] === "0" &&
-      /^\d+$/.test(p[1]) &&
-      p.slice(2).every((x) => x === "*")
-    )
-      return `Every day at ${p[1].padStart(2, "0")}:00`;
-    return `Cron: ${expression}`;
+    if (expression.trim().split(/\s+/).length !== 5)
+      return "Enter five cron fields";
+    return scheduleLabel(expression);
   }
+
+  const triggerOptions = [
+    { value: "schedule", label: "Schedule" },
+    { value: "webhook", label: "Webhook" },
+  ];
+  const statusOptions = [
+    { value: "active", label: "Active" },
+    { value: "paused", label: "Paused" },
+  ];
+  const targetOptions = $derived(
+    agents.map((a) => ({
+      value: a.name,
+      label: a.displayName || a.name,
+      description: a.kind === AgentKind.TEAM ? "Team" : "Agent",
+    })),
+  );
+  // The Select works on strings; `paused` stays a boolean for the request.
+  let statusValue = $state(seed?.paused ? "paused" : "active");
+  const paused = $derived(statusValue === "paused");
 
   onMount(async () => {
     try {
@@ -173,15 +193,16 @@
   }
 
   async function rotate() {
-    if (
-      !automation ||
-      !confirm("Rotate this secret? The previous secret will stop working.")
-    )
-      return;
+    if (!automation) return;
+    rotateBusy = true;
+    rotateError = "";
     try {
       secret = (await automations.rotate(automation.id)).secret;
+      rotating = false;
     } catch (e) {
-      error = automationError(e);
+      rotateError = automationError(e);
+    } finally {
+      rotateBusy = false;
     }
   }
 
@@ -218,19 +239,12 @@
 </script>
 
 <div class="page">
-  <a class="back-link" href={backHref}>
-    <Icon name="left" size={15} />
-    {backLabel}
-  </a>
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Automation configuration</p>
-      <h1 class="page-title">
-        {automation ? "Edit automation" : "New automation"}
-      </h1>
-      <p class="lead">Configure what runs in the background and when.</p>
-    </div>
-  </header>
+  <PageHeader
+    back={{ href: backHref, label: backLabel }}
+    eyebrow="Automation configuration"
+    title={automation ? "Edit automation" : "New automation"}
+    lead="Configure what runs in the background and when."
+  />
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -252,29 +266,27 @@
     </label>
 
     <div class="field-pair">
-      <label>
-        Trigger
-        <select
+      <div class="field">
+        <label for="automation-trigger">Trigger</label>
+        <Select
+          id="automation-trigger"
+          ariaLabel="Trigger"
+          options={triggerOptions}
           bind:value={trigger}
           disabled={!!automation}
           onchange={() => (sample = trigger === "webhook" ? example : "")}
-        >
-          <option value="schedule">Schedule</option>
-          <option value="webhook">Webhook</option>
-        </select>
-      </label>
-      <label>
-        Target agent or team
-        <select bind:value={target} required>
-          <option value="">Select a target</option>
-          {#each agents as agent (agent.name)}
-            <option value={agent.name}>
-              {agent.kind === AgentKind.TEAM ? "◈" : "●"}
-              {agent.displayName || agent.name}
-            </option>
-          {/each}
-        </select>
-      </label>
+        />
+      </div>
+      <div class="field">
+        <label for="automation-target">Target agent or team</label>
+        <Select
+          id="automation-target"
+          ariaLabel="Target agent or team"
+          options={targetOptions}
+          bind:value={target}
+          placeholder="Select a target"
+        />
+      </div>
     </div>
 
     {#if trigger === "schedule"}
@@ -299,9 +311,7 @@
           Webhook URL
           <div class="copy">
             <input readonly value={automation.trigger.value.url} />
-            <button
-              type="button"
-              class="button"
+            <Button
               onclick={() =>
                 copy(
                   automation?.trigger.case === "webhook"
@@ -310,12 +320,20 @@
                 )}
             >
               Copy
-            </button>
+            </Button>
           </div>
         </label>
-        <button type="button" class="button" onclick={rotate}>
-          Rotate secret
-        </button>
+        <div>
+          <Button
+            variant="danger"
+            onclick={() => {
+              rotateError = "";
+              rotating = true;
+            }}
+          >
+            Rotate secret
+          </Button>
+        </div>
       {:else}
         <small>Webhook URL will be available after creation.</small>
       {/if}
@@ -341,18 +359,18 @@
           <strong>Save this secret now. It will not be shown again.</strong>
           <div class="copy">
             <input readonly value={secret} aria-label="Webhook secret" />
-            <button type="button" class="button" onclick={() => copy(secret)}>
-              Copy
-            </button>
+            <Button onclick={() => copy(secret)}>Copy</Button>
           </div>
           <div class="secret-actions">
-            <button type="button" class="button" onclick={() => (secret = "")}>
-              Dismiss secret
-            </button>
+            <Button onclick={() => (secret = "")}>Dismiss secret</Button>
             {#if automation}
-              <a class="button primary" href="/automations/{automation.id}">
-                Continue to automation <Icon name="arrow" size={15} />
-              </a>
+              <Button
+                variant="primary"
+                href="/automations/{automation.id}"
+                iconAfter="arrow"
+              >
+                Continue to automation
+              </Button>
             {/if}
           </div>
         </div>
@@ -432,21 +450,23 @@
       </fieldset>
     </div>
 
-    <label>
-      Status
-      <select bind:value={paused}>
-        <option value={false}>Active</option>
-        <option value={true}>Paused</option>
-      </select>
-    </label>
+    <div class="field">
+      <label for="automation-status">Status</label>
+      <Select
+        id="automation-status"
+        ariaLabel="Status"
+        options={statusOptions}
+        bind:value={statusValue}
+      />
+    </div>
 
     <Callout kind="note">Runs use your identity and connected apps.</Callout>
 
     <div class="dialog-actions">
-      <a class="button" href={backHref}>Cancel</a>
-      <button class="button primary" type="submit" disabled={busy}>
+      <Button href={backHref}>Cancel</Button>
+      <Button variant="primary" type="submit" disabled={busy}>
         {busy ? "Saving…" : automation ? "Save changes" : "Create automation"}
-      </button>
+      </Button>
     </div>
   </form>
 
@@ -461,14 +481,14 @@
           placeholder="Optional JSON object"></textarea>
       </label>
       <div class="dialog-actions">
-        <button type="button" class="button" disabled={testing} onclick={test}>
+        <Button disabled={testing} onclick={test}>
           {testing ? "Starting…" : "Run test"}
-        </button>
+        </Button>
       </div>
       {#if testRun}
         <p class="muted">
-          Test run: {runStateLabel(testRun.state)} · {testRun.title ||
-            automation.name}
+          Test run: <StatusBadge {...runBadge(testRun.state)} />
+          {testRun.title || automation.name}
           {#if testRun.error}— {testRun.error}{/if}
           <a href="/automations/{automation.id}/runs/{testRun.id}">View run</a>
         </p>
@@ -476,6 +496,20 @@
     </section>
   {/if}
 </div>
+
+{#if rotating}
+  <ConfirmDialog
+    title="Rotate this secret?"
+    message="The previous secret will stop working."
+    confirmLabel="Rotate secret"
+    busyLabel="Rotating…"
+    destructive
+    busy={rotateBusy}
+    error={rotateError}
+    onconfirm={rotate}
+    oncancel={() => (rotating = false)}
+  />
+{/if}
 
 <style>
   .error {
@@ -493,13 +527,23 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
+  .field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .field label {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
   .field-pair {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
   input,
-  select,
   textarea {
     font: inherit;
     color: var(--color-text);
@@ -534,13 +578,14 @@
     margin-bottom: 6px;
     padding: 0;
   }
-  .check {
+  .automation-form .check {
     flex-direction: row;
     align-items: flex-start;
     gap: 8px;
     color: var(--color-text);
   }
-  .check input {
+  .automation-form .check input {
+    flex: none;
     width: auto;
     margin-top: 3px;
   }
@@ -571,6 +616,17 @@
     color: var(--color-accent);
   }
   @media (max-width: 700px) {
+    .field {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .field label {
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+    }
     .field-pair {
       grid-template-columns: 1fr;
     }

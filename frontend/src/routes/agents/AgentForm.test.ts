@@ -102,8 +102,10 @@ describe("AgentForm", () => {
 
   it("only offers credentials that already exist in Git", async () => {
     await start();
-    const select = screen.getByLabelText(/^Credentials/) as HTMLSelectElement;
-    const options = [...select.options].map((o) => o.value);
+    await fireEvent.click(screen.getByRole("button", { name: "Credentials" }));
+    const options = screen
+      .getAllByRole("option")
+      .map((o) => o.textContent?.trim());
     expect(options).toContain("homelab-gitops-app");
     expect(options).toContain("agent-truenas-readonly");
     expect(screen.getByText(/New secrets go in with SOPS/)).toBeTruthy();
@@ -201,8 +203,8 @@ describe("AgentForm", () => {
     expect((screen.getByLabelText(/^Name/) as HTMLInputElement).disabled).toBe(
       true,
     );
-    expect((screen.getByLabelText("Model") as HTMLSelectElement).value).toBe(
-      "sonnet",
+    expect(screen.getByRole("button", { name: "Model" }).textContent).toMatch(
+      /Sonnet/i,
     );
     expect(
       (screen.getByRole("checkbox", { name: /kubernetes/ }) as HTMLInputElement)

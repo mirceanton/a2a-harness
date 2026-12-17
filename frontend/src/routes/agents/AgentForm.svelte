@@ -1,4 +1,7 @@
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import Select from "#lib/ui/Select.svelte";
   import { onMount } from "svelte";
   import { create } from "@bufbuild/protobuf";
   import { agentColors, agentInitials } from "#lib/composer/avatar.ts";
@@ -30,8 +33,20 @@
   let { edit }: { edit?: Agent } = $props();
 
   let models: Model[] = $state([]);
+  const modelOptions = $derived([
+    {
+      value: "",
+      label: "Default",
+      description: "deepseek-v4.1-flash, the cheapest model",
+    },
+    ...models.map((m) => ({ value: m.id, label: m.displayName })),
+  ]);
   let servers: McpServer[] = $state([]);
   let references: string[] = $state([]);
+  const credentialOptions = $derived([
+    { value: "", label: "None" },
+    ...references.map((ref) => ({ value: ref, label: ref })),
+  ]);
   let loading = $state(true);
   let loadError = $state("");
 
@@ -224,12 +239,11 @@
 </script>
 
 <div class="page">
-  <nav class="crumbs" aria-label="Breadcrumb">
-    <a href="/agents">Agents</a>
-    <span>/</span>
-    <span>{edit ? "Edit agent" : "New agent"}</span>
-  </nav>
-  <h1>{edit ? `Edit ${edit.name}` : "New agent"}</h1>
+  <PageHeader
+    back={{ href: "/agents", label: "All agents" }}
+    eyebrow="Agent configuration"
+    title={edit ? `Edit ${edit.name}` : "New agent"}
+  />
 
   {#if loadError}<p class="error" role="alert">{loadError}</p>{/if}
   {#if loading}<p class="muted">Loading the catalog…</p>{/if}
@@ -243,11 +257,9 @@
       <p class="state {opened.state}">{stateText}</p>
       {#if opened.message}<p class="detail">{opened.message}</p>{/if}
       {#if opened.state === "ready"}
-        <a class="chat-btn" href={chatHref({ name: opened.agentName })}>
-          Start chat
-        </a>
+        <Button href={chatHref({ name: opened.agentName })}>Start chat</Button>
       {/if}
-      <a class="back" href="/agents">Back to agents</a>
+      <Button variant="ghost" href="/agents">Back to agents</Button>
     </section>
   {:else if !loading}
     <form
@@ -317,15 +329,15 @@
               The name is fixed; renaming means a new agent.
             </small>{/if}
         </label>
-        <label>
-          Model
-          <select bind:value={modelId}>
-            <option value=""> Default — deepseek-v4.1-flash (cheapest) </option>
-            {#each models as model (model.id)}
-              <option value={model.id}>{model.displayName}</option>
-            {/each}
-          </select>
-        </label>
+        <div class="group field">
+          <label for="agent-model">Model</label>
+          <Select
+            id="agent-model"
+            ariaLabel="Model"
+            options={modelOptions}
+            bind:value={modelId}
+          />
+        </div>
       </div>
 
       <label>
@@ -356,19 +368,19 @@
         </small>
       </div>
 
-      <label>
-        Credentials
-        <select bind:value={credentialRef}>
-          <option value="">None</option>
-          {#each references as ref (ref)}
-            <option value={ref}>{ref}</option>
-          {/each}
-        </select>
+      <div class="group field">
+        <label for="agent-credentials">Credentials</label>
+        <Select
+          id="agent-credentials"
+          ariaLabel="Credentials"
+          options={credentialOptions}
+          bind:value={credentialRef}
+        />
         <small>
           The form can only reference credentials that already exist in Git. New
           secrets go in with SOPS.
         </small>
-      </label>
+      </div>
 
       <p class="info">
         <span class="check" aria-hidden="true">✓</span>
@@ -378,17 +390,13 @@
       </p>
 
       <div class="buttons">
-        <button class="primary" type="submit" disabled={busy || blocking}>
+        <Button variant="primary" type="submit" disabled={busy || blocking}>
           {busy ? "Working…" : "Open pull request"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onclick={() => void runPreview(true)}
-        >
+        </Button>
+        <Button disabled={busy} onclick={() => void runPreview(true)}>
           Preview YAML
-        </button>
-        <a class="cancel" href="/agents">Cancel</a>
+        </Button>
+        <Button variant="ghost" href="/agents">Cancel</Button>
       </div>
     </form>
   {/if}
@@ -404,21 +412,6 @@
 {/if}
 
 <style>
-  .page {
-    padding: 32px;
-    max-width: 1000px;
-    margin: 0 auto;
-  }
-  .crumbs {
-    display: flex;
-    gap: 8px;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-  h1 {
-    font-size: var(--text-title);
-    margin: 6px 0 24px;
-  }
   form {
     display: grid;
     gap: 18px;
@@ -428,6 +421,9 @@
     grid-template-columns: 1.1fr 1.2fr 1fr;
     gap: 16px;
     align-items: start;
+  }
+  .field {
+    position: relative;
   }
   label,
   .group {
@@ -440,7 +436,6 @@
     color: var(--color-text-muted);
   }
   input,
-  select,
   textarea {
     font: inherit;
     color: var(--color-text);
@@ -547,30 +542,6 @@
     align-items: center;
     gap: 12px;
   }
-  button {
-    font: inherit;
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-    padding: 11px 16px;
-    min-height: var(--tap-target);
-    background: none;
-    border: 1px solid var(--color-border-strong);
-    color: var(--color-text);
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .primary {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-    border: 0;
-    font-weight: 600;
-  }
-  .cancel {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
   .done {
     display: grid;
     gap: 10px;
@@ -599,37 +570,14 @@
     color: var(--color-text-muted);
     font-size: var(--text-xs);
   }
-  .back {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-  .chat-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-target);
-    padding: 0 16px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--color-text);
-    text-decoration: none;
-    font-size: var(--text-sm);
-    white-space: nowrap;
-  }
-  .chat-btn:hover {
-    border-color: var(--color-accent);
-    background: var(--color-surface-hover);
-  }
   @media (max-width: 700px) {
-    .page {
-      padding: 20px;
-    }
     .row3 {
       grid-template-columns: 1fr;
     }
     .buttons {
       flex-wrap: wrap;
     }
-    .buttons button {
+    .buttons :global(.button) {
       flex: 1;
     }
   }

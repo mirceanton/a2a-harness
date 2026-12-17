@@ -27,6 +27,7 @@
   import Composer from "#lib/composer/Composer.svelte";
   import FindingsBlock from "./FindingsBlock.svelte";
   import Markdown from "./Markdown.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import Notice from "./Notice.svelte";
   import ShareDialog from "./ShareDialog.svelte";
   import ToolCallRow from "./ToolCallRow.svelte";
@@ -624,7 +625,7 @@
           <div class="running" role="status">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
             Working…
-            <button type="button" class="stop" onclick={stop}>Stop</button>
+            <Button size="sm" class="stop" onclick={stop}>Stop</Button>
           </div>
         {/if}
       </div>
@@ -699,7 +700,7 @@
   }
   h1 {
     margin: 0;
-    font-size: 17px;
+    font-size: var(--text-xl);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -750,7 +751,8 @@
   }
   .bubble {
     background: var(--color-surface-active);
-    border-radius: 14px 14px 4px 14px;
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-2xs)
+      var(--radius-lg);
     padding: var(--space-3) var(--space-4);
     font-size: var(--text-base);
     line-height: 1.5;
@@ -852,15 +854,8 @@
       opacity: 1;
     }
   }
-  .stop {
+  .running :global(.stop) {
     margin-left: var(--space-2);
-    height: 28px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-hover);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text);
-    cursor: pointer;
   }
   .dock {
     flex-shrink: 0;
@@ -909,7 +904,7 @@
       grid-row: 1;
       width: 20px !important;
       height: 20px !important;
-      font-size: 9px !important;
+      font-size: var(--text-3xs) !important;
     }
     .agent .running {
       padding-left: 0;

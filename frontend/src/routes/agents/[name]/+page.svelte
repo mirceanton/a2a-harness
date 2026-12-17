@@ -4,6 +4,7 @@
   the caller's conversations with this agent, and Start chat.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { page } from "$app/state";
   import { Code, ConnectError } from "@connectrpc/connect";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
@@ -12,7 +13,9 @@
   import type { Chat } from "#lib/gen/harness/v1/chat_pb.ts";
   import { AgentKind } from "#lib/gen/harness/v1/common_pb.ts";
   import type { Agent, AgentDefinition } from "#lib/gen/harness/v1/agent_pb.ts";
+  import { formatDate } from "#lib/format/time.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import { agentsApi, chatHref } from "../client.ts";
 
   let agent = $state<Agent>();
@@ -67,33 +70,30 @@
 
   function chatDate(chat: Chat): string {
     if (!chat.updatedAt) return "";
-    return new Date(Number(chat.updatedAt.seconds) * 1000).toLocaleDateString(
-      undefined,
-      { month: "short", day: "numeric" },
-    );
+    return formatDate(chat.updatedAt);
   }
 </script>
 
 <svelte:head><title>{agent?.displayName || name}</title></svelte:head>
 
 {#if agent}
+  {@const shown = agent}
   <div class="page">
-    <a class="back-link" href="/agents">
-      <Icon name="left" size={15} /> All agents
-    </a>
-    <header class="page-heading agent-heading">
-      <div class="agent-identity">
-        <AgentAvatar name={agent.name} size={52} />
-        <div>
-          <p class="eyebrow">{kindLabel}</p>
-          <h1 class="page-title">{agent.displayName || agent.name}</h1>
-          <p class="lead">{agent.description}</p>
-        </div>
-      </div>
-      <a class="button primary" href={chatHref(agent)}>
-        <Icon name="plus" size={17} /> Start chat
-      </a>
-    </header>
+    <PageHeader
+      back={{ href: "/agents", label: "All agents" }}
+      eyebrow={kindLabel}
+      title={agent.displayName || agent.name}
+      lead={agent.description}
+    >
+      {#snippet leading()}
+        <AgentAvatar name={shown.name} size={52} />
+      {/snippet}
+      {#snippet actions()}
+        <Button variant="primary" icon="chat" href={chatHref(shown)}>
+          Start chat
+        </Button>
+      {/snippet}
+    </PageHeader>
 
     <div class="agent-detail">
       <section class="detail-block">
@@ -132,10 +132,17 @@
         {/if}
         <h3>MCP servers &amp; tools</h3>
         {#if tools.length}
+          {#if tools.some((t) => t.approvalToolNames.length)}
+            <p class="legend">
+              <code class="approval">Highlighted</code> tools need approval before
+              they run.
+            </p>
+          {/if}
           {#each tools as selection (selection.serverId)}
             <details open>
               <summary>
-                {selection.serverId}
+                <Icon name="right" size={14} />
+                <strong>{selection.serverId}</strong>
                 <span>{selection.toolNames.length} tools</span>
               </summary>
               <div class="tool-tags">
@@ -143,7 +150,7 @@
                   <code
                     class:approval={selection.approvalToolNames.includes(tool)}
                     title={selection.approvalToolNames.includes(tool)
-                      ? "Requires approval"
+                      ? "Needs approval before it runs"
                       : undefined}
                   >
                     {tool}
@@ -164,7 +171,7 @@
         <span class="tag">{chats.length}</span>
       </div>
       {#if chats.length}
-        <div class="history">
+        <div class="link-list">
           {#each chats as chat (chat.id)}
             <a href="/chat/{chat.id}">
               <Icon name="chat" size={17} />
@@ -182,9 +189,9 @@
   </div>
 {:else if error}
   <div class="page">
-    <a class="back-link" href="/agents">
-      <Icon name="left" size={15} /> All agents
-    </a>
+    <Button variant="ghost" size="sm" icon="left" href="/agents">
+      All agents
+    </Button>
     <p class="error" role="alert">{error}</p>
   </div>
 {:else if loading}
@@ -194,15 +201,6 @@
 <style>
   .error {
     color: var(--color-danger);
-  }
-  .agent-heading {
-    align-items: flex-start;
-  }
-  .agent-identity {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    min-width: 0;
   }
   .agent-detail {
     display: grid;
@@ -228,10 +226,30 @@
   .detail-block summary {
     cursor: pointer;
     padding: 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+  }
+  .detail-block summary::-webkit-details-marker {
+    display: none;
+  }
+  .detail-block summary :global(svg) {
+    flex: none;
+    color: var(--color-text-subtle);
+    transition: transform 0.15s;
+  }
+  .detail-block details[open] > summary :global(svg) {
+    transform: rotate(90deg);
+  }
+  .legend {
+    margin: 0 0 6px;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
   .detail-block summary span {
     color: var(--color-text-subtle);
-    float: right;
+    margin-left: auto;
     font-size: var(--text-xs);
   }
   .tool-tags {
@@ -240,15 +258,17 @@
     gap: 4px;
     padding-bottom: 8px;
   }
-  .tool-tags code {
-    font-size: 11px;
+  .tool-tags code,
+  .legend code {
+    font-size: var(--text-2xs);
     padding: 2px 5px;
-    border-radius: 4px;
+    border-radius: var(--radius-2xs);
     background: var(--color-surface-raised);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
-  .tool-tags code.approval {
+  .tool-tags code.approval,
+  .legend code.approval {
     color: var(--color-warning);
     border: 1px solid var(--color-warning-border);
   }
@@ -258,7 +278,7 @@
   .member:hover code {
     color: var(--color-accent);
   }
-  .history :global(svg) {
+  .link-list :global(svg) {
     color: var(--color-text-subtle);
     flex: none;
   }

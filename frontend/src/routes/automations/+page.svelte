@@ -4,12 +4,16 @@
   delete moved to the detail and editor pages.
 -->
 <script lang="ts">
+  import PageHeader from "#lib/layout/PageHeader.svelte";
   import { onMount } from "svelte";
   import { automations, automationError } from "#lib/automations/client.ts";
   import { redirectIfUnauthenticated } from "#lib/auth/guard.ts";
   import AgentAvatar from "#lib/chat/AgentAvatar.svelte";
   import type { Automation } from "#lib/gen/harness/v1/automation_pb.ts";
+  import { scheduleLabel } from "#lib/format/schedule.ts";
   import Icon from "#lib/layout/Icon.svelte";
+  import Button from "#lib/ui/Button.svelte";
+  import StatusBadge from "#lib/ui/StatusBadge.svelte";
 
   let rows = $state<Automation[]>([]);
   let loading = $state(true);
@@ -17,7 +21,7 @@
 
   function triggerLabel(a: Automation): string {
     return a.trigger.case === "schedule"
-      ? `${a.trigger.value.cron} · ${a.trigger.value.timeZone}`
+      ? `${scheduleLabel(a.trigger.value.cron)} · ${a.trigger.value.timeZone}`
       : "Webhook";
   }
 
@@ -42,21 +46,18 @@
 <svelte:head><title>Automations</title></svelte:head>
 
 <div class="page">
-  <header class="page-heading">
-    <div>
-      <p class="eyebrow">Schedules &amp; webhooks</p>
-      <h1 class="page-title">Automations</h1>
-      <p class="lead">Configure what runs in the background and when.</p>
-    </div>
-    <div class="heading-actions">
-      <a class="button" href="/runs">
-        <Icon name="clock" size={16} /> Run history
-      </a>
-      <a class="button primary" href="/automations/new">
-        <Icon name="plus" size={17} /> New automation
-      </a>
-    </div>
-  </header>
+  <PageHeader
+    eyebrow="Schedules & webhooks"
+    title="Automations"
+    lead="Configure what runs in the background and when."
+  >
+    {#snippet actions()}
+      <Button href="/runs" icon="clock">Run history</Button>
+      <Button variant="primary" href="/automations/new" icon="plus">
+        New automation
+      </Button>
+    {/snippet}
+  </PageHeader>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if loading}
@@ -73,9 +74,10 @@
               {a.target?.name}
             </small>
           </span>
-          <span class="tag" class:succeeded={!a.paused}>
-            {a.paused ? "Paused" : "Active"}
-          </span>
+          <StatusBadge
+            tone={a.paused ? "neutral" : "success"}
+            label={a.paused ? "Paused" : "Active"}
+          />
           <Icon name="right" size={17} />
         </a>
       {:else}
@@ -86,12 +88,6 @@
 </div>
 
 <style>
-  .heading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    align-items: center;
-  }
   .error {
     color: var(--color-danger);
   }
@@ -102,7 +98,7 @@
   .automation-row {
     background: var(--color-surface-input);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
@@ -125,8 +121,5 @@
   }
   .automation-row > :global(svg) {
     color: var(--color-text-subtle);
-  }
-  .tag.succeeded {
-    color: var(--color-success);
   }
 </style>

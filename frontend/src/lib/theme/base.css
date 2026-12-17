@@ -76,7 +76,7 @@ select {
 }
 .eyebrow {
   color: var(--color-accent);
-  font-size: 10px;
+  font-size: var(--text-3xs);
   font-weight: 700;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -96,16 +96,14 @@ select {
 }
 
 /* ---- Shared controls ---- */
-.button,
-.small-button,
-.quiet {
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-height: 35px;
   padding: 5px 12px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
   background: var(--color-surface-input);
   border: 1px solid var(--color-border);
@@ -115,9 +113,7 @@ select {
   text-decoration: none;
   cursor: pointer;
 }
-.button:hover,
-.small-button:hover,
-.quiet:hover {
+.button:hover {
   background: var(--color-surface-hover);
   border-color: var(--color-border-strong);
   color: var(--color-text);
@@ -132,19 +128,7 @@ select {
   border-color: transparent;
   color: var(--color-on-accent);
 }
-.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--color-text-muted);
-}
-.small-button {
-  min-height: 30px;
-  padding: 3px 8px;
-  background: transparent;
-  border-color: transparent;
-}
-.button.danger,
-.small-button.danger {
+.button.danger {
   color: var(--color-danger);
 }
 .button.destructive {
@@ -157,15 +141,51 @@ select {
   border-color: transparent;
   color: var(--color-bg);
 }
+/* Variants and sizes used by ui/Button.svelte. */
+.button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-muted);
+}
+.button.ghost:hover {
+  background: var(--color-surface-hover);
+  border-color: transparent;
+  color: var(--color-text);
+}
+.button.danger:hover {
+  color: var(--color-danger);
+  border-color: color-mix(
+    in srgb,
+    var(--color-danger) 45%,
+    var(--color-border)
+  );
+}
+.button.sm {
+  min-height: 30px;
+  padding: 3px 9px;
+  gap: 5px;
+  font-size: var(--text-xs);
+}
+.button.icon-only {
+  padding: 0;
+  width: 35px;
+}
+.button.sm.icon-only {
+  width: 30px;
+}
+.button:disabled,
+.button[aria-disabled="true"] {
+  pointer-events: none;
+}
 
 kbd {
   display: inline-flex;
   align-items: center;
-  font: 11px/1.2 var(--font-sans);
+  font: var(--text-2xs)/1.2 var(--font-sans);
   white-space: nowrap;
   color: var(--color-text-subtle);
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-2xs);
   padding: 2px 5px;
 }
 
@@ -177,25 +197,10 @@ kbd {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   padding: 1px 7px;
-  border-radius: 5px;
-  font-size: 11px;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
   white-space: nowrap;
   font-weight: 500;
-}
-.tag.state {
-  min-width: 70px;
-  text-align: center;
-}
-.tag.state.waiting {
-  color: var(--color-warning);
-}
-.tag.state.succeeded,
-.tag.state.resumed {
-  color: var(--color-success);
-}
-.tag.state.failed,
-.tag.state.rejected {
-  color: var(--color-danger);
 }
 
 .segments {
@@ -213,7 +218,7 @@ kbd {
   background: transparent;
   color: var(--color-text-muted);
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   font-size: var(--text-xs);
   cursor: pointer;
 }
@@ -289,12 +294,13 @@ kbd {
 }
 
 /* Bordered row lists (conversations, runs). */
-.history {
+/* A bordered list of links with dividers (agent detail conversations). */
+.link-list {
   border: 1px solid var(--color-border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
-.history a {
+.link-list a {
   display: flex;
   align-items: center;
   min-height: var(--row);
@@ -303,23 +309,23 @@ kbd {
   color: var(--color-text);
   text-decoration: none;
 }
-.history > * + * {
+.link-list > * + * {
   border-top: 1px solid var(--color-border);
 }
-.history a:hover {
+.link-list a:hover {
   background: var(--color-surface-hover);
   color: var(--color-text);
 }
-.history a:focus-visible {
+.link-list a:focus-visible {
   outline-offset: -3px;
 }
-.history time {
+.link-list time {
   margin-left: auto;
   flex: none;
   font-size: var(--text-xs);
   color: var(--color-text-subtle);
 }
-.history strong {
+.link-list strong {
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -379,6 +385,14 @@ dialog::backdrop {
 html[data-keyboard] {
   --safe-bottom: 0px;
 }
+
+/* Keyboard-shortcut hints mean nothing without a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .shortcut {
+    display: none !important;
+  }
+}
+
 /* Touch layouts: 44px minimum tap targets (WCAG 2.5.5 / Apple HIG). Applies to the drawer
    layouts (< 1024px) and to any coarse pointer such as a tablet in landscape. Zero specificity so
    components can still opt in to larger sizes. */
@@ -393,11 +407,13 @@ html[data-keyboard] {
     min-width: var(--tap-target);
   }
   /* Links styled as buttons carry the same minimum. */
-  a.button,
-  a.small-button,
-  button.small-button,
+  .button,
+  .button.sm,
   .segments button {
     min-height: var(--tap-target);
+  }
+  .button.icon-only {
+    width: var(--tap-target);
   }
   /* Rows that wrap a checkbox or radio: the whole row is the target. */
   :where(

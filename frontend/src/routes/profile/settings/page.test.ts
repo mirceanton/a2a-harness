@@ -160,9 +160,9 @@ describe("Settings voice while discovery has not produced anything", () => {
     expect(screen.getAllByText(/Speech is unavailable right now/)).toHaveLength(
       2,
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("Voice").disabled).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Voice" }).disabled,
+    ).toBe(true);
     expect(
       screen.getByRole<HTMLButtonElement>("button", {
         name: "Play a sample of the selected voice",
@@ -188,14 +188,15 @@ describe("Settings voice while discovery has not produced anything", () => {
     await waitFor(() =>
       expect(screen.getByText("Chat and voice")).toBeTruthy(),
     );
-    const select = screen.getByLabelText<HTMLSelectElement>("Voice");
-    expect(Array.from(select.options, (o) => o.value)).toEqual([
-      "bf_emma",
-      "af_heart",
-    ]);
-    expect(select.value).toBe("af_heart");
+    const trigger = screen.getByRole("button", { name: "Voice" });
+    expect(trigger.textContent).toContain("af_heart");
+    await fireEvent.click(trigger);
+    expect(optionLabels()).toEqual(["bf_emma", "af_heart"]);
   });
 });
+
+const optionLabels = () =>
+  screen.getAllByRole("option").map((o) => o.textContent?.trim());
 
 describe("Settings tab", () => {
   it("renders appearance section with Theme, Accent color, and Density", async () => {
@@ -213,22 +214,37 @@ describe("Settings tab", () => {
     await waitFor(() =>
       expect(screen.getByText("Chat and voice")).toBeTruthy(),
     );
-    expect(screen.getByLabelText("Default model")).toBeTruthy();
-    const select = screen.getByLabelText("Default model") as HTMLSelectElement;
-    expect(select.options.length).toBeGreaterThanOrEqual(3); // includes "Pick a model"
-    const languages =
-      screen.getByLabelText<HTMLSelectElement>("Dictation language");
-    const voices = screen.getByLabelText<HTMLSelectElement>("Voice");
-    expect(Array.from(languages.options, (option) => option.value)).toEqual([
-      "",
-      "en",
-      "ro",
-    ]);
-    expect(Array.from(voices.options, (option) => option.value)).toEqual([
-      "af_heart",
-      "af_bella",
-    ]);
-    expect(voices.value).toBe("af_heart");
+    const model = screen.getByRole("button", { name: "Default model" });
+    expect(model.textContent).toContain("Sonnet 5.5");
+    await fireEvent.click(model);
+    expect(optionLabels()).toEqual(["Sonnet 5.5", "Qwen3 32B"]);
+    await fireEvent.click(model);
+    const languages = screen.getByRole("button", {
+      name: "Dictation language",
+    });
+    await fireEvent.click(languages);
+    expect(optionLabels()).toHaveLength(3);
+    await fireEvent.click(languages);
+    const voices = screen.getByRole("button", { name: "Voice" });
+    expect(voices.textContent).toContain("af_heart");
+    await fireEvent.click(voices);
+    expect(optionLabels()).toEqual(["af_heart", "af_bella"]);
+  });
+
+  it("shows the placeholder when the saved default model is not listed", async () => {
+    mockLoad();
+    vi.spyOn(clients.profile, "getSettings").mockResolvedValue(
+      create(GetSettingsResponseSchema, {
+        settings: { ...mockSettings, defaultModelId: "retired-model" },
+      }),
+    );
+    render(SettingsPage);
+    await waitFor(() =>
+      expect(screen.getByText("Chat and voice")).toBeTruthy(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Default model" }).textContent,
+    ).toContain("Pick a model");
   });
 
   it("renders notification channel cards with all four channels", async () => {

@@ -34,13 +34,13 @@ const META: Record<
     name: "Nightly cluster health",
     target: "rca-agent",
     kind: AgentKind.AGENT,
-    trigger: "Schedule · 0 6 * * *",
+    trigger: "Schedule 2026-12-17 06:00 UTC",
   },
   backup: {
     name: "RouterOS config backup",
     target: "mikrotik-agent",
     kind: AgentKind.AGENT,
-    trigger: "Schedule · 0 3 * * *",
+    trigger: "Schedule 2026-12-17 03:00 UTC",
   },
 };
 
