@@ -3,7 +3,7 @@
 # Python 3.13: CPython 3.12 mmap/munmaps a 16 KiB frame chunk on almost every module import (~58k extra syscalls per
 # start), which gVisor makes expensive; 3.13 does not. Build and runtime must be the same minor version so the
 # bytecode below is the one the runtime loads.
-FROM ghcr.io/astral-sh/uv:0.7-python3.13-bookworm AS build
+FROM ghcr.io/astral-sh/uv:0.9-python3.13-bookworm AS build
 WORKDIR /app
 
 # Enable bytecode compilation
