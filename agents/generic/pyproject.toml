@@ -26,7 +26,7 @@ packages = ["src/harness_generic_agent"]
 
 [tool.uv.sources]
 # kagent-adk depends on kagent-proto, which Kagent does not publish to PyPI; take it from the release tag.
-kagent-proto = { git = "https://github.com/kagent-dev/kagent", tag = "v1.0.1", subdirectory = "python/packages/kagent-proto" }
+kagent-proto = { git = "https://github.com/kagent-dev/kagent", tag = "v1.0.2", subdirectory = "python/packages/kagent-proto" }
 
 [dependency-groups]
 dev = [
