@@ -33,7 +33,7 @@ http-server = [
 
 [[package]]
 name = "agentsts-adk"
-version = "1.0.1"
+version = "1.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "agentsts-core" },
@@ -47,14 +47,14 @@ dependencies = [
     { name = "pyjwt" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/65/02/dafde8ed772da1eb5a648cef54067d7c4b3e01cfc485c544f9580eec33a0/agentsts_adk-1.0.1.tar.gz", hash = "sha256:eacb77b29fc09aeb498aa8f98c1a6a576ddd291d8ba004286a8e8b431de1c7ba", size = 24145, upload-time = "2026-11-12T00:51:42.106Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/2e/f88f7fe082050e1fe9f48452fe125e9984ada4beb8322bb4b81293721620/agentsts_adk-1.0.2.tar.gz", hash = "sha256:880ce6063fca36242f9e21378ebf5302c52d01cf82eb14c7e1ef985f8bd176ba", size = 24212, upload-time = "2026-12-11T21:57:01.684Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/58/61/5f5d911dd9cc3afcced6339aeeb5271385e1330c5a7a6a8752ed0884ed4c/agentsts_adk-1.0.1-py3-none-any.whl", hash = "sha256:2b5d151e53b533849c81284db418fa9fd43ee7230a17b913ec07c0c46dcd9c18", size = 9497, upload-time = "2026-11-12T00:51:34.159Z" },
+    { url = "https://files.pythonhosted.org/packages/30/1d/e7cdff228b7ddf62406a45caab080dfc6f5d6515c1c0a5837a60fa44d940/agentsts_adk-1.0.2-py3-none-any.whl", hash = "sha256:ad4ae8636d0925ce4e5654208cc7df28d51e6b54e28500c3f61790241872b9b7", size = 9578, upload-time = "2026-12-11T21:56:55.484Z" },
 ]
 
 [[package]]
 name = "agentsts-core"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -63,9 +63,9 @@ dependencies = [
     { name = "pyjwt" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/81/13/06e2d7c29d2703a3c06c861c26b65c776db023803e9108a9d5421ec23300/agentsts_core-1.0.1.tar.gz", hash = "sha256:28a662d42667471d69bb4a1b52a42f8506259a47b8fa54440c9d6f10d228a426", size = 10342, upload-time = "2026-11-12T00:51:42.698Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1f/b0/699b9b2818e8979f867d97d447c5d764804b00590b8599fb6380a4806e81/agentsts_core-1.1.0.tar.gz", hash = "sha256:ecc5825d9a9059cdb83132025c3e890c8454102b963c59cc6e63ebeca8b6b512", size = 10347, upload-time = "2026-12-18T14:47:23.313Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/46/c6b099c47a6a99c4d83dd31dd9718d6cdef86c1b8fee093e1bf15028f120/agentsts_core-1.0.1-py3-none-any.whl", hash = "sha256:533c8299bad1800faedc459474c80c9022999729ff69b6f988baafbc538b93e3", size = 9555, upload-time = "2026-11-12T00:51:35.082Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/72/c17fbfd53ed3753e4e7f1dea8d3e932c53ca12bb85a53566073fce7a1536/agentsts_core-1.1.0-py3-none-any.whl", hash = "sha256:24435d4d08e9c70f58fc8f04d8a28bdcb9363e05a25f4f42d5682b706524092a", size = 9554, upload-time = "2026-12-18T14:47:16.857Z" },
 ]
 
 [[package]]
@@ -835,7 +835,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.28,<1" },
-    { name = "kagent-adk", specifier = "==1.0.1" },
+    { name = "kagent-adk", specifier = "==1.0.2" },
     { name = "kagent-proto", git = "https://github.com/kagent-dev/kagent?subdirectory=python%2Fpackages%2Fkagent-proto&tag=v1.0.2" },
     { name = "opentelemetry-api", specifier = ">=1.42,<2" },
     { name = "pypdf", specifier = ">=7,<8" },
@@ -1056,7 +1056,7 @@ wheels = [
 
 [[package]]
 name = "kagent-adk"
-version = "1.0.1"
+version = "1.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "a2a-sdk" },
@@ -1094,17 +1094,19 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/99/b9/e323830358da7742343d3f5c7542bc63ed13b4f02aaa9a69bee19d6830ac/kagent_adk-1.0.1.tar.gz", hash = "sha256:42c48a55c71a9ec25458ead00c0a59fbe925fbf082452051bac0b0d83bba9d6d", size = 173895, upload-time = "2026-11-12T00:51:43.299Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/27/1c/8b59cbb36fdf053915bc2d71e8e25321e108118e76b7c1034f6477a4de66/kagent_adk-1.0.2.tar.gz", hash = "sha256:a63af6d22c5e44379ef9c8d406f21d26d6d4782ef72a695cbd018ef369af47da", size = 178070, upload-time = "2026-12-11T21:57:02.759Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a5/23/a633febe2a1c6c3b403e6b6462490ad20f7d3ec0586ffa592b5260ef93fb/kagent_adk-1.0.1-py3-none-any.whl", hash = "sha256:8a447a7ac0dfe91fb2b92342723efc1211d54a3d9d60db2122d4d5f4da42300e", size = 111455, upload-time = "2026-11-12T00:51:36.161Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/21/a1c18d376728fbe1aeba118dbf22f75a36364bc13be46e3a599e6b9140c7/kagent_adk-1.0.2-py3-none-any.whl", hash = "sha256:de202936374853b3cfa8f9feb48f8ff0ad301c4e2644c6125f143ba65c004c08", size = 113705, upload-time = "2026-12-11T21:56:56.993Z" },
 ]
 
 [[package]]
 name = "kagent-core"
-version = "1.0.1"
+version = "1.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "a2a-sdk", extra = ["http-server"] },
+    { name = "grpcio" },
+    { name = "grpcio-health-checking" },
     { name = "kagent-proto" },
     { name = "opentelemetry-api" },
     { name = "opentelemetry-distro" },
@@ -1117,9 +1119,9 @@ dependencies = [
     { name = "protovalidate" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ff/e6/5753115a67e617c39208d529198e15dafc2a06890b5ba54b8c9a0d8601ba/kagent_core-1.0.1.tar.gz", hash = "sha256:c54bac8b606bb98c82af780f1b65093e15dc6e57323710fbd0c4d7fa11785660", size = 44370, upload-time = "2026-11-12T00:51:44.124Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/45/c8/79ba174189be9c5fe8fefa134409f232adabb57e41fdefab6563fb7d24c4/kagent_core-1.0.2.tar.gz", hash = "sha256:d7d170f7864feed59f7f87d10972197593bbdaee0609545750bd40a071cd81e7", size = 46882, upload-time = "2026-12-11T21:57:03.415Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/85/86bfd09893c7c1d06be6078f01d0a6d4cf9064acf590e40782e459b1772b/kagent_core-1.0.1-py3-none-any.whl", hash = "sha256:3b2f2a3dbef7c0d06466c75f99bc7d5ec351af02603f88e94a6ec5e47b829191", size = 35431, upload-time = "2026-11-12T00:51:37.541Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/4d/9dcf9398677b04349922c15f16ff8b21ea0b55564f0c3d5a5ffcd2923cdf/kagent_core-1.0.2-py3-none-any.whl", hash = "sha256:9d9f06078b8570bba5bcc6a655946c3c2703ec2b52a800805eb49f316f76c781", size = 37235, upload-time = "2026-12-11T21:56:58.003Z" },
 ]
 
 [[package]]
@@ -1134,11 +1136,11 @@ dependencies = [
 
 [[package]]
 name = "kagent-tools"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/57/df/e3f57092c778b00d20ae8d5c038e1f19b0c2035279c4d70ed48ca8073a30/kagent_tools-1.0.1.tar.gz", hash = "sha256:db46dea2717d5b3ca4eb121694d8aa227b21b0a842d5919842d6b6b06fdf68ef", size = 14110, upload-time = "2026-11-12T00:51:46.676Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/1f/74080795e77553c3eeec51ee88b0ac768989cffd03c629e6cd896ec87426/kagent_tools-1.1.0.tar.gz", hash = "sha256:018b585cb8b3605da37ee82843a4cbdd186efae08f9be5c289c347e5565ac36b", size = 14099, upload-time = "2026-12-18T14:47:27.647Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/6d/93b8a7e1334453e1cc7cd4c8ef6c19e1ac2dda640affcae948979f986956/kagent_tools-1.0.1-py3-none-any.whl", hash = "sha256:cf0b90a0b6e65bb85cfa23be528f6aa6a7903e47fcdfc9e7cc307859c15eb82c", size = 7338, upload-time = "2026-11-12T00:51:41.327Z" },
+    { url = "https://files.pythonhosted.org/packages/73/cf/ec1e31f01a1a82119dc482756a4cc0c69201daea100f1ebc457d38fed67b/kagent_tools-1.1.0-py3-none-any.whl", hash = "sha256:ef02bb5aaf9e994391ad59cc6be0edc43dcb4660bd22955bcbcaa11b635f9553", size = 7339, upload-time = "2026-12-18T14:47:22.1Z" },
 ]
 
 [[package]]

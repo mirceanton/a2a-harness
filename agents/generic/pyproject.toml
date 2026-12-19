@@ -6,7 +6,7 @@ requires-python = ">=3.12,<3.14"
 dependencies = [
     # The BYO runtime contract (private A2A gRPC, TaskStore, config bootstrap) lives in kagent-adk; pin it to the
     # Kagent release the cluster runs.
-    "kagent-adk==1.0.1",
+    "kagent-adk==1.0.2",
     "kagent-proto",
     "httpx>=0.28,<1",
     "opentelemetry-api>=1.42,<2",
