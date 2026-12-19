@@ -19,7 +19,7 @@ COPY . ./
 RUN uv sync --frozen --no-dev
 
 # Stage 2: slim runtime
-FROM python:3.13-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 WORKDIR /app
 
 # Non-root user with the uid Kagent's own runtime images use. Kagent materializes the revision into /config, and
