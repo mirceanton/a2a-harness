@@ -2,7 +2,7 @@
 name = "harness-generic-agent"
 version = "0.1.0"
 description = "Generic chat agent: a Google ADK agent served over A2A as a Kagent BYO harness"
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.15,<3.16"
 dependencies = [
     # The BYO runtime contract (private A2A gRPC, TaskStore, config bootstrap) lives in kagent-adk; pin it to the
     # Kagent release the cluster runs.
