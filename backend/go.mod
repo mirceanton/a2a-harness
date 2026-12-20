@@ -3,7 +3,7 @@ module github.com/mirceanton/a2a-harness/backend
 go 1.27.0
 
 require (
-	cel.dev/cel-go v0.33.4
+	cel.dev/cel-go v0.33.5
 	connectrpc.com/connect/v2 v2.2.0
 	connectrpc.com/otelconnect v0.12.1
 	github.com/SherClockHolmes/webpush-go v1.4.0
